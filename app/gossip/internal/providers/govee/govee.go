@@ -149,7 +149,11 @@ func (p *api) devices(ctx context.Context, req gossiprpc.Request) any {
 	if broadcaster == "" {
 		return gossiprpc.GoveeDevicesReply{Error: "missing channel"}
 	}
-	key, err := p.resolveKey(ctx, broadcaster)
+	var err error
+	key := req.GoveeKey
+	if key == "" {
+		key, err = p.resolveKey(ctx, broadcaster)
+	}
 	if err != nil {
 		log.Warn("govee key resolve failed", zap.String("broadcaster", broadcaster), zap.Error(err))
 		return gossiprpc.GoveeDevicesReply{Error: "could not read your Govee key"}

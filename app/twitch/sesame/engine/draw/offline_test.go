@@ -30,19 +30,49 @@ func (s *drawStream) set(live bool, at time.Time) {
 	s.state.Store(&draw.LiveState{Live: live, ChangedAt: at})
 }
 
+type drawResume func(fixture, draw.Round, *drawStream)
+
+func (f fixture) goLive(r draw.Round, live *drawStream) {
+	f.t.Helper()
+	live.set(true, f.now())
+	require.NoError(f.t, f.Wake(f.t.Context(), r.Channel))
+}
+
+func (f fixture) correctLiveState(r draw.Round, live *drawStream) {
+	f.t.Helper()
+	f.awaitPauseCheck(r)
+	live.set(true, f.now())
+	index := valkey.DueIndex{Key: drawKeys(r).Due}
+	require.NoError(f.t, index.LapseNow(f.t.Context(), f.client, valkey.DueNotice{Member: string(r.ID), Channel: "draw:due:wake"}))
+}
+
+func (f fixture) drawByHand(r draw.Round, _ *drawStream) {
+	f.t.Helper()
+	f.close(r.Channel)
+}
+
+func (f fixture) awaitPauseCheck(r draw.Round) {
+	f.t.Helper()
+	require.Eventually(f.t, func() bool {
+		score := f.client.B().Zscore().Key(drawKeys(r).Due).Member(string(r.ID)).Build()
+		due, err := f.client.Do(f.t.Context(), score).AsFloat64()
+		return err == nil && time.Until(time.UnixMilli(int64(due))).Round(time.Minute) == time.Minute
+	}, 4*time.Second, 25*time.Millisecond)
+}
+
 func TestDrawOfflineEntryWindow(t *testing.T) {
 	for _, tc := range []struct {
 		name          string
 		terms         draw.Terms
 		liveAtOpen    bool
 		offlineOffset time.Duration
-		pauses        bool
-		manual        bool
+		resume        drawResume
 	}{
 		{name: "giveaway never live closes on time", terms: draw.Terms{Kind: draw.KindGiveaway}},
-		{name: "giveaway live at open waits for live", terms: draw.Terms{Kind: draw.KindGiveaway}, liveAtOpen: true, pauses: true},
-		{name: "giveaway going offline during entries waits for live", terms: draw.Terms{Kind: draw.KindGiveaway}, offlineOffset: time.Millisecond, pauses: true},
-		{name: "mod can draw while offline", terms: draw.Terms{Kind: draw.KindGiveaway}, liveAtOpen: true, pauses: true, manual: true},
+		{name: "giveaway live at open waits for live", terms: draw.Terms{Kind: draw.KindGiveaway}, liveAtOpen: true, resume: fixture.goLive},
+		{name: "giveaway going offline during entries waits for live", terms: draw.Terms{Kind: draw.KindGiveaway}, offlineOffset: time.Millisecond, resume: fixture.goLive},
+		{name: "giveaway closes once the stored state is live again", terms: draw.Terms{Kind: draw.KindGiveaway}, liveAtOpen: true, resume: fixture.correctLiveState},
+		{name: "mod can draw while offline", terms: draw.Terms{Kind: draw.KindGiveaway}, liveAtOpen: true, resume: fixture.drawByHand},
 		{name: "raffle closes while offline", terms: draw.Terms{Kind: draw.KindRaffle, Prize: draw.Prize{Points: 100}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -51,52 +81,52 @@ func TestDrawOfflineEntryWindow(t *testing.T) {
 			live.set(tc.liveAtOpen, beforeOpen)
 			f := newFixture(t, draw.Config{Live: live})
 			r := f.openFor(429, tc.terms, time.Second)
-			if tc.pauses {
+			if tc.resume != nil {
 				live.set(false, r.OpenedAt.Add(tc.offlineOffset))
 				require.NoError(t, f.Wake(t.Context(), r.Channel))
 			}
 			f.start(f.Store)
-			if tc.pauses {
-				f.resumeOfflineGiveaway(r, live, tc.manual)
+			if tc.resume != nil {
+				f.awaitPausedEntry(r)
+				tc.resume(f, r, live)
 			}
 			waitRemoved(t, f.client, drawKeys(r))
 		})
 	}
 }
 
-func (f fixture) resumeOfflineGiveaway(r draw.Round, live *drawStream, manual bool) {
-	t := f.t
-	t.Helper()
-	index := valkey.DueIndex{Key: drawKeys(r).Due}
-	require.Eventually(t, func() bool {
-		if live.checks.Load() < 2 {
-			return false
-		}
-		ids, _, err := index.Lapsed(t.Context(), f.client, 100)
-		return err == nil && len(ids) == 0
-	}, 4*time.Second, 25*time.Millisecond)
-	round, joinable, err := f.Joinable(t.Context(), r.Channel)
-	require.NoError(t, err)
-	require.Equal(t, []any{draw.PhaseOpen, false}, []any{round.Phase, joinable})
-	if manual {
-		f.close(r.Channel)
-		return
-	}
-	live.set(true, f.now())
-	require.NoError(t, f.Wake(t.Context(), r.Channel))
+func (f fixture) awaitPausedEntry(r draw.Round) {
+	f.t.Helper()
+	f.awaitPauseCheck(r)
+	round, joinable, err := f.Joinable(f.t.Context(), r.Channel)
+	require.NoError(f.t, err)
+	require.Equal(f.t, []any{draw.PhaseOpen, false}, []any{round.Phase, joinable})
 }
 
-func TestDrawOfflineGiveawayClosesAtSnapshotExpiry(t *testing.T) {
+func startOfflineGiveaway(t *testing.T, age time.Duration, terms draw.Terms) (fixture, draw.Round, *drawStream) {
+	t.Helper()
 	live := &drawStream{}
 	live.set(true, time.Now().Add(-time.Minute))
 	f := newFixture(t, draw.Config{Live: live})
 	now := f.now().Truncate(time.Millisecond)
-	r := f.openRequest(draw.OpenRequest{
-		Channel: 434, OpenedAt: now.Add(3*time.Second - draw.Pins.GiveawayMaxEntryWindow),
-		Terms: draw.Terms{Kind: draw.KindGiveaway, Prize: draw.Prize{Item: "poster"}, SnapshotID: "snapshot", ClosesAt: now.Add(time.Second)},
-	})
+	terms.Kind, terms.ClosesAt = draw.KindGiveaway, now.Add(time.Second)
+	r := f.openRequest(draw.OpenRequest{Channel: 434, OpenedAt: now.Add(-age), Terms: terms})
 	live.set(false, f.now())
 	f.start(f.Store)
+	return f, r, live
+}
+
+func TestDrawPausedGiveawayEndsTwoDaysAfterOpening(t *testing.T) {
+	f, r, _ := startOfflineGiveaway(t, time.Hour, draw.Terms{})
+	f.awaitPauseCheck(r)
+	left, err := valkey.TTLSeconds(t.Context(), f.client, drawKeys(r).Round)
+	require.NoError(t, err)
+	require.InDelta(t, (47 * time.Hour).Seconds(), left, 60)
+}
+
+func TestDrawOfflineGiveawayClosesAtSnapshotExpiry(t *testing.T) {
+	f, r, live := startOfflineGiveaway(t, draw.Pins.GiveawayMaxEntryWindow-3*time.Second,
+		draw.Terms{Prize: draw.Prize{Item: "poster"}, SnapshotID: "snapshot"})
 
 	require.Eventually(t, func() bool {
 		round, joinable, err := f.Joinable(t.Context(), r.Channel)
@@ -110,11 +140,12 @@ func TestDrawOfflineClaimClock(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		pauses bool
-		resume bool
+		resume drawResume
 	}{
-		{"can claim during a pause", true, false},
-		{"live return extends the claim deadline", true, true},
-		{"giveaway never live runs the claim clock", false, false},
+		{"can claim during a pause", true, nil},
+		{"live return extends the claim deadline", true, fixture.goLive},
+		{"claim clock runs once the stored state is live again", true, fixture.correctLiveState},
+		{"giveaway never live runs the claim clock", false, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ann := make(notices, 5)
@@ -138,7 +169,7 @@ func TestDrawOfflineClaimClock(t *testing.T) {
 	}
 }
 
-func (f fixture) pauseClaim(r draw.Round, slot draw.Slot, live *drawStream, resume bool) {
+func (f fixture) pauseClaim(r draw.Round, slot draw.Slot, live *drawStream, resume drawResume) {
 	t := f.t
 	t.Helper()
 	offlineAt := f.now().Truncate(time.Millisecond)
@@ -148,9 +179,8 @@ func (f fixture) pauseClaim(r draw.Round, slot draw.Slot, live *drawStream, resu
 	require.NoError(t, f.Wake(t.Context(), r.Channel))
 	f.waitClaimClock(r.Channel, false)
 	require.Eventually(t, func() bool { return !time.Now().Before(slot.Deadline) }, 2*time.Second, 20*time.Millisecond)
-	if resume {
-		live.set(true, f.now())
-		require.NoError(t, f.Wake(t.Context(), r.Channel))
+	if resume != nil {
+		resume(f, r, live)
 		f.waitClaimClock(r.Channel, true)
 	}
 	result, err := f.Claim(t.Context(), r.Channel, slot.Viewer)

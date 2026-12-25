@@ -8,6 +8,7 @@ import (
 	"time"
 
 	outgressrpc "ItsBagelBot/internal/domain/rpc/outgress"
+	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/pkg/cache"
 
 	"github.com/nats-io/nats.go"
@@ -62,5 +63,6 @@ func decodeAccountAge(reply outgressrpc.AccountAgeReply) (AccountAgeResult, time
 }
 
 func (a *AccountAgeRPC) Lookup(ctx context.Context, targetID, targetLogin string) (AccountAgeResult, error) {
+	targetLogin = validate.NormalizeLogin(targetLogin)
 	return a.rpc.lookup(ctx, targetCacheKey(targetID, targetLogin), outgressrpc.AccountAgeRequest{TargetID: targetID, TargetLogin: targetLogin})
 }

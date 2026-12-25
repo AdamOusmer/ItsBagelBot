@@ -4,10 +4,12 @@
 package songqueue_test
 
 import (
+	"maps"
 	"testing"
 	"time"
 
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
+	modulesrpc "ItsBagelBot/internal/domain/rpc/modules"
 	"ItsBagelBot/pkg/codec"
 	songs "ItsBagelBot/pkg/songqueue"
 	pkgvalkey "ItsBagelBot/pkg/valkey"
@@ -76,6 +78,102 @@ func TestSongqueueActionResults(t *testing.T) {
 				AssertHeader(forms.ResultHeader, "failure").AssertExactJSON(c.want)
 		})
 	}
+}
+
+const songModuleAtSeven = `{"modules":[{"name":"songqueue","is_enabled":true,"revision":7}]}`
+
+var songSaved = map[string]any{"ok": true, "revision": 8}
+
+var songPages = []struct {
+	name   string
+	form   map[string]string
+	status int
+	want   map[string]any
+	saves  int
+}{
+	{"opened before somebody else saved", map[string]string{"expected_rev": "6"}, 400, map[string]any{"ok": false, "code": "conflict"}, 0},
+	{"opened on the latest settings", map[string]string{"expected_rev": "7"}, 200, songSaved, 1},
+	{"from a page that sends no revision", map[string]string{}, 200, songSaved, 1},
+}
+
+func songRigAtSeven(t *testing.T, stored string) *tests.Rig {
+	t.Helper()
+	g := songRig(t)
+	modules := g.Svc.Config.Subjects.Modules
+	g.Answer(t, modules+".list", stored)
+	g.AnswerFunc(t, modules+".patch", func(body []byte) string {
+		patch := modulesrpc.DashboardRequest{ExpectedRev: new(int)}
+		if codec.Unmarshal(body, &patch) != nil || *patch.ExpectedRev != 7 {
+			return `{"conflict":true,"rev":7}`
+		}
+		return `{"rev":8}`
+	})
+	return g
+}
+
+func TestSongFormsSaveOverTheSettingsTheyOpened(t *testing.T) {
+	for _, action := range []string{"sr", "quotas", "redeemToggle"} {
+		for _, c := range songPages {
+			t.Run(action+" "+c.name, func(t *testing.T) {
+				g := songRigAtSeven(t, songModuleAtSeven)
+				g.Client.PostJSON("/songqueue?/"+action, c.form).AssertStatus(c.status).AssertExactJSON(c.want)
+			})
+		}
+	}
+}
+
+func TestSongRewardChangesApplyToTheRewardTheyOpened(t *testing.T) {
+	const saved = `{"modules":[{"name":"songqueue","is_enabled":true,"revision":7,"configs":{"redeem":{"enabled":true,"rewardId":"r1"}}}]}`
+	rewards := []struct{ name, action, stored, verb string }{
+		{"saving a saved reward", "saveReward", saved, "update"},
+		{"saving a removed reward", "saveReward", songModuleAtSeven, "create"},
+		{"deleting a saved reward", "deleteReward", saved, "delete"},
+	}
+	for _, reward := range rewards {
+		for _, c := range songPages {
+			t.Run(reward.name+" "+c.name, func(t *testing.T) {
+				g := songRigAtSeven(t, reward.stored)
+				twitch := g.Svc.Config.Subjects.OutgressRPC + ".channelpoints."
+				g.Answer(t, twitch+"list", `{}`)
+				g.Answer(t, twitch+reward.verb, `{"reward":{"id":"r1","title":"Song request","cost":500}}`)
+				form := map[string]string{"title": "Song request", "cost": "500"}
+				maps.Copy(form, c.form)
+
+				g.Client.PostJSON("/songqueue?/"+reward.action, form).AssertStatus(c.status).AssertExactJSON(c.want)
+
+				require.Len(t, g.Seen(twitch+reward.verb), c.saves)
+				require.Len(t, g.Seen(g.Svc.Config.Subjects.Modules+".patch"), c.saves)
+			})
+		}
+	}
+}
+
+func TestSongSavesAnswerWithTheirRevision(t *testing.T) {
+	cases := []struct {
+		action string
+		form   map[string]string
+		want   map[string]any
+	}{
+		{"toggle", map[string]string{"is_enabled": "on"}, songSaved},
+		{"triggers", map[string]string{"before": "", "disabledTriggers": "sr"}, map[string]any{"ok": true, "disabledTriggers": "sr", "revision": 8}},
+		{"block", map[string]string{"entries": `[{"k":"track","id":"4cOdK2wGLETKBW3PvgPWqT","n":"Never Gonna Give You Up"}]`}, songSaved},
+		{"ban", map[string]string{"entries": `[{"id":"42","n":"viewer"}]`}, songSaved},
+	}
+	for _, c := range cases {
+		t.Run(c.action, func(t *testing.T) {
+			g := songRig(t)
+			modules := g.Svc.Config.Subjects.Modules
+			g.Answer(t, modules+".list", songModuleAtSeven)
+			g.Answer(t, modules+".patch", `{"rev":8}`)
+			g.Client.PostJSON("/songqueue?/"+c.action, c.form).AssertOK().AssertExactJSON(c.want)
+		})
+	}
+}
+
+func TestSongqueuePageCarriesItsRevision(t *testing.T) {
+	g := songRig(t)
+	g.Answer(t, g.Svc.Config.Subjects.Projector+".modules.get", songModuleAtSeven)
+	g.Client.Get("/songqueue").AssertOK().AssertProp("revision", 7)
 }
 
 func TestSongqueueUnknownActionIsNotFound(t *testing.T) {

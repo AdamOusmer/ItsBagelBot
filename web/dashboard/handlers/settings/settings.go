@@ -88,6 +88,7 @@ type pageData struct {
 	grant           *outcome[bool]
 	devices         *outcome[[]services.DeviceGrantView]
 	pages           *outcome[services.PageFlags]
+	billing         *outcome[services.BillingState]
 }
 
 func loadPage(r *web.Request, svc *services.Services, self string) pageData {
@@ -102,6 +103,7 @@ func loadPage(r *web.Request, svc *services.Services, self string) pageData {
 		grant:         gather(&wg, func() (bool, error) { return svc.HasGrant(ctx, self) }),
 		devices:       gather(&wg, func() ([]services.DeviceGrantView, error) { return svc.DeviceGrantList(ctx, self) }),
 		pages:         gather(&wg, func() (services.PageFlags, error) { return svc.PageToggles(ctx, self) }),
+		billing:       gather(&wg, func() (services.BillingState, error) { return svc.BillingState(ctx, self) }),
 	}
 	wg.Wait()
 	return data
@@ -116,6 +118,11 @@ func (d pageData) twitchConnected() any {
 		return nil
 	}
 	return d.grant.value
+}
+
+func (d pageData) subscriptionRunning() bool {
+	billing := d.billing.or(services.BillingState{})
+	return billing.SubscriptionRef != nil && !billing.CancelPending
 }
 
 func nonNil[T any](items []T) []T {
@@ -151,12 +158,13 @@ func show(r *web.Request) *web.Response {
 		"pages": prop(func(d pageData) any {
 			return d.pages.or(services.PageFlags{Commands: true, Leaderboard: true, SongQueue: true})
 		}),
-		"twitchConnected": prop(pageData.twitchConnected),
-		"degraded":        prop(func(d pageData) any { return d.degraded() }),
-		"deviceGrants":    prop(func(d pageData) any { return nonNil(d.devices.or(nil)) }),
-		"devicesDegraded": prop(func(d pageData) any { return d.devices.err != nil }),
-		"fetchKeys":       prop(func(d pageData) any { return nonNil(d.fetches.or(services.FetchKeyList{}).Keys) }),
-		"fetchKeyRefs":    prop(func(d pageData) any { return fetchKeyRefs(d.fetches.or(services.FetchKeyList{})) }),
+		"twitchConnected":     prop(pageData.twitchConnected),
+		"subscriptionRunning": prop(func(d pageData) any { return d.subscriptionRunning() }),
+		"degraded":            prop(func(d pageData) any { return d.degraded() }),
+		"deviceGrants":        prop(func(d pageData) any { return nonNil(d.devices.or(nil)) }),
+		"devicesDegraded":     prop(func(d pageData) any { return d.devices.err != nil }),
+		"fetchKeys":           prop(func(d pageData) any { return nonNil(d.fetches.or(services.FetchKeyList{}).Keys) }),
+		"fetchKeyRefs":        prop(func(d pageData) any { return fetchKeyRefs(d.fetches.or(services.FetchKeyList{})) }),
 	})
 }
 

@@ -117,17 +117,20 @@ func TestSongQueueSubmittedRetention(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		player  PlayerQueueIDs
+		length  time.Duration
 		unknown bool
 		keep    bool
 	}{
-		{"full window", PlayerQueueIDs{CurrentID: "other", UpcomingIDs: make([]string, 20)}, false, true},
-		{"verified and idle", PlayerQueueIDs{}, false, false},
-		{"unknown and idle", PlayerQueueIDs{}, true, true},
-		{"stale response", PlayerQueueIDs{CurrentID: "one", ObservedAt: now.Add(-time.Hour).UnixNano()}, false, true},
+		{"full window, still due", PlayerQueueIDs{CurrentID: "other", UpcomingIDs: make([]string, 20)}, 6 * time.Minute, false, true},
+		{"full window, past due", PlayerQueueIDs{CurrentID: "other", UpcomingIDs: make([]string, 20)}, 3 * time.Minute, false, false},
+		{"full window, past due and upcoming", PlayerQueueIDs{CurrentID: "other", UpcomingIDs: append(make([]string, 19), "one")}, 3 * time.Minute, false, true},
+		{"verified and idle", PlayerQueueIDs{}, 0, false, false},
+		{"unknown and idle", PlayerQueueIDs{}, 0, true, true},
+		{"stale response", PlayerQueueIDs{CurrentID: "one", ObservedAt: now.Add(-time.Hour).UnixNano()}, 0, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			sent := now.Add(-10 * time.Minute)
-			doc := songQueueDoc{Up: []SongEntry{{TrackID: "one", SentAt: sent.UnixMilli(), CompletedAt: sent.UnixNano(), Unverified: tc.unknown}}}
+			doc := songQueueDoc{Up: []SongEntry{{TrackID: "one", DurationMS: tc.length.Milliseconds(), SentAt: sent.UnixMilli(), CompletedAt: sent.UnixNano(), Unverified: tc.unknown}}}
 			if tc.player.ObservedAt == 0 {
 				tc.player.ObservedAt = now.UnixNano()
 			}

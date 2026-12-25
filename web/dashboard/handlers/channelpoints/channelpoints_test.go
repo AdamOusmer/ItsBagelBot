@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"ItsBagelBot/pkg/codec"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/handlers/channelpoints"
 	"ItsBagelBot/web/dashboard/tests"
 )
@@ -107,6 +108,62 @@ func TestRewardVisibilityRefusals(t *testing.T) {
 			if seen := g.Seen(update); len(seen) != 0 {
 				t.Fatalf("twitch update sent %v", seen)
 			}
+		})
+	}
+}
+
+type savedReward struct {
+	ID     string `json:"id"`
+	Cost   int    `json:"cost"`
+	Custom string `json:"custom"`
+}
+
+func savedRewards(t *testing.T, patches []string) []savedReward {
+	t.Helper()
+	var saved []savedReward
+	for _, patch := range patches {
+		var body struct {
+			Configs struct {
+				Rewards []savedReward `json:"rewards"`
+			} `json:"configs"`
+		}
+		require.NoError(t, codec.Unmarshal([]byte(patch), &body))
+		saved = append(saved, body.Configs.Rewards...)
+	}
+	return saved
+}
+
+func TestHelpersEditOnlyTheRewardsOnThePage(t *testing.T) {
+	const stored = `{"modules":[{"name":"channelpoints","is_enabled":true,"configs":{"rewards":[{"id":"rw-1","title":"Hydrate","cost":500,"custom":"kept"},{"id":"rw-2","title":"Stretch","cost":50}]}}]}`
+	accepted, refused := map[string]any{"ok": true}, map[string]any{"ok": false, "code": "not_found"}
+	stretch := savedReward{ID: "rw-2", Cost: 50}
+	cases := []struct {
+		name, verb, id string
+		status, sent   int
+		answer         map[string]any
+		saved          []savedReward
+	}{
+		{"saving a listed reward", "update", "rw-1", 200, 1, accepted, []savedReward{{ID: "rw-1", Cost: 900, Custom: "kept"}, stretch}},
+		{"saving a reward from another page", "update", "lights-1", 400, 0, refused, nil},
+		{"deleting a listed reward", "delete", "rw-1", 200, 1, accepted, []savedReward{stretch}},
+		{"deleting a reward from another page", "delete", "lights-1", 400, 0, refused, nil},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			g := tests.NewDelegateRig(t, func(s *session.Session) { s.Sections = []string{"channelpoints"} })
+			g.AnswerState(t, `{"status":"free","active":true}`)
+			subjects := g.Svc.Config.Subjects
+			twitch, patch := subjects.OutgressRPC+".channelpoints."+c.verb, subjects.Modules+".patch"
+			draft := `{"id":"` + c.id + `","title":"Hydrate","cost":900}`
+			g.Answer(t, subjects.Modules+".list", stored)
+			g.Answer(t, twitch, `{"reward":`+draft+`}`)
+			g.Answer(t, patch, `{}`)
+			g.Answer(t, subjects.Projector+".modules.replace", `{}`)
+
+			g.Client.PostJSON("/channelpoints?/"+c.verb, map[string]string{"id": c.id, "reward": draft}).AssertStatus(c.status).AssertExactJSON(c.answer)
+
+			require.Len(t, g.Seen(twitch), c.sent)
+			require.Equal(t, c.saved, savedRewards(t, g.Seen(patch)))
 		})
 	}
 }

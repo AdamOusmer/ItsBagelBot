@@ -89,10 +89,6 @@ type HashField struct {
 	Field string
 }
 
-func (f HashField) Exists(ctx context.Context, client valkey_go.Client) (bool, error) {
-	return client.Do(ctx, client.B().Hexists().Key(f.Key).Field(f.Field).Build()).AsBool()
-}
-
 func (f HashField) Delete(ctx context.Context, client valkey_go.Client) error {
 	return client.Do(ctx, client.B().Hdel().Key(f.Key).Field(f.Field).Build()).Error()
 }
@@ -110,28 +106,6 @@ func (f HashField) Write(ctx context.Context, client valkey_go.Client, write Has
 		cmd = client.B().Hset().Key(f.Key).FieldValue().FieldValue(f.Field, write.Value).Build()
 	}
 	return firstError(client.DoMulti(ctx, cmd, client.B().Expire().Key(f.Key).Seconds(int64(write.TTL.Seconds())).Build()))
-}
-
-// StagedCommit names the staged key and how long the hash lives after taking it.
-type StagedCommit struct {
-	Staged  string
-	HashTTL time.Duration
-}
-
-// CommitStaged moves a staged string into an empty hash field; nothing staged is not an error.
-func (f HashField) CommitStaged(ctx context.Context, client valkey_go.Client, commit StagedCommit) error {
-	body, err := client.Do(ctx, client.B().Get().Key(commit.Staged).Build()).ToString()
-	if valkey_go.IsValkeyNil(err) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	return firstError(client.DoMulti(ctx,
-		client.B().Hsetnx().Key(f.Key).Field(f.Field).Value(body).Build(),
-		client.B().Expire().Key(f.Key).Seconds(int64(commit.HashTTL.Seconds())).Build(),
-		client.B().Del().Key(commit.Staged).Build(),
-	))
 }
 
 // ExpiringSet renews its TTL on every add.

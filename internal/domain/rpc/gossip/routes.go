@@ -75,6 +75,16 @@ type Route struct {
 
 func (r Route) Subject(prefix string) string { return Subject(prefix, r.Provider, r.Endpoint) }
 
+func SessionSnapshotKey(provider, channelID string) string {
+	return "gossip:" + provider + ":session:" + channelID
+}
+
+const RankedWatchDue = "mcsrwatch:due"
+
+func RankedFrameKey(stream string) string {
+	return "gossip:" + ProviderMCSR + ":frame:" + stream
+}
+
 func (r Route) CallTimeout() time.Duration {
 	if r == (Route{ProviderSpotify, EndpointNext}) {
 		return skipCallTimeout

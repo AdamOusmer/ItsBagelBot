@@ -52,7 +52,7 @@
 
   let isSheet = $state(sheetQuery.matches);
   let overlayId = 0;
-  let zIndex = $state(220);
+  let zIndex = $state(200);
 
   $effect(() => {
     const update = () => (isSheet = sheetQuery.matches);
@@ -72,7 +72,7 @@
     if (open && isSheet) {
       const id = pushOverlay();
       overlayId = id;
-      zIndex = 220 + overlayIndex(id) * 10;
+      zIndex = 200 + overlayIndex(id) * 10;
       return () => removeOverlay(id);
     }
   });
@@ -106,6 +106,7 @@
 <svelte:window
   onkeydown={(e) => {
     if (!open || e.key !== 'Escape') return;
+    if (e.defaultPrevented) return;
     const canDismiss = isSheet ? isTopmost(overlayId) : !hasOpenOverlay();
     if (canDismiss) {
       e.preventDefault();

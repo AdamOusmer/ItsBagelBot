@@ -4,10 +4,12 @@
 package modules_test
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
 
+	modulesrpc "ItsBagelBot/internal/domain/rpc/modules"
 	"ItsBagelBot/pkg/catalog"
 
 	"ItsBagelBot/web/dashboard/tests"
@@ -71,6 +73,52 @@ func TestSaveUsesPatchModule(t *testing.T) {
 	}
 	if upserts := g.Seen(g.Svc.Config.Subjects.Modules + ".upsert"); len(upserts) != 0 {
 		t.Fatalf("unexpected upsert calls %v", upserts)
+	}
+}
+
+func savedConfigs(t *testing.T, g *tests.Rig) []string {
+	t.Helper()
+	var saved []string
+	for _, raw := range g.Seen(g.Svc.Config.Subjects.Modules + ".patch") {
+		var request modulesrpc.DashboardRequest
+		if err := json.Unmarshal([]byte(raw), &request); err != nil {
+			t.Fatal(err)
+		}
+		saved = append(saved, string(request.Configs))
+	}
+	return saved
+}
+
+func TestCommandEditorLevels(t *testing.T) {
+	cases := []struct {
+		name    string
+		action  string
+		partial string
+		status  int
+		want    []string
+	}{
+		{"subscribers may add", "patch", `{"addPerm":"sub"}`, 200, []string{`{"addPerm":"sub"}`}},
+		{"VIPs may edit", "patch", `{"editPerm":"vip"}`, 200, []string{`{"editPerm":"vip"}`}},
+		{"only the broadcaster may remove", "patch", `{"removePerm":"broadcaster"}`, 200, []string{`{"removePerm":"broadcaster"}`}},
+		{"moderators may disable", "patch", `{"disablePerm":"mod"}`, 200, []string{`{"disablePerm":"mod"}`}},
+		{"lead moderators may enable", "patch", `{"enablePerm":"lead_mod"}`, 200, []string{`{"enablePerm":"lead_mod"}`}},
+		{"only the broadcaster may set access", "patch", `{"permPerm":"broadcaster"}`, 200, []string{`{"permPerm":"broadcaster"}`}},
+		{"a trigger turns off", "patch", `{"disabledTriggers":"cmds"}`, 200, []string{`{"disabledTriggers":"cmds"}`}},
+		{"everyone is never an option", "patch", `{"removePerm":"everyone"}`, 400, nil},
+		{"a level nobody holds", "patch", `{"removePerm":"viewer"}`, 400, nil},
+		{"an empty level", "patch", `{"removePerm":""}`, 400, nil},
+		{"a setting the module lacks", "patch", `{"removePerm":"mod","purgePerm":"mod"}`, 400, nil},
+		{"a full save keeps the stored levels", "save", "", 200, []string{"{}"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			g := newRig(t)
+			g.Answer(t, g.Svc.Config.Subjects.Modules+".patch", `{"modules":[]}`)
+			g.Client.PostJSON("/modules/cmd?/"+c.action, map[string]any{"is_enabled": "on", "partial": c.partial}).AssertStatus(c.status)
+			if saved := savedConfigs(t, g); !slices.Equal(saved, c.want) {
+				t.Fatalf("saved configs = %v, want %v", saved, c.want)
+			}
+		})
 	}
 }
 

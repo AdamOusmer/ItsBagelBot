@@ -4,6 +4,7 @@
 package settings
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"time"
@@ -46,16 +47,12 @@ func deleteAccount(c *call) *web.Response {
 	if refused := c.requireOwner(policyAccount); refused != nil {
 		return refused
 	}
-	ctx := c.r.Context()
-	failure := upstream{op: "account:delete", message: c.text("Could not delete account.")}
-	if err := c.svc.PublishEventSub(ctx, c.s.UserID, false, true); err != nil {
-		return c.upstreamFailed(err, failure)
-	}
+	ctx := context.WithoutCancel(c.r.Context())
 	if err := c.svc.DeleteSelf(ctx, c.s.UserID); err != nil {
-		return c.upstreamFailed(err, failure)
+		return c.upstreamFailed(err, upstream{op: "account:delete", message: c.text("Could not delete account.")})
 	}
+	c.svc.Revocations.RevokeAll(ctx, c.s.UserID, session.TTL)
 	c.audit("account:delete", "")
-	c.svc.EdgePurger.PurgeRenamedChannel(ctx, c.s.UserID, c.s.Login)
 	c.r.Session().Invalidate()
 	return web.Redirect("/goodbye").WithStatus(http.StatusFound).
 		WithCookie(cookie.New(session.DeletedCookie, "1", deletedCookieTTL))
@@ -65,7 +62,7 @@ func signOutEverywhere(c *call) *web.Response {
 	if refused := c.requireOwner(policyQuiet); refused != nil {
 		return refused
 	}
-	ctx := c.r.Context()
+	ctx := context.WithoutCancel(c.r.Context())
 	if err := c.svc.DeviceGrantRevokeAll(ctx, c.s.UserID, "user"); err != nil {
 		return c.upstreamFailed(err, upstream{op: "sign_out_everywhere", message: c.text("Could not revoke your devices.")})
 	}

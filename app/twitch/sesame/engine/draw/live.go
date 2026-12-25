@@ -7,6 +7,8 @@ import (
 	"context"
 
 	"ItsBagelBot/pkg/valkey"
+
+	valkey_go "github.com/valkey-io/valkey-go"
 )
 
 type RoundView struct {
@@ -16,14 +18,20 @@ type RoundView struct {
 	Refused int64
 }
 
-func (s *Store) Live(ctx context.Context, ch ChannelID) ([]RoundView, error) {
-	ids, err := valkey.ActiveRounds(ctx, s.client, activeKey(ch))
+type LiveReader struct{ client valkey_go.Client }
+
+func NewLiveReader(client valkey_go.Client) LiveReader {
+	return LiveReader{client: valkey.Primary(client)}
+}
+
+func (r LiveReader) Live(ctx context.Context, ch ChannelID) ([]RoundView, error) {
+	ids, err := valkey.ActiveRounds(ctx, r.client, activeKey(ch))
 	if err != nil {
 		return nil, err
 	}
 	var rounds []RoundView
 	for _, id := range ids {
-		raw, err := keysFor(ch, RoundID(id)).View(ctx, s.client)
+		raw, err := keysFor(ch, RoundID(id)).View(ctx, r.client)
 		data, err := decodeSnapshot(RoundID(id), raw, err)
 		if err != nil {
 			return nil, err

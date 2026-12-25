@@ -9,6 +9,7 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -156,6 +157,16 @@ func configEcho(prefix, name string, kind module.Kind) module.Module {
 	return b.Build()
 }
 
+func outputModule(o module.Output) module.Module {
+	b := module.NewModule("", module.KindCore)
+	b.On(eventsub.ChatMessage, func(_ context.Context, c *module.Context, emit module.Emit) error {
+		o.BroadcasterID = c.Env.BroadcasterUserID
+		emit(&o)
+		return nil
+	})
+	return b.Build()
+}
+
 type published struct {
 	Subject string
 	Type    string
@@ -256,9 +267,84 @@ func processEmissionCases() []processCase {
 			modules: []module.Module{emitModule("", module.KindCore, "so true "+slur+" moment")},
 		},
 		{
+			name: "an emission carrying floor content beside punctuation is suppressed", lane: "standard", text: "hello",
+			modules: []module.Module{emitModule("", module.KindCore, "alice hugs "+slur+"!")},
+		},
+		{
+			name: "an announcement whose cut text carries floor content is suppressed", lane: "standard", text: "hello",
+			modules: []module.Module{emitModule("", module.KindCore, "/announce "+strings.Repeat("a", 499-len(slur))+" "+slur+"x")},
+		},
+		{
 			name: "milder language still goes out", lane: "standard", text: "hello",
 			modules: []module.Module{emitModule("", module.KindCore, "hell of a play, that was bullshit ref")},
 			want:    []published{{standardSubj, outgress.TypeChat, "", "hell of a play, that was bullshit ref"}},
+		},
+	}
+}
+
+func processConfirmedActionCases() []processCase {
+	slur := moderation.EmbeddedLexicon().Terms(moderation.CatHate)[0]
+	floorLine := "so true " + slur + " moment"
+
+	return []processCase{
+		{
+			name: "a clip whose title carries floor content is suppressed", lane: "standard", text: "hello",
+			modules: []module.Module{outputModule(module.Output{Type: outgress.TypeClip, To: "alice", Text: floorLine})},
+		},
+		{
+			name: "a clip title is checked without its leading slashes", lane: "standard", text: "hello",
+			modules: []module.Module{outputModule(module.Output{Type: outgress.TypeClip, To: "alice", Text: "/" + slur})},
+		},
+		{
+			name: "a clip whose reply template carries floor content is suppressed", lane: "standard", text: "hello",
+			modules: []module.Module{outputModule(module.Output{Type: outgress.TypeClip, To: "alice", Template: floorLine + " {clip:url}"})},
+		},
+		{
+			name: "every choice of a clip reply is checked", lane: "standard", text: "hello",
+			modules: []module.Module{outputModule(module.Output{Type: outgress.TypeClip, To: "alice", Text: "Sick play", Template: "{choice:" + slur + ",nice} {clip:url}"})},
+		},
+		{
+			name: "the fallback for an empty clip title is checked", lane: "standard", text: "hello",
+			modules: []module.Module{outputModule(module.Output{Type: outgress.TypeClip, To: "alice", Template: "{clip:title|" + slur + "} {clip:url}"})},
+		},
+		{
+			name: "every choice inside a clip title is checked", lane: "standard", text: "hello",
+			modules: []module.Module{outputModule(module.Output{Type: outgress.TypeClip, To: "alice", Text: "nice,/" + slur, Template: "{choice:{clip:title}} {clip:url}"})},
+		},
+		{
+			name: "a clip title is checked as a nested token prints it", lane: "standard", text: "hello",
+			modules: []module.Module{outputModule(module.Output{Type: outgress.TypeClip, To: "alice", Text: slur[:1] + "}" + slur[1:2] + "|" + slur[2:], Template: "{choice:{user} got {clip:title},Nice {clip:title}} {clip:url}"})},
+		},
+		{
+			name: "a clip whose clipper name carries floor content is suppressed", lane: "standard", text: "hello",
+			modules: []module.Module{outputModule(module.Output{Type: outgress.TypeClip, To: slur, Text: "Sick play"})},
+		},
+		{
+			name: "a stream title carrying floor content is suppressed", lane: "standard", text: "hello",
+			modules: []module.Module{outputModule(module.Output{Type: outgress.TypeChannelUpdate, Reason: "title", Text: floorLine})},
+		},
+		{
+			name: "a stream tag carrying floor content is suppressed", lane: "standard", text: "hello",
+			modules: []module.Module{outputModule(module.Output{Type: outgress.TypeChannelUpdate, Reason: "tags", Text: "english," + slur + ",cozy"})},
+		},
+		{
+			name: "a whisper carrying floor content is suppressed", lane: "standard", text: "hello",
+			modules: []module.Module{outputModule(module.Output{Type: outgress.TypeWhisper, To: "alice", Action: outgress.Whisper{Message: floorLine}})},
+		},
+		{
+			name: "an ordinary whisper still goes out", lane: "standard", text: "hello",
+			modules: []module.Module{outputModule(module.Output{Type: outgress.TypeWhisper, To: "alice", Action: outgress.Whisper{Message: "you won the raffle"}})},
+			want:    []published{{standardSubj, outgress.TypeWhisper, "", "you won the raffle"}},
+		},
+		{
+			name: "an ordinary clip still goes out", lane: "standard", text: "hello",
+			modules: []module.Module{outputModule(module.Output{Type: outgress.TypeClip, To: "alice", Text: "Sick play", Template: "{user} clipped {clip:title}: {clip:url}"})},
+			want:    []published{{standardSubj, outgress.TypeClip, "", ""}},
+		},
+		{
+			name: "ordinary stream tags still go out", lane: "standard", text: "hello",
+			modules: []module.Module{outputModule(module.Output{Type: outgress.TypeChannelUpdate, Reason: "tags", Text: "english,cozy"})},
+			want:    []published{{standardSubj, outgress.TypeChannelUpdate, "", ""}},
 		},
 	}
 }
@@ -321,7 +407,7 @@ func processModuleCases() []processCase {
 }
 
 func TestProcessEmitsAtTheBroker(t *testing.T) {
-	for _, tc := range slices.Concat(processRoutingCases(), processEmissionCases(), processCommandCases(), processModuleCases()) {
+	for _, tc := range slices.Concat(processRoutingCases(), processEmissionCases(), processConfirmedActionCases(), processCommandCases(), processModuleCases()) {
 		t.Run(tc.name, func(t *testing.T) {
 			pub := &fakePublisher{failErr: tc.pubErr}
 

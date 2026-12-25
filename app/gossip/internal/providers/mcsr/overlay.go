@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strconv"
 
-	"ItsBagelBot/app/gossip/internal/core"
 	"ItsBagelBot/internal/domain/overlays/feed"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 )
@@ -72,5 +71,3 @@ func (t target) frame(p player, best int64) feed.RankedFrame {
 	addMatches(&frame, p, t.snap.AtUnix)
 	return frame
 }
-
-func frameKey(stream string) string { return core.Key(providerName, "frame", stream) }

@@ -54,20 +54,21 @@ type CoverageReader interface {
 	Coverage(context.Context, uint64) (usersrpc.PremiumCoverage, error)
 }
 type AwardReader interface {
-	HasPendingOrActiveAward(context.Context, uint64) (bool, error)
+	HasUndeliveredAward(context.Context, uint64) (bool, error)
 }
 type CheckoutLease interface {
 	AcquireUserLease(context.Context, uint64) (func(), error)
 }
 
 type CheckoutGuard struct {
-	Coverage CoverageReader
-	Awards   AwardReader
-	Lease    CheckoutLease
+	Coverage   CoverageReader
+	Awards     AwardReader
+	Lease      CheckoutLease
+	Agreements tebex.RecurringProvider
 }
 
-func NewCheckoutGuard(db *ent.Client, coverage CoverageReader) *CheckoutGuard {
-	return &CheckoutGuard{Coverage: coverage, Awards: entAwardReader{db: db}, Lease: entCheckoutLease{db: db}}
+func NewCheckoutGuard(db *ent.Client, coverage CoverageReader, agreements tebex.RecurringProvider) *CheckoutGuard {
+	return &CheckoutGuard{Coverage: coverage, Awards: entAwardReader{db: db}, Lease: entCheckoutLease{db: db}, Agreements: agreements}
 }
 
 func (g *CheckoutGuard) Allow(ctx context.Context, userID uint64) error {
@@ -115,6 +116,23 @@ func (g *CheckoutGuard) check(ctx context.Context, userID uint64) error {
 	if hasFutureCoverage(coverage, time.Now().UTC()) {
 		return errAlreadyPremium
 	}
+	return g.checkAgreement(ctx, coverage.RecurringReference)
+}
+
+func (g *CheckoutGuard) checkAgreement(ctx context.Context, reference *string) error {
+	if reference == nil || g.Agreements == nil {
+		return nil
+	}
+	agreement, err := g.Agreements.GetRecurring(ctx, *reference)
+	if errors.Is(err, tebex.ErrAgreementNotFound) {
+		return nil
+	}
+	if err != nil {
+		return errors.New("could not verify premium coverage")
+	}
+	if agreement.Renews() {
+		return errAlreadyPremium
+	}
 	return nil
 }
 
@@ -127,11 +145,11 @@ func (g *CheckoutGuard) ready() bool {
 }
 
 func (g *CheckoutGuard) checkAward(ctx context.Context, userID uint64) error {
-	covered, err := g.Awards.HasPendingOrActiveAward(ctx, userID)
+	owed, err := g.Awards.HasUndeliveredAward(ctx, userID)
 	if err != nil {
 		return errors.New("could not verify premium coverage")
 	}
-	if covered {
+	if owed {
 		return errAlreadyPremium
 	}
 	return nil
@@ -163,8 +181,8 @@ func (r entCheckoutLease) AcquireUserLease(ctx context.Context, userID uint64) (
 	return lease.Acquire(ctx, r.db, userID)
 }
 
-func (r entAwardReader) HasPendingOrActiveAward(ctx context.Context, userID uint64) (bool, error) {
-	return r.db.GiveawayAward.Query().Where(giveawayaward.UserIDEQ(userID), giveawayaward.StateIn(giveaways.OpenAwardStates()...)).Exist(ctx)
+func (r entAwardReader) HasUndeliveredAward(ctx context.Context, userID uint64) (bool, error) {
+	return r.db.GiveawayAward.Query().Where(giveawayaward.UserIDEQ(userID), giveawayaward.StateIn(giveaways.UndeliveredAwardStates()...)).Exist(ctx)
 }
 
 const basketBudget = 15 * time.Second

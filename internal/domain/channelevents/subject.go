@@ -12,3 +12,7 @@ const (
 func Subject(channelID string, kind Kind) string {
 	return EventsRoot + channelID + "." + string(kind)
 }
+
+func (k Kind) AlertClaimKey(channelID, viewerID string) string {
+	return "alert:" + string(k) + ":" + channelID + ":" + viewerID
+}

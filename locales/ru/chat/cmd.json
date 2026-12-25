@@ -6,6 +6,7 @@
   "err.missing_resp": "@{user} укажите ответ для команды",
   "err.not_found": "@{user} команда {command} не найдена, используйте !cmd add",
   "err.perm_usage": "Использование: !cmd perm <name> <everyone|sub|vip|mod|lead_mod|broadcaster>",
+  "err.updating": "@{user} команда {command} ещё обновляется, попробуйте снова чуть позже",
   "err.usage": "Использование: !cmd <add|edit|remove|enable|disable> <name> [response]",
   "link": "@{user} команды канала {channel}: {url}",
   "page_off": "@{user} список команд канала {channel} закрыт для публики.",

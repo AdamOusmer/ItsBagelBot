@@ -29,8 +29,8 @@ type createLimits struct {
 }
 
 var (
-	pollLimits       = createLimits{60, 25, 2, 5, 15, 1800, 60}
-	predictionLimits = createLimits{45, 25, 2, 10, 1, 1800, 120}
+	pollLimits       = createLimits{outgress.MaxPollTitleRunes, outgress.MaxChoiceRunes, 2, 5, 15, 1800, 60}
+	predictionLimits = createLimits{outgress.MaxPredictionTitleRunes, outgress.MaxChoiceRunes, 2, 10, 1, 1800, 120}
 )
 
 var predictionEndFrom = map[string][]string{
@@ -191,12 +191,14 @@ func winningOutcomeID(p twitch.Prediction, in outgress.PredictionEnd) (string, b
 }
 
 func outcomePosition(outcomes []twitch.PredictionOutcome, name string) int {
-	if n, err := strconv.Atoi(name); err == nil && validOutcomePosition(n, len(outcomes)) {
-		return n
-	}
-	return slices.IndexFunc(outcomes, func(outcome twitch.PredictionOutcome) bool {
+	titled := slices.IndexFunc(outcomes, func(outcome twitch.PredictionOutcome) bool {
 		return strings.EqualFold(strings.TrimSpace(outcome.Title), name)
-	}) + 1
+	})
+	if titled >= 0 {
+		return titled + 1
+	}
+	position, _ := strconv.Atoi(name)
+	return position
 }
 
 func validOutcomePosition(position, count int) bool { return position >= 1 && position <= count }

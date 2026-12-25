@@ -13,6 +13,7 @@ import (
 	"time"
 
 	drawrpc "ItsBagelBot/internal/domain/rpc/draw"
+	"ItsBagelBot/internal/domain/rpc/manage"
 	modulesrpc "ItsBagelBot/internal/domain/rpc/modules"
 	"ItsBagelBot/pkg/playqueue"
 
@@ -191,16 +192,82 @@ func TestRewardIsStoredByID(t *testing.T) {
 	}
 }
 
+func TestRewardChangesApplyToTheShownReward(t *testing.T) {
+	done, missing := map[string]any{"ok": true}, map[string]any{"ok": false, "code": "not_found"}
+	for _, c := range []struct {
+		name   string
+		action string
+		shown  string
+		stored string
+		status int
+		reply  map[string]any
+		sent   []int
+	}{
+		{"saving the stored reward", "saveReward", "rw-1", "rw-1", 200, done, []int{0, 1, 0, 1}},
+		{"saving a removed reward", "saveReward", "rw-1", "", 400, missing, []int{0, 0, 0, 0}},
+		{"saving a reward replaced since", "saveReward", "rw-1", "rw-2", 400, missing, []int{0, 0, 0, 0}},
+		{"deleting the stored reward", "deleteReward", "rw-1", "rw-1", 200, done, []int{0, 0, 1, 1}},
+		{"deleting a removed reward", "deleteReward", "rw-1", "", 200, done, []int{0, 0, 0, 0}},
+		{"deleting a reward replaced since", "deleteReward", "rw-1", "rw-2", 400, missing, []int{0, 0, 0, 0}},
+		{"deleting from a page that names no reward", "deleteReward", "", "rw-2", 200, done, []int{0, 0, 1, 1}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			g := newRig(t, `[{"name":"queue","is_enabled":true,"revision":4,"configs":{"rewardId":"`+c.stored+`"}}]`)
+			rewards, patch := g.Svc.Config.Subjects.OutgressRPC+".channelpoints", g.Svc.Config.Subjects.Modules+".patch"
+			g.Answer(t, rewards+".list", `{"rewards":[]}`)
+			g.Answer(t, rewards+".create", `{"reward":{"id":"rw-9","title":"Move up","cost":900}}`)
+			g.Answer(t, rewards+".update", `{"reward":{"id":"rw-1","title":"Move up","cost":900}}`)
+			g.Answer(t, rewards+".delete", `{}`)
+			g.Answer(t, patch, `{"rev":5,"modules":[]}`)
+
+			g.Client.PostJSON("/playqueue?/"+c.action, map[string]any{"reward_id": c.shown, "title": "Move up", "cost": "900"}).
+				AssertStatus(c.status).AssertJSON(c.reply)
+
+			sent := []int{len(g.Seen(rewards + ".create")), len(g.Seen(rewards + ".update")), len(g.Seen(rewards + ".delete")), len(g.Seen(patch))}
+			if !slices.Equal(sent, c.sent) {
+				t.Fatalf("create, update, delete and patch requests %v, want %v", sent, c.sent)
+			}
+		})
+	}
+}
+
+func TestSavingTheRewardKeepsItsVisibility(t *testing.T) {
+	for _, c := range []struct {
+		name, stored, live, verb string
+		shown                    bool
+	}{
+		{"a hidden reward", "rw-1", `{"id":"rw-1","is_enabled":false}`, "update", false},
+		{"a visible reward", "rw-1", `{"id":"rw-1","is_enabled":true}`, "update", true},
+		{"a new reward starts visible", "", "", "create", true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			g := newRig(t, `[{"name":"queue","is_enabled":true,"revision":4,"configs":{"rewardId":"`+c.stored+`"}}]`)
+			rewards := g.Svc.Config.Subjects.OutgressRPC + ".channelpoints."
+			g.Answer(t, rewards+"list", `{"rewards":[`+c.live+`]}`)
+			g.Answer(t, rewards+c.verb, `{"reward":{"id":"rw-1","title":"Move up","cost":900}}`)
+			g.Answer(t, g.Svc.Config.Subjects.Modules+".patch", `{"rev":5,"modules":[]}`)
+
+			g.Client.PostJSON("/playqueue?/saveReward", map[string]any{"title": "Move up", "cost": "900"}).AssertOK()
+
+			if sent := lastRequest[manage.RewardRequest](g, rewards+c.verb).Reward; sent.IsEnabled != c.shown {
+				t.Fatalf("sent %+v, want visible %t", sent, c.shown)
+			}
+		})
+	}
+}
+
 func TestSettingsSaveOnlyWhatChanged(t *testing.T) {
 	g := newRig(t, queueRow)
 	patch := g.Svc.Config.Subjects.Modules + ".patch"
 	g.Answer(t, patch, `{"rev":5,"modules":[]}`)
-	body := map[string]any{"partial": `{"maxSize":"30","rewardId":"stolen"}`, "is_enabled": "on", "expected_rev": "4"}
+	body := map[string]any{"partial": `{"maxSize":"30"}`, "is_enabled": "on", "expected_rev": "4"}
 	g.Client.PostJSON("/playqueue?/patch", body).AssertOK().AssertJSONPath("rev", 5)
 	if got := string(lastRequest[modulesrpc.DashboardRequest](g, patch).Configs); got != `{"maxSize":"30"}` {
 		t.Fatalf("stored %s", got)
 	}
-	g.Client.PostJSON("/playqueue?/patch", map[string]any{"partial": `{"access":"friends"}`}).AssertStatus(400)
+	for _, refused := range []string{`{"access":"friends"}`, `{"maxSize":"30","rewardId":"stolen"}`} {
+		g.Client.PostJSON("/playqueue?/patch", map[string]any{"partial": refused}).AssertStatus(400)
+	}
 }
 
 func TestDelegatesActForTheBroadcaster(t *testing.T) {

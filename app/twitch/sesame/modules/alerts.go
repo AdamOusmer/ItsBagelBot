@@ -13,6 +13,7 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/activity"
+	"ItsBagelBot/internal/domain/channelevents"
 	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/internal/domain/outgress"
@@ -40,7 +41,7 @@ type alertClaim struct {
 }
 
 func (c alertClaim) key() string {
-	return "alert:" + c.kind + ":" + c.broadcasterID + ":" + c.userID
+	return channelevents.Kind(c.kind).AlertClaimKey(c.broadcasterID, c.userID)
 }
 
 func (c alertClaim) first(ctx context.Context, cd engine.CooldownStore, log *zap.Logger) bool {

@@ -10,9 +10,11 @@ import (
 	"time"
 
 	"ItsBagelBot/internal/domain/automation"
+	"ItsBagelBot/internal/domain/event/lane"
 	automationrpc "ItsBagelBot/internal/domain/rpc/automation"
 	automationsrpc "ItsBagelBot/internal/domain/rpc/automations"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/catalog"
 
 	"github.com/stretchr/testify/assert"
@@ -133,15 +135,70 @@ func TestAutomationContinuationSurvivesPooledState(t *testing.T) {
 	assert.Len(t, runs.forAutomation(other.ID), 3)
 }
 
+func prank(steps ...automation.Action) automation.Automation {
+	a := command("!prank", obj{})
+	a.Definition.Actions = steps
+	return a
+}
+
+func mentionEnv(text, id, login string) lane.Envelope {
+	env := chatEnv(text+" @"+login, "")
+	env.Mentions = []lane.Mention{{UserID: id, UserLogin: login}}
+	return env
+}
+
+func awardMention() automation.Action {
+	return act("points_add", obj{"who": "mention", "amount": 5})
+}
+
+func TestAutomationMentionTargetStaysTheSameAfterAPause(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		queue   string
+		segment time.Duration
+		steps   []automation.Action
+	}{
+		{name: "wait step", steps: actions(delayMS(1), awardMention())},
+		{name: "two wait steps", steps: actions(delayMS(1), delayMS(1), awardMention())},
+		{name: "wait step in a parallel path", steps: actions(parallelOf(actions(delayMS(1), awardMention())))},
+		{name: "turn in a queue", queue: queueName, steps: actions(awardMention())},
+		{name: "slow step", segment: time.Nanosecond, steps: actions(chat("hi"), awardMention())},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			recipe, permit := prank(tc.steps...), make(chan struct{})
+			recipe.Definition.Queue = tc.queue
+			p, _, _, loyalty := continuationRig(recipe)
+			t.Cleanup(p.Close)
+			p.automations.Queue, p.queueTiming, p.autoSegment = rewardTestQueue{permit: permit}, queueTestTiming, tc.segment
+
+			body := rawJSON(mentionEnv("!prank", "555", "First"))
+			require.NoError(t, p.Process(bus.NewMessage("uuid-prank", body)))
+			clear(body)
+			process(t, p, mentionEnv("hello", "777", "Second"))
+			close(permit)
+
+			require.Eventually(t, func() bool { return loyalty.adjustCount() == 1 }, 3*time.Second, time.Millisecond)
+			assert.Equal(t, []BalanceAdjustment{{BroadcasterID: 123, ViewerID: 555, ViewerLogin: "first", Value: 5}}, loyalty.adjusts)
+		})
+	}
+}
+
 type swappableSource struct {
 	mu   sync.Mutex
 	list []automation.Automation
+	err  error
 }
 
 func (s *swappableSource) swap(list ...automation.Automation) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.list = list
+}
+
+func (s *swappableSource) fail() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.list, s.err = nil, assert.AnError
 }
 
 func (s *swappableSource) Automations(context.Context, uint64) ([]automation.Automation, error) {
@@ -153,7 +210,20 @@ func (s *swappableSource) Automations(context.Context, uint64) ([]automation.Aut
 func (s *swappableSource) AutomationIndex(context.Context, uint64) (*automation.TriggerIndex, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return automation.CompileIndex(s.list), nil
+	return automation.CompileIndex(s.list), s.err
+}
+
+func TestAutomationTurnedOffDuringADelayStillFinishes(t *testing.T) {
+	src := &swappableSource{}
+	src.swap(manual("main", chat("before"), delayMS(150), chat("after")))
+	fx := newAutoFixture()
+	fx.p.automations.Source = src
+	runID := fx.start(t, "1", "main", "req-off")
+	src.swap()
+
+	rec := fx.awaitRecord(t, runID)
+	assert.Equal(t, automationrpc.OutcomeOK, rec.Outcome)
+	assert.Equal(t, []string{"0:chat:ok:", "1:delay:ok:", "2:chat:ok:"}, statuses(rec))
 }
 
 func TestAutomationRunsLatestPlanAfterRevision(t *testing.T) {

@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"ItsBagelBot/internal/domain/automation"
-	automationrpc "ItsBagelBot/internal/domain/rpc/automation"
+	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/internal/projection"
 	autocore "ItsBagelBot/pkg/automation"
 	"ItsBagelBot/pkg/codec"
@@ -24,19 +24,21 @@ func newCountdownFixture(t *testing.T, modules map[string]projection.ModuleView,
 }
 
 type fakeCountdown struct {
-	result          CountdownResult
-	channel         uint64
-	name, operation string
-	seconds         int64
-	calls           int
-	acks            int
-	progress        map[string]string
-	progressErr     error
-	writeErr        error
+	result      CountdownResult
+	channel     uint64
+	name        string
+	operations  []string
+	seconds     int64
+	calls       int
+	acks        int
+	progress    map[string]string
+	progressErr error
+	writeErr    error
 }
 
 func (s *fakeCountdown) StartCountdown(_ context.Context, mutation CountdownMutation) (CountdownResult, error) {
-	s.channel, s.name, s.seconds, s.operation = mutation.Ref.BroadcasterID, mutation.Ref.Name, mutation.Seconds, mutation.OperationID
+	s.channel, s.name, s.seconds = mutation.Ref.BroadcasterID, mutation.Ref.Name, mutation.Seconds
+	s.operations = append(s.operations, mutation.OperationID)
 	s.calls++
 	return s.result, s.writeErr
 }
@@ -73,17 +75,19 @@ func TestCountdownActionsUseStableOperationAndRate(t *testing.T) {
 	fx.p.automations.Countdowns = store
 	auto := manual("a", act("countdown_add", obj{"name": "Subathon", "seconds": 30, "per": 5}))
 	rec := fx.runWithEvent(t, eventRun{runID: "one", identity: "event", auto: auto, event: map[string]string{"amount": "12"}})
-	require.Len(t, rec.Actions, 1)
-	assert.Equal(t, automationrpc.StatusOK, rec.Actions[0].Status)
-	assert.Equal(t, "60s", rec.Actions[0].Detail)
-	assert.Equal(t, uint64(1), store.channel)
-	assert.Equal(t, "subathon", store.name)
-	assert.Equal(t, int64(60), store.seconds)
-	op := store.operation
-	assert.NotEmpty(t, op)
+	assert.Equal(t, []string{"0:countdown_add:ok:60s"}, statuses(rec))
+	assert.Equal(t, []any{uint64(1), "subathon", int64(60)}, []any{store.channel, store.name, store.seconds})
 	fx.runWithEvent(t, eventRun{runID: "two", identity: "event", auto: auto, event: map[string]string{"amount": "12"}})
-	assert.Equal(t, op, store.operation)
+	checkSentTwiceWithOneID(t, store.operations)
 }
+
+func checkSentTwiceWithOneID(t *testing.T, ids []string) {
+	t.Helper()
+	require.Len(t, ids, 2)
+	assert.NotEmpty(t, ids[0])
+	assert.Equal(t, ids[0], ids[1])
+}
+
 func TestCountdownAddBelowRateAndStopped(t *testing.T) {
 	fx := newAutoFixture()
 	store := &fakeCountdown{}
@@ -119,14 +123,11 @@ func TestCountdownDeliveryAcknowledgesActionRefusals(t *testing.T) {
 		{"points_add", obj{"amount": 5}, "no_viewer"},
 		{"points_spend", obj{"amount": 5}, "no_viewer"},
 		{"countdown_stop", obj{"name": "subathon"}, "not_running"},
+		{"http_get", obj{"url": "https://example.com/"}, "timeout"},
+		{"run", obj{"automation_id": "gone"}, "not_found"},
 	} {
 		t.Run(tc.action, func(t *testing.T) {
-			a := testAutomation("finish", "countdown", obj{"name": "subathon"})
-			a.Definition.Actions = []automation.Action{act(tc.action, tc.params)}
-			fx := newAutoFixture(a)
-			fx.p.proj = fakeReader{user: projection.User{IsActive: true}, modules: automationOn()}
-			store := &fakeCountdown{}
-			fx.p.automations.Countdowns = store
+			fx, store := countdownDeliveryFixture(onSubathonEnd("finish", act(tc.action, tc.params)))
 
 			err := fx.p.deliverCountdown(t.Context(), CountdownDue{BroadcasterID: 1, Name: "subathon", Generation: "g1"})
 			require.NoError(t, err)
@@ -136,6 +137,44 @@ func TestCountdownDeliveryAcknowledgesActionRefusals(t *testing.T) {
 			assert.Equal(t, [2]int{1, 0}, [2]int{store.acks, fx.loyalty.adjustCount()})
 		})
 	}
+}
+
+func onSubathonEnd(name string, action automation.Action) automation.Automation {
+	a := testAutomation(name, "countdown", obj{"name": "subathon"})
+	a.Definition.Actions = []automation.Action{action}
+	return a
+}
+
+func countdownDeliveryFixture(autos ...automation.Automation) (*autoFixture, *fakeCountdown) {
+	fx := newAutoFixture(autos...)
+	fx.p.proj = fakeReader{user: projection.User{IsActive: true}, modules: automationOn()}
+	fx.gossip.status = gossiprpc.FetchTimeout
+	store := &fakeCountdown{}
+	fx.p.automations.Countdowns = store
+	return fx, store
+}
+
+func TestCountdownDeliveryRunsTheNextRecipeAfterOneFails(t *testing.T) {
+	fx, store := countdownDeliveryFixture(
+		onSubathonEnd("first", act("http_get", obj{"url": "https://example.com/"})),
+		onSubathonEnd("second", act("chat", obj{"text": "done"})),
+	)
+
+	require.NoError(t, fx.p.deliverCountdown(t.Context(), CountdownDue{BroadcasterID: 1, Name: "subathon", Generation: "g1"}))
+	assert.Equal(t, [3]int{2, 1, 1}, [3]int{len(fx.runs.records()), len(fx.messages(t)), store.acks})
+}
+
+func TestCountdownRetryPicksTheSameBranch(t *testing.T) {
+	start := func(name string) obj {
+		return obj{"weight": 1, "actions": []automation.Action{act("countdown_start", obj{"name": name, "seconds": 10})}}
+	}
+	fx, store := countdownDeliveryFixture(onSubathonEnd("finish", act("random_pick", obj{"branches": []obj{start("first"), start("second")}})))
+	due := CountdownDue{BroadcasterID: 1, Name: "subathon", Generation: "g1"}
+	store.writeErr, fx.p.automations.intN = assert.AnError, lowestRoll
+	require.Error(t, fx.p.deliverCountdown(t.Context(), due))
+	store.writeErr, fx.p.automations.intN = nil, highestRoll
+	require.NoError(t, fx.p.deliverCountdown(t.Context(), due))
+	checkSentTwiceWithOneID(t, store.operations)
 }
 
 func TestCountdownAndCooldownTemplateStateAreIndependent(t *testing.T) {

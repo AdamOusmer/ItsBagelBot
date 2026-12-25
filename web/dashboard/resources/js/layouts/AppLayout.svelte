@@ -10,7 +10,7 @@
   import { toast } from '@bagel/ui/svelte/toast';
   import { onMount } from 'svelte';
   import { invalidateAll, afterNavigate } from '$app/navigation';
-  import { visibleEventSource } from '@bagel/kit/visible-stream';
+  import { reconnectNotice, visibleEventSource } from '@bagel/kit/visible-stream';
   import { consumeEcho } from '#lib/local-write';
   import ConsoleShell from '@bagel/kit/components/ConsoleShell.svelte';
   import { buildConsoleContext, consoleAccountRole } from '@bagel/kit/topbar-context';
@@ -45,19 +45,21 @@
       clearTimeout(debounce);
       debounce = setTimeout(() => void invalidateAll(), 250);
     };
+    const notice = reconnectNotice((shown) => (reconnecting = shown));
     const stop = visibleEventSource('/events', (es) => {
       es.addEventListener('invalidate', () => {
         if (!consumeEcho(data.board)) refresh();
       });
-      es.onerror = () => (reconnecting = true);
+      es.onerror = notice.lost;
       es.addEventListener('ready', () => {
-        reconnecting = false;
+        notice.restored();
         if (seenReady) refresh();
         else seenReady = true;
       });
     });
     return () => {
       clearTimeout(debounce);
+      notice.restored();
       stop();
     };
   });

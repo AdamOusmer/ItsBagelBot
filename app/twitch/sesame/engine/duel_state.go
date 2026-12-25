@@ -17,6 +17,10 @@ func (st DuelState) openerParty() DuelParty {
 	return DuelParty{ID: st.OpenerID, Login: st.Opener}
 }
 
+func (st DuelState) answeredBy(stake DuelStake) bool {
+	return st.Kind == DuelChallenge && stake.ViewerID != st.OpenerID
+}
+
 func (p DuelParty) is(other DuelParty) bool {
 	if p.ID != 0 && other.ID != 0 {
 		return p.ID == other.ID

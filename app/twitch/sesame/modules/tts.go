@@ -66,7 +66,9 @@ func (cmd ttsCommand) run(ctx context.Context, c *module.Context, args string, e
 	opts.queue = cmd.speech
 	req, ok, err := opts.request(ctx, c, voiceplan.SpeechChat, in)
 	if err != nil {
-		return err
+		cmd.logRefusal(c, err)
+		cfg.deny(c, emit, ttsNoMinutes)
+		return nil
 	}
 	if !ok {
 		cfg.deny(c, emit, ttsBlocked)

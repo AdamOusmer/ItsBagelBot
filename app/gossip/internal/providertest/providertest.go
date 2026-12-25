@@ -96,6 +96,16 @@ func Deps(store core.Store) provider.Deps {
 	return provider.Deps{Cache: core.NewCache(store), Log: zap.NewNop(), Egress: core.Egress{AllowPlainHTTP: true}}
 }
 
+func AgeSession(t testing.TB, cache *core.Cache, key string, age time.Duration) {
+	t.Helper()
+	var baseline map[string]any
+	found, err := cache.GetJSON(context.Background(), key, &baseline)
+	require.NoError(t, err)
+	require.True(t, found, "no session baseline under %q", key)
+	baseline["at_unix"] = time.Now().Add(-age).Unix()
+	require.NoError(t, cache.SetJSON(context.Background(), key, baseline, time.Hour))
+}
+
 func Upstream(t testing.TB, handler http.Handler) string {
 	t.Helper()
 	srv := httptest.NewServer(handler)

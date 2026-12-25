@@ -20,6 +20,7 @@ import (
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/internal/utils"
 	"ItsBagelBot/pkg/catalog"
+	"ItsBagelBot/pkg/tmpl"
 
 	"go.uber.org/zap"
 )
@@ -41,6 +42,11 @@ type cmdCall struct {
 type cmdAction struct {
 	permKey cmdPermKey
 	run     func(cmdCall, cmdArgs)
+}
+
+type cmdWrite struct {
+	send          func(context.Context, string, projection.Command) (bool, error)
+	done, refused cmdReplyKey
 }
 
 var cmdActions = map[string]cmdAction{
@@ -97,12 +103,11 @@ func cmdRole(c *module.Context, permKey cmdPermKey) module.Role {
 }
 
 func (k cmdCall) add(args cmdArgs) {
-	name, response := splitFirst(string(args))
+	name, response := cmdTarget(args)
 	if !k.hasNameAndResponse(name, response) {
 		return
 	}
 
-	name = cmdName(name)
 	_, found, err := k.d.Proj.Command(k.ctx, k.c.BroadcasterID, name)
 	if err != nil {
 		k.log.Warn("cmd: add lookup failed", zap.String("name", name), k.c.BID(), zap.Error(err))
@@ -113,7 +118,8 @@ func (k cmdCall) add(args cmdArgs) {
 		return
 	}
 
-	k.save(projection.Command{Name: name, Response: response, IsActive: true, Perm: "everyone"}, "cmd.added")
+	added := projection.Command{Name: name, Response: response, IsActive: true, Perm: "everyone"}
+	k.write(added, cmdWrite{send: k.d.Commands.Create, done: "cmd.added", refused: "cmd.err.exists"})
 }
 
 // A custom command runs first, so taking this name would silence the recipe's time left command.
@@ -131,7 +137,7 @@ func (k cmdCall) recipeAnswersOn(name string) bool {
 }
 
 func (k cmdCall) edit(args cmdArgs) {
-	name, response := splitFirst(string(args))
+	name, response := cmdTarget(args)
 	if !k.hasNameAndResponse(name, response) {
 		return
 	}
@@ -140,7 +146,7 @@ func (k cmdCall) edit(args cmdArgs) {
 
 func cmdSetActive(active bool, replyKey cmdReplyKey) func(cmdCall, cmdArgs) {
 	return func(k cmdCall, args cmdArgs) {
-		name, _ := splitFirst(string(args))
+		name, _ := cmdTarget(args)
 		if name == "" {
 			reply(k.c, k.emit, i18n.T(k.c.Locale, "cmd.err.usage"), "", "")
 			return
@@ -150,7 +156,7 @@ func cmdSetActive(active bool, replyKey cmdReplyKey) func(cmdCall, cmdArgs) {
 }
 
 func (k cmdCall) perm(args cmdArgs) {
-	name, rest := splitFirst(string(args))
+	name, rest := cmdTarget(args)
 	perm, _ := splitFirst(rest)
 	perm = strings.ToLower(perm)
 	if name == "" || validate.Perm(perm) != nil {
@@ -161,22 +167,29 @@ func (k cmdCall) perm(args cmdArgs) {
 }
 
 func (k cmdCall) remove(args cmdArgs) {
-	name, _ := splitFirst(string(args))
+	name, _ := cmdTarget(args)
 	if name == "" {
 		reply(k.c, k.emit, i18n.T(k.c.Locale, "cmd.err.usage"), "", "")
 		return
 	}
 
-	name = cmdName(name)
-	if err := k.d.Commands.Delete(k.ctx, k.c.Env.BroadcasterUserID, name); err != nil {
-		k.log.Warn("cmd: remove failed", zap.String("name", name), k.c.BID(), zap.Error(err))
+	cc, found := k.lookup(name)
+	if !found {
 		return
 	}
-	k.reply("cmd.removed", name)
+	k.write(cc, cmdWrite{send: k.d.Commands.Delete, done: "cmd.removed", refused: "cmd.err.updating"})
+}
+
+func cmdTarget(args cmdArgs) (name, rest string) {
+	name, rest = splitFirst(string(args))
+	return cmdName(name), rest
 }
 
 func cmdName(name string) string {
-	return strings.TrimPrefix(strings.ToLower(name), "!")
+	for tmpl.NormalizeName(name) != name {
+		name = tmpl.NormalizeName(name)
+	}
+	return name
 }
 
 func (k cmdCall) reply(key cmdReplyKey, command string) {
@@ -195,27 +208,38 @@ func (k cmdCall) hasNameAndResponse(name, response string) bool {
 	return true
 }
 
-func (k cmdCall) change(name string, replyKey cmdReplyKey, apply func(*projection.Command)) {
-	name = cmdName(name)
+func (k cmdCall) lookup(name string) (projection.Command, bool) {
 	cc, found, err := k.d.Proj.Command(k.ctx, k.c.BroadcasterID, name)
 	if err != nil {
 		k.log.Warn("cmd: lookup failed", zap.String("name", name), k.c.BID(), zap.Error(err))
-		return
+		return projection.Command{}, false
 	}
 	if !found {
 		k.reply("cmd.err.not_found", name)
+	}
+	return cc, found
+}
+
+func (k cmdCall) change(name string, replyKey cmdReplyKey, apply func(*projection.Command)) {
+	cc, found := k.lookup(name)
+	if !found {
 		return
 	}
 	apply(&cc)
-	k.save(cc, replyKey)
+	k.write(cc, cmdWrite{send: k.d.Commands.Upsert, done: replyKey, refused: "cmd.err.updating"})
 }
 
-func (k cmdCall) save(cc projection.Command, replyKey cmdReplyKey) {
-	if err := k.d.Commands.Upsert(k.ctx, k.c.Env.BroadcasterUserID, cc); err != nil {
-		k.log.Warn("cmd: save failed", zap.String("name", cc.Name), k.c.BID(), zap.Error(err))
+func (k cmdCall) write(cc projection.Command, w cmdWrite) {
+	applied, err := w.send(k.ctx, k.c.Env.BroadcasterUserID, cc)
+	if err != nil {
+		k.log.Warn("cmd: write failed", zap.String("write", string(w.done)), zap.String("name", cc.Name), k.c.BID(), zap.Error(err))
 		return
 	}
-	sendLine(k.c, k.emit, cmdReplyLine{text: i18n.T(k.c.Locale, string(replyKey)), user: k.c.Env.ChatterName(), command: cc.Name, role: cc.Perm})
+	key := w.refused
+	if applied {
+		key = w.done
+	}
+	sendLine(k.c, k.emit, cmdReplyLine{text: i18n.T(k.c.Locale, string(key)), user: k.c.Env.ChatterName(), command: cc.Name, role: cc.Perm})
 }
 
 func cmdLink(ctx context.Context, c *module.Context, d engine.Deps, emit module.Emit) {

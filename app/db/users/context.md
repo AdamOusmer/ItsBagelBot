@@ -65,7 +65,7 @@ Overlays owns account voice settings and OBS links.
 | [rpc/deviceauth.go](rpc/deviceauth.go) | Desktop device-authorization RPCs (`rpc.dashboard.device.*`); OAuth-error mapping for the token endpoint. |
 | [repository/deviceauth_codes.go](repository/deviceauth_codes.go), [deviceauth_refresh.go](repository/deviceauth_refresh.go), [deviceauth_grants.go](repository/deviceauth_grants.go), [deviceauth_cleanup.go](repository/deviceauth_cleanup.go) | Code issuance/exchange, refresh rotation with reuse detection, grant listing/revocation, and the expired-code/stale-grant sweep. |
 | [repository/marketing_token.go](repository/marketing_token.go), [suppression.go](repository/suppression.go), [rpc/marketing.go](rpc/marketing.go) | Unsubscribe token (`v1.<user>.<account micros>.marketing.<mac>`, keyed by the marketing address HMAC keyset), token get/set under `rpc.dashboard.marketing_token_*`, address suppression (`email_suppression` keeps only HMACs and survives erasure) and the paged consented audience under `rpc.internal.users.marketing.*`. |
-| [repository/campaigns.go](repository/campaigns.go), [campaign_sends.go](repository/campaign_sends.go), [rpc/campaigns.go](rpc/campaigns.go), [campaign/](campaign/) | Marketing campaigns and per-recipient sends. Admin verbs under `rpc.admin.marketing.*` (approve is owner only, content is frozen after approval); `rpc.internal.users.marketing.delivery` records Resend webhook outcomes and never regresses a status. The `campaign` worker runs only when `RESEND_MARKETING_API`, `RESEND_MARKETING_FROM` and `DASHBOARD_ORIGIN` are set: one replica holds a per-campaign lease, rechecks consent and suppression right before every send, paces at 5 per second and honours Retry-After. A send row is claimed before sending and the Resend idempotency key is `mkt-<campaign>-<user>`, so a retry never double-sends. |
+| [repository/campaigns.go](repository/campaigns.go), [campaign_sends.go](repository/campaign_sends.go), [rpc/campaigns.go](rpc/campaigns.go), [campaign/](campaign/) | Marketing campaigns and per-recipient sends. Admin verbs under `rpc.admin.marketing.*` (approve is owner only, content is frozen after approval; saving an existing draft and approving it carry the revision the caller loaded and are refused with a conflict once a newer one is stored); `rpc.internal.users.marketing.delivery` records Resend webhook outcomes and never regresses a status. The `campaign` worker runs only when `RESEND_MARKETING_API`, `RESEND_MARKETING_FROM` and `DASHBOARD_ORIGIN` are set: one replica holds a per-campaign lease, rechecks consent and suppression right before every send, paces at 5 per second and honours Retry-After. A send row is claimed before sending and the Resend idempotency key is `mkt-<campaign>-<user>`, so a retry never double-sends. |
 | [repository/voice.go](repository/voice.go), [rpc/voice.go](rpc/voice.go) | Voice allowance reads, idempotent recording and receipt cleanup. |
 | [tokensign/tokensign.go](tokensign/tokensign.go) | ML-DSA-65 access-token signing/verification (`v2.<payload>.<sig>`), keyed by `kid`; the seed is 32 bytes. |
 | [ent/schema/](ent/schema/) | User, Tokens, PremiumGrant, Delegation, LifecycleErasure, DeviceGrant, AuthorizationCode, AdminAuditDelivery, VoiceUsage, VoiceUsageReceipt, MarketingCampaign and MarketingSend definitions. |
@@ -101,14 +101,26 @@ Edit schemas rather than generated Ent code.
   persisted account state for downstream rebuilding.
 - Deletion publishes `data.users.deleted` with account instance and deletion time after deleting the
   owning account/token rows; feature services perform their own eventual cleanup.
+  The account's delegations (helper grants, open invites and grants it held as a helper)
+  go in the same transaction on every erasure path, then `delegation` invalidates the
+  account, each former helper and each owner it helped.
+  Every erasure path also publishes `rename` with the erased login, and the dashboard
+  answers it by purging the account's public pages from the CDN.
+  The insert of a new users row clears delegations stored for that id the same way.
+  `CleanupDelegations` (every 5m) removes delegations whose owner or helper has no
+  users row and invalidates both sides.
 - Deletion first writes `erasures/<id>-<accountCreatedAt>` to the R2 erasure
   ledger (`ERASURE_R2_*`) and fails if that write fails, then revokes Twitch
   tokens. `ReplayErasures` (boot + every 15m) re-deletes any account a database
   restore brought back across all chunks before resending `data.users.deleted`
-  for absent accounts whose `LifecycleErasure.deleted_published_at` is unset,
-  even after lifecycle acknowledgments complete. Successful publication sets
-  that timestamp; unpublished markers cannot be pruned. Restore recovery has no age limit. The ledger
-  lives outside MySQL so it survives losing it.
+  for absent accounts, even after lifecycle acknowledgments complete. A published
+  event is repeated on every replay for 24 hours after `LifecycleErasure.deleted_at`,
+  because DATA keeps it only five minutes and a service that was down must still
+  learn about the deletion. An event whose `deleted_published_at` is unset is resent
+  at any age; the first successful publication sets that timestamp, and unpublished
+  markers cannot be pruned. An id that is registered again is skipped, and consumers
+  compare the account instance or the deletion time. Restore recovery has no age limit.
+  The ledger lives outside MySQL so it survives losing it.
 - Transactions calls `rpc.internal.billing.apply` and Users' internal
   giveaway prefix for eligibility, coverage and grant lifecycle. `main.go` holds
   subject overrides, token/email/count reads and the projection subject.
@@ -132,13 +144,14 @@ Edit schemas rather than generated Ent code.
 - Users emits `data.users.banned` for Overlays
   to revoke the configured link. Projector's account snapshot carries the
   voice plan for OBS eligibility checks.
-- Banned and inactive accounts receive zero cloud voice minutes. A committed
-  giveaway covering the current time raises an admin grant from 30 to 60 minutes.
+- Banned and inactive accounts receive zero cloud voice minutes. A stored
+  agreement, or a committed giveaway covering the current time, raises an admin
+  grant from 30 to 60 minutes.
   Lapsed subscriptions intentionally keep their voice minutes until the expiry
   sweep updates the plan, with a 24-hour grace period for Tebex. Successful
   allowance replies include a `reason` of `banned`, `inactive`, `no_plan` or `ok`.
 
-Lifecycle authority: `repository/lifecycle.go` owns immediate intent, independent bot moderation/grant facts, admission generations, incident suppression, bounded recovery and indexed due replay. `lifecycle_projection_pending` persists publication failures without changing read revision on acknowledgment. Legacy seeds run 200 per due pass and unknown access stays degraded. `LifecycleErasure` retains incarnation-fenced cleanup after deletion; completed markers expire after seven days only once the deletion event has been published.
+Lifecycle authority: `repository/lifecycle.go` owns immediate intent, independent bot moderation/grant facts, admission generations, incident suppression, bounded recovery and indexed due replay. `lifecycle_projection_pending` persists publication failures without changing read revision on acknowledgment. Legacy seeds run 200 per due pass and unknown access stays degraded. For an account that is not onboarded, a restored grant, lifted ban or timeout, or a new enable ends in the active state registration gives instead of starting recovery, because the first join waits for onboarding. A saved sign-in grant leaves its parked `degraded` state unchanged and a due degraded retry parks it by clearing `next_attempt_at`. `onboarded_set` resumes a parked or dormant account through the `onboarded` action. `grant_save` runs on every sign-in and leaves a dormant account unchanged. `LifecycleErasure` retains incarnation-fenced cleanup after deletion and hands out due rows longest waiting first, so failing ones cannot hold up the others; completed markers expire after seven days only once the deletion event has been published.
 
 Device authorization: `CreateDeviceAuthorizationCode`/`ExchangeDeviceCode` redeem a
 single-use code atomically (conditional `UPDATE ... WHERE consumed_at IS NULL`,
@@ -174,6 +187,51 @@ Users) running.
   `ent/runtime` imported and propagate instance/revision with events/projections.
 - Billing apply compares provider event time and recurring reference; old
   subscription cancellation must not revoke a newer agreement or VIP/admin access.
+  Revoke, payment-failed and cancellation events change only `tebex` access.
+  When both the stored and event references are known, they must match. A gift
+  event without a reference never applies to a stored subscription. Otherwise
+  an event is skipped when stored coverage ends more than 24 hours after the
+  event's expiry. A won dispute (`reinstates`) restores access only when the
+  account is not already paid, and it never changes the stored reference, because the
+  agreement may have ended during the dispute. A purchase ending before the running
+  plan, whatever its source, is recorded and the plan keeps its expiry. When that plan is not
+  `tebex`, the event's reference is stored and the plan stays as it is, so a renewal
+  restores a missing reference during a staff plan. VIP follows the same rule: a dated
+  purchase or renewal that names an agreement stores only its reference, and every other
+  purchase is skipped. When that plan is `tebex`
+  without a stored reference, both count as one purchase and the event's reference is
+  stored only if the two expiries are at most 24 hours apart, the event is at most
+  24 hours after the last recorded billing event, and the plan still has at least 27
+  days left. The last limit is needed because one purchase sends a payment and a start
+  event, and recording the first moves the last event time. A completed payment that
+  names an agreement but has no product expiry carries a guessed one
+  (`expiry_estimated`); on a running plan, unless it renews the stored agreement, only
+  its receipt is kept, without its reference or event time, and the agreement's own
+  dated event decides. Only events of the stored
+  `tebex` reference may move the expiry of a running plan earlier: a renewal, or a
+  cancellation requested or aborted. An undated event with a reference counts as
+  covering up to its event time. Transactions sends the event time as the expiry of
+  ended agreements and declined renewals. A cancellation on a running plan without a
+  stored reference changes only the pending flag. One reference and one
+  expiry are stored, so time that a gift, a one-off or an older agreement paid for
+  beyond the stored agreement is not kept apart: an end, refund or dispute of the
+  stored agreement still ends it, and a cancellation requested or aborted moves the
+  expiry back to the next payment date of that agreement.
+  A staff status change, the expiry sweep ending any plan, and a refund or dispute
+  (`agreement_continues`) keep the stored reference because Tebex may still retry or
+  charge. So `subscription_ref` can sit beside source `admin`, `giveaway` or none, and
+  beside free or VIP. There a refund or dispute changes nothing, and the end of that
+  agreement (a revoke without `agreement_continues`) clears only the reference. An end of
+  the stored agreement that is older than the last recorded event does the same whatever
+  the source, so a `tebex` plan restored by a won dispute stays.
+  A purchase without a reference that starts a `tebex` plan there also clears it;
+  coverage then reads as uncertain until the next event with a reference.
+  A refund or dispute of the stored agreement that is older than the last recorded event
+  ends a `tebex` plan when the event has an expiry and stored coverage ends at most
+  24 hours after it. It keeps the reference and the last event time. Every other event
+  older than the last recorded one is skipped. A staff status change records its time
+  without an event ID, so a purchase or renewal dated before it follows the same rules
+  as one dated after it.
   Attributable declined renewals carry a separate payment-failed condition.
 - The dedicated bot_token_set flow skips staff membership gating but verifies
   configured TWITCH_BOT_USER_ID against caller, target, Twitch-validated token

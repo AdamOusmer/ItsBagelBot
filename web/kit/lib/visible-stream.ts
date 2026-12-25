@@ -4,6 +4,8 @@
 export const HIDDEN_GRACE_MS = 30_000;
 export const IDLE_MS = 15 * 60_000;
 
+const RECONNECT_GRACE_MS = 10_000;
+const REOPEN_MS = 30_000;
 const ACTIVITY = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'focus'];
 
 type Listen = Pick<EventTarget, 'addEventListener' | 'removeEventListener'>;
@@ -20,28 +22,61 @@ const browserHost = (): StreamHost => ({
   connect: (url) => new EventSource(url)
 });
 
+export function reconnectNotice(show: (reconnecting: boolean) => void) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return {
+    lost: () => {
+      timer ??= setTimeout(() => show(true), RECONNECT_GRACE_MS);
+    },
+    restored: () => {
+      clearTimeout(timer);
+      timer = undefined;
+      show(false);
+    }
+  };
+}
+
+export function reopeningEventSource(connect: () => EventSource): () => void {
+  let es: EventSource;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const open = () => {
+    es = connect();
+    es.addEventListener('error', () => {
+      if (es.readyState === es.CLOSED) timer = setTimeout(open, REOPEN_MS);
+    });
+  };
+  open();
+  return () => {
+    clearTimeout(timer);
+    es.close();
+  };
+}
+
 export function visibleEventSource(
   url: string,
   attach: (es: EventSource, reopened: boolean) => void,
   host: StreamHost = browserHost()
 ): () => void {
-  let es: EventSource | null = null;
+  let stop: (() => void) | null = null;
   let opened = false;
   let hiddenTimer: ReturnType<typeof setTimeout> | undefined;
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
   let lastInput = 0;
 
-  const open = () => {
-    if (es) return;
-    es = host.connect(url);
+  const connect = () => {
+    const es = host.connect(url);
     attach(es, opened);
     opened = true;
+    return es;
+  };
+  const open = () => {
+    stop ??= reopeningEventSource(connect);
   };
   const close = () => {
     clearTimeout(hiddenTimer);
     hiddenTimer = undefined;
-    es?.close();
-    es = null;
+    stop?.();
+    stop = null;
   };
   const checkIdle = () => {
     const quiet = performance.now() - lastInput;
@@ -62,7 +97,7 @@ export function visibleEventSource(
   };
   const onVisibility = () => {
     if (!host.doc.hidden) return wake();
-    if (es) hiddenTimer ??= setTimeout(close, HIDDEN_GRACE_MS);
+    if (stop) hiddenTimer ??= setTimeout(close, HIDDEN_GRACE_MS);
   };
 
   host.doc.addEventListener('visibilitychange', onVisibility);

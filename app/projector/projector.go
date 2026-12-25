@@ -157,7 +157,7 @@ func (p *Projector) applyUserDeleted(ctx context.Context, dto data.UserDeletedDT
 	for _, scope := range []invalidate.Scope{invalidate.ScopeUserProjection, invalidate.ScopeModules, invalidate.ScopeCommands, invalidate.ScopeFetches, invalidate.ScopeAutomations} {
 		failures = append(failures, p.invalidations.Publish(scope, dto.UserID))
 	}
-	return errors.Join(append(failures, p.clearDeletedUserCounters(ctx, dto.UserID))...)
+	return errors.Join(append(failures, p.clearDeletedUserCounters(ctx, dto.UserID), p.store.DeleteChannelRecords(ctx, dto.UserID))...)
 }
 
 func (p *Projector) deleteUserProjection(ctx context.Context, dto data.UserDeletedDTO) (bool, error) {

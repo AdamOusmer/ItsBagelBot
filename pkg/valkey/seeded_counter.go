@@ -39,36 +39,23 @@ type SeededCounter struct {
 }
 
 // Bump increments the counter by delta, seeding it with seed() only when it must create the counter.
-// seed is called at most once and its own error handling (if any) is the caller's responsibility.
-func (c SeededCounter) Bump(ctx context.Context, client valkey_go.Client, delta int64, seed func() int64) (int64, error) {
-	if c.Field == "" {
-		return c.bumpKey(ctx, client, delta, seed)
-	}
-	return c.bumpField(ctx, client, delta, seed)
-}
-
-func (c SeededCounter) bumpKey(ctx context.Context, client valkey_go.Client, delta int64, seed func() int64) (int64, error) {
-	deltaArg, ttlArg := strconv.FormatInt(delta, 10), strconv.FormatInt(int64(c.TTL.Seconds()), 10)
-	value, err := seededCounterKeyScript.Exec(ctx, client, []string{c.Key}, []string{"", deltaArg, ttlArg}).AsInt64()
-	if err == nil {
-		return value, nil
-	}
+func (c SeededCounter) Bump(ctx context.Context, client valkey_go.Client, delta int64, seed func() (int64, error)) (int64, error) {
+	value, err := c.bump(ctx, client, delta, "")
 	if !valkey_go.IsValkeyNil(err) {
+		return value, err
+	}
+	initial, err := seed()
+	if err != nil {
 		return 0, err
 	}
-	seedArg := strconv.FormatInt(seed(), 10)
-	return seededCounterKeyScript.Exec(ctx, client, []string{c.Key}, []string{seedArg, deltaArg, ttlArg}).AsInt64()
+	return c.bump(ctx, client, delta, strconv.FormatInt(initial, 10))
 }
 
-func (c SeededCounter) bumpField(ctx context.Context, client valkey_go.Client, delta int64, seed func() int64) (int64, error) {
-	deltaArg, ttlArg := strconv.FormatInt(delta, 10), strconv.FormatInt(int64(c.TTL.Seconds()), 10)
-	value, err := seededCounterFieldScript.Exec(ctx, client, []string{c.Key}, []string{c.Field, "", deltaArg, ttlArg}).AsInt64()
-	if err == nil {
-		return value, nil
+func (c SeededCounter) bump(ctx context.Context, client valkey_go.Client, delta int64, seed string) (int64, error) {
+	script, args := seededCounterKeyScript, make([]string, 0, 4)
+	if c.Field != "" {
+		script, args = seededCounterFieldScript, append(args, c.Field)
 	}
-	if !valkey_go.IsValkeyNil(err) {
-		return 0, err
-	}
-	seedArg := strconv.FormatInt(seed(), 10)
-	return seededCounterFieldScript.Exec(ctx, client, []string{c.Key}, []string{c.Field, seedArg, deltaArg, ttlArg}).AsInt64()
+	args = append(args, seed, strconv.FormatInt(delta, 10), strconv.FormatInt(int64(c.TTL.Seconds()), 10))
+	return script.Exec(ctx, client, []string{c.Key}, args).AsInt64()
 }

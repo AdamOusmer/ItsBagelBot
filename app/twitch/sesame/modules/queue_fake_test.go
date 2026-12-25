@@ -27,10 +27,9 @@ type fakeQueue struct {
 	boosted  playqueue.BoostResult
 	err      error
 
-	joins   []playqueue.JoinRequest
-	boosts  []playqueue.BoostRequest
-	calls   []playqueue.Call
-	streams int
+	joins  []playqueue.JoinRequest
+	boosts []playqueue.BoostRequest
+	calls  []playqueue.Call
 }
 
 func waiting(names ...string) []playqueue.Entry {
@@ -63,10 +62,7 @@ func (f *fakeQueue) Close(_ context.Context, _ uint64, at time.Time) error {
 	return f.err
 }
 
-func (f *fakeQueue) StartStream(context.Context, uint64) error {
-	f.streams++
-	return f.err
-}
+func (f *fakeQueue) StartStream(context.Context, uint64) error { return f.err }
 
 func (f *fakeQueue) State(context.Context, uint64) (playqueue.State, error) { return f.state(), f.err }
 
@@ -144,7 +140,7 @@ func (f *fakeQueue) Pick(_ context.Context, _ uint64, _ time.Time, viewers ...pl
 	return playqueue.Called{Players: picked, Remaining: int64(len(f.line))}, nil
 }
 
-func (f *fakeQueue) Remove(_ context.Context, _ uint64, viewers ...playqueue.ViewerID) (bool, error) {
+func (f *fakeQueue) Remove(_ context.Context, _ uint64, _ time.Time, viewers ...playqueue.ViewerID) (bool, error) {
 	if f.err != nil {
 		return false, f.err
 	}
@@ -171,4 +167,28 @@ func (f *fakeQueue) Shuffle(context.Context, uint64) (int64, error) {
 func (f *fakeQueue) Clear(context.Context, uint64) error {
 	f.line = nil
 	return f.err
+}
+
+type unansweredQueue struct {
+	*fakeQueue
+}
+
+func (q unansweredQueue) Next(ctx context.Context, channel uint64, c playqueue.Call) (playqueue.Called, error) {
+	_, _ = q.fakeQueue.Next(ctx, channel, c)
+	return playqueue.Called{}, context.DeadlineExceeded
+}
+
+func (q unansweredQueue) Pick(ctx context.Context, channel uint64, now time.Time, viewers ...playqueue.ViewerID) (playqueue.Called, error) {
+	_, _ = q.fakeQueue.Pick(ctx, channel, now, viewers...)
+	return playqueue.Called{}, context.DeadlineExceeded
+}
+
+func (q unansweredQueue) Remove(ctx context.Context, channel uint64, now time.Time, viewers ...playqueue.ViewerID) (bool, error) {
+	_, _ = q.fakeQueue.Remove(ctx, channel, now, viewers...)
+	return false, context.DeadlineExceeded
+}
+
+func (q unansweredQueue) Move(ctx context.Context, channel uint64, viewer playqueue.ViewerID, spot int64) (int64, error) {
+	_, _ = q.fakeQueue.Move(ctx, channel, viewer, spot)
+	return 0, context.DeadlineExceeded
 }

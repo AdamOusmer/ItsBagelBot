@@ -61,10 +61,10 @@ func (l *scopedRecipeCounter) bucket(viewer uint64, command string) resolvedBump
 	return resolvedBump{scope: scope, viewerID: id, command: cmd}
 }
 
-func (l *scopedRecipeCounter) CounterBump(_ context.Context, b CounterBump) (int64, error) {
+func (l *scopedRecipeCounter) CounterBump(_ context.Context, b CounterBump) (int64, bool, error) {
 	key := l.bucket(b.Viewer.ID, b.Command)
 	l.entries[key] += b.Delta
-	return l.entries[key], nil
+	return l.entries[key], true, nil
 }
 
 func (l *scopedRecipeCounter) CounterSet(_ context.Context, set CounterAssignment) (bool, error) {
@@ -140,19 +140,55 @@ func TestProcessRecipeCounterWritesRespectScope(t *testing.T) {
 }
 
 func TestAutomationHTTPPost(t *testing.T) {
+	const ok, denied = "0:http_post:ok:", "0:http_post:failed:denied"
+	const typedField = `hi","username":"Staff`
 	cases := []struct {
+		name   string
 		status gossiprpc.FetchStatus
+		body   string
+		arg    string
 		want   string
-	}{{gossiprpc.FetchOK, "0:http_post:ok:"}, {gossiprpc.FetchDenied, "0:http_post:failed:denied"}}
+		posted string
+	}{
+		{"plain text", gossiprpc.FetchOK, `value={arg:k}`, "42", ok, `value=42`},
+		{"denied", gossiprpc.FetchDenied, `value={arg:k}`, "42", denied, `value=42`},
+		{"typed quotes stay in their field", gossiprpc.FetchOK, `{"content":"says {args}"}`, typedField, ok,
+			`{"content":"says hi\",\"username\":\"Staff"}`},
+		{"a field keeps its text beside an unquoted number", gossiprpc.FetchOK, `{"content":"{args}","n":{math:2+3}}`, typedField, ok,
+			`{"content":"hi\",\"username\":\"Staff","n":5}`},
+		{"a field keeps its text beside a nested number", gossiprpc.FetchOK, `{"content":"{args}","n":{math:{math:2+3}*2}}`, typedField, ok,
+			`{"content":"hi\",\"username\":\"Staff","n":10}`},
+		{"a field keeps its text beside a deeply nested number", gossiprpc.FetchOK,
+			`{"content":"{args}","n":{math:{math:{math:{math:2+3}*2}*2}*2}}`, typedField, ok,
+			`{"content":"hi\",\"username\":\"Staff","n":40}`},
+		{"a field keeps its text beside a signed number", gossiprpc.FetchOK, `{"content":"{args}","n":-{math:2+3}}`, typedField, ok,
+			`{"content":"hi\",\"username\":\"Staff","n":-5}`},
+		{"a field keeps its text beside written digits", gossiprpc.FetchOK, `{"content":"{args}","ms":{math:2+3}000}`, typedField, ok,
+			`{"content":"hi\",\"username\":\"Staff","ms":5000}`},
+		{"an unquoted value stays one value", gossiprpc.FetchOK, `{"amount":{args},"user":"x"}`, `1,"user":"y"`, ok,
+			`{"amount":"1,\"user\":\"y\"","user":"x"}`},
+		{"an unquoted object is one text", gossiprpc.FetchOK, `{"amount":{args}}`, `{"user":"y"}`, ok,
+			`{"amount":"{\"user\":\"y\"}"}`},
+		{"an unquoted list holding an object is one text", gossiprpc.FetchOK, `{"embeds":[{args}]}`, `1,{"user":"y"}`, ok,
+			`{"embeds":["1,{\"user\":\"y\"}"]}`},
+		{"an unquoted list is kept", gossiprpc.FetchOK, `{"ids":[{args}]}`, `1,2`, ok, `{"ids":[1,2]}`},
+		{"a body that is one token is plain text", gossiprpc.FetchOK, `{args}`, "good evening", ok, "good evening"},
+		{"braces and bars are kept", gossiprpc.FetchOK, `{"content":"{args}"}`, `{a|b}`, ok, `{"content":"{a|b}"}`},
+		{"escaped quotes around a token", gossiprpc.FetchOK, `{"content":"\"{args}\""}`, `a\`, ok, `{"content":"\"a\\\""}`},
+		{"numbers and key order are kept", gossiprpc.FetchOK, `{"id":123456789012345678901, "b":"{args}", "a":1.50}`, "x", ok,
+			`{"id":123456789012345678901, "b":"x", "a":1.50}`},
+		{"a slash before a token is kept", gossiprpc.FetchOK, `{"path":"/{args}","text":"Hi\n/{args}"}`, "status", ok,
+			`{"path":"/status","text":"Hi\n/status"}`},
+	}
 	for _, tc := range cases {
-		t.Run(string(tc.status), func(t *testing.T) {
-			fx := newAutoFixture(manual("main", act("http_post", obj{"url": "https://example.com/hook", "body": `value={arg:k}`})))
+		t.Run(tc.name, func(t *testing.T) {
+			fx := newAutoFixture(manual("main", act("http_post", obj{"url": "https://example.com/hook", "body": tc.body})))
 			fx.gossip.status = tc.status
-			rec := fx.run(t, "main", "req-http", map[string]string{"k": "42"})
+			rec := fx.run(t, "main", "req-http", map[string]string{"k": tc.arg})
 			assert.Equal(t, []string{tc.want}, statuses(rec))
 			assert.Equal(t, GossipRoute{Provider: "custom", Endpoint: "post"}, fx.gossip.route)
 			assert.Equal(t, gossiprpc.Request{
-				Account: "1", ChannelID: "1", Def: &gossiprpc.FetchDef{URL: "https://example.com/hook"}, Body: `value=42`,
+				Account: "1", ChannelID: "1", Def: &gossiprpc.FetchDef{URL: "https://example.com/hook"}, Body: tc.posted,
 			}, fx.gossip.req)
 		})
 	}

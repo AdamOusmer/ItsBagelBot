@@ -84,6 +84,12 @@ func applyBillingReceipt(ctx context.Context, tx *ent.Tx, req billingrpc.ApplyRe
 	if err != nil {
 		return skip, err
 	}
+	if endedBeforeLastEvent(users.recipient, req) {
+		return clearEndedReference(ctx, tx, req.UserID)
+	}
+	if returnedBeforeLastEvent(users.recipient, req) {
+		return clearReturnedPlan(ctx, tx, req.UserID)
+	}
 	switch billingOutcomeFor(users.recipient, req) {
 	case billingSkip:
 		return skip, errBillingSkip
@@ -91,6 +97,17 @@ func applyBillingReceipt(ctx context.Context, tx *ent.Tx, req billingrpc.ApplyRe
 		return skip, errBillingReplay
 	}
 	return commitBillingEffect(ctx, tx, users, req)
+}
+
+func clearEndedReference(ctx context.Context, tx *ent.Tx, id uint64) (billingWrite, error) {
+	err := tx.User.UpdateOneID(id).ClearSubscriptionRef().Exec(ctx)
+	return billingWrite{outcome: billingApplied}, err
+}
+
+func clearReturnedPlan(ctx context.Context, tx *ent.Tx, id uint64) (billingWrite, error) {
+	q := tx.User.Update().Where(user.IDEQ(id))
+	clearPlan(q)
+	return billingWrite{outcome: billingApplied}, q.Exec(ctx)
 }
 
 func commitBillingEffect(ctx context.Context, tx *ent.Tx, users billingUsers, req billingrpc.ApplyRequest) (billingWrite, error) {
@@ -156,14 +173,63 @@ func billingOutcomeFor(u *ent.User, req billingrpc.ApplyRequest) billingOutcome 
 		return billingSkip
 	case isReplayedBilling(u, req):
 		return billingReplay
-	case u.Status == user.StatusVip || ignoresTebexScoped(u, req):
+	case endsHeldAgreement(u, req):
+		return billingProceed
+	case skippedForVIP(u, req) || outsideCurrentPlan(u, req):
 		return billingSkip
 	}
 	return billingProceed
 }
 
+func skippedForVIP(u *ent.User, req billingrpc.ApplyRequest) bool {
+	return u.Status == user.StatusVip && !activatesDatedAgreement(req)
+}
+
+func activatesDatedAgreement(req billingrpc.ApplyRequest) bool {
+	if req.Action != billingrpc.ActionActivate || req.ExpiryEstimated {
+		return false
+	}
+	return req.RecurringReference != ""
+}
+
+func endsHeldAgreement(u *ent.User, req billingrpc.ApplyRequest) bool {
+	return u.SubscriptionSource != string(account.SourceTebex) && endsStoredAgreement(u, req)
+}
+
+func endedBeforeLastEvent(u *ent.User, req billingrpc.ApplyRequest) bool {
+	return isStaleBilling(u, req) && endsStoredAgreement(u, req)
+}
+
+func endsStoredAgreement(u *ent.User, req billingrpc.ApplyRequest) bool {
+	if req.Action != billingrpc.ActionRevoke || req.AgreementContinues {
+		return false
+	}
+	return namesStoredAgreement(u, req)
+}
+
+func returnedBeforeLastEvent(u *ent.User, req billingrpc.ApplyRequest) bool {
+	if !isStaleBilling(u, req) || u.SubscriptionSource != string(account.SourceTebex) {
+		return false
+	}
+	return returnsStoredPeriod(u, req)
+}
+
+func returnsStoredPeriod(u *ent.User, req billingrpc.ApplyRequest) bool {
+	if !req.AgreementContinues || req.ExpiresAt == nil {
+		return false
+	}
+	return namesStoredAgreement(u, req) && !coversLater(u.SubscriptionExpiresAt, req.ExpiresAt)
+}
+
 func isStaleBilling(u *ent.User, req billingrpc.ApplyRequest) bool {
-	return u.BillingEventAt != nil && req.OccurredAt.Before(*u.BillingEventAt)
+	if u.BillingEventAt == nil || activatesAfterStaffChange(u, req) {
+		return false
+	}
+	return req.OccurredAt.Before(*u.BillingEventAt)
+}
+
+func activatesAfterStaffChange(u *ent.User, req billingrpc.ApplyRequest) bool {
+	return u.BillingEventID == nil && req.Action == billingrpc.ActionActivate
 }
 
 func isReplayedBilling(u *ent.User, req billingrpc.ApplyRequest) bool {
@@ -176,7 +242,7 @@ func isReplayedBilling(u *ent.User, req billingrpc.ApplyRequest) bool {
 func saveBilling(ctx context.Context, tx *ent.Tx, u *ent.User, req billingrpc.ApplyRequest) (int, error) {
 	q := tx.User.Update().Where(
 		user.IDEQ(req.UserID),
-		user.Or(user.BillingEventAtIsNil(), user.BillingEventAtLTE(req.OccurredAt)),
+		user.Or(user.BillingEventAtIsNil(), user.BillingEventIDIsNil(), user.BillingEventAtLTE(req.OccurredAt)),
 	)
 	if err := applyBillingAction(q, u, req); err != nil {
 		return 0, err
@@ -195,33 +261,41 @@ type billingHandler func(q *ent.UserUpdate, u *ent.User, req billingrpc.ApplyReq
 
 var billingHandlers = map[billingrpc.Action]billingHandler{
 	billingrpc.ActionActivate: func(q *ent.UserUpdate, u *ent.User, req billingrpc.ApplyRequest) {
-		applyPaidUpdate(q, req, false, u.SubscriptionExpiresAt)
+		if runningPlanOutlasts(u, req) {
+			recordWithinRunningPlan(q, u, req)
+			return
+		}
+		applyPaidUpdate(q, u, req, false)
 		q.SetSubscriptionPaymentFailed(false)
 	},
 	billingrpc.ActionCancelAborted: func(q *ent.UserUpdate, u *ent.User, req billingrpc.ApplyRequest) {
-		applyPaidUpdate(q, req, false, u.SubscriptionExpiresAt)
+		applyCancellation(q, u, req, false)
 	},
 	billingrpc.ActionCancelRequested: func(q *ent.UserUpdate, u *ent.User, req billingrpc.ApplyRequest) {
-		applyPaidUpdate(q, req, true, u.SubscriptionExpiresAt)
+		applyCancellation(q, u, req, true)
 	},
 	billingrpc.ActionPaymentFailed: func(q *ent.UserUpdate, _ *ent.User, req billingrpc.ApplyRequest) {
 		q.SetSubscriptionPaymentFailed(true).
 			SetBillingEventAt(req.OccurredAt).
 			SetBillingEventID(req.EventID)
 	},
-	billingrpc.ActionRevoke: func(q *ent.UserUpdate, _ *ent.User, req billingrpc.ApplyRequest) {
-		clearSubscription(q)
+	billingrpc.ActionRevoke: func(q *ent.UserUpdate, u *ent.User, req billingrpc.ApplyRequest) {
+		if u.SubscriptionSource == string(account.SourceTebex) {
+			clearPlan(q)
+		}
+		if !req.AgreementContinues {
+			q.ClearSubscriptionRef()
+		}
 		q.SetBillingEventAt(req.OccurredAt).SetBillingEventID(req.EventID)
 	},
 }
 
-func clearSubscription(q *ent.UserUpdate) {
+func clearPlan(q *ent.UserUpdate) {
 	q.SetStatus(user.StatusFree).
 		SetSubscriptionSource("").
 		SetSubscriptionCancelPending(false).
 		SetSubscriptionPaymentFailed(false).
-		ClearSubscriptionExpiresAt().
-		ClearSubscriptionRef()
+		ClearSubscriptionExpiresAt()
 }
 
 func applyBillingAction(q *ent.UserUpdate, u *ent.User, req billingrpc.ApplyRequest) error {
@@ -233,22 +307,107 @@ func applyBillingAction(q *ent.UserUpdate, u *ent.User, req billingrpc.ApplyRequ
 	return nil
 }
 
-func tebexScoped(action billingrpc.Action) bool {
-	return action == billingrpc.ActionRevoke || action == billingrpc.ActionPaymentFailed
+const (
+	purchaseExpirySlack = 24 * time.Hour
+	shortestMonth       = 28 * 24 * time.Hour
+)
+
+func outsideCurrentPlan(u *ent.User, req billingrpc.ApplyRequest) bool {
+	if req.Reinstates {
+		return u.Status == user.StatusPaid
+	}
+	switch req.Action {
+	case billingrpc.ActionRevoke, billingrpc.ActionPaymentFailed,
+		billingrpc.ActionCancelRequested, billingrpc.ActionCancelAborted:
+		return u.SubscriptionSource != string(account.SourceTebex) || forAnotherPurchase(u, req)
+	}
+	return false
 }
 
-func ignoresTebexScoped(u *ent.User, req billingrpc.ApplyRequest) bool {
-	if !tebexScoped(req.Action) {
-		return false
+func forAnotherPurchase(u *ent.User, req billingrpc.ApplyRequest) bool {
+	if bothReferencesKnown(u, req) {
+		return *u.SubscriptionRef != req.RecurringReference
 	}
-	return u.SubscriptionSource != string(account.SourceTebex) || refMismatch(u, req)
+	return giftBesideSubscription(u, req) || coversLater(u.SubscriptionExpiresAt, eventCoverageEnd(req))
 }
 
-func refMismatch(u *ent.User, req billingrpc.ApplyRequest) bool {
-	if req.RecurringReference == "" || u.SubscriptionRef == nil {
+func eventCoverageEnd(req billingrpc.ApplyRequest) *time.Time {
+	if req.ExpiresAt == nil && req.RecurringReference != "" {
+		return &req.OccurredAt
+	}
+	return req.ExpiresAt
+}
+
+func bothReferencesKnown(u *ent.User, req billingrpc.ApplyRequest) bool {
+	return u.SubscriptionRef != nil && req.RecurringReference != ""
+}
+
+func giftBesideSubscription(u *ent.User, req billingrpc.ApplyRequest) bool {
+	return u.SubscriptionRef != nil && req.GifterID != 0
+}
+
+func coversLater(stored, event *time.Time) bool {
+	if stored == nil || event == nil {
 		return false
 	}
-	return *u.SubscriptionRef != req.RecurringReference
+	return stored.Sub(*event) > purchaseExpirySlack
+}
+
+func runningPlanOutlasts(u *ent.User, req billingrpc.ApplyRequest) bool {
+	if u.Status == user.StatusVip {
+		return true
+	}
+	if !hasRunningPlan(u) || renewsStoredAgreement(u, req) {
+		return false
+	}
+	return req.ExpiryEstimated || u.SubscriptionExpiresAt.After(purchaseExpiry(req))
+}
+
+func recordWithinRunningPlan(q *ent.UserUpdate, u *ent.User, req billingrpc.ApplyRequest) {
+	if req.ExpiryEstimated {
+		return
+	}
+	q.SetBillingEventAt(req.OccurredAt).SetBillingEventID(req.EventID)
+	if storesReference(u, req) {
+		q.SetSubscriptionRef(req.RecurringReference)
+	}
+}
+
+func storesReference(u *ent.User, req billingrpc.ApplyRequest) bool {
+	if req.RecurringReference == "" {
+		return false
+	}
+	if u.SubscriptionSource != string(account.SourceTebex) {
+		return true
+	}
+	return u.SubscriptionRef == nil && boughtWithStoredPlan(u, req)
+}
+
+func boughtWithStoredPlan(u *ent.User, req billingrpc.ApplyRequest) bool {
+	if u.BillingEventAt == nil || req.OccurredAt.Sub(*u.BillingEventAt) > purchaseExpirySlack {
+		return false
+	}
+	end, timeLeft := purchaseExpiry(req), u.SubscriptionExpiresAt.Sub(req.OccurredAt)
+	return !coversLater(u.SubscriptionExpiresAt, &end) && timeLeft >= shortestMonth-purchaseExpirySlack
+}
+
+func hasRunningPlan(u *ent.User) bool {
+	return u.Status == user.StatusPaid && isFuture(u.SubscriptionExpiresAt)
+}
+
+func renewsStoredAgreement(u *ent.User, req billingrpc.ApplyRequest) bool {
+	return u.SubscriptionSource == string(account.SourceTebex) && namesStoredAgreement(u, req)
+}
+
+func namesStoredAgreement(u *ent.User, req billingrpc.ApplyRequest) bool {
+	return bothReferencesKnown(u, req) && *u.SubscriptionRef == req.RecurringReference
+}
+
+func purchaseExpiry(req billingrpc.ApplyRequest) time.Time {
+	if req.ExpiresAt != nil {
+		return *req.ExpiresAt
+	}
+	return req.OccurredAt.AddDate(0, 1, 0)
 }
 
 func countGiftForGifter(ctx context.Context, tx *ent.Tx, gifter *ent.User) error {
@@ -263,20 +422,31 @@ func giftedByAnother(req billingrpc.ApplyRequest) bool {
 	return req.Action == billingrpc.ActionActivate && req.GifterID != 0 && req.GifterID != req.UserID
 }
 
-func applyPaidUpdate(q *ent.UserUpdate, req billingrpc.ApplyRequest, cancelPending bool, storedExpiresAt *time.Time) {
+func applyCancellation(q *ent.UserUpdate, u *ent.User, req billingrpc.ApplyRequest, pending bool) {
+	if hasRunningPlan(u) && u.SubscriptionRef == nil {
+		q.SetSubscriptionCancelPending(pending).
+			SetBillingEventAt(req.OccurredAt).
+			SetBillingEventID(req.EventID)
+		return
+	}
+	applyPaidUpdate(q, u, req, pending)
+}
+
+func applyPaidUpdate(q *ent.UserUpdate, u *ent.User, req billingrpc.ApplyRequest, cancelPending bool) {
 	q.SetStatus(user.StatusPaid).
 		SetSubscriptionSource(string(account.SourceTebex)).
 		SetSubscriptionCancelPending(cancelPending).
 		SetBillingEventAt(req.OccurredAt).
 		SetBillingEventID(req.EventID)
-	switch {
-	case req.ExpiresAt != nil:
-		q.SetSubscriptionExpiresAt(*req.ExpiresAt)
-	case storedExpiresAt == nil:
-		q.SetSubscriptionExpiresAt(req.OccurredAt.AddDate(0, 1, 0))
+	if req.ExpiresAt != nil || u.SubscriptionExpiresAt == nil {
+		q.SetSubscriptionExpiresAt(purchaseExpiry(req))
 	}
-	if req.RecurringReference != "" {
+	switch {
+	case req.Reinstates:
+	case req.RecurringReference != "":
 		q.SetSubscriptionRef(req.RecurringReference)
+	case u.SubscriptionSource != string(account.SourceTebex):
+		q.ClearSubscriptionRef()
 	}
 }
 
@@ -307,7 +477,6 @@ func (r *Users) SetAdminStatus(ctx context.Context, id uint64, status user.Statu
 			SetStatus(status).
 			SetSubscriptionCancelPending(false).
 			SetSubscriptionPaymentFailed(false).
-			ClearSubscriptionRef().
 			SetBillingEventAt(time.Now()).
 			ClearBillingEventID()
 		applyAdminSource(q, status, expiresAt)
@@ -363,7 +532,7 @@ func (r *Users) expireOne(ctx context.Context, candidate *ent.User, now time.Tim
 			user.SubscriptionSourceEQ(candidate.SubscriptionSource),
 			user.SubscriptionExpiresAtLTE(cutoff),
 		)
-		clearSubscription(q)
+		clearPlan(q)
 		return q.Save(ctx)
 	})
 	if err != nil || updated == 0 {

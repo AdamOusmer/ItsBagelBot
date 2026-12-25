@@ -26,9 +26,11 @@
   import { reseedOnChange } from '#lib/client-actions.svelte';
   import { fmtDateTime } from '@bagel/kit/format';
   import { page } from '$app/state';
-  import { invalidateAll, replaceState } from '$app/navigation';
+  import { invalidateAll } from '$app/navigation';
+  import { router } from '@inertiajs/svelte';
   import { onMount, tick } from 'svelte';
   import type { BillingState, PrizeAward } from '#lib/wire/billing';
+  import { boardItem } from '#lib/board-storage';
   import { PREMIUM_MONTHLY_CAD } from '#lib/premium-price';
 
   let data = $props();
@@ -40,7 +42,9 @@
 
   const account = $derived(data.account as BillingState | null);
   const statusKnown = $derived(account != null);
-  const prizes = $derived((data.prizes ?? []) as PrizeAward[]);
+  const prizes = $derived(
+    ((data.prizes ?? []) as PrizeAward[]).filter((prize) => account?.status !== 'free' || prize.state !== 'active')
+  );
 
   const ACTIVATION_POLL_MS = 3000;
   const ACTIVATION_WINDOW_MS = 30000;
@@ -59,7 +63,8 @@
 
   const isVip = $derived(account?.status === 'vip');
   const isPaid = $derived(account?.status === 'paid' || isVip);
-  const staffGrant = $derived(account?.status === 'paid' && account?.source === 'admin');
+  const hasAgreement = $derived(!!account?.subscriptionRef);
+  const staffGrant = $derived(account?.status === 'paid' && account?.source === 'admin' && !hasAgreement);
   const tebexPaid = $derived(account?.status === 'paid' && account?.source === 'tebex');
   const cancelPending = $derived(tebexPaid && account?.cancelPending === true);
   const cad = $derived(new Intl.NumberFormat(i18n.locale, { style: 'currency', currency: 'CAD', maximumFractionDigits: 0 }));
@@ -68,7 +73,7 @@
   const paidUntil = $derived(account?.expiresAt ?? null);
   const canSubscribe = $derived(statusKnown && !isPaid);
   const trialDays = $derived(Number(data.trialDays ?? 0));
-  const canManage = $derived(tebexPaid);
+  const canManage = $derived(tebexPaid || hasAgreement);
   const paymentFailed = $derived(tebexPaid && account?.paymentFailed === true);
   const statusLabel = $derived(isVip ? 'VIP' : t('billing.premium'));
 
@@ -115,17 +120,15 @@
   const INTENT_KEY = 'bagel_checkout_intent';
 
   function stashIntent(kind: 'premium' | 'gift', recipient = '') {
-    try {
-      sessionStorage.setItem(INTENT_KEY, JSON.stringify({ kind, recipient }));
-    } catch {
-    }
+    boardItem(INTENT_KEY, page.data.board).write(JSON.stringify({ kind, recipient }));
   }
 
   function readIntent(): { kind: 'premium' | 'gift'; recipient: string } | null {
+    const intent = boardItem(INTENT_KEY, page.data.board);
+    const raw = intent.read();
+    intent.remove();
+    if (!raw) return null;
     try {
-      const raw = sessionStorage.getItem(INTENT_KEY);
-      sessionStorage.removeItem(INTENT_KEY);
-      if (!raw) return null;
       const parsed = JSON.parse(raw);
       return { kind: parsed.kind === 'gift' ? 'gift' : 'premium', recipient: String(parsed.recipient ?? '') };
     } catch {
@@ -133,11 +136,10 @@
     }
   }
 
-  function stripCheckoutParam() {
-    const url = new URL(window.location.href);
-    if (!url.searchParams.has('checkout')) return;
-    url.searchParams.delete('checkout');
-    replaceState(url, {});
+  const address = new URL(page.url);
+  function dropParam(name: string, onFinish?: () => void) {
+    address.searchParams.delete(name);
+    router.replace({ url: address.pathname + address.search + address.hash, preserveState: true, preserveScroll: true, onFinish });
   }
 
   async function openGift() {
@@ -188,23 +190,20 @@
   }
 
   onMount(() => {
-    if (!page.url.searchParams.has('from')) return;
-    const url = new URL(window.location.href);
-    url.searchParams.delete('from');
-    replaceState(url, {});
+    if (page.url.searchParams.has('from')) dropParam('from');
   });
 
   onMount(() => {
-    pendingAutostart = Boolean(data.autostart);
+    pendingAutostart = Boolean(data.autostart) && page.url.searchParams.has('subscribe');
   });
 
   $effect(() => {
     if (!pendingAutostart || subscribeLocked) return;
     pendingAutostart = false;
-    const url = new URL(window.location.href);
-    url.searchParams.delete('subscribe');
-    replaceState(url, {});
-    if (canSubscribe && !launching) subscribeForm?.requestSubmit();
+    // A submit before the address is clean sends the visitor back to ?subscribe, which submits again.
+    dropParam('subscribe', () => {
+      if (canSubscribe && !launching) subscribeForm?.requestSubmit();
+    });
   });
 
   function watchActivation(): () => void {
@@ -235,7 +234,7 @@
     celebrateKind = intent?.kind ?? 'premium';
     celebrateRecipient = intent?.recipient ?? '';
     celebrateOpen = true;
-    stripCheckoutParam();
+    dropParam('checkout');
 
     if (celebrateKind === 'gift' || isPaid) return;
     return watchActivation();
@@ -251,6 +250,7 @@
     if (checkoutToasted) return;
     if (page.url.searchParams.get('checkout') !== 'cancelled') return;
     checkoutToasted = true;
+    dropParam('checkout');
     toast('danger', t('billing.toastCheckoutCancelled'));
   });
 
@@ -418,6 +418,18 @@
       {/if}
 
       {#if !isPaid}
+        {#if canManage}
+          <AlertBanner tone="warning" stack>
+            {t('serverErrors.subscriptionStillRunning')}
+            {#snippet actions()}
+              <form method="POST" action="?/cancel&board={page.data.board}" onsubmit={() => (managing = true)}>
+                <Button type="submit" variant="primary" busy={managing}>
+                  <bb-fit>{t('billing.manageSubscription')}</bb-fit>
+                </Button>
+              </form>
+            {/snippet}
+          </AlertBanner>
+        {/if}
 
         <VisuallyHidden as="h2">{t('billing.comparePlans')}</VisuallyHidden>
         <div class="plans">
@@ -531,7 +543,7 @@
             {/if}
 
             {#if isVip}
-              <p class="premium-hint">{t('billing.vipHint')}</p>
+              <p class="premium-hint">{hasAgreement ? t('serverErrors.subscriptionStillRunning') : t('billing.vipHint')}</p>
             {:else if staffGrant}
               <p class="premium-hint">
                 {t('billing.staffGrantHint', { until: paidUntil ? t('billing.activeUntil', { date: fmtDate(paidUntil) }) : '' })}
@@ -563,7 +575,7 @@
                       </Button>
                     </form>
                   {:else}
-                    <Button variant="ghost" onclick={openCancel} tone="danger">
+                    <Button variant="ghost" onclick={tebexPaid || paidUntil ? openCancel : confirmCancel} tone="danger">
                       <bb-fit>{t('billing.cancelSubscription')}</bb-fit>
                     </Button>
                   {/if}

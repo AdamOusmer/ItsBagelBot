@@ -43,7 +43,7 @@
   import { EMPTY_HISTORY, inspectAudit, inspectPrizes } from '#lib/components/users/user-history';
   import { downloadCsv } from '@bagel/ui/lib/csv';
   import { USER_STATES, USER_STATE_LABEL, type UserStateFilter } from '#lib/components/users/user-state';
-  import { USER_ACTIONS, type UserActionDef } from '#lib/components/users/user-actions';
+  import { subscriptionLeftBy, USER_ACTIONS, type UserActionDef } from '#lib/components/users/user-actions';
 
   let data = $props();
 
@@ -283,6 +283,7 @@
   });
   let forms = $state<Record<string, HTMLFormElement | null>>({});
   let pending = $state<UserActionDef | null>(null);
+  const subscriptionLeft = $derived(pending && selected ? subscriptionLeftBy(pending, selected) : null);
   let voicePercent = $state<string | number | null>('');
 
   function applied(p: ActionPayload) {
@@ -389,9 +390,9 @@
     busy = 'message';
     return async ({ result }) => {
       busy = null;
-      msgOpen = false;
       const p = actionPayload<ActionPayload>(result);
       if (result.type === 'success' && p?.action?.ok) {
+        msgOpen = false;
         toast('success', p.action.notice);
         return;
       }
@@ -533,6 +534,7 @@
       >
         <UserInspector
           user={selected}
+          isBot={String(selected.id) === data.botUserId}
           {tokenStatus}
           {subState}
           {viewAsUrl}
@@ -627,6 +629,8 @@
         {/each}
       </Cluster>
     </Stack>
+  {:else if subscriptionLeft}
+    <AlertBanner tone="warning">{t('admin.users.confirmSubscriptionRunning', subscriptionLeft)}</AlertBanner>
   {/if}
 </ConfirmDialog>
 

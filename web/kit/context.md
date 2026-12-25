@@ -55,6 +55,7 @@ Catalog metadata, preview samples, and running service behavior are related but 
 
 - The Go handlers in [Dashboard](../dashboard/handlers/) and [Admin](../admin/handlers/) load page props through each app's services.
 - [Console packages](../console/) provide shared RPC, cache, session and OAuth infrastructure; [Dashboard platform](../dashboard/platform/) keeps the dashboard-only pieces.
+- Every page of both consoles sends the signed-in user id as `accountId`, empty when signed out; the [Inertia shim](inertia/index.ts) starts a new page history when it changes.
 - [Import flow](../dashboard/handlers/settings/importflow/) selects the [Go adapters](../../pkg/importer/) and coordinates persistence.
 
 ## Invariants and generation

@@ -26,31 +26,29 @@ func (t FlowToggle) revision() *int64 {
 	return &n
 }
 
-func (f *FlowStore) toggleRefusal(ctx context.Context, userID, id string, toggle FlowToggle) (*FlowResult, error) {
+func (f *FlowStore) toggleReward(ctx context.Context, userID, id string, toggle FlowToggle) (FlowResult, error) {
 	row, err := f.s.AutomationGet(ctx, userID, id)
 	if err != nil || row == nil {
-		return nil, err
+		return FlowResult{}, err
 	}
 	if toggle.stale(strconv.FormatInt(row.Revision, 10)) {
-		return &flowToggleStale, nil
+		return flowToggleStale, nil
 	}
 	if toggle.Enabled && len(flow.SetupGaps(row.Definition)) > 0 {
-		refused := FlowResult{Reason: "needs_setup"}
-		return &refused, nil
+		return FlowResult{Reason: "needs_setup"}, nil
 	}
-	failure, err := f.s.SetRewardEnabled(ctx, userID, row.Definition, toggle.Enabled)
-	if err != nil || failure != "" {
-		failed := FlowResult{Reason: "failed", Error: failure}
-		return &failed, err
+	synced, err := f.s.SetRewardEnabled(ctx, RewardOwner{UserID: userID, RecipeID: id}, row.Definition, toggle.Enabled)
+	if err != nil || synced.Failure != "" {
+		return FlowResult{Reason: "failed", Error: synced.Failure}, err
 	}
-	return nil, nil
+	return FlowResult{Warnings: synced.Warnings}, nil
 }
 
 func (f *FlowStore) toggleAutomation(ctx context.Context, userID string, ref flow.FlowRef, toggle FlowToggle) (FlowResult, error) {
 	id := ref.ID
-	refusal, err := f.toggleRefusal(ctx, userID, id, toggle)
-	if refusal != nil || err != nil {
-		return derefFlow(refusal), err
+	reward, err := f.toggleReward(ctx, userID, id, toggle)
+	if err != nil || !reward.OK() {
+		return reward, err
 	}
 	written, err := f.s.AutomationSetEnabled(ctx, userID, AutomationToggle{ID: id, Enabled: toggle.Enabled, ExpectedRevision: toggle.revision()})
 	if err != nil {
@@ -64,7 +62,7 @@ func (f *FlowStore) toggleAutomation(ctx context.Context, userID string, ref flo
 			return FlowResult{}, err
 		}
 	}
-	return FlowResult{Enabled: toggle.Enabled, Revision: strconv.FormatInt(written.Automation.Revision, 10), Warnings: []string{}}, nil
+	return FlowResult{Enabled: toggle.Enabled, Revision: strconv.FormatInt(written.Automation.Revision, 10), Warnings: reward.Warnings}, nil
 }
 
 func flowToggleFailure(w AutomationWrite) FlowResult {
@@ -150,7 +148,7 @@ func (f *FlowStore) removeAutomation(ctx context.Context, userID string, ref flo
 	if err != nil || row == nil {
 		return flowRefuse("not_found"), err
 	}
-	failure, err := f.s.DeleteManagedReward(ctx, userID, row.Definition)
+	failure, err := f.s.DeleteManagedReward(ctx, RewardOwner{UserID: userID, RecipeID: id}, row.Definition)
 	if err != nil || failure != "" {
 		return FlowResult{Reason: "failed", Error: failure}, err
 	}

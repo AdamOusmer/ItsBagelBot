@@ -156,7 +156,7 @@ func fortniteRoute(endpoint string) engine.GossipRoute {
 
 func fortniteSessionText(locale string, cfg fortniteConfig, reply *gossiprpc.FortniteSessionReply) string {
 	if !reply.HasSnapshot {
-		return reply.Player + ": session tracking just started, come back after a few games!"
+		return literalText(reply.Player + ": session tracking just started, come back after a few games!")
 	}
 	return module.KV(
 		"player", reply.Player,

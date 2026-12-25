@@ -88,7 +88,9 @@ function warningTexts(t: Translate): Record<FlowWarning, string> {
     command_delete_failed: t('flows.warnCommandDelete'),
     automation_delete_failed: t('flows.warnAutomationDelete'),
     alert_off_failed: t('flows.warnAlertOff'),
-    alerts_module_turned_on: t('flows.warnAlertsOn')
+    alerts_module_turned_on: t('flows.warnAlertsOn'),
+    reward_shared: t('flows.warnRewardShared'),
+    reward_hide_failed: t('flows.warnRewardHide')
   };
 }
 

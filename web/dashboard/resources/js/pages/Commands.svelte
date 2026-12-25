@@ -3,14 +3,16 @@
 	// Proprietary. No license granted. See LICENSE.md.
   import { formatCounterValue } from '@bagel/kit/validation';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
+  import { router } from '@inertiajs/svelte';
   import { postAction as postActionShared, reseedOnChange } from '#lib/client-actions.svelte';
-  import { invalidate, replaceState } from '$app/navigation';
+  import { invalidate } from '$app/navigation';
   import { expectEcho } from '#lib/local-write';
   import type { SubmitFunction } from '$app/forms';
   import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
   import { isShortcut } from '@bagel/ui/lib/hotkeys';
   import DeckLayout from '@bagel/ui/svelte/DeckLayout.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
+  import Code from '@bagel/ui/svelte/Code.svelte';
   import Kbd from '@bagel/ui/svelte/Kbd.svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
   import Label from '@bagel/ui/svelte/Label.svelte';
@@ -19,6 +21,7 @@
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import '@bagel/ui/styles/elements/collapse.css';
   import Scroller from '@bagel/ui/svelte/Scroller.svelte';
+  import Stack from '@bagel/ui/svelte/Stack.svelte';
   import StatRow from '@bagel/ui/svelte/StatRow.svelte';
   import ListToolbar from '@bagel/ui/svelte/ListToolbar.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
@@ -32,6 +35,7 @@
   import { toast } from '@bagel/ui/svelte/toast';
   import {
     normName,
+    normalizeCommandResponse,
     getI18n,
     tPerm,
     toastFailure,
@@ -57,9 +61,9 @@
   import { rovingList } from '#lib/components/commands/roving';
   import { COMPOSE_PARAMS, parseComposeLink, type ComposeLink } from '#lib/components/commands/compose-link';
   import { STATE_FILTERS, bulkOutcome, indexCommands, listCommands, type BulkResult, type PermFilter, type SortKey, type StateFilter } from '#lib/components/commands/list-model';
-  import { saveFailureErrors, isUnavailable, type SaveFailure } from '#lib/components/commands/save-errors';
+  import { saveFailureErrors, saveFailureText, type SaveFailure } from '#lib/components/commands/save-errors';
   import type { Starter } from '#lib/components/commands/starters';
-  import { loadDraft, draftSavePlan, rebaseDraft, clearDraft, saveDraft, draftedNames, draftsMatch, discardLegacyDrafts, draftRef, type CommandDraft, type DraftRef } from '#lib/components/commands/drafts';
+  import { loadDraft, draftSavePlan, rebaseDraft, removedAsNew, clearDraft, saveDraft, draftedNames, draftsMatch, discardLegacyDrafts, draftRef, type CommandDraft, type DraftRef } from '#lib/components/commands/drafts';
   import { warmOnIntent } from '#lib/warm-on-intent';
   const loadInspectors = () => Promise.all([
     import('#lib/components/commands/CommandEditor.svelte'),
@@ -120,8 +124,16 @@
   const rowEls = $state<Record<string, HTMLElement | null>>({});
   const statusTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
+  function showRows(next: CommandView[]) {
+    const committed = committedDraft;
+    const unsaved = isDirty;
+    items = next;
+    unlistedDraft = committed && !matchingCustom(committed.originalName) ? committed : null;
+    if (unsaved) keepRemovedEdit();
+  }
+
   reseedOnChange(() => data.commands, (next) => {
-    items = next ?? [];
+    showRows(next ?? []);
     for (const name of Object.keys(rowStatus)) {
       if (rowStatus[name] === 'saving') delete rowStatus[name];
     }
@@ -268,12 +280,13 @@
   }
 
   let editorGen = $state(0);
+  let unlistedDraft = $state.raw<CommandDraft | null>(null);
 
   const committedDraft = $derived.by<CommandDraft | null>(() => {
     if (!editorDraft || editorDraft.builtin) return null;
     if (editorDraft.edit) {
       const cmd = model.byName.get(editorDraft.originalName);
-      return cmd ? fromView(cmd) : null;
+      return cmd ? fromView(cmd) : unlistedDraft;
     }
     return blankDraft();
   });
@@ -378,6 +391,19 @@
     editorGen++;
   }
 
+  function keepRemovedEdit() {
+    const d = editorDraft;
+    if (!d || busy) return;
+    const kept = data.degraded ? null : removedAsNew(d, matchingCustom(d.originalName));
+    if (!kept) return;
+    const alreadyTold = d.revision === undefined;
+    clearDraft(draftRef(data.board, d));
+    draftVersion++;
+    composeCancel();
+    showNewEditor(serverErrors, kept);
+    if (!alreadyTold) toast('danger', t('commands.errChanged'));
+  }
+
   let composeDraft = $state<CommandDraft | null>(null);
   let confirmDraftSave = $state<(() => void) | null>(null);
   let composeBusy = $state(false);
@@ -390,14 +416,18 @@
     if (url.hash === '#' + NEW_BUTTON_ID) {
       openNew();
       url.hash = '';
-      setTimeout(() => replaceState(url, {}), 0);
+      replaceAddress(url);
       return;
     }
     if (url.searchParams.get('compose') !== '1') return;
     stageComposeLink(parseComposeLink(url.searchParams));
     for (const key of COMPOSE_PARAMS) url.searchParams.delete(key);
-    setTimeout(() => replaceState(url, {}), 0);
+    replaceAddress(url);
   });
+
+  function replaceAddress(url: URL) {
+    router.replace({ url: url.pathname + url.search + url.hash, preserveState: true, preserveScroll: true });
+  }
 
   function stageComposeLink(link: ComposeLink) {
     const draft: CommandDraft = { ...blankDraft(), ...link };
@@ -442,14 +472,21 @@
     setStatus(d.name, 'saving');
     const payload = await postAction('save', body);
     composeBusy = false;
+    if (!payload?.ok) return reportComposeFailure(d, payload);
     composeDraft = null;
-    if (payload?.ok) {
-      landCompose(view, payload);
+    landCompose(view, payload);
+  }
+
+  function reportComposeFailure(d: CommandDraft, payload: ActionResult | null) {
+    if (payload?.code === 'conflict') {
+      delete rowStatus[d.name];
+      reportSaveFailure(payload, false);
       return;
     }
+    composeDraft = null;
     setStatus(d.name, 'error');
     showNewEditor(saveFailureErrors(payload, t), d);
-    if (!serverErrors) failed(payload, t('commands.toastSaveFailed'));
+    if (!serverErrors) failed(payload, saveFailureText(payload, t));
   }
 
   function landCompose(view: CommandView, payload: ActionResult) {
@@ -504,7 +541,9 @@
     formData.set('is_active', isActive ? 'on' : '');
     if (d.edit) setCommandGuard(formData, d);
 
-    const prevRows = replaceRows(key, currentName, [optimisticView(d, key, isActive, live)]);
+    const committed = committedDraft;
+    const next = optimisticView(d, key, isActive, live);
+    const prevRows = replaceRows(key, currentName, [next]);
     busy = true;
     setStatus(key, 'saving');
 
@@ -518,10 +557,13 @@
         return;
       }
 
-      replaceRows(key, currentName, prevRows);
+      if (model.byName.get(key) === next) replaceRows(key, currentName, prevRows);
       delete rowStatus[key];
-      setStatus(currentName, 'error');
+      if (payload?.code !== 'conflict') setStatus(currentName, 'error');
       reportSaveFailure(payload, stillOpen);
+      if (!stillOpen) return;
+      unlistedDraft = committed;
+      keepRemovedEdit();
     };
   };
 
@@ -568,7 +610,10 @@
     const errs = saveFailureErrors(payload, t);
     if (stillOpen) serverErrors = errs;
     if (errs && stillOpen) return;
-    failed(payload, t(isUnavailable(payload) ? 'commands.errUnavailable' : 'commands.toastSaveFailed'));
+    failed(payload, saveFailureText(payload, t));
+    if (payload?.code !== 'conflict') return;
+    if (stillOpen && editorDraft) editorDraft.revision = undefined;
+    void invalidate('app:commands');
   }
 
   function linger(names: Iterable<string>) {
@@ -583,7 +628,7 @@
   }
 
   function removeMissing(row: CommandView) {
-    items = items.filter((x) => x !== row);
+    showRows(items.filter((x) => x !== row));
     forgetMissing(row.name);
     if (selected.has(row.name)) toggleSelect(row.name);
   }
@@ -1083,6 +1128,10 @@
         <Text as="span" size="xs" mono tone="muted">{t('commandRow.also', { aliases: composeDraft.aliases.map((a) => '!' + a).join(' ') })}</Text>
       {/if}
     </div>
+    <Stack gap={1}>
+      <Label as="span">{t('commandEditor.response')}</Label>
+      <Code block wrap maxHeight="min(240px, 30vh)" role="region" aria-label={t('commandEditor.response')} tabindex={0}>{normalizeCommandResponse(composeDraft.response)}</Code>
+    </Stack>
     {#await loadChatPreview() then { default: ChatPreview }}
       <ChatPreview name={composeDraft.name} response={composeDraft.response} />
     {/await}
@@ -1121,7 +1170,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px 16px;
-    margin-bottom: 4px;
+    margin-bottom: 10px;
   }
 
   .deck-actions {

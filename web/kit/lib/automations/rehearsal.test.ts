@@ -61,6 +61,8 @@ const runs: RunCase[] = [
   { name: 'cooldown expires on the logical clock', actions: [choose(condition('cooldown', { name: 'test', global_s: 1 })), action('delay', { ms: 1000 }), choose(condition('cooldown', { name: 'test', global_s: 1 }))], lines: ['yes', 'yes'] },
   { name: 'multiline chat keeps line boundaries', actions: [chat('Hi {user}!\nOne\r\nTwo\rThree')], lines: ['Hi PrincessBarney!', 'One\r', 'Two\rThree'] },
   { name: 'command args derive from the edited message', actions: [chat('{args}')], options: { scenario: { message: '!hello changed words', args: 'stale' } }, lines: ['changed words'] },
+  { name: 'viewer options never open with a slash', actions: [chat('{choice:{args}}')], options: { scenario: { message: '!hello |/announce hi,/announce hi' } }, lines: ['announce hi'] },
+  { name: 'a repeated viewer phrase never opens with a slash', actions: [chat('{repeat:{args}}')], options: { scenario: { message: '!hello 2:/announce hi' } }, lines: ['announce hi /announce hi'] },
   { name: 'stored variables mutate independently by scope', actions: [action('var_set', { scope: 'channel', name: 'score', value: '2' }), action('var_add', { scope: 'channel', name: 'score', amount: 3 }), action('var_set', { scope: 'viewer', name: 'score', value: '8' }), chat('{var:score}/{viewervar:score}'), action('var_delete', { scope: 'channel', name: 'score' }), chat('{var:score}/{viewervar:score}')], lines: ['5/8', '/8'] },
   { name: 'counters and points reflect seeded state', actions: [action('counter_add', { name: 'wins', amount: 2 }), action('points_add', { amount: 5 }), chat('{counter:wins}/{points}')], options: { scenario: { state: { counters: { wins: 3 }, points: 10 } } }, lines: ['5/15'] },
   { name: 'stored template text is never expanded twice', actions: [chat('{var:literal}')], options: { scenario: { state: { channelVars: { literal: '{user}' } } } }, lines: ['{user}'] },
@@ -430,6 +432,7 @@ test.each([
   { template: '{choice:a,b;c}', lines: ['a'], missing: '', code: undefined, random: '1' },
   { template: '[{choice: a;b ,c}]', lines: ['[ a;b ]'], missing: '', code: undefined, random: '1' },
   { template: '{random:1000-2000:,}', lines: ['1,000'], missing: '', code: undefined, random: '1' },
+  { template: 'Roll {random:0-9223372036854775807}', lines: ['Roll '], missing: 'random:0-9223372036854775807', code: undefined },
   { template: 'hello {var:missing}', lines: ['hello '], missing: 'var:missing', code: undefined },
   { template: '1\n\n2\n3\n4\n5\n6', lines: ['1', '2', '3', '4', '5'], missing: '', code: undefined },
   { template: 'one\rtwo', lines: ['one\rtwo'], missing: '', code: undefined }

@@ -12,6 +12,11 @@ import (
 	"testing/synctest"
 	"time"
 
+	laravel "go.laravel.com"
+	"go.laravel.com/config"
+	"go.laravel.com/inertia"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/routing"
 	laravelsession "go.laravel.com/session"
 	"go.laravel.com/web"
 
@@ -63,6 +68,23 @@ func TestCurrentObservesSessionChanges(t *testing.T) {
 			})
 		}
 	})
+}
+
+func TestStartOpensANewPageHistory(t *testing.T) {
+	client := laraveltest.New(t, laravel.Options{
+		Config:     laraveltest.Config(),
+		Middleware: func(m *laravel.Middleware, _ *config.Config) { m.Web.Append(inertia.Middleware{}) },
+		Routes: laravel.Routes{Web: func(route *routing.Router, _ *config.Config) {
+			route.Inertia("/", "Home")
+			route.Get("/callback", func(r *web.Request) *web.Response {
+				session.Start(r, session.New(session.Session{UserID: "42"}, time.Hour))
+				return web.Redirect("/")
+			})
+		}},
+	}).WithHeader("X-Inertia", "true")
+	client.Get("/").AssertInertia("Home").AssertJSONMissingPath("clearHistory")
+	client.Get("/callback").AssertInertia("Home").AssertJSONPath("clearHistory", true)
+	client.Get("/").AssertInertia("Home").AssertJSONMissingPath("clearHistory")
 }
 
 func TestCurrentChecksExpiryOnEveryRead(t *testing.T) {

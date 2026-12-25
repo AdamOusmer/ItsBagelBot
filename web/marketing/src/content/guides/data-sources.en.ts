@@ -319,7 +319,7 @@ const guide: GuideContent = {
             ['Requests per data source', '30 a minute.'],
             ['Requests per API host', '120 a minute, counted across every channel pointed at that host.'],
             ['Redirects', 'Up to 3 hops, each one staying on https.'],
-            ['A host that keeps failing', 'Five transport failures in a row and that host is rested for 60 seconds.'],
+            ['A host that keeps failing', 'Five failed connections in a row and that host is rested for 60 seconds.'],
             ['"Fetch a sample"', 'About one test every 10 seconds: "Too many test runs. Each one calls the real API. Wait about 10 seconds and try again."'],
           ],
         },

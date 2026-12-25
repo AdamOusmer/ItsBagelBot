@@ -385,7 +385,7 @@ type namedLock struct {
 }
 
 func (r *Registry) ClaimScopeNotice(ctx context.Context, broadcasterID string) (bool, error) {
-	key := "reauthScope:" + broadcasterID + ":" + twitchauth.SetVersion()
+	key := twitchauth.ScopeNoticeKey(broadcasterID, twitchauth.SetVersion())
 	return r.acquireLock(ctx, namedLock{key: key, owner: pkg_valkey.ClaimValue}, scopeNoticeTTL)
 }
 

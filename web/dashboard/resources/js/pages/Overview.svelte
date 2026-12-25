@@ -15,6 +15,7 @@
   import OverviewGrid from '@bagel/ui/svelte/OverviewGrid.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
+  import { failureText } from '@bagel/kit';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { greetingKey } from '@bagel/kit/greeting';
   import { connectionUiState, mergeConnectionSignals, type ConnSignals, type ConnUi, type ChannelLifecycle } from '@bagel/kit/connection-state';
@@ -216,7 +217,7 @@
       } else {
         await update({ reset: false });
         actionBusy = false;
-        actionError = t('overview.actionFailed');
+        actionError = failureText(result, t('overview.actionFailed'));
       }
     };
   }
@@ -230,7 +231,7 @@
       } else {
         await update({ reset: false });
         actionBusy = false;
-        toast('danger', t('overview.actionFailed'));
+        toast('danger', failureText(result, t('overview.actionFailed')));
       }
     };
   }
@@ -251,7 +252,7 @@
         await refreshSub();
         reportChatTest();
       } else {
-        toast('danger', t('overview.actionFailed'));
+        toast('danger', failureText(result, t('overview.actionFailed')));
       }
       chatTestBusy = false;
     };

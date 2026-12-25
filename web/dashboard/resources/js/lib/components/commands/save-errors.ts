@@ -22,4 +22,11 @@ export function saveFailureErrors(payload: SaveFailure | null | undefined, t: Tr
   return null;
 }
 
-export const isUnavailable = (payload: SaveFailure | null | undefined) => payload?.code === 'unavailable';
+const FAILURE_KEYS: Record<string, string> = {
+  conflict: 'commands.errChanged',
+  unavailable: 'commands.errUnavailable'
+};
+
+export function saveFailureText(payload: SaveFailure | null | undefined, t: Translate): string {
+  return t(FAILURE_KEYS[payload?.code ?? ''] ?? 'commands.toastSaveFailed');
+}

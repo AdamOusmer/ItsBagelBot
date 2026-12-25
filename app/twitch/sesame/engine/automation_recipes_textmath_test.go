@@ -28,6 +28,7 @@ func TestTextStepsOnHostileInput(t *testing.T) {
 		{"split index past the end", obj{"op": "split_pick", "input": "a,b", "arg1": ",", "arg2": "9"}, "ok", ""},
 		{"split index zero", obj{"op": "split_pick", "input": "a,b", "arg1": ",", "arg2": "0"}, "ok", ""},
 		{"split bad index", obj{"op": "split_pick", "input": "a,b", "arg1": ",", "arg2": "x"}, "failed", ""},
+		{"random split of no text", obj{"op": "split_pick", "input": "{arg:absent}", "arg1": "", "arg2": "random"}, "ok", ""},
 		{"substring past the end", obj{"op": "substring", "input": "abc", "arg1": "99", "arg2": "1"}, "ok", ""},
 		{"substring negative start", obj{"op": "substring", "input": "abc", "arg1": "-5", "arg2": "2"}, "ok", "ab"},
 		{"substring huge length", obj{"op": "substring", "input": "abc", "arg1": "1", "arg2": "9223372036854775807"}, "ok", "bc"},

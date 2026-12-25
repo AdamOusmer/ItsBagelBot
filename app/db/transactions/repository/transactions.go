@@ -117,6 +117,15 @@ func (r *Transactions) HasBillingHistory(ctx context.Context, userID uint64) (bo
 	})
 }
 
+func (r *Transactions) PaymentEventTypes(ctx context.Context, transactionID string) ([]string, error) {
+	return db.WithQuery(ctx, func(ctx context.Context) ([]string, error) {
+		return r.client.TebexWebhookEvents.Query().
+			Where(tebexwebhookevents.TransactionIDEQ(transactionID)).
+			Select(tebexwebhookevents.FieldEventType).
+			Strings(ctx)
+	})
+}
+
 func webhookStatus(status WebhookStatus) (tebexwebhookevents.Status, error) {
 
 	switch status {

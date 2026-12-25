@@ -90,7 +90,7 @@
   },
   "reward": {
     "title": "Ricompensa in punti canale",
-    "hint": "Gli spettatori in coda riscattano questa ricompensa per passare davanti a chi non l'ha ancora usata. I loro punti tornano quando non sono in coda.",
+    "hint": "Gli spettatori in coda riscattano questa ricompensa per superare chi non l'ha usata. I punti tornano se lo spettatore è bloccato, è già primo o non è in coda, o se qualcosa va storto.",
     "defaultTitle": "Sali in coda",
     "create": "Crea ricompensa",
     "saved": "Ricompensa salvata.",

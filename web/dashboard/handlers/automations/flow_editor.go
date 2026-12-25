@@ -294,7 +294,8 @@ func (a actor) saveReward() *web.Response {
 	if !ok {
 		return forms.Fail(a.r, http.StatusBadRequest, map[string]any{"ok": false, "error": a.tr("Invalid reward.")})
 	}
-	mirrored, reason, err := a.svc.SaveManagedReward(a.ctx(), a.uid, draft)
+	ref, _ := flow.ParseFlowRouteID(a.r.PathValue("id"))
+	mirrored, reason, err := a.svc.SaveManagedReward(a.ctx(), services.RewardOwner{UserID: a.uid, RecipeID: ref.ID}, draft)
 	if err != nil {
 		reason = "reward_failed"
 	}

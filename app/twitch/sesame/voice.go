@@ -55,6 +55,14 @@ func (p *pendingVoice) Publish(ctx context.Context, job voiceplan.AlertJob) erro
 	return pub.Publish(ctx, job)
 }
 
+func (p *pendingVoice) BlockedViewers(ctx context.Context, id string) ([]string, error) {
+	pub := p.publisher.Load()
+	if pub == nil {
+		return nil, errVoiceUnavailable
+	}
+	return pub.BlockedViewers(ctx, id)
+}
+
 func startVoice(w wireCtx, deps *engine.Deps) func() {
 	if !w.cfg.TTSEnabled {
 		return func() {}

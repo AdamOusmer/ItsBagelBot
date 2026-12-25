@@ -4,12 +4,15 @@
 package events
 
 import (
+	"context"
 	"net/http"
 	"time"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
+
+	"ItsBagelBot/web/console/platform/session"
 
 	"ItsBagelBot/web/admin/access"
 	"ItsBagelBot/web/admin/services"
@@ -34,7 +37,9 @@ func stream(s *services.Services) func(*web.Request) *web.Response {
 		}
 		return web.EventStream{
 			Stream: func(send func(web.Event) error) error {
-				return s.StreamFeed(r.Context(), func(message services.FeedMessage) error {
+				ctx, cancel := context.WithTimeout(r.Context(), session.StreamLifetime)
+				defer cancel()
+				return s.StreamFeed(ctx, func(message services.FeedMessage) error {
 					return send(web.Event{Name: message.Name, ID: message.ID, Data: message.Data})
 				})
 			},

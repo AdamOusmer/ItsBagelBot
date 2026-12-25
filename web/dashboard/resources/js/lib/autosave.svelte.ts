@@ -53,11 +53,11 @@ export class Autosave {
     }
   }
 
-  async #write(fields: Record<string, string>): Promise<WriteOutcome> {
+  async #write(path: string, fields: Record<string, string>): Promise<WriteOutcome> {
     const body = new FormData();
     for (const [name, value] of Object.entries(fields)) body.set(name, value);
     body.set('expected_rev', String(this.revision));
-    const payload = await postAction<SaveReply>(this.#action, body);
+    const payload = await postAction<SaveReply>(this.#action, body, path);
     if (payload?.ok) {
       if (typeof payload.rev === 'number') this.revision = payload.rev;
       return 'saved';
@@ -84,13 +84,13 @@ export class Autosave {
     return outcome === 'dropped' ? 'conflict' : outcome;
   }
 
-  #enqueue(key: string, fields: Record<string, string>): { ticket: number; outcome: Promise<SaveOutcome> } {
+  #enqueue(key: string, fields: Record<string, string>, path = location.pathname): { ticket: number; outcome: Promise<SaveOutcome> } {
     const ticket = ++this.#sequence;
     this.#latest.set(key, ticket);
     this.#setStatus(key, 'saving');
     const generation = this.#generation;
     const result = this.#chain.then((): Promise<WriteOutcome> | WriteOutcome =>
-      generation === this.#generation ? this.#write(fields) : 'dropped');
+      generation === this.#generation ? this.#write(path, fields) : 'dropped');
     this.#chain = result.catch(() => {});
     return { ticket, outcome: result.then((outcome) => this.#settle(key, ticket, outcome)) };
   }
@@ -120,9 +120,11 @@ export class Autosave {
       this.#pending.delete(key);
       return;
     }
+    // Taken now: after Back the timer runs on another page, whose save action would blank that page's settings.
+    const path = location.pathname;
     const run = () => {
       this.#pending.delete(key);
-      this.#chain = this.save(key, fields).then(settled).catch(() => {});
+      this.#chain = this.#enqueue(key, fields, path).outcome.then(settled).catch(() => {});
     };
     this.#pending.set(key, { run, timer: setTimeout(run, delayMs) });
   }

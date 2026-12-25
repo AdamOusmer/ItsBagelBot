@@ -37,7 +37,25 @@ func (f *probeFetch) count() int {
 	return f.calls
 }
 
+type emptyGames struct{}
+
+func (emptyGames) Call(_ context.Context, route engine.GossipRoute, req gossiprpc.Request, out any) error {
+	body, err := codec.Marshal(map[string]any{
+		"player": req.Account, "nickname": req.Account, "board": req.Account,
+		"unranked": true, "empty": route.Endpoint != gossiprpc.EndpointWeeklyRace,
+	})
+	if err != nil {
+		return err
+	}
+	return codec.Unmarshal(body, out)
+}
+
 const probeToken = "{urlfetch:probe.secret}"
+
+var probeArgs = []string{
+	probeToken, "add " + probeToken, "x " + probeToken, "@viewer " + probeToken,
+	"/ban", "x /ban",
+}
 
 type builtinProbe struct {
 	module string
@@ -49,8 +67,8 @@ func builtinProbes() []builtinProbe {
 	var probes []builtinProbe
 	for _, m := range All(nop) {
 		for _, cmd := range m.Commands {
-			for _, prefix := range []string{"", "add ", "x ", "@viewer "} {
-				probes = append(probes, builtinProbe{module: m.Name, text: "!" + cmd.Name + " " + prefix + probeToken})
+			for _, args := range probeArgs {
+				probes = append(probes, builtinProbe{module: m.Name, text: "!" + cmd.Name + " " + args})
 			}
 		}
 	}
@@ -60,27 +78,31 @@ func builtinProbes() []builtinProbe {
 func TestBuiltinCommandsKeepViewerTokensLiteral(t *testing.T) {
 	for _, probe := range builtinProbes() {
 		t.Run(probe.text, func(t *testing.T) {
-			fetch, out := runBuiltin(t, probe.module, probe.text)
-			assert.Zero(t, fetch.count(), "viewer token ran a fetch; replies %q", out)
-			assert.NotContains(t, strings.Join(out, "\n"), "LEAKED")
+			for _, games := range []engine.GossipCaller{&fakeGossip{}, emptyGames{}} {
+				fetch, out := runBuiltin(t, probe, games)
+				lines := "\n" + strings.Join(out, "\n")
+				assert.Zero(t, fetch.count(), "viewer token ran a fetch; replies %q", out)
+				assert.NotContains(t, lines, "LEAKED")
+				assert.NotContains(t, lines, "\n/", "a reply line starts with a slash")
+			}
 		})
 	}
 }
 
 func TestStoredQuoteKeepsTokensLiteral(t *testing.T) {
-	fetch, out := runBuiltin(t, "quotes", "!quote 1")
+	fetch, out := runBuiltin(t, builtinProbe{module: "quotes", text: "!quote 1"}, &fakeGossip{})
 	assert.Zero(t, fetch.count())
 	assert.Equal(t, []string{"Quote #1: said " + probeToken + " (2026-07-10)"}, out)
 }
 
-func runBuiltin(t *testing.T, moduleName, text string) (*probeFetch, []string) {
+func runBuiltin(t *testing.T, probe builtinProbe, games engine.GossipCaller) (*probeFetch, []string) {
 	t.Helper()
 	pub := &variablePublisher{}
 	fetch := &probeFetch{}
-	views := []projection.ModuleView{{Name: moduleName, IsEnabled: true, Configs: []byte(`{}`)}}
+	views := []projection.ModuleView{{Name: probe.module, IsEnabled: true, Configs: []byte(`{}`)}}
 	d := engine.Deps{
 		Proj:        &fakeProj{commands: map[string]projection.Command{}, modules: views},
-		Gossip:      &fakeGossip{},
+		Gossip:      games,
 		Pub:         pub,
 		Live:        &fakeLive{live: true},
 		Greet:       &fakeGreet{},
@@ -97,7 +119,7 @@ func runBuiltin(t *testing.T, moduleName, text string) (*probeFetch, []string) {
 		"type": "channel.chat.message", "lane": "standard",
 		"broadcaster_user_id": "2", "broadcaster_user_login": "streamer",
 		"chatter_user_id": "2", "chatter_user_login": "streamer",
-		"text": text,
+		"text": probe.text,
 	})
 	if err != nil {
 		t.Fatal(err)

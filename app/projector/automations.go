@@ -61,9 +61,10 @@ func (p *Projector) applyAutomationChanged(ctx context.Context, dto data.Automat
 	if err != nil {
 		return err
 	}
-	if projected {
+	if projected || dto.Deleted {
 		err = p.store.ApplyAutomation(ctx, dto)
-	} else {
+	}
+	if err == nil && !projected {
 		err = p.hydrateAutomations(ctx, dto.UserID)
 	}
 	if err != nil {

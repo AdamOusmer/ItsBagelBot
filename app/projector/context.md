@@ -79,6 +79,8 @@ rotation, ban revocation or deletion.
 - A projected empty commands/modules list differs from an absent section. Preserve marker/seed semantics so empty configurations do not trigger repeated owner reads.
 - `EnsureAsync` fills missing sections; `RefreshAsync` forces refresh. Waiting for hydration gates belongs in background work, not an RPC handler.
 - Hydration fetch retries are bounded and stop at once on an owner not-found reply, which logs at debug; store failures do not replay stale snapshots blindly. Protect newer events from older hydration responses.
+- Recipe rows are revision gated in the shared store, for single changes and for hydration alike. A deleted recipe leaves an empty row that refuses every later save, since recipe ids are never reused; readers treat an empty row as absent.
+- An applied account deletion also clears the channel's recipe run log, reward snapshot and results, follow alert claims, scope notices, game session snapshots, ranked preview frames and the ranked watch marker (`DeleteChannelRecords`). A deletion older than the projected account clears nothing. A new per-channel key family that lives longer than 48 hours needs a clearing path here or in its owner.
 - Emit invalidations after successful shared-store mutation. Core NATS broadcasts evict every process cache; a queue subscription would notify only one replica.
 - Stream lifecycle writes must remain synchronous before acknowledging the source event. Go-live side effects are best effort and must not turn into lifecycle redelivery requirements.
 - This service aggregates Users, Commands, Modules, Loyalty, Notifications and Overlays health. Transactions has its separate billing endpoint.

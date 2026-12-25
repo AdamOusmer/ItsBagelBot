@@ -25,8 +25,9 @@ import (
 )
 
 type CommandManager interface {
-	Upsert(ctx context.Context, userID string, cmd projection.Command) error
-	Delete(ctx context.Context, userID string, name string) error
+	Create(ctx context.Context, userID string, cmd projection.Command) (created bool, err error)
+	Upsert(ctx context.Context, userID string, cmd projection.Command) (saved bool, err error)
+	Delete(ctx context.Context, userID string, cmd projection.Command) (deleted bool, err error)
 }
 
 type QuotesStore interface {
@@ -267,7 +268,7 @@ type StandingsSnapshots interface {
 
 type LoyaltyStore interface {
 	Earn(earning PointEarning)
-	CounterBump(ctx context.Context, b CounterBump) (int64, error)
+	CounterBump(ctx context.Context, b CounterBump) (value int64, known bool, err error)
 	CounterPeek(ctx context.Context, target CounterTarget) (loyaltyrpc.Counter, bool, error)
 	BalanceWager(ctx context.Context, wager PointWager) (WagerOutcome, error)
 	BalanceGet(ctx context.Context, broadcasterID, viewerID uint64) (loyaltyrpc.Balance, error)

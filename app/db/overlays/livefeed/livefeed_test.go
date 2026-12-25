@@ -182,6 +182,24 @@ func (h *harness) control(action overlaysrpc.FeedAction, args overlaysrpc.FeedCo
 	return h.service.Control(context.Background(), overlaysrpc.FeedControlRequest{UserID: h.owner, Actor: h.owner, Action: action, Args: args})
 }
 
+func (h *harness) fill(t *testing.T) {
+	t.Helper()
+	h.channels.profile.Subathon = feed.SubathonRules{BaseSeconds: 600}
+	require.NoError(t, h.service.Handle(t.Context(), h.event(channelevents.Cheer, 250)))
+	for _, action := range []overlaysrpc.FeedAction{overlaysrpc.FeedPause, overlaysrpc.FeedSubathonReset} {
+		_, err := h.control(action, overlaysrpc.FeedControlArgs{})
+		require.NoError(t, err)
+	}
+}
+
+func (h *harness) keys(t *testing.T) []string {
+	t.Helper()
+	client := h.service.Client
+	keys, err := client.Do(t.Context(), client.B().Keys().Pattern("ovf:{"+h.owner+"}:*").Build()).AsStrSlice()
+	require.NoError(t, err)
+	return keys
+}
+
 func TestHandleFoldsEachEventOnceAndPublishesFrames(t *testing.T) {
 	h := newHarness(t)
 	cheer := h.event(channelevents.Cheer, 150)
@@ -454,4 +472,40 @@ func TestSnapshotKeepsEverySessionEvent(t *testing.T) {
 	}
 
 	require.Len(t, h.snapshot(t).Snapshot.Events, logged)
+}
+
+func TestAccountDeletionClearsTheLiveFeedUnlessTheChannelOwnsAnOverlay(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		owned bool
+		bits  int64
+	}{
+		{"deleted account", false, 0},
+		{"account registered again", true, 250},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h, neighbour := newHarness(t), newHarness(t)
+			neighbour.owner = h.owner + "1"
+			h.fill(t)
+			neighbour.fill(t)
+			var want []string
+			if tc.owned {
+				want = h.keys(t)
+			}
+			others := neighbour.keys(t)
+			owner, err := strconv.ParseUint(h.owner, 10, 64)
+			require.NoError(t, err)
+
+			h.channels.profile.Owned = tc.owned
+			require.NoError(t, h.service.Forget(t.Context(), owner))
+
+			require.ElementsMatch(t, want, h.keys(t))
+			require.NotEmpty(t, others)
+			require.ElementsMatch(t, others, neighbour.keys(t))
+
+			snapshot := h.snapshot(t).Snapshot
+			require.Equal(t, tc.bits, snapshot.Stats.Week.Bits)
+			require.Equal(t, tc.owned, snapshot.Control.Paused)
+		})
+	}
 }

@@ -181,7 +181,7 @@ func TestAutomationsPremiumGateOnTimers(t *testing.T) {
 	rig.reader.premium.Store(true)
 	defs := store.automationTimers(ctx, 123)
 	require.Len(t, defs, 1)
-	assert.Equal(t, autoTimerPrefix+timer.ID, defs[0].ID)
+	assert.Equal(t, automation.TimerIDPrefix+timer.ID, defs[0].ID)
 	rig.p.runTimerAutomation(ctx, 123, timer.ID, time.Now())
 	assert.Len(t, rig.runs.records(), 1)
 	assert.Equal(t, []string{"tick"}, rig.pub.chatTexts(t))

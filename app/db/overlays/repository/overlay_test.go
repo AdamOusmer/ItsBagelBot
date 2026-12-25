@@ -4,6 +4,7 @@
 package repository_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -60,6 +61,76 @@ func TestMigratePoweredKeepsTheExistingLink(t *testing.T) {
 	assert.Equal(t, [3]string{"system", "powered", "Powered by Bagel"}, [3]string{found.Kind, found.Template, found.Name})
 	assert.Equal(t, cfg, configOf(t, found))
 	assert.Empty(t, overlayChanges(t, pub), "the boot migration does not announce")
+}
+
+func TestPoweredLinkStaysDeletedAfterTheNextMigration(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		remove func(context.Context, *repository.Overlays, uint64) error
+	}{
+		{"overlay deleted", func(ctx context.Context, repo *repository.Overlays, id uint64) error {
+			return repo.DeleteOverlay(ctx, userID, id)
+		}},
+		{"account deleted", func(ctx context.Context, repo *repository.Overlays, _ uint64) error {
+			return repo.DeleteAccount(ctx, userID, time.Now().Add(time.Minute))
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pub, repo := setup(t)
+			ctx := t.Context()
+			legacy, rotated, token := migrateAndRotate(t, repo)
+
+			require.NoError(t, tc.remove(ctx, repo, rotated.ID))
+			require.NoError(t, repo.MigratePowered(ctx))
+
+			for _, link := range []string{legacy.Token, token} {
+				_, err := repo.OverlayByHash(ctx, overlaysrpc.HashToken(link))
+				require.ErrorIs(t, err, repository.ErrNotFound)
+			}
+			list, err := repo.ListOverlays(ctx, userID)
+			require.NoError(t, err)
+			assert.Empty(t, list)
+			removed := data.PoweredOverlayChangedDTO{UserID: userID, PreviousToken: legacy.Token, Deleted: true, Overlay: &legacy}
+			assert.Equal(t, []data.PoweredOverlayChangedDTO{{UserID: userID, Overlay: &legacy}, removed}, changes(t, pub))
+		})
+	}
+}
+
+func migrateAndRotate(t *testing.T, repo *repository.Overlays) (overlaysrpc.PoweredOverlay, overlaysrpc.Overlay, string) {
+	t.Helper()
+	ctx := t.Context()
+	legacy, err := repo.Get(ctx, userID)
+	require.NoError(t, err)
+	require.NoError(t, repo.MigratePowered(ctx))
+	migrated, err := repo.OverlayByHash(ctx, overlaysrpc.HashToken(legacy.Token))
+	require.NoError(t, err)
+
+	rotated, token, err := repo.RotateOverlay(ctx, userID, migrated.ID)
+	require.NoError(t, err)
+	require.NoError(t, repo.MigratePowered(ctx))
+	list, err := repo.ListOverlays(ctx, userID)
+	require.NoError(t, err)
+	require.Len(t, list, 1)
+	require.Equal(t, overlaysrpc.HashToken(token), list[0].TokenHash)
+	return legacy, rotated, token
+}
+
+func TestDeletingAnotherOverlayKeepsThePoweredRow(t *testing.T) {
+	_, repo := setup(t)
+	ctx := t.Context()
+	want, err := repo.Get(ctx, userID)
+	require.NoError(t, err)
+	songs, _, err := repo.AddTemplate(ctx, userID, overlaysrpc.OverlayAddTemplateRequest{Template: "songqueue"})
+	require.NoError(t, err)
+	foreign, _, err := repo.AddTemplate(ctx, otherUserID, overlaysrpc.OverlayAddTemplateRequest{Template: "powered"})
+	require.NoError(t, err)
+
+	require.NoError(t, repo.DeleteOverlay(ctx, userID, songs.ID))
+	require.NoError(t, repo.DeleteOverlay(ctx, otherUserID, foreign.ID))
+
+	kept, err := repo.Find(ctx, userID)
+	require.NoError(t, err)
+	assert.Equal(t, want, kept)
 }
 
 func TestAddTemplateIsOnePerUserAndTemplate(t *testing.T) {

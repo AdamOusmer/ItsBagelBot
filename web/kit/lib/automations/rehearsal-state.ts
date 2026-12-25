@@ -1,9 +1,9 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import { expandSegments } from '../engine/rehearsal';
+import { cleanValue, expandSegments, sanitizeVar } from '../engine/rehearsal';
 import { validateFetchDef } from '../engine/fetch-validate';
-import { queryEscape, resolveComputedUtil } from '../engine/pure';
+import { queryEscape, randomInRange, resolveComputedUtil } from '../engine/pure';
 import type { VarToken } from '../engine/tmpl';
 import { ACTION_TYPES } from './catalog';
 import { comparePasses, needsSearchValue } from './compare';
@@ -36,14 +36,10 @@ const skipped = (code: Text): ActionOutcome => ({ status: 'skipped', detail: { c
 const ok = (): ActionOutcome => ({ status: 'ok' });
 const hasViewer = (context: Context): boolean => Number(context.scenario.userId) > 0;
 
-function sanitized(value: Text | null): Text | null {
-  return value === null ? null : value.replace(/[\x00-\x1f\x7f]/g, '').replace(/^[ /]+/, '');
-}
-
 export function messageTarget(args: Text, sender: Text): Text {
   const first = args.match(/[^\p{White_Space}]+/u)?.[0] ?? '';
   const target = args === '' ? sender : first.replace(/^@/, '');
-  return sanitized(target)!.replace(/^@/, '');
+  return sanitizeVar(target).replace(/^@/, '');
 }
 
 export function createState(scenario: RehearsalScenario): RehearsalState {
@@ -90,7 +86,7 @@ export function compactDuration(value: number, units: readonly Text[] = ['d', 'h
 }
 
 const RANDOM_TOKENS = new Map<Text, (token: VarToken) => Text | null>([
-  ['random', (token) => sanitized(randomSample(token))],
+  ['random', randomSample],
   ['choice', (token) => token.payload?.split(',')[0] ?? null]
 ]);
 
@@ -105,20 +101,15 @@ const TOKEN_READERS: Readonly<Record<string, (token: VarToken, context: Context)
 };
 
 function randomSample(token: VarToken): Text | null {
-  if (token.payload === null) return '1';
-  const bounds = token.payload.match(/^(\d+)-(\d+)(?::([^]))?$/u);
-  if (!bounds) return null;
-  if (BigInt(bounds[1]!) > BigInt(bounds[2]!)) return null;
-  const value = String(BigInt(bounds[1]!));
-  return bounds[3] === undefined ? value : value.replace(/\B(?=(\d{3})+(?!\d))/g, () => bounds[3]!);
+  return token.payload === null ? '1' : randomInRange(token.payload, (low) => low);
 }
 
 function resolveValue(token: VarToken, context: Context): Text | null {
   const value = context.scenario.values?.[token.key];
   if (token.key === 'touser' || token.key === 'target') return value ?? '';
   const reader = TOKEN_READERS[token.name];
-  if (reader) return sanitized(reader(token, context));
-  if (value !== undefined) return sanitized(value);
+  if (reader) return reader(token, context);
+  if (value !== undefined) return value;
   if (/^[1-9][0-9]*$/.test(token.name)) return positional(token, context);
   if (token.name === 'querystring') return queryEscape(context.scenario.args ?? '');
   return resolveComputedUtil(token);
@@ -127,9 +118,9 @@ function resolveValue(token: VarToken, context: Context): Text | null {
 function positional(token: VarToken, context: Context): Text {
   const words = context.scenario.args?.split(/\s+/).filter(Boolean) ?? [];
   const start = Number(token.name) - 1;
-  if (token.payload === null) return sanitized(words[start] ?? '')!;
+  if (token.payload === null) return words[start] ?? '';
   const end = token.payload === '' ? words.length : Number(token.payload);
-  return sanitized(words.slice(start, end).join(' '))!;
+  return words.slice(start, end).join(' ');
 }
 
 export function expandTemplate(template: Text, context: Context): { text: Text; missing: Text[]; random: boolean } {
@@ -137,7 +128,7 @@ export function expandTemplate(template: Text, context: Context): { text: Text; 
   let random = false;
   const segments = expandSegments(template, (token) => {
     const sample = RANDOM_TOKENS.get(token.name);
-    const value = sample ? sample(token) : resolveValue(token, context);
+    const value = cleanValue(token, sample ? sample(token) : resolveValue(token, context));
     if (value === null || value === '') missing.push(token.key);
     if (sample && value !== null) random = true;
     return value ?? '';

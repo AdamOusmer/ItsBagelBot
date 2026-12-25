@@ -186,7 +186,7 @@ func clipExpand(meta clipMeta, clipURL string) string {
 		"target":  title,
 		"title":   title,
 	}
-	return expandTokensNamespaced("clip", strings.TrimSpace(meta.Reply), tokens)
+	return expandTokensNamespaced("clip", meta.Reply, tokens)
 }
 
 func expandTokens(t string, tokens map[string]string) string {
@@ -194,10 +194,10 @@ func expandTokens(t string, tokens map[string]string) string {
 }
 
 func expandTokensNamespaced(namespace, t string, tokens map[string]string) string {
-	return tmpl.Expand(t, func(tok tmpl.Token) (string, bool) {
+	return tmpl.ValueUnescaper.Replace(tmpl.Expand(t, func(tok tmpl.Token) (string, bool) {
 		if val, ok := tokens[tmpl.TokenKey(tok, namespace)]; ok {
 			return val, true
 		}
 		return tmpl.Dynamic(tok)
-	})
+	}))
 }

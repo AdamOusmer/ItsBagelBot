@@ -77,6 +77,29 @@ func TestExpiredSubmissionFreesQuotaOnAdmission(t *testing.T) {
 	}
 }
 
+func fullPlayerWindow() []gossiprpc.SpotifyTrack {
+	window := make([]gossiprpc.SpotifyTrack, 20)
+	for i := range window {
+		window[i].ID = strconv.Itoa(i)
+	}
+	return window
+}
+
+func TestNextRequestFollowsSongThatMustHavePlayed(t *testing.T) {
+	now := time.Now()
+	r := storeSubmissions(t, valkey.SongQueueDoc{
+		Up:      []songqueue.SongEntry{{TrackID: "short", RequestID: "short", DurationMS: 2000, SentAt: now.Add(-6 * time.Minute).UnixMilli()}},
+		Waiting: []songqueue.SongEntry{{TrackID: "next", RequestID: "next", EnqueuedAt: now.UnixMilli()}},
+	}, false)
+	r.player.state = gossiprpc.SpotifyQueueReply{
+		Current: &gossiprpc.SpotifyTrack{ID: "playlist"}, UpNext: fullPlayerWindow(),
+		Playing: true, DurationMS: 180000, ProgressMS: 170000,
+	}
+	_, err := r.observer.Observe(t.Context(), r.channel, false)
+	require.NoError(t, err)
+	require.Equal(t, []string{"next"}, r.player.writes)
+}
+
 func TestWatcherExpiresSubmissionsWithFullPlayerWindow(t *testing.T) {
 	stale := time.Now().Add(-61 * time.Minute).UnixMilli()
 	fresh := time.Now().Add(-59 * time.Minute).UnixMilli()
@@ -84,14 +107,12 @@ func TestWatcherExpiresSubmissionsWithFullPlayerWindow(t *testing.T) {
 		Current: &songqueue.SongEntry{TrackID: "playing", EnqueuedAt: stale},
 		Up: []songqueue.SongEntry{
 			{TrackID: "legacy", EnqueuedAt: stale},
-			{TrackID: "keep", EnqueuedAt: stale, SentAt: fresh},
+			{TrackID: "keep", DurationMS: time.Hour.Milliseconds(), EnqueuedAt: stale, SentAt: fresh},
 			{TrackID: "stale", SentAt: stale, Unverified: true, Reward: &songqueue.SongReward{RedemptionID: "refund"}},
 		},
 	}, false)
 	r.player.state.Current = &gossiprpc.SpotifyTrack{ID: "playing"}
-	for i := range 20 {
-		r.player.state.UpNext = append(r.player.state.UpNext, gossiprpc.SpotifyTrack{ID: strconv.Itoa(i)})
-	}
+	r.player.state.UpNext = fullPlayerWindow()
 	ctx := t.Context()
 	_, err := r.observer.Observe(ctx, r.channel, false)
 	require.NoError(t, err)

@@ -35,7 +35,6 @@ var permLabels = map[catalog.Perm]string{
 }
 
 var (
-	collator   = collate.New(language.English)
 	nonAlnum   = regexp.MustCompile(`[^a-zA-Z0-9]+`)
 	leadingTok = regexp.MustCompile(`^!?\S+`)
 )
@@ -150,6 +149,7 @@ func Commands(rows []projection.CommandView, locale Locale) []Command {
 			out = append(out, commandOf(row, locale))
 		}
 	}
+	collator := collate.New(language.English)
 	slices.SortStableFunc(out, func(a, b Command) int { return collator.CompareString(a.Trigger, b.Trigger) })
 	return out
 }
@@ -403,6 +403,7 @@ func Modules(rows []projection.ModuleView, locale Locale) []Module {
 	for _, def := range catalog.BuiltinCommands() {
 		out = append(out, builtinEntry(def, byName, locale)...)
 	}
+	collator := collate.New(language.English)
 	slices.SortStableFunc(out, func(a, b Module) int {
 		return cmp.Or(collator.CompareString(a.Category, b.Category), collator.CompareString(a.Label, b.Label))
 	})

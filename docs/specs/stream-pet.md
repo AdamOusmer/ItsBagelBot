@@ -17,9 +17,13 @@ and no action that only Bits can reach changes what a channel gets.
 - Outgress alone holds the extension's secret and checks what Twitch signed. The gateway is the
   public door: it asks outgress about every token and receipt.
 - No new service, table, stream, consumer or NATS identity.
-- The extension never offers Bits while no pet overlay is open, so no snack goes unseen.
+- The extension shows Bits snacks only while its last card says a pet overlay is open, and asks
+  for a new card before it opens Twitch's Bits window. A snack can still go unseen: a page that
+  stops without a notice counts as open for up to 75 s, and a page can close while the viewer
+  confirms.
 - Words from viewers never reach the stream through the extension. A name shown on stream
-  comes from Twitch, looked up by user id.
+  comes from Twitch, looked up by user id. A line under the Bits snacks tells viewers that their
+  Twitch name shows on stream.
 - Never write cheering, donation, support, purchase, buy or spend about Bits. Write
   "use Bits".
 - The extension draws what the gateway sends and knows no animal, act or snack by name. Twitch
@@ -152,6 +156,9 @@ CORS allows every origin. The token in the header is the only credential, and no
    failed name lookup never holds a snack back. The Bits are already used when a receipt
    arrives, so a closed page or a switch turned off meanwhile does not refuse it: the queue
    keeps the snack for 5 minutes. The extension repeats a call that failed for up to 3 minutes.
+   Twitch's receipt names no channel, so viewers can show their own snack on another channel with
+   a pet. One receipt shows at most once per tier, and this is accepted. Broadcast stays off for
+   every Bits product, so Twitch gives a receipt only to the viewer who used the Bits.
 6. Chat and cheers. An open pet page follows its channel the way the Chatbox does
    (`chat.presence.*`, `chat.<tier>.<channel>`). Ingress adds `bits` to the chat fact. The
    gateway turns a fact into a `pet` frame and never sends chat text to the page.

@@ -333,14 +333,27 @@ func keepsAsset(err error) bool {
 }
 
 func (r *Overlays) removeOverlay(ctx context.Context, current overlaysrpc.Overlay) error {
-	n, err := db.WithQuery(ctx, r.client.Overlay.Delete().Where(entoverlay.ID(int(current.ID)), entoverlay.Revision(current.Revision)).Exec)
+	err := db.WithExec(ctx, func(ctx context.Context) error {
+		return db.WithTx(ctx, r.client, func(tx *ent.Tx) error { return r.deleteOverlayRows(ctx, tx, current) })
+	})
+	if err != nil {
+		return err
+	}
+	return r.announceOverlay(ctx, data.OverlayChangedDTO{Overlay: current, Deleted: true})
+}
+
+func (r *Overlays) deleteOverlayRows(ctx context.Context, tx *ent.Tx, current overlaysrpc.Overlay) error {
+	n, err := tx.Overlay.Delete().Where(entoverlay.ID(int(current.ID)), entoverlay.Revision(current.Revision)).Exec(ctx)
 	if err != nil {
 		return err
 	}
 	if n == 0 {
 		return ErrRevisionConflict
 	}
-	return r.announceOverlay(ctx, data.OverlayChangedDTO{Overlay: current, Deleted: true})
+	if current.Template != string(overlays.TemplatePowered) {
+		return nil
+	}
+	return r.deletePowered(ctx, tx.PoweredOverlay, poweredoverlay.UserID(current.UserID))
 }
 
 func (r *Overlays) deleteOverlays(ctx context.Context, userID uint64, cutoff time.Time) error {

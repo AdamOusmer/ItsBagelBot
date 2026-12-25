@@ -5,6 +5,7 @@ package engine
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/binary"
@@ -52,7 +53,7 @@ func (x *actionExec) delay(_ step, p automation.DelayAction) error {
 }
 
 func (x *actionExec) randomPick(s step, p automation.RandomPickAction) error {
-	k := x.pickBranch(s, p.Branches)
+	k := x.pickBranch(p.Branches)
 	if k < 0 {
 		return failure("no_branch")
 	}
@@ -157,7 +158,7 @@ func (x *actionExec) schedulePath(s step, path int) {
 	x.startContinuation(cont)
 }
 
-func (x *actionExec) pickBranch(s step, branches []automation.Branch) int {
+func (x *actionExec) pickBranch(branches []automation.Branch) int {
 	total := 0
 	for _, b := range branches {
 		total += max(b.Weight, 0)
@@ -165,7 +166,7 @@ func (x *actionExec) pickBranch(s step, branches []automation.Branch) int {
 	if total <= 0 {
 		return -1
 	}
-	n := x.branchRoll(s, total)
+	n := x.roll(total)
 	for i, b := range branches {
 		if n < b.Weight {
 			return i
@@ -175,13 +176,19 @@ func (x *actionExec) pickBranch(s step, branches []automation.Branch) int {
 	return len(branches) - 1
 }
 
-// A taken-over segment repeats: a fresh roll could pick the other branch and run both branches' effects.
-func (x *actionExec) branchRoll(s step, total int) int {
-	if x.run.Durable == nil {
-		return x.ports.rand.automationIntN(total)
+// A taken-over segment or a redelivered event repeats: a fresh roll could pick the other branch and run both branches' effects.
+func (x *actionExec) roll(n int) int {
+	if !x.repeatable() {
+		return x.ports.rand.automationIntN(n)
 	}
-	sum := sha256.Sum256([]byte(x.run.replayKey() + "\x00" + s.EffectKey + x.iter))
-	return int(binary.BigEndian.Uint64(sum[:8]) % uint64(total))
+	site := x.site + x.iter + "#" + strconv.Itoa(x.rolls)
+	x.rolls++
+	sum := sha256.Sum256([]byte(x.run.eventKey() + "\x00" + site))
+	return int(binary.BigEndian.Uint64(sum[:8]) % uint64(n))
+}
+
+func (x *actionExec) repeatable() bool {
+	return x.run.Durable != nil || x.run.CountdownAdmission != nil || idempotency.Tracking(x.ctx)
 }
 
 func (x *actionExec) ifElse(s step, _ automation.IfAction) error {
@@ -256,6 +263,7 @@ func (x *actionExec) startContinuation(cont *AutomationRun) {
 }
 
 func (p *Pipeline) detach(ctx context.Context, c continuation) {
+	p.pinAdmission(ctx, c.run)
 	if !p.durable.record(ctx, c) {
 		return
 	}
@@ -300,8 +308,7 @@ func (p *Pipeline) continueRun(ctx context.Context, c continuation) {
 	p.autoExec.segments.Add(1)
 	defer p.autoExec.segments.Add(-1)
 	defer p.failPanickedSegment(ctx, run)
-	if p.automationsLockedFor(ctx, run.BroadcasterID) {
-		run.Record.Outcome, run.Record.Reason = automationrpc.OutcomeLimited, "premium_required"
+	if p.continuationStopped(ctx, c) {
 		p.finishRun(ctx, run)
 		return
 	}
@@ -371,15 +378,19 @@ func (run *AutomationRun) identity() string {
 }
 
 // A run id is random per delivery, so replay keys start from the event; a run with no event identity has only its id.
+func (run *AutomationRun) eventKey() string {
+	identity := run.identity()
+	if anonymousRun(identity) {
+		return cmp.Or(run.Replay, run.ID)
+	}
+	return identity + ">" + run.Plan.Automation.ID
+}
+
 func (run *AutomationRun) replayKey() string {
 	if run.Replay != "" {
 		return run.Replay
 	}
-	identity := run.identity()
-	if anonymousRun(identity) {
-		return run.ID
-	}
-	return identity + ">" + run.Plan.Automation.ID
+	return run.eventKey()
 }
 
 func anonymousRun(identity string) bool {
@@ -407,6 +418,14 @@ func cloneStrings(m map[string]string) map[string]string {
 	return out
 }
 
+func cloneMentions(mentions []lane.Mention) []lane.Mention {
+	out := slices.Clone(mentions)
+	for i, m := range out {
+		out[i] = lane.Mention{UserID: strings.Clone(m.UserID), UserLogin: strings.Clone(m.UserLogin), UserName: strings.Clone(m.UserName)}
+	}
+	return out
+}
+
 func detachEnvelope(e *lane.Envelope) *lane.Envelope {
 	if e == nil {
 		return nil
@@ -421,6 +440,8 @@ func detachEnvelope(e *lane.Envelope) *lane.Envelope {
 		ChatterUserID:        strings.Clone(e.ChatterUserID),
 		ChatterUserLogin:     strings.Clone(e.ChatterUserLogin),
 		ChatterUserName:      strings.Clone(e.ChatterUserName),
+		Text:                 strings.Clone(e.Text),
+		Mentions:             cloneMentions(e.Mentions),
 		MsgID:                strings.Clone(e.MsgID),
 		ChatMessageID:        strings.Clone(e.ChatMessageID),
 		Event:                bytes.Clone(e.Event),

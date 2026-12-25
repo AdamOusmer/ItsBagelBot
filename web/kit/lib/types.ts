@@ -83,8 +83,8 @@ export interface ShardSnapshot {
   max_load?: number;
   max_load_shard_id?: number | null;
   capacity?: IngressCapacity;
-  trial_loads?: Record<string, number>;
-  trial_burst_loads?: Record<string, number>;
+  trial_loads?: number[];
+  trial_burst_loads?: number[];
   trial_sockets?: TrialSocket[];
 }
 

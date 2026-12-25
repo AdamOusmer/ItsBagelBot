@@ -37,22 +37,26 @@ type fakeDuel struct {
 
 	statusRes engine.DuelStatus
 	callerIDs []uint64
+	messages  []string
 }
 
 func (f *fakeDuel) Open(_ context.Context, _ uint64, spec engine.DuelOpenSpec) (engine.DuelOpenResult, error) {
 	f.openSpec = spec
+	f.messages = append(f.messages, "open "+spec.Opener.Message)
 	return f.openRes, f.openErr
 }
 
 func (f *fakeDuel) Join(_ context.Context, _ uint64, who engine.DuelParty, stake int64) (engine.DuelJoinResult, error) {
 	f.joinLogin, f.joinStake = who.Login, stake
 	f.callerIDs = append(f.callerIDs, who.ID)
+	f.messages = append(f.messages, "join "+who.Message)
 	return f.joinRes, nil
 }
 
 func (f *fakeDuel) Accept(_ context.Context, _ uint64, who engine.DuelParty) (engine.DuelAcceptResult, error) {
 	f.acceptLogin = who.Login
 	f.callerIDs = append(f.callerIDs, who.ID)
+	f.messages = append(f.messages, "accept "+who.Message)
 	return f.acceptRes, nil
 }
 
@@ -155,6 +159,12 @@ var duelCases = []duelCase{
 	{name: "joining twice is refused", who: "bob", text: "!duel 100",
 		fake:     fakeDuel{joinRes: engine.DuelJoinResult{Open: true, Already: true, Entrants: 2, Pot: 300}},
 		contains: []string{"already in this duel"}, calls: duelCalls{joinLogin: "bob", joinStake: 100}},
+	{name: "a stake the round did not take asks to try again", who: "bob", text: "!duel 100", fake: fakeDuel{joinRes: engine.DuelJoinResult{Open: true}},
+		contains: []string{"@bob something went wrong, try again."}, calls: duelCalls{joinLogin: "bob", joinStake: 100}},
+	{name: "a pot that did not open asks to try again", who: "bob", text: "!duel 100", contains: []string{"@bob something went wrong, try again."},
+		calls: duelCalls{joinLogin: "bob", joinStake: 100, open: engine.DuelOpenSpec{Kind: engine.DuelPot, Opener: engine.DuelParty{ID: 42, Login: "bob"}, Stake: 100}}},
+	{name: "a challenge that did not open asks to try again", who: "maya", text: "!duel @crust 400", contains: []string{"@maya something went wrong, try again."},
+		calls: duelCalls{open: engine.DuelOpenSpec{Kind: engine.DuelChallenge, Opener: engine.DuelParty{ID: 42, Login: "maya"}, Challenged: engine.DuelParty{ID: 8, Login: "crust"}, Stake: 400}}},
 	{name: "a challenge names the doubled pot", who: "maya", text: "!duel @crust 0.4k", fake: fakeDuel{openRes: engine.DuelOpenResult{Started: true}},
 		contains: []string{"@maya challenges @crust for 400 points", "Winner takes 800"},
 		calls:    duelCalls{open: engine.DuelOpenSpec{Kind: engine.DuelChallenge, Opener: engine.DuelParty{ID: 42, Login: "maya"}, Challenged: engine.DuelParty{ID: 8, Login: "crust"}, Stake: 400}}},
@@ -209,6 +219,8 @@ var duelCases = []duelCase{
 		contains: []string{"can't cover the stake"}, calls: duelCalls{acceptLogin: "crust"}},
 	{name: "an unseen viewer cannot accept", who: "crust", text: "!duel accept", fake: fakeDuel{acceptRes: engine.DuelAcceptResult{Found: true, Unknown: true}},
 		contains: []string{"haven't seen"}, calls: duelCalls{acceptLogin: "crust"}},
+	{name: "an accept the open challenge did not take asks to try again", who: "crust", text: "!duel accept", fake: fakeDuel{acceptRes: engine.DuelAcceptResult{Found: true}},
+		contains: []string{"@crust something went wrong, try again."}, calls: duelCalls{acceptLogin: "crust"}},
 	{name: "declining refunds the opener", who: "crust", text: "!duel decline",
 		fake:     fakeDuel{declineRes: engine.DuelDeclineResult{Found: true, Declined: true, Opener: "maya", Refund: 400}},
 		contains: []string{"@crust declined the challenge", "@maya's 400 points are back"}, calls: duelCalls{declineLogin: "crust"}},
@@ -217,6 +229,12 @@ var duelCases = []duelCase{
 	{name: "a moderator cancel carries the role to the store", who: "mod_kim", mod: true, text: "!duel cancel",
 		fake:     fakeDuel{cancelRes: engine.DuelCancelResult{Cancelled: true, Refunded: 3, Total: 1500}},
 		contains: []string{"Duel cancelled", "3 refunded, 1500 points returned"}, calls: duelCalls{cancelLogin: "mod_kim", cancelMod: true, cancelCalled: true}},
+	{name: "status names a duel that is still being paid", who: "alice", text: "!duel", fake: fakeDuel{statusRes: engine.DuelStatus{Settling: true, SecondsLeft: -1}},
+		contains: []string{"being settled right now"}},
+	{name: "declining waits while the refund is still owed", who: "crust", text: "!duel decline", fake: fakeDuel{declineRes: engine.DuelDeclineResult{Busy: true}},
+		contains: []string{"being settled right now"}, calls: duelCalls{declineLogin: "crust"}},
+	{name: "cancelling waits while refunds are still owed", who: "mod_kim", mod: true, text: "!duel cancel", fake: fakeDuel{cancelRes: engine.DuelCancelResult{Busy: true}},
+		contains: []string{"being settled right now"}, calls: duelCalls{cancelLogin: "mod_kim", cancelMod: true, cancelCalled: true}},
 	{name: "cancelling with nothing running reports it", who: "mod_kim", mod: true, text: "!duel cancel",
 		contains: []string{"No duel running"}, calls: duelCalls{cancelLogin: "mod_kim", cancelMod: true, cancelCalled: true}},
 }
@@ -238,6 +256,22 @@ func TestDuelChat(t *testing.T) {
 				assert.Contains(t, out[0].Text, want)
 			}
 			assert.Equal(t, tc.calls, fake.calls())
+		})
+	}
+}
+
+func TestDuelStakesNameTheChatMessage(t *testing.T) {
+	for text, want := range map[string][]string{
+		"!duel 50":        {"join m1", "open m1"},
+		"!duel @crust 50": {"open m1"},
+		"!duel accept":    {"accept m1"},
+	} {
+		t.Run(text, func(t *testing.T) {
+			fake := &fakeDuel{}
+			c := chatCtx("42", "maya")
+			c.Env.MsgID = "m1"
+			runChat(t, Duel(duelDeps(fake)), c, text)
+			assert.Equal(t, want, fake.messages)
 		})
 	}
 }

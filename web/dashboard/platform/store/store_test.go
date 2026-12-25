@@ -48,6 +48,23 @@ func TestSessionStoreUpdatesOnlyLiveSessions(t *testing.T) {
 	}
 }
 
+func TestSessionStoreEndsASessionAfterTheVisitorLeaves(t *testing.T) {
+	ctx := tests.New(t).Context()
+	sessions, id := store.NewSessionStore(time.Minute, testBackend()), consoletest.UniqueID()
+	if err := sessions.Write(ctx, id, []byte("a"), session.Write{}); err != nil {
+		t.Fatal(err)
+	}
+	gone, leave := context.WithCancel(ctx)
+	leave()
+
+	if err := sessions.Destroy(gone, id); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := sessions.Read(ctx, id); err != nil || got != nil {
+		t.Fatalf("read = %q, %v, want the session gone", got, err)
+	}
+}
+
 func TestSessionStoreKeepsOnlyNewSessionsHoldingData(t *testing.T) {
 	ctx := tests.New(t).Context()
 	sessions := store.NewSessionStore(time.Minute, testBackend())

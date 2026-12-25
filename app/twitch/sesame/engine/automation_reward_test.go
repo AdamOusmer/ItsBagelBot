@@ -55,6 +55,49 @@ func TestProcessRewardRedemptionOutcome(t *testing.T) {
 	}
 }
 
+type rewardRecipe struct {
+	name, rewardID, onRedeem, permission string
+}
+
+func rewardAutomations(recipes ...rewardRecipe) []automation.Automation {
+	var list []automation.Automation
+	for _, r := range recipes {
+		list = append(list, testAutomation(r.name, "reward", obj{"reward_id": r.rewardID, "on_redeem": r.onRedeem}, cond("perm", obj{"level": r.permission})))
+	}
+	return list
+}
+
+func queuedReward(name string) automation.Automation {
+	a := testAutomation(name, "reward", obj{"reward_id": "r-1", "on_redeem": "fulfill"})
+	a.Definition.Queue = queueName
+	return a
+}
+
+func TestProcessRewardSharedByRecipesIsSettledOnce(t *testing.T) {
+	cases := []struct {
+		name    string
+		recipes []rewardRecipe
+		want    []string
+	}{
+		{"one recipe refuses", []rewardRecipe{{"a", "r-1", "leave", "mod"}}, []string{outgress.RedemptionCanceled}},
+		{"leave then refuse", []rewardRecipe{{"a", "r-1", "leave", "everyone"}, {"b", "r-1", "leave", "mod"}}, nil},
+		{"refuse then leave", []rewardRecipe{{"a", "r-1", "leave", "mod"}, {"b", "r-1", "leave", "everyone"}}, nil},
+		{"fulfill then refuse", []rewardRecipe{{"a", "r-1", "fulfill", "everyone"}, {"b", "r-1", "fulfill", "mod"}}, []string{outgress.RedemptionFulfilled}},
+		{"refuse then fulfill", []rewardRecipe{{"a", "r-1", "fulfill", "mod"}, {"b", "r-1", "fulfill", "everyone"}}, []string{outgress.RedemptionFulfilled}},
+		{"both refuse", []rewardRecipe{{"a", "r-1", "leave", "mod"}, {"b", "r-1", "fulfill", "mod"}}, []string{outgress.RedemptionCanceled}},
+		{"refuse beside another reward", []rewardRecipe{{"a", "r-1", "leave", "mod"}, {"b", "r-2", "leave", "everyone"}}, []string{outgress.RedemptionCanceled}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			pub := &fakePublisher{}
+			p, _ := autoRig{automations: rewardAutomations(tc.recipes...), pub: pub}.pipeline()
+			t.Cleanup(p.Close)
+			process(t, p, eventEnv(eventsub.RewardRedemption, recipeRedemption))
+			assert.Equal(t, tc.want, rewardResolutions(t, pub))
+		})
+	}
+}
+
 type rewardTestQueue struct {
 	openRunQueue
 	full   bool
@@ -102,18 +145,24 @@ func rewardResolutions(t *testing.T, pub *fakePublisher) []string {
 
 func TestProcessRewardRedemptionWaitsForQueueDecision(t *testing.T) {
 	for _, tc := range []struct {
-		name string
-		full bool
-		want string
+		name   string
+		full   bool
+		beside []automation.Automation
+		want   []string
 	}{
-		{"granted", false, outgress.RedemptionFulfilled},
-		{"refused", true, outgress.RedemptionCanceled},
+		{"granted", false, nil, []string{outgress.RedemptionFulfilled}},
+		{"refused", true, nil, []string{outgress.RedemptionCanceled}},
+		{"granted beside a recipe that refused", false, rewardAutomations(rewardRecipe{"a", "r-1", "leave", "mod"}), []string{outgress.RedemptionFulfilled}},
+		{"refused after a recipe that ran", true, rewardAutomations(rewardRecipe{"a", "r-1", "leave", "everyone"}), nil},
+		{"refused before a recipe that ran", true, rewardAutomations(rewardRecipe{"z", "r-1", "leave", "everyone"}), nil},
+		{"refused after a recipe that refused", true, rewardAutomations(rewardRecipe{"a", "r-1", "leave", "mod"}), []string{outgress.RedemptionCanceled}},
+		{"refused before a recipe that refused", true, rewardAutomations(rewardRecipe{"z", "r-1", "leave", "mod"}), []string{outgress.RedemptionCanceled}},
+		{"refused with another queued recipe", true, []automation.Automation{queuedReward("n")}, []string{outgress.RedemptionCanceled}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			a := testAutomation("t", "reward", obj{"reward_id": "r-1", "on_redeem": "fulfill"})
-			a.Definition.Queue = queueName
+			recipes := append(tc.beside, queuedReward("m"))
 			pub := &fakePublisher{}
-			p, runs := autoRig{automations: []automation.Automation{a}, pub: pub}.pipeline()
+			p, runs := autoRig{automations: recipes, pub: pub}.pipeline()
 			t.Cleanup(p.Close)
 			permit := make(chan struct{})
 			p.automations.Queue = rewardTestQueue{permit: permit, full: tc.full}
@@ -122,8 +171,35 @@ func TestProcessRewardRedemptionWaitsForQueueDecision(t *testing.T) {
 			process(t, p, eventEnv(eventsub.RewardRedemption, recipeRedemption))
 			assert.Empty(t, pub.snapshot())
 			close(permit)
-			require.Eventually(t, func() bool { return len(runs.summary()) > 0 }, time.Second, time.Millisecond)
-			assert.Equal(t, []string{tc.want}, rewardResolutions(t, pub))
+			require.Eventually(t, func() bool { return len(runs.summary()) == len(recipes) }, time.Second, time.Millisecond)
+			assert.Equal(t, tc.want, rewardResolutions(t, pub))
+		})
+	}
+}
+
+func TestDurableQueuedRewardKeepsItsRefundRuleAfterTakeover(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		beside []rewardRecipe
+		want   []string
+	}{
+		{"only recipe", nil, []string{outgress.RedemptionCanceled}},
+		{"shared with a recipe that ran", []rewardRecipe{{"a", "r-1", "leave", "everyone"}}, nil},
+		{"shared with a recipe that refused", []rewardRecipe{{"a", "r-1", "leave", "mod"}}, []string{outgress.RedemptionCanceled}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			recipes := append(rewardAutomations(tc.beside...), queuedReward("m"))
+			rig := newDurableRig(t, queueRigOptions{lease: queueLongHold}, recipes...)
+			rig.replicas[0].queueTiming.maxWait = 400 * time.Millisecond
+			rig.seatHolder(t, "holder")
+			env := eventEnv(eventsub.RewardRedemption, recipeRedemption)
+			env.BroadcasterUserID = strconv.FormatUint(rig.bid, 10)
+
+			process(t, rig.replicas[0], env)
+			rig.kill(0)
+
+			require.Eventually(t, func() bool { return len(rig.runs.records()) == len(recipes) }, durableTestSettle, 2*time.Millisecond)
+			assert.Equal(t, tc.want, rewardResolutions(t, rig.pub))
 		})
 	}
 }

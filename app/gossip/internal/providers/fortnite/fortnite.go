@@ -206,7 +206,7 @@ func friendly404(err error, msg string) error {
 }
 
 func (p *api) resolveAccount(ctx context.Context, account string) (accountRef, error) {
-	key := core.Key(providerName, "account", strings.ToLower(account))
+	key := core.Key(providerName, "account", core.CacheID(account))
 	return core.Cached(ctx, p.cache, key, accountTTL, negativeTTL, nil, func(ctx context.Context) (accountRef, error) {
 		var ref accountRef
 		if err := p.stats.GetJSON(ctx, "/api/v1/account/displayName/"+url.PathEscape(account), nil, &ref); err != nil {
@@ -334,7 +334,13 @@ type snapshot struct {
 	AtUnix  int64  `json:"at_unix"`
 }
 
-func snapshotKey(channelID string) string { return core.Key("fortnite", "session", channelID) }
+func (s snapshot) covers(req gossiprpc.Request) bool {
+	return s.Account == strings.ToLower(req.Account) && s.AtUnix >= req.StreamStartedAt.Unix()
+}
+
+func snapshotKey(channelID string) string {
+	return gossiprpc.SessionSnapshotKey(providerName, channelID)
+}
 
 func lifetimeStatsKey(account string) string {
 	return core.Key(providerName, gossiprpc.EndpointStats, statsCacheID(windowLifetime, account))
@@ -412,19 +418,26 @@ func (p *api) sessionEnd(ctx context.Context, req gossiprpc.Request) any {
 	if req.ChannelID == "" {
 		return gossiprpc.FortniteSnapshotReply{Error: "missing channel"}
 	}
+	var snap snapshot
+	if _, err := p.cache.GetJSON(ctx, snapshotKey(req.ChannelID), &snap); err != nil {
+		return gossiprpc.FortniteSnapshotReply{Error: "snapshot read failed"}
+	}
+	if core.SessionJustStarted(snap.AtUnix) {
+		return gossiprpc.FortniteSnapshotReply{}
+	}
 	if err := p.cache.DelJSON(ctx, snapshotKey(req.ChannelID)); err != nil {
 		return gossiprpc.FortniteSnapshotReply{Error: "snapshot delete failed"}
 	}
 	return gossiprpc.FortniteSnapshotReply{}
 }
 
-func (p *api) loadSnapshot(ctx context.Context, channelID, account string) (snapshot, bool) {
+func (p *api) loadSnapshot(ctx context.Context, req gossiprpc.Request) (snapshot, bool) {
 	var snap snapshot
-	ok, err := p.cache.GetJSON(ctx, snapshotKey(channelID), &snap)
+	ok, err := p.cache.GetJSON(ctx, snapshotKey(req.ChannelID), &snap)
 	if err != nil {
-		p.log.Warn("fortnite snapshot read failed", zap.String("channel_id", channelID), zap.Error(err))
+		p.log.Warn("fortnite snapshot read failed", zap.String("channel_id", req.ChannelID), zap.Error(err))
 	}
-	return snap, ok && snap.Account == strings.ToLower(account)
+	return snap, ok && snap.covers(req)
 }
 
 func (p *api) storeSnapshot(ctx context.Context, channelID, account string, stats gossiprpc.FortniteStatsReply) {
@@ -468,7 +481,8 @@ func (p *api) session(ctx context.Context, req gossiprpc.Request) any {
 		return gossiprpc.FortniteSessionReply{Player: account, Error: live.Error}
 	}
 
-	snap, ok := p.loadSnapshot(ctx, req.ChannelID, account)
+	req.Account = account
+	snap, ok := p.loadSnapshot(ctx, req)
 	if !ok {
 		p.storeSnapshot(ctx, req.ChannelID, account, live)
 		return gossiprpc.FortniteSessionReply{Player: live.Player, SinceUnix: time.Now().Unix()}

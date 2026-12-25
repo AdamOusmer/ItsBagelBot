@@ -37,11 +37,12 @@ func show(r *web.Request) *web.Response {
 		"directory": inertia.Defer(func(ctx context.Context) (services.UserDirectory, error) {
 			return svc.LoadUserDirectory(ctx, admin.ID, query), nil
 		}, directoryGroup),
-		"page":   query.Page,
-		"search": query.Search,
-		"state":  query.State,
-		"order":  query.Order,
-		"live":   query.Live,
+		"page":      query.Page,
+		"search":    query.Search,
+		"state":     query.State,
+		"order":     query.Order,
+		"live":      query.Live,
+		"botUserId": svc.Config.Bot.UserID,
 	})
 }
 

@@ -40,7 +40,7 @@ type Watch struct {
 
 func (p *Ranked) BindWatch(client valkeygo.Client, send func(context.Context, string, feed.RankedFrame) error) *Watch {
 	p.api.watch = &Watch{api: p.api, client: valkey.Primary(client), send: send, due: valkey.WatchedDue{
-		DueIndex: valkey.DueIndex{Key: "mcsrwatch:due"}, Interval: time.Minute + time.Second, Spacing: 100 * time.Millisecond,
+		DueIndex: valkey.DueIndex{Key: gossiprpc.RankedWatchDue}, Interval: time.Minute + time.Second, Spacing: 100 * time.Millisecond,
 	}}
 	return p.api.watch
 }
@@ -80,7 +80,7 @@ func (w *Watch) replay(ctx context.Context, id, state string, heartbeat bool) er
 		return w.replayLive(ctx, id)
 	}
 	var frame feed.RankedFrame
-	_, err := w.cache.GetJSON(ctx, frameKey(state), &frame)
+	_, err := w.cache.GetJSON(ctx, gossiprpc.RankedFrameKey(state), &frame)
 	if err != nil {
 		return err
 	}
@@ -121,7 +121,7 @@ func (w *Watch) session(ctx context.Context, id string, frame feed.RankedFrame) 
 
 func (w *Watch) last(ctx context.Context, snap snapshot) (feed.RankedFrame, error) {
 	var frame feed.RankedFrame
-	ok, err := w.cache.GetJSON(ctx, frameKey(snap.Stream), &frame)
+	ok, err := w.cache.GetJSON(ctx, gossiprpc.RankedFrameKey(snap.Stream), &frame)
 	if !ok {
 		frame = feed.RankedFrame{Active: true, Elo: snap.Elo}
 	}
@@ -220,7 +220,7 @@ func (w *Watch) previewAccount(ctx context.Context, id string) (string, error) {
 
 func (w *Watch) render(ctx context.Context, id string, t target, p player) error {
 	var previous feed.RankedFrame
-	if _, err := w.cache.GetJSON(ctx, frameKey(t.stream), &previous); err != nil {
+	if _, err := w.cache.GetJSON(ctx, gossiprpc.RankedFrameKey(t.stream), &previous); err != nil {
 		return err
 	}
 	now, err := w.target(ctx, id)
@@ -228,7 +228,7 @@ func (w *Watch) render(ctx context.Context, id string, t target, p player) error
 		return err
 	}
 	frame := t.frame(p, previous.Best)
-	if err := w.cache.SetJSON(ctx, frameKey(t.stream), frame, snapshotTTL); err != nil {
+	if err := w.cache.SetJSON(ctx, gossiprpc.RankedFrameKey(t.stream), frame, snapshotTTL); err != nil {
 		return err
 	}
 	return w.send(ctx, id, frame)

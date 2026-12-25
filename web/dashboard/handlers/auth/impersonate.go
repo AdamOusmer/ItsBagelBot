@@ -39,12 +39,16 @@ func Impersonate(r *web.Request) *web.Response {
 		span.SetAttributes(attribute.String("viewas.claim", "replayed"))
 		return web.Redirect("/login?e=imp")
 	}
-	span.SetAttributes(attribute.Bool("viewas.started", true))
 	started := session.New(session.Session{
 		UserID: payload.Sub, Login: payload.Login, DisplayName: payload.DisplayName,
 		SID: oauth.RandomToken(sidBytes), Role: session.RoleStreamer,
 	}, session.ImpersonationTTL)
 	started.ImpersonatorID, started.ImpersonatorLogin = payload.ByID, payload.ByLogin
+	started.IssuedAt = payload.Iat
+	if svc.Revocations.IsRevoked(r.Context(), started) {
+		return web.Redirect("/login?e=imp")
+	}
+	span.SetAttributes(attribute.Bool("viewas.started", true))
 	session.Start(r, started)
 	return web.Redirect("/").WithCookie(kit.NewLocaleCookie(r, string(kit.DefaultLocale)))
 }

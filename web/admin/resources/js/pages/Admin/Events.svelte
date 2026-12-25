@@ -6,6 +6,7 @@
   import { onMount } from 'svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
   import type { StatusTone } from '@bagel/kit/status-tone';
+  import { reconnectNotice, reopeningEventSource } from '@bagel/kit/visible-stream';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import Cluster from '@bagel/ui/svelte/Cluster.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
@@ -21,6 +22,7 @@
   import Tag from '@bagel/ui/svelte/Tag.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import FilterTabs from '#lib/components/FilterTabs.svelte';
+  import { renumberFeed } from '#lib/event-feed';
   import type { FeedEvent } from '#lib/wire/events';
 
   type EventTone = FeedEvent['tone'];
@@ -72,7 +74,12 @@
 
   let generationId = '';
   let clearedThrough = 0;
+  let newest: FeedEvent | undefined;
   let listTop = $state<HTMLDivElement>();
+
+  const notice = reconnectNotice((shown) => {
+    if (shown && conn !== 'unavailable') conn = 'reconnecting';
+  });
 
   const status = $derived(STATUS[paused && conn === 'live' ? 'paused' : conn]);
   const statusLabel = $derived(t(status.label));
@@ -164,15 +171,18 @@
 
   function receiveHistory(incoming: FeedEvent[], generation: string) {
     conn = 'live';
-    if (hasHistory && generationId === generation) {
+    notice.restored();
+    if (hasHistory && generationId !== generation) {
+      ({ events, pending, liveAfter, clearedThrough } = renumberFeed({ events, pending, liveAfter }, newest, incoming));
+    }
+    generationId = generation;
+    newest = incoming[0] ?? newest;
+    if (hasHistory) {
       receive(incoming);
       return;
     }
-    generationId = generation;
-    clearedThrough = 0;
     liveAfter = incoming[0]?.id ?? 0;
     events = mergeEvents([], incoming);
-    pending = [];
     hasHistory = true;
     scrollToLatest();
   }
@@ -189,6 +199,7 @@
     const event = parseMessage<FeedEvent>(message);
     if (!event) return;
     conn = 'live';
+    newest = event;
     receive([event]);
   }
 
@@ -196,19 +207,21 @@
     density = localStorage.getItem(DENSITY_KEY) === 'compact' ? 'compact' : 'detailed';
     const observer = new IntersectionObserver(trackTop);
     if (listTop) observer.observe(listTop);
-    const stream = new EventSource('/events/stream');
-    stream.onerror = () => {
-      if (conn !== 'unavailable') conn = 'reconnecting';
-    };
-    stream.addEventListener('history', (message: MessageEvent<string>) => {
-      const history = parseMessage<FeedEvent[]>(message);
-      if (history) receiveHistory(history, message.lastEventId);
+    const stop = reopeningEventSource(() => {
+      const stream = new EventSource('/events/stream');
+      stream.onerror = notice.lost;
+      stream.addEventListener('history', (message: MessageEvent<string>) => {
+        const history = parseMessage<FeedEvent[]>(message);
+        if (history) receiveHistory(history, message.lastEventId);
+      });
+      stream.addEventListener('feed', receiveEvent);
+      stream.addEventListener('unavailable', () => (conn = 'unavailable'));
+      return stream;
     });
-    stream.addEventListener('feed', receiveEvent);
-    stream.addEventListener('unavailable', () => (conn = 'unavailable'));
     return () => {
       observer.disconnect();
-      stream.close();
+      notice.restored();
+      stop();
     };
   });
 

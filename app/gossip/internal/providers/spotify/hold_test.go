@@ -7,12 +7,14 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"sync"
 	"testing"
 	"time"
 
 	"ItsBagelBot/app/gossip/internal/providertest"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
+	"ItsBagelBot/pkg/songqueue"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -93,6 +95,54 @@ func TestASuccessClearsRefusalStrikes(t *testing.T) {
 	}
 
 	assert.Len(t, log.seen(), 2*denialStrikes)
+}
+
+func TestAReconnectDropsRefusalsAndKeepsTheRateLimit(t *testing.T) {
+	refusedThenConnected := slices.Concat(
+		slices.Repeat([]string{queuePath}, 2*denialStrikes-1),
+		[]string{mePath},
+		slices.Repeat([]string{queuePath}, 2*denialStrikes-2),
+	)
+	premium := providertest.Respond(http.StatusOK, `{"product":"premium"}`)
+	for _, tc := range []struct {
+		name      string
+		player    http.HandlerFunc
+		me        http.HandlerFunc
+		wantPaths []string
+	}{
+		{"refusals end with a Premium account", providertest.Respond(http.StatusForbidden, ""), premium, refusedThenConnected},
+		{"refusals end while the account check is down", providertest.Respond(http.StatusForbidden, ""), providertest.Respond(http.StatusServiceUnavailable, ""), refusedThenConnected},
+		{"a rate limit outlives the old connection", providertest.Respond(http.StatusTooManyRequests, ""), premium, []string{queuePath}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var log pathLog
+			api := log.wrap(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == mePath {
+					tc.me(w, r)
+					return
+				}
+				tc.player(w, r)
+			})
+			accounts := providertest.Respond(http.StatusOK, `{"access_token":"tok","expires_in":3600,"refresh_token":"rt-new"}`)
+			deps := providertest.Deps(providertest.NewMemStore())
+			deps.SpotifyKeys = fakeKeys{key: "rt-1"}
+			deps.Songs = &songqueue.SpotifyQueueObserver{}
+			p := New(Config{BaseURL: providertest.Upstream(t, api), AccountsURL: providertest.Upstream(t, accounts)}, deps)
+			writeAndRead := func(rounds int) {
+				for range rounds {
+					_, _ = deps.Songs.Gossip.Submit(t.Context(), gossiprpc.Request{ChannelID: "2", TrackID: "one"})
+					_, _ = deps.Songs.Gossip.ReadQueue(t.Context(), gossiprpc.Request{ChannelID: "2"})
+				}
+			}
+
+			writeAndRead(denialStrikes)
+			reply := providertest.Call[gossiprpc.SpotifyExchangeReply](t, p, "exchange", gossiprpc.Request{ChannelID: "2", Code: "code-abc", RedirectURI: "https://console.example/spotify/callback"})
+			writeAndRead(denialStrikes - 1)
+
+			assert.Equal(t, gossiprpc.SpotifyExchangeReply{RefreshToken: "rt-new"}, reply)
+			assert.Equal(t, tc.wantPaths, log.seen())
+		})
+	}
 }
 
 func TestPlayerQueueSkipsTheQueueWhileTheKnownTrackPlays(t *testing.T) {

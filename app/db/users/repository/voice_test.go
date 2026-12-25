@@ -14,6 +14,7 @@ import (
 	"ItsBagelBot/app/db/users/ent/user"
 	"ItsBagelBot/app/db/users/ent/voiceusage"
 	"ItsBagelBot/app/db/users/repository"
+	billingrpc "ItsBagelBot/internal/domain/rpc/billing"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"ItsBagelBot/internal/domain/voiceplan"
 
@@ -147,6 +148,27 @@ func TestVoiceAllowanceAdminGrantOverlap(t *testing.T) {
 			assert.Equal(t, tc.plan, got.Plan)
 			assert.Equal(t, voiceplan.SecondsToTokens(voiceplan.MonthlySeconds(tc.plan)), got.LimitTokens)
 		})
+	}
+}
+
+func TestVoiceAllowanceAgreementInsideAStaffPlan(t *testing.T) {
+	_, repo := newVoiceAccount(t)
+	ctx, now := t.Context(), time.Now().UTC()
+	paidUntil, staffUntil := now.AddDate(0, 1, 0), now.AddDate(1, 0, 0)
+	require.NoError(t, repo.SetAdminStatus(ctx, voiceOwnerID, user.StatusPaid, &staffUntil))
+
+	for i, step := range []struct {
+		action billingrpc.Action
+		plan   voiceplan.Plan
+	}{
+		{billingrpc.ActionActivate, voiceplan.Premium},
+		{billingrpc.ActionRevoke, voiceplan.AdminGrant},
+	} {
+		event := billingEvent(step.action, "sub", now.Add(time.Duration(i+1)*time.Minute), &paidUntil)
+		event.UserID, event.EventID = voiceOwnerID, string(step.action)
+		_, err := repo.ApplyBilling(ctx, event)
+		require.NoError(t, err)
+		assert.Equal(t, step.plan, voiceAllowanceAt(t, repo, now).Plan)
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"sync/atomic"
 	"time"
 
 	"ItsBagelBot/app/twitch/sesame/module"
@@ -44,7 +45,14 @@ func (e RedemptionEvent) Resolve(status string) *module.Output {
 }
 
 func (e RedemptionEvent) Claim(c *module.Context) {
-	c.Redeemed = &module.Redemption{Reward: e.Reward.Title, Viewer: cmp.Or(e.UserName, e.UserLogin), Points: int64(e.Reward.Cost)}
+	if c.Redeemed == nil {
+		c.Redeemed = &module.Redemption{Reward: e.Reward.Title, Viewer: cmp.Or(e.UserName, e.UserLogin), Points: int64(e.Reward.Cost)}
+	}
+}
+
+func (e RedemptionEvent) Refund(redeemed *module.Redemption, emit module.Emit) {
+	redeemed.Refunded = true
+	emit(e.Resolve(outgress.RedemptionCanceled))
 }
 
 func (p *Pipeline) recordRedemption(ctx context.Context, c *module.Context) {
@@ -70,6 +78,22 @@ func (p *Pipeline) recordRedemption(ctx context.Context, c *module.Context) {
 type redemptionSettlement struct {
 	Event    RedemptionEvent `json:"event"`
 	OnRedeem string          `json:"on_redeem,omitempty"`
+	Shared   bool            `json:"shared,omitempty"`
+	open     *atomic.Int32
+}
+
+func (s *redemptionSettlement) lastRefusal() bool {
+	if s.open == nil {
+		return !s.Shared
+	}
+	return s.open.Add(-1) == 0
+}
+
+func (s *redemptionSettlement) saved() *redemptionSettlement {
+	if s == nil {
+		return nil
+	}
+	return &redemptionSettlement{Event: s.Event, OnRedeem: s.OnRedeem, Shared: s.open.Load() > 1}
 }
 
 func matchedRedemption(t *automation.CompiledTrigger, raw codec.RawMessage) *redemptionSettlement {
@@ -95,9 +119,12 @@ func (run *AutomationRun) settleRedemption(admitted bool, emit module.Emit) {
 	if redemption == nil {
 		return
 	}
-	status := outgress.RedemptionCanceled
-	if admitted {
+	var status string
+	switch {
+	case admitted:
 		status, _ = outgress.RedeemStatus(redemption.OnRedeem)
+	case redemption.lastRefusal():
+		status = outgress.RedemptionCanceled
 	}
 	if status != "" {
 		emit(redemption.Event.Resolve(status))
@@ -107,5 +134,18 @@ func (run *AutomationRun) settleRedemption(admitted bool, emit module.Emit) {
 func (run *AutomationRun) refundIfRefused(emit module.Emit) {
 	if run.Record.Outcome != outcomeDeferred {
 		run.settleRedemption(false, emit)
+	}
+}
+
+func shareRedemption(matches []triggerMatch, settled bool) {
+	open := new(atomic.Int32)
+	if settled {
+		open.Add(1)
+	}
+	for _, m := range matches {
+		if m.redemption != nil {
+			m.redemption.open = open
+			open.Add(1)
+		}
 	}
 }

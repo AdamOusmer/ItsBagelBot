@@ -53,7 +53,7 @@ func (s RPCStore) AddQuote(ctx context.Context, userID UserID, quote Quote) erro
 }
 
 func (s RPCStore) PatchModule(ctx context.Context, userID UserID, patch ModulePatch) error {
-	_, err := s.Svc.PatchModule(ctx, services.ModulePatch{UserID: string(userID), Name: patch.Name, IsEnabled: true, Partial: patch.Configs})
+	_, err := s.Svc.PatchOrRefuse(ctx, services.ModulePatch{UserID: string(userID), Name: patch.Name, IsEnabled: true, Partial: patch.Configs, ExpectedRev: &patch.Revision})
 	return err
 }
 

@@ -9,13 +9,13 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
-	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/internal/domain/voiceplan"
 
 	"go.uber.org/zap"
 )
 
 func (a rewardAward) speak(ctx context.Context, emit module.Emit) error {
+	a.c.Redeemed.Settled = true
 	live, err := a.speechLive(ctx)
 	if err != nil || !live {
 		return a.refuseSpeech(ctx, emit, "offline", err)
@@ -48,7 +48,7 @@ func (a rewardAward) refuseSpeech(ctx context.Context, emit module.Emit, result 
 		moduleLog(a.d).Warn("channelpoints: speech admission failed", a.c.BID(), zap.Error(err))
 	}
 	a.record(ctx, result)
-	emit(a.ev.Resolve(outgress.RedemptionCanceled))
+	a.ev.Refund(a.c.Redeemed, emit)
 	return nil
 }
 

@@ -287,6 +287,7 @@ func (p *Pipeline) emitPreparedResponse(c *module.Context, outputs []module.Outp
 
 func (p *Pipeline) prepareCommand(o module.Output) (module.Output, bool) {
 	Translate(&o)
+	capEmitText(&o)
 	return o, !isEmptyAction(&o) && !p.floorSuppressed(&o)
 }
 
@@ -352,10 +353,16 @@ func (p *Pipeline) appendChatLines(dst []module.Output, o module.Output) []modul
 }
 
 func (p *Pipeline) claimedCounterValue(ctx context.Context, c *module.Context, b CounterBump) string {
-	bump := func() (int64, error) {
-		return p.loyalty.CounterBump(ctx, b)
-	}
-	fail := func(err error) string {
+	text, applied := "", false
+	err := p.dedup.Effect(ctx, EffectRef{Identity: EventIdentity(&c.Env), Effect: CounterEffect(b.Name)}, func(ctx context.Context) error {
+		value, known, err := p.loyalty.CounterBump(ctx, b)
+		if known {
+			text = strconv.FormatInt(value, 10)
+		}
+		applied = err == nil
+		return err
+	})
+	if err != nil {
 		idempotency.Fail(ctx, err)
 		p.log.Warn("counter token bump failed",
 			module.BIDField(c.BroadcasterID),
@@ -363,24 +370,6 @@ func (p *Pipeline) claimedCounterValue(ctx context.Context, c *module.Context, b
 			zap.Error(err),
 		)
 		return ""
-	}
-	if p.dedup == nil {
-		value, err := bump()
-		if err != nil {
-			return fail(err)
-		}
-		return strconv.FormatInt(value, 10)
-	}
-	var value int64
-	applied := false
-	err := p.dedup.Effect(ctx, EffectRef{Identity: EventIdentity(&c.Env), Effect: CounterEffect(b.Name)}, func(effectCtx context.Context) error {
-		var err error
-		value, err = p.loyalty.CounterBump(effectCtx, b)
-		applied = err == nil
-		return err
-	})
-	if err != nil {
-		return fail(err)
 	}
 	if !applied {
 		return CounterPeekValue(ctx, p.loyalty, CounterTarget{
@@ -390,7 +379,7 @@ func (p *Pipeline) claimedCounterValue(ctx context.Context, c *module.Context, b
 			Command:       b.Command,
 		})
 	}
-	return strconv.FormatInt(value, 10)
+	return text
 }
 
 func firstArg(args string) string {

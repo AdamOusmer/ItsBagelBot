@@ -26,14 +26,23 @@ export function reseedOnChange<T>(read: () => T, apply: (next: T) => void): void
   });
 }
 
-export function createTriggerToggle(read: () => string, onError: () => void) {
+type TriggerReply = ActionOk & { revision?: number; [DISABLED_TRIGGERS_KEY]?: string };
+type TriggerPost = () => Promise<TriggerReply | null>;
+
+export function createTriggerToggle(
+  read: () => string,
+  onError: () => void,
+  inTurn: (post: TriggerPost) => ReturnType<TriggerPost> = (post) => post()
+) {
   let value = $state(untrack(read));
   let status = $state<SaveState>('idle');
   let timer: ReturnType<typeof setTimeout> | undefined;
   let chain: Promise<void> = Promise.resolve();
+  let pending = 0;
+  let unsaved: string | null = null;
 
   reseedOnChange(read, (next) => {
-    value = next;
+    if (!pending) value = next;
   });
 
   function setStatus(next: SaveState, clearAfterMs?: number) {
@@ -45,19 +54,28 @@ export function createTriggerToggle(read: () => string, onError: () => void) {
   function save(next: string) {
     const before = value;
     if (next === before) return;
+    const path = location.pathname;
     value = next;
+    pending++;
     setStatus('saving');
     chain = chain.then(async () => {
+      const from = unsaved ?? before;
+      unsaved = null;
       const body = new FormData();
+      body.set('before', from);
       body.set(DISABLED_TRIGGERS_KEY, next);
-      const payload = await postAction<ActionOk>('triggers', body);
-      if (payload?.ok) {
-        setStatus('saved', 3000);
+      const payload = await inTurn(() => postAction<TriggerReply>('triggers', body, path));
+      pending--;
+      if (!payload?.ok) {
+        if (pending) unsaved = from;
+        else value = from;
+        setStatus('error', 4000);
+        onError();
         return;
       }
-      if (value === next) value = before;
-      setStatus('error', 4000);
-      onError();
+      if (pending) return;
+      value = payload[DISABLED_TRIGGERS_KEY] ?? next;
+      setStatus('saved', 3000);
     });
   }
 

@@ -22,6 +22,7 @@ const (
 	LifecycleGrantMissing      LifecycleAction = "grant_missing"
 	LifecycleGrantRestored     LifecycleAction = "grant_restored"
 	LifecycleGrantSaved        LifecycleAction = "grant_saved"
+	LifecycleOnboarded         LifecycleAction = "onboarded"
 	LifecycleScopeMissing      LifecycleAction = "scope_missing"
 	LifecycleEngage            LifecycleAction = "engage"
 	LifecycleDormancy          LifecycleAction = "dormancy"

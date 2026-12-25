@@ -201,6 +201,17 @@ func TestDurableKeepsArgsLocalsAndEventAcrossTakeover(t *testing.T) {
 	assert.Equal(t, []string{"alpha! alpha alpha"}, rig.texts(t))
 }
 
+func TestDurableKeepsTheMentionTargetAcrossTakeover(t *testing.T) {
+	rig := newDurableRig(t, queueRigOptions{}, prank(delayMS(300), awardMention()))
+	env := mentionEnv("!prank", "555", "First")
+	env.BroadcasterUserID = strconv.FormatUint(rig.bid, 10)
+	process(t, rig.replicas[0], env)
+	rig.kill(0)
+
+	require.Eventually(t, func() bool { return rig.loyalty.adjustCount() == 1 }, durableTestSettle, time.Millisecond)
+	assert.Equal(t, []BalanceAdjustment{{BroadcasterID: rig.bid, ViewerID: 555, ViewerLogin: "first", Value: 5}}, rig.loyalty.adjusts)
+}
+
 func TestDurableLoopResumesRemainingIterations(t *testing.T) {
 	rig := newDurableRig(t, queueRigOptions{}, manual("a",
 		loopOf("3", chat("i {local:index}"), delayMS(120), counterBump("n")),

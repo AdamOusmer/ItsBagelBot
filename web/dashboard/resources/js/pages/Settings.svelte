@@ -861,6 +861,7 @@
 <DeleteAccountDialog
   open={deleteOpen}
   login={data.login ?? ''}
+  subscriptionRunning={data.subscriptionRunning}
   busy={deleting}
   onCancel={() => (deleteOpen = false)}
   onConfirm={() => deleteForm?.requestSubmit()}

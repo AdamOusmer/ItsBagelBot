@@ -32,7 +32,7 @@ func mcsrWinLoss(wins, losses, matches int) module.StringPalette {
 }
 
 func mcsrEmptyText(c *module.Context, player, key string) string {
-	return player + ": " + i18n.T(c.Locale, key)
+	return literalText(player + ": " + i18n.T(c.Locale, key))
 }
 
 func mcsrElo(c *module.Context, elo int) string {

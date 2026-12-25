@@ -283,8 +283,26 @@ func TestRankedFeedServesEveryChannelAndCommand(t *testing.T) {
 		return providertest.Call[gossiprpc.McsrUserReply](t, r.provider, "user", r.request("77")).Rank == 8
 	}, 5*time.Second, 10*time.Millisecond, "the ladder settles after the match and the feed carries the new rank")
 
+	providertest.AgeSession(t, r.cache, sessionKey, time.Hour)
 	_ = providertest.Call[gossiprpc.McsrSnapshotReply](t, r.provider, "session_end", r.request("77"))
 	r.await("77", func(f feed.RankedFrame) bool { return !f.Active })
+}
+
+func TestRankedOverlayCoversTheRunningStream(t *testing.T) {
+	r := newRankedRig(t, "84")
+	r.live("84")
+	require.Empty(t, providertest.Call[gossiprpc.McsrSnapshotReply](t, r.provider, "session_end", r.request("84")).Error)
+	r.upstream.play(duel(`"u1"`, 1650, 12))
+	r.readFeed()
+	require.Equal(t, 12, r.await("84", eloIs(1662)).EloChange, "a late end of the previous stream leaves the overlay running")
+
+	providertest.AgeSession(t, r.cache, gossiprpc.SessionSnapshotKey(gossiprpc.ProviderMCSR, "84"), 24*time.Hour)
+	req := r.request("84")
+	req.StreamStartedAt = time.Now().Add(-time.Hour)
+	require.False(t, providertest.Call[gossiprpc.McsrSessionReply](t, r.provider, "session", req).HasSnapshot)
+	r.upstream.play(duel(`"u1"`, 1662, 5))
+	r.readFeed()
+	require.Equal(t, 5, r.await("84", eloIs(1667)).EloChange, "the overlay counts from the new baseline")
 }
 
 func TestRankedFeedKeepsScore(t *testing.T) {
@@ -495,4 +513,27 @@ func TestRankedWatchBeforeStream(t *testing.T) {
 	watched, err := valkey.WatchedDue{DueIndex: valkey.DueIndex{Key: "mcsrwatch:due"}}.Watched(t.Context(), r.client)
 	require.NoError(t, err)
 	require.Zero(t, watched)
+}
+
+func TestRankedPreviewStartsOverAfterAccountDeletion(t *testing.T) {
+	const id, channel = "970046", 970046
+	r := newRankedRig(t, id)
+	settings := projection.NewStore(r.client)
+	r.start(id)
+	r.await(id, eloIs(1650))
+	require.NoError(t, settings.DeleteChannelRecords(t.Context(), channel))
+
+	require.NoError(t, settings.SetModule(t.Context(), channel, projection.ModuleView{Name: "mcsr", IsEnabled: true, Configs: []byte(`{"account":"name","accountUuid":"u1"}`)}))
+	r.page(id, overlaysrpc.PresenceOpen)
+	r.run()
+	r.await(id, eloIs(1650))
+
+	stored := func() bool {
+		ok, err := r.cache.Exists(t.Context(), "gossip:mcsr:frame:preview:"+id+":page")
+		require.NoError(t, err)
+		return ok
+	}
+	require.True(t, stored())
+	require.NoError(t, settings.DeleteChannelRecords(t.Context(), channel))
+	require.False(t, stored())
 }

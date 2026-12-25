@@ -90,7 +90,7 @@
   },
   "reward": {
     "title": "Recompensa de pontos do canal",
-    "hint": "Espectadores na fila resgatam essa recompensa para passar na frente de quem ainda não usou. Os pontos voltam quando eles não estão na fila.",
+    "hint": "Quem está na fila resgata essa recompensa para passar na frente de quem não usou. Os pontos voltam se a pessoa estiver bloqueada, já em primeiro ou fora da fila, ou se algo falhar.",
     "defaultTitle": "Subir na fila",
     "create": "Criar recompensa",
     "saved": "Recompensa salva.",

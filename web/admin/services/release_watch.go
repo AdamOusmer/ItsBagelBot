@@ -78,7 +78,7 @@ func (s *Services) WatchDeployRun(ctx context.Context, id string) (*RunFeed, fun
 	defer watchedRuns.mu.Unlock()
 	watch, running := watchedRuns.byRun[runID]
 	if !running {
-		loop, cancel := context.WithCancel(context.Background())
+		loop, cancel := context.WithCancel(context.WithoutCancel(ctx))
 		watch = &runWatch{feeds: map[*RunFeed]struct{}{}, cancel: cancel}
 		watchedRuns.byRun[runID] = watch
 		go s.pollRun(loop, runID)

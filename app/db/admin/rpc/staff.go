@@ -60,7 +60,7 @@ func (a *adminAuthRPC) upsertStaff(ctx context.Context, req usersrpc.AuthRequest
 		if display == "" {
 			display = req.Login
 		}
-		return "", writeStaffRow(ctx, tx, rows[id], staffRow{id: id, login: req.Login, display: display, role: newRole, addedBy: addedBy})
+		return "", writeStaffRow(ctx, tx, rows[id], staffRow{id: id, login: req.Login, display: display, role: newRole, addedBy: addedBy, restore: req.Restore})
 	})
 	if err != nil {
 		return authError(refusal(err))
@@ -96,7 +96,7 @@ func validateUpsert(rows map[uint64]*ent.AdminUser, req usersrpc.AuthRequest) (i
 	if actor.ID == id {
 		return 0, "", "forbidden: cannot change your own role"
 	}
-	if errMsg := guardExistingTarget(rows[id], actorRole); errMsg != "" {
+	if errMsg := guardExistingTarget(rows[id], actorRole, restoresOwner(req, newRole)); errMsg != "" {
 		return 0, "", errMsg
 	}
 	return id, newRole, ""
@@ -116,11 +116,15 @@ func resolveNewRole(raw string, actorRole adminuser.Role) (adminuser.Role, strin
 	return newRole, ""
 }
 
-func guardExistingTarget(existing *ent.AdminUser, actorRole adminuser.Role) string {
+func restoresOwner(req usersrpc.AuthRequest, newRole adminuser.Role) bool {
+	return req.Restore && newRole == adminuser.RoleOwner
+}
+
+func guardExistingTarget(existing *ent.AdminUser, actorRole adminuser.Role, ownerRestore bool) string {
 	if existing == nil {
 		return ""
 	}
-	if existing.Role == adminuser.RoleOwner {
+	if existing.Role == adminuser.RoleOwner && !ownerRestore {
 		return "forbidden: an owner's role cannot be changed"
 	}
 	if actorRole == adminuser.RoleAdmin && existing.Role == adminuser.RoleAdmin {

@@ -116,7 +116,7 @@ const guide: GuideContent = {
               "<a href=\"/guides/getting-started#connect\">Getting started: Connect your channel</a>"
             ],
             [
-              "This account can no longer use the console.",
+              "This account can no longer use the console. Any Tebex subscription keeps charging until you cancel it on Tebex.",
               "The account is blocked from the console.",
               "Write to support through the Contact page.",
               "<a href=\"/guides/getting-started#connect\">Getting started: Connect your channel</a>"

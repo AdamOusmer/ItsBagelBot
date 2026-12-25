@@ -11,6 +11,8 @@ import (
 	"go.laravel.com/web"
 	"go.uber.org/zap"
 
+	"ItsBagelBot/pkg/catalog"
+
 	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/console/platform/rpc"
 	"ItsBagelBot/web/console/platform/session"
@@ -111,4 +113,16 @@ func (a moduleAction) handle(r *web.Request) *web.Response {
 
 func ModuleAction(modID, op string, run ModuleMutation, opts ModuleActionOpts) func(r *web.Request) *web.Response {
 	return newModuleAction(modID, op, run, opts).handle
+}
+
+func SaveTriggers(modID string) ModuleMutation {
+	return func(call ModuleCall) (ModuleOutcome, error) {
+		edit := services.TriggerEdit{Next: call.Form.Text(catalog.DisabledTriggersKey)}
+		if _, present := call.Form["before"]; present {
+			edit.Before = new(call.Form.Text("before"))
+		}
+		ctx := call.Request.Context()
+		saved, err := services.From(ctx).SaveDisabledTriggers(ctx, call.UserID, modID, edit)
+		return ModuleOutcome{Detail: cmp.Or(saved.List, "all-on"), Payload: map[string]any{catalog.DisabledTriggersKey: saved.List}}, err
+	}
 }

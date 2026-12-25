@@ -50,7 +50,7 @@ func promoteCountdownTx(ctx context.Context, tx *ent.Tx, row *ent.Countdown) err
 }
 func (r *RecipeState) claimCountdownDelivery(ctx context.Context, now int64) (CountdownDelivery, bool, error) {
 	rows, err := db.WithRead(ctx, func(ctx context.Context) ([]*ent.CountdownDelivery, error) {
-		return r.client.CountdownDelivery.Query().Where(countdowndelivery.LeaseUntilMsLTE(now)).Order(ent.Asc(countdowndelivery.FieldExpiresAtMs)).Limit(32).All(ctx)
+		return r.client.CountdownDelivery.Query().Where(countdowndelivery.LeaseUntilMsLTE(now)).Order(ent.Asc(countdowndelivery.FieldLeaseUntilMs, countdowndelivery.FieldExpiresAtMs)).Limit(32).All(ctx)
 	})
 	if err != nil {
 		return CountdownDelivery{}, false, err

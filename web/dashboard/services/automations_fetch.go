@@ -84,7 +84,7 @@ func (s *Services) FetchDefDelete(ctx context.Context, userID, name string) erro
 }
 
 func (s *Services) FetchKeyDelete(ctx context.Context, userID, label string) error {
-	return s.writeFetches(ctx, userID, "fetch_delete", fetchkeyrpc.FetchDeleteRequest{UserID: userID, Kind: "key", Name: label})
+	return s.writeFetches(ctx, userID, "fetch_delete", fetchkeyrpc.FetchDeleteRequest{UserID: userID, Kind: "key", Label: label})
 }
 
 func (s *Services) FetchKeySet(ctx context.Context, userID, label, value string) (string, error) {

@@ -46,6 +46,7 @@ var songRuleCases = []songRuleCase{
 	{name: "an explicit song", rules: `"rules":{"refuseExplicit":true}`, refusal: "@alice “Mr. Brightside” is marked explicit, and this channel only takes clean songs."},
 	{name: "a long song", rules: `"rules":{"maxMinutes":3}`, refusal: "@alice “Mr. Brightside” is too long. The longest song allowed is 3 min."},
 	{name: "a song within the length limit", rules: `"rules":{"maxMinutes":4}`},
+	{name: "a song within a very long length limit", rules: `"rules":{"maxMinutes":307445735}`},
 	{name: "a full artist", rules: `"rules":{"maxPerArtist":1}`, queued: []engine.SongEntry{queuedSong("t2", "Human", "The Killers")},
 		refusal: "@alice the queue has enough songs by The Killers, Guest for now (limit: 1)."},
 	{name: "room for the artist", rules: `"rules":{"maxPerArtist":2}`, queued: []engine.SongEntry{queuedSong("t2", "Human", "The Killers"), queuedSong("t3", "Hello", "Adele")}},

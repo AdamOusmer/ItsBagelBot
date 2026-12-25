@@ -21,10 +21,11 @@ import (
 const CheckoutBaseURL = "https://checkout.tebex.io"
 
 var (
-	ErrMutationDisabled = errors.New("tebex subscription mutation is disabled until provider behavior is validated")
-	ErrCheckoutResponse = errors.New("tebex checkout response is incomplete or invalid")
-	ErrCheckoutUnknown  = errors.New("tebex checkout request outcome is unknown")
-	ErrUnsafeProtection = errors.New("subscription protection requires review")
+	ErrMutationDisabled  = errors.New("tebex subscription mutation is disabled until provider behavior is validated")
+	ErrCheckoutResponse  = errors.New("tebex checkout response is incomplete or invalid")
+	ErrCheckoutUnknown   = errors.New("tebex checkout request outcome is unknown")
+	ErrAgreementNotFound = errors.New("tebex checkout does not know this agreement")
+	ErrUnsafeProtection  = errors.New("subscription protection requires review")
 )
 
 type CheckoutConfig struct {
@@ -140,6 +141,9 @@ func (c *CheckoutClient) execute(ctx context.Context, op checkoutOperation) (Rec
 		return RecurringPayment{}, ErrCheckoutUnknown
 	}
 	defer response.Body.Close()
+	if response.StatusCode == http.StatusNotFound {
+		return RecurringPayment{}, ErrAgreementNotFound
+	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		return RecurringPayment{}, fmt.Errorf("tebex checkout responded %d", response.StatusCode)
 	}

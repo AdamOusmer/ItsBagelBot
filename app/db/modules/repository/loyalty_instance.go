@@ -11,6 +11,7 @@ import (
 
 	"ItsBagelBot/app/db/modules/ent"
 	entautomation "ItsBagelBot/app/db/modules/ent/automation"
+	"ItsBagelBot/app/db/modules/ent/channelfeedcounter"
 	"ItsBagelBot/app/db/modules/ent/giveawaywinner"
 	"ItsBagelBot/app/db/modules/ent/goveecredential"
 	"ItsBagelBot/app/db/modules/ent/modules"
@@ -243,6 +244,9 @@ func (r *Modules) deleteAccountSnapshot(ctx context.Context, id uint64, epoch in
 			return err
 		}
 		if err := r.recipeState.deleteChannelRows(ctx, tx, id); err != nil {
+			return err
+		}
+		if _, err := tx.ChannelFeedCounter.Delete().Where(channelfeedcounter.ID(id)).Exec(ctx); err != nil {
 			return err
 		}
 		return snapshot.deleteGiveawayWinners(ctx, tx, id)

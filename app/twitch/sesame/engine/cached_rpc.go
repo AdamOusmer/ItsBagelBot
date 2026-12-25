@@ -100,5 +100,5 @@ func targetCacheKey(targetID, targetLogin string) string {
 	if targetID != "" {
 		return targetID
 	}
-	return "login:" + strings.ToLower(strings.TrimPrefix(targetLogin, "@"))
+	return "login:" + targetLogin
 }

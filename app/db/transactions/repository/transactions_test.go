@@ -35,10 +35,7 @@ func TestSaveWebhookEventUpsertsState(t *testing.T) {
 	}))
 
 	row := client.TebexWebhookEvents.GetX(ctx, "evt-1234")
-	assert.Equal(t, tebexwebhookevents.StatusFailed, row.Status)
-	assert.Equal(t, "payment user id missing", row.Error)
-	assert.Equal(t, "tbx-1234", row.TransactionID)
-	assert.Zero(t, row.UserID)
+	assert.Equal(t, []any{tebexwebhookevents.StatusFailed, "payment user id missing", "tbx-1234", uint64(0)}, []any{row.Status, row.Error, row.TransactionID, row.UserID})
 
 	require.NoError(t, repo.SaveWebhookEvent(ctx, repository.WebhookEvent{
 		ID:            "evt-1234",
@@ -49,8 +46,30 @@ func TestSaveWebhookEventUpsertsState(t *testing.T) {
 	}))
 
 	row = client.TebexWebhookEvents.GetX(ctx, "evt-1234")
-	assert.Equal(t, tebexwebhookevents.StatusProcessed, row.Status)
-	assert.Empty(t, row.Error)
-	assert.Equal(t, "tbx-1234", row.TransactionID)
-	assert.Equal(t, uint64(1001), row.UserID)
+	assert.Equal(t, []any{tebexwebhookevents.StatusProcessed, "", "tbx-1234", uint64(1001)}, []any{row.Status, row.Error, row.TransactionID, row.UserID})
+}
+
+func TestPaymentEventTypesListsOneTransaction(t *testing.T) {
+	client := enttest.Open(t, testdb.Driver, testdb.MemDSN("payment-event-types"))
+	t.Cleanup(func() { _ = client.Close() })
+	repo := repository.NewTransactions(client)
+
+	for _, event := range []repository.WebhookEvent{
+		{ID: "evt-1", Type: "payment.completed", Status: repository.WebhookFailed, TransactionID: "tbx-1234"},
+		{ID: "evt-2", Type: "payment.refunded", Status: repository.WebhookProcessed, TransactionID: "tbx-1234"},
+		{ID: "evt-3", Type: "payment.dispute.opened", Status: repository.WebhookProcessed, TransactionID: "tbx-5678"},
+		{ID: "evt-4", Type: "payment.dispute.closed", Status: repository.WebhookIgnored},
+	} {
+		require.NoError(t, repo.SaveWebhookEvent(t.Context(), event))
+	}
+
+	for transactionID, want := range map[string][]string{
+		"tbx-1234": {"payment.completed", "payment.refunded"},
+		"tbx-5678": {"payment.dispute.opened"},
+		"tbx-9999": {},
+	} {
+		types, err := repo.PaymentEventTypes(t.Context(), transactionID)
+		require.NoError(t, err)
+		assert.ElementsMatch(t, want, types, transactionID)
+	}
 }

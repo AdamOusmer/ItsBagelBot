@@ -40,8 +40,10 @@
   const { t } = getI18n();
 
   const errorId = $props.id();
-  let replacing = $derived(invalidClient);
-  let clientId = $derived(app.clientId);
+  const rejected = $derived(invalidClient);
+  let replacing = $derived(rejected);
+  const storedClientId = $derived(app.clientId);
+  let clientId = $derived(storedClientId);
   let clientSecret = $state('');
   const needsReconnect = $derived(scopeGap.length > 0 || grantRevoked);
 

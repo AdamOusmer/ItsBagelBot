@@ -1,20 +1,21 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import { isImportSource } from '@bagel/kit/importer/strategy';
+import { IMPORT_SOURCES } from '@bagel/kit/importer/types';
+import { boardItem, type BoardId } from '../board-storage.ts';
 import type { ImportSnapshot } from './session.svelte';
 
 const KEY = 'bb-welcome-import';
 const SELECTION_KEY = 'bb-welcome-import-selection';
 
-let retained: ImportSnapshot | null = null;
+let retained: { board: BoardId; snap: ImportSnapshot } | null = null;
 
-export function retainedSnapshot(): ImportSnapshot | null {
-  return retained;
+export function retainedSnapshot(board: BoardId): ImportSnapshot | null {
+  return retained?.board === board ? retained.snap : null;
 }
 
-export function retainSnapshot(snap: ImportSnapshot) {
-  retained = snap;
+export function retainSnapshot(board: BoardId, snap: ImportSnapshot) {
+  retained = { board, snap };
 }
 
 function isObject(v: unknown): v is Record<string, unknown> {
@@ -23,7 +24,7 @@ function isObject(v: unknown): v is Record<string, unknown> {
 
 const objectOr = <T>(v: unknown, fallback: T): T => (isObject(v) ? (v as unknown as T) : fallback);
 
-const sourceOf = (v: unknown): ImportSnapshot['source'] => (typeof v === 'string' && isImportSource(v) ? v : '');
+const sourceOf = (v: unknown): ImportSnapshot['source'] => IMPORT_SOURCES.find((source) => source === v) ?? '';
 
 const stageOf = (v: unknown, stages: readonly string[]): string =>
   typeof v === 'string' && stages.includes(v) ? v : 'pick';
@@ -49,11 +50,12 @@ export function parseSnapshot(raw: string | null, stages: readonly string[]): Im
   }
 }
 
-export function loadSnapshot(stages: readonly string[]): ImportSnapshot | null {
+export function loadSnapshot(board: BoardId, stages: readonly string[]): ImportSnapshot | null {
+  const base = parseSnapshot(boardItem(KEY, board).read(), stages);
+  const selection = boardItem(SELECTION_KEY, board).read();
+  if (!base) return null;
   try {
-    const base = parseSnapshot(sessionStorage.getItem(KEY), stages);
-    if (!base) return null;
-    const sel = JSON.parse(sessionStorage.getItem(SELECTION_KEY) ?? 'null') as unknown;
+    const sel = JSON.parse(selection ?? 'null') as unknown;
     if (isObject(sel)) {
       base.selected = (sel.selected as ImportSnapshot['selected']) ?? base.selected;
       base.overwrite = sel.overwrite === true;
@@ -64,27 +66,18 @@ export function loadSnapshot(stages: readonly string[]): ImportSnapshot | null {
   }
 }
 
-export function saveSnapshot(snap: ImportSnapshot) {
-  retained = snap;
-  try {
-    sessionStorage.setItem(KEY, JSON.stringify({ ...snap, selected: undefined, overwrite: undefined }));
-    saveSelection(snap);
-  } catch {
-  }
+export function saveSnapshot(board: BoardId, snap: ImportSnapshot) {
+  retainSnapshot(board, snap);
+  boardItem(KEY, board).write(JSON.stringify({ ...snap, selected: undefined, overwrite: undefined }));
+  saveSelection(board, snap);
 }
 
-export function saveSelection(snap: Pick<ImportSnapshot, 'selected' | 'overwrite'>) {
-  try {
-    sessionStorage.setItem(SELECTION_KEY, JSON.stringify({ selected: snap.selected, overwrite: snap.overwrite }));
-  } catch {
-  }
+export function saveSelection(board: BoardId, snap: Pick<ImportSnapshot, 'selected' | 'overwrite'>) {
+  boardItem(SELECTION_KEY, board).write(JSON.stringify({ selected: snap.selected, overwrite: snap.overwrite }));
 }
 
-export function clearSnapshot() {
+export function clearSnapshot(board: BoardId) {
   retained = null;
-  try {
-    sessionStorage.removeItem(KEY);
-    sessionStorage.removeItem(SELECTION_KEY);
-  } catch {
-  }
+  boardItem(KEY, board).remove();
+  boardItem(SELECTION_KEY, board).remove();
 }

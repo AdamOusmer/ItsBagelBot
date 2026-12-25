@@ -63,6 +63,8 @@ func TestImportIgnoresRetiredModule(t *testing.T) {
 	}
 }
 
+const oneCommand = `{"commands":[{"name":"hi","responses":["yo"]}]}`
+
 var importCases = []importCase{
 	{"preview: undecodable file is refused", "preview", url.Values{"source": {"streamlabs_desktop"}}, []byte("not a sqlite database"), 422},
 	{"preview: file over 20 MB is refused", "preview", url.Values{"source": {"streamlabs_desktop"}}, bytes.Repeat([]byte{1}, 20<<20+1), 400},
@@ -72,7 +74,8 @@ var importCases = []importCase{
 	{"preview: manifest passes through", "preview", importForm("streamelements", `{"commands":[]}`), nil, 200},
 	{"commit: missing manifest is refused", "commit", url.Values{"source": {"streamelements"}}, nil, 400},
 	{"commit: broken manifest is refused", "commit", importForm("streamelements", "{broken"), nil, 400},
-	{"commit: unreachable commands service is a 502", "commit", importForm("streamelements", `{"commands":[{"name":"hi","responses":["yo"]}]}`), nil, 502},
+	{"commit: unavailable command names fail their rows", "commit", importForm("", oneCommand), nil, 200},
+	{"commit: unreachable commands service is a 502", "commit", url.Values{"manifest": {oneCommand}, "overwrite": {"on"}}, nil, 502},
 	{"commit: empty selection succeeds", "commit", importForm("streamelements", `{}`), nil, 200},
 }
 
@@ -81,6 +84,7 @@ func TestImportActionStatuses(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			g := tests.NewRig(t, nil)
 			g.AnswerState(t, `{"status":"free","active":true}`)
+			g.Answer(t, g.Svc.Config.Subjects.Modules+".automation.list", "{}")
 			client := g.Client.WithHeader("Accept", "application/json").WithHeader("Referer", "/settings/import")
 			path := "/settings/import?/" + c.action
 			var res *webtest.Response

@@ -132,7 +132,7 @@ func (c *campaignRPC) get(ctx context.Context, req usersrpc.CampaignRequest) (us
 
 func (c *campaignRPC) save(ctx context.Context, req usersrpc.CampaignRequest) (usersrpc.CampaignReply, error) {
 	return campaignReply(c.repo.CampaignSave(ctx, repository.CampaignDraft{
-		ID: req.ID, Name: req.Name, Content: req.Content, ActorID: req.ActorID,
+		ID: req.ID, Revision: req.Revision, Name: req.Name, Content: req.Content, ActorID: req.ActorID,
 	}))
 }
 

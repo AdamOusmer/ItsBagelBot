@@ -4,9 +4,16 @@
 package counters_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
+	modulesrpc "ItsBagelBot/internal/domain/rpc/modules"
+	"ItsBagelBot/pkg/codec"
+
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/tests"
 )
 
@@ -34,6 +41,101 @@ func TestQuotesNumberGrammarAndPermUsesPatch(t *testing.T) {
 	}
 }
 
+func TestDashboardQuoteNamesThePersonWhoAddedIt(t *testing.T) {
+	cases := []struct {
+		name  string
+		rig   func(*testing.T, func(*session.Session)) *tests.Rig
+		login string
+		want  string
+	}{
+		{"the channel owner", tests.NewRig, "streamer", "streamer"},
+		{"a helper on the owner's dashboard", tests.NewDelegateRig, "trusty_mod", "trusty_mod"},
+		{"a session without a login", tests.NewRig, "", "dashboard"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			g := c.rig(t, func(s *session.Session) { s.Login, s.Sections = c.login, []string{"modules"} })
+			g.AnswerState(t, `{"status":"free","active":true}`)
+			subject := g.Svc.Config.Subjects.Modules + ".quote.add"
+			g.Answer(t, subject, `{"quote":{"number":1,"text":"hello","created_at":"2026-11-01T12:00:00.000Z"}}`)
+			g.Client.PostJSON("/quotes?/add", map[string]any{"text": "hello", "quote_date": "2026-11-01"}).AssertOK()
+			if seen := g.Seen(subject); len(seen) != 1 || !strings.Contains(seen[0], `"added_by":"`+c.want+`"`) {
+				t.Fatalf("quote requests %v, want added_by %s", seen, c.want)
+			}
+		})
+	}
+}
+
+func TestQuoteDeletionAnswersForTheQuoteItNames(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		reply  string
+		status int
+	}{
+		{"a stored quote", `{"found":true}`, 200},
+		{"a quote that is already gone", `{"found":false}`, 404},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			g := newRig(t)
+			subject := g.Svc.Config.Subjects.Modules + ".quote.remove"
+			g.Answer(t, subject, c.reply)
+
+			g.Client.PostJSON("/quotes?/delete", map[string]any{"number": "12", "text": "teh bagels"}).AssertStatus(c.status).AssertJSONPath("ok", c.status == 200)
+
+			require.Contains(t, strings.Join(g.Seen(subject), ""), `"number":12,"text":"teh bagels"`)
+		})
+	}
+}
+
+func TestTimerSwitchKeepsTheStoredTimer(t *testing.T) {
+	const stored = `{"timers":[{"id":"t-1","message":"latest text","intervalSeconds":900,"enabled":%t},{"id":"t-2","message":"other"}]}`
+	for _, c := range []struct {
+		name string
+		sent string
+		on   bool
+	}{
+		{"turning a timer off", "off", false},
+		{"turning a timer on", "on", true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			g := newRig(t)
+			modules := g.Svc.Config.Subjects.Modules
+			g.Answer(t, modules+".list", `{"modules":[{"name":"timers","is_enabled":true,"revision":4,"configs":`+fmt.Sprintf(stored, !c.on)+`}]}`)
+			g.Answer(t, modules+".patch", `{"modules":[]}`)
+
+			g.Client.PostJSON("/timers?/visibility", map[string]any{"id": "t-1", "is_enabled": c.sent}).AssertOK()
+
+			var saved modulesrpc.DashboardRequest
+			require.NoError(t, codec.Unmarshal([]byte(strings.Join(g.Seen(modules+".patch"), "")), &saved))
+			require.JSONEq(t, fmt.Sprintf(stored, c.on), string(saved.Configs))
+		})
+	}
+}
+
+func TestTimerEditsNeedAStoredTimer(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		action string
+		form   map[string]any
+		status int
+	}{
+		{"saving a deleted timer", "update", map[string]any{"timer": `{"id":"t-9","message":"rewritten"}`}, 404},
+		{"switching a deleted timer", "visibility", map[string]any{"id": "t-9", "is_enabled": "off"}, 404},
+		{"switching without a timer", "visibility", map[string]any{"is_enabled": "off"}, 400},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			g := newRig(t)
+			modules := g.Svc.Config.Subjects.Modules
+			g.Answer(t, modules+".list", `{"modules":[{"name":"timers","is_enabled":true,"revision":4,"configs":{"timers":[{"id":"t-1","message":"kept"}]}}]}`)
+			g.Answer(t, modules+".patch", `{"modules":[]}`)
+
+			g.Client.PostJSON("/timers?/"+c.action, c.form).AssertStatus(c.status).AssertJSONPath("ok", false)
+
+			require.Empty(t, g.Seen(modules+".patch"))
+		})
+	}
+}
+
 func TestTimerCreatePatch(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -50,7 +152,7 @@ func TestTimerCreatePatch(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			g := newRig(t)
-			g.Answer(t, g.Svc.Config.Subjects.Projector+".modules.get", `{"modules":[]}`)
+			g.Answer(t, g.Svc.Config.Subjects.Modules+".list", `{"modules":[]}`)
 			g.Answer(t, g.Svc.Config.Subjects.Modules+".patch", `{"modules":[]}`)
 			g.Client.PostJSON("/timers?/create", map[string]any{
 				"timer":   `{"id":"","message":"hi","intervalSeconds":600,"endsAt":"` + c.endsAt + `"}`,

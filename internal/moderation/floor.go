@@ -199,16 +199,21 @@ func CheckFloor(text string) (string, bool) {
 		return "", false
 	}
 
+	if term, hit := floorTerm(skel); hit {
+		return term, true
+	}
+	spaced := strings.Map(spaceJoinedMark, text)
+	if spaced == text {
+		return "", false
+	}
+	return floorTerm(Normalize(skel, spaced))
+}
+
+func floorTerm(skel []byte) (string, bool) {
 	if h := matchDomain(skelBuf(skel)); h.kind != FloorNone {
 		return h.term, true
 	}
-
-	padded := make([]byte, 0, len(skel)+2)
-	padded = append(padded, ' ')
-	padded = append(padded, skel...)
-	padded = append(padded, ' ')
-	if cat, term := EmbeddedLexicon().Scan(padded, true); cat == CatHate {
-		return term, true
-	}
-	return "", false
+	words := make([]byte, 0, len(skel)+2)
+	cat, term := EmbeddedLexicon().Scan(appendLetterWords(words, skel), true)
+	return term, cat == CatHate
 }

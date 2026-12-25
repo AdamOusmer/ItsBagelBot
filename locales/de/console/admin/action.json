@@ -20,5 +20,6 @@
   "invalidPrNumber": "ungültige PR-Nummer",
   "invalidChangelog": "ungültiges Änderungsprotokoll",
   "runIdRequired": "run_id erforderlich",
+  "termsNotAccepted": "die Nutzungsbedingungen wurden noch nicht akzeptiert",
   "invalidStage": "ungültige Phase"
 }

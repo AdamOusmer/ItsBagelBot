@@ -32,6 +32,7 @@
 
   let {
     user,
+    isBot,
     tokenStatus,
     subState,
     viewAsUrl,
@@ -48,6 +49,7 @@
     creatorSubmit
   }: {
     user: AdminUserWire;
+    isBot: boolean;
     tokenStatus: TokenStatus;
     subState: ChannelSubState | null;
     viewAsUrl: string;
@@ -67,10 +69,11 @@
   const { locale, t } = getI18n();
   const { ago, date } = localDates(locale);
   const state = $derived(stateOf(user));
-  const serviceActions = $derived(actionsFor('service', user, can));
-  const supportActions = $derived(actionsFor('support', user, can));
-  const dangerActions = $derived(actionsFor('danger', user, can));
-  const voiceActions = $derived(actionsFor('voice', user, can));
+  const subject = $derived({ user, isBot, can });
+  const serviceActions = $derived(actionsFor('service', subject));
+  const supportActions = $derived(actionsFor('support', subject));
+  const dangerActions = $derived(actionsFor('danger', subject));
+  const voiceActions = $derived(actionsFor('voice', subject));
   const canMessage = $derived(can('notifications.send'));
   const auditRows = $derived(history?.map((entry) => ({
     id: entry.id,
@@ -143,7 +146,7 @@
 
     {#if supportActions.length || canMessage}
       {#key user.id}
-        <UserSupport {viewAsUrl} showLink={can('users.impersonate')}>
+        <UserSupport {viewAsUrl} showLink={supportActions.length > 0}>
           <UserInspectorActions actions={supportActions} {user} {busy} {onAction}>
             {#if canMessage}
               <Button variant="secondary" disabled={busy !== null} onclick={onMessage}>

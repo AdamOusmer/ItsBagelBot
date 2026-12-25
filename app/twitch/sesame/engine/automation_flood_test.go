@@ -103,7 +103,7 @@ func (r *floodRig) flood(t *testing.T, messages int, pace time.Duration) floodRe
 
 func (r *floodRig) runLogLength(t *testing.T) int64 {
 	t.Helper()
-	n, err := r.client.Do(context.Background(), r.client.B().Llen().Key(runLogKey(r.bid)).Build()).AsInt64()
+	n, err := r.client.Do(context.Background(), r.client.B().Llen().Key(automation.RunLogKey(r.bid)).Build()).AsInt64()
 	require.NoError(t, err)
 	return n
 }

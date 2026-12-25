@@ -156,7 +156,7 @@ func (s *Services) ProbeUser(ctx context.Context, actorID, query string) (UserPr
 		token, err := s.TokenStatus(ctx, UserRef{ActorID: actorID, UserID: userID})
 		probe.TokenPresent = err == nil && token.Present
 	})
-	group.Go(func() { probe.SubState = s.ChannelSubState(ctx, userID, true) })
+	group.Go(func() { probe.SubState = s.ChannelSubState(ctx, userID, user.Onboarded) })
 	group.Wait()
 	return probe, nil
 }

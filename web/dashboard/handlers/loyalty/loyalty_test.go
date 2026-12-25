@@ -99,7 +99,8 @@ func TestSaveNormalizesTheLoyaltyConfig(t *testing.T) {
 			map[string]any{"pointsName": "bagels", "subPoints": 1e6, "resubPoints": -1.0, "giftSubPoints": 12.0, "modSetPoints": -1.0,
 				"viewerTransfers": 0.0, "watchSubBonus": true, "watchTier1Percent": 100.0, "watchTier2Percent": 1000.0, "watchTier3Percent": 0.0}},
 		{"name cut at 32", `{"pointsName":"` + strings.Repeat("a", 40) + `"}`, map[string]any{"pointsName": strings.Repeat("a", 32)}},
-		{"missing fields read as zero", `[]`, map[string]any{"pointsName": "", "subPoints": 0.0}},
+		{"an unchanged form writes nothing", `[]`, map[string]any{}},
+		{"only known fields are kept", `{"disabledTriggers":"points","modAdjustPoints":-1}`, map[string]any{"modAdjustPoints": -1.0}},
 		{"null is refused", "null", nil},
 	}
 	for _, c := range cases {
@@ -107,13 +108,8 @@ func TestSaveNormalizesTheLoyaltyConfig(t *testing.T) {
 			g := newRig(t)
 			g.modules(`[]`)
 			subject := g.answer(g.Svc.Config.Subjects.Modules+".patch", `{}`)
-			g.Client.PostJSON("/loyalty?/save", map[string]any{"config": c.raw})
-			saved := g.configsOf(subject)
-			if (saved == nil) != (c.want == nil) {
-				t.Fatalf("saved %v, want %v", saved, c.want)
-			}
-			maps.DeleteFunc(saved, func(key string, _ any) bool { _, kept := c.want[key]; return !kept })
-			if c.want != nil && !reflect.DeepEqual(saved, c.want) {
+			g.Client.PostJSON("/loyalty?/save", map[string]any{"changes": c.raw})
+			if saved := g.configsOf(subject); !reflect.DeepEqual(saved, c.want) {
 				t.Fatalf("saved %v, want %v", saved, c.want)
 			}
 		})
@@ -121,7 +117,7 @@ func TestSaveNormalizesTheLoyaltyConfig(t *testing.T) {
 }
 
 func TestLoyaltyWritesKeepFieldsOutsideTheirChange(t *testing.T) {
-	stored := `[{"name":"loyalty","is_enabled":true,"revision":7,"configs":{"pointsName":"old","disabledTriggers":"points"}}]`
+	stored := `[{"name":"loyalty","is_enabled":true,"revision":7,"configs":{"pointsName":"old","viewerTransfers":-1,"disabledTriggers":"points"}}]`
 	cases := []struct {
 		name        string
 		action      string
@@ -131,7 +127,7 @@ func TestLoyaltyWritesKeepFieldsOutsideTheirChange(t *testing.T) {
 		wantConfigs string
 	}{
 		{"toggle writes only the flag", "toggle", map[string]any{"is_enabled": "false"}, false, nil, `{}`},
-		{"save keeps the stored flag and triggers", "save", map[string]any{"config": `{"pointsName":"new"}`}, true, new(7), ""},
+		{"save writes only the changed fields", "save", map[string]any{"changes": `{"pointsName":"new"}`}, true, new(7), `{"pointsName":"new"}`},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -143,11 +139,8 @@ func TestLoyaltyWritesKeepFieldsOutsideTheirChange(t *testing.T) {
 			if !g.only(subject, &sent) {
 				t.Fatal("no patch sent")
 			}
-			configs := map[string]any{}
-			_ = json.Unmarshal(sent.Configs, &configs)
-			_, hasTriggers := configs["disabledTriggers"]
-			got := [4]any{sent.IsEnabled, reflect.DeepEqual(sent.ExpectedRev, c.wantRev), hasTriggers, c.wantConfigs == "" || string(sent.Configs) == c.wantConfigs}
-			if got != [4]any{c.wantEnabled, true, false, true} {
+			got := [3]any{sent.IsEnabled, reflect.DeepEqual(sent.ExpectedRev, c.wantRev), string(sent.Configs)}
+			if got != [3]any{c.wantEnabled, true, c.wantConfigs} {
 				t.Fatalf("sent %+v configs %s", sent, sent.Configs)
 			}
 		})
@@ -158,7 +151,7 @@ func TestLoyaltySaveRefusesAStaleRevision(t *testing.T) {
 	g := newRig(t)
 	g.modules(`[{"name":"loyalty","is_enabled":true,"revision":3}]`)
 	g.answer(g.Svc.Config.Subjects.Modules+".patch", `{"conflict":true,"rev":4}`)
-	g.Client.PostJSON("/loyalty?/save", map[string]any{"config": `{"pointsName":"new"}`}).AssertStatus(409)
+	g.Client.PostJSON("/loyalty?/save", map[string]any{"changes": `{"pointsName":"new"}`}).AssertStatus(409)
 	subjects := g.Svc.Config.Subjects
 	if len(g.Seen(subjects.Modules+".list")) != 1 || len(g.Seen(subjects.Projector+".modules.get")) != 0 {
 		t.Fatal("a config-only write must preserve the primary flag without reading a projection")

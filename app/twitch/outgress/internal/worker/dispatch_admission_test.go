@@ -90,21 +90,28 @@ func TestStreamJobsRecheckAdmissionBeforeTheCall(t *testing.T) {
 }
 
 func TestJobRepliesReachAChannelThatReconnected(t *testing.T) {
+	created := []scriptedResponse{{status: http.StatusAccepted, body: clipCreateBody}}
+	marked := []scriptedResponse{{status: http.StatusOK, body: `{"data":[{"id":"1"}]}`}}
 	for _, tc := range []struct {
-		kind, payload string
-		response      scriptedResponse
+		name, kind, payload string
+		script              []scriptedResponse
+		path, line          string
 	}{
-		{outgress.TypeChannelUpdate, `{"field":"title","value":"x"}`, scriptedResponse{status: http.StatusNoContent}},
-		{outgress.TypeStreamMarker, `{"description":"d"}`, scriptedResponse{status: http.StatusOK, body: `{"data":[{"id":"1"}]}`}},
-		{outgress.TypeClip, `{"clipper":"viewer"}`, scriptedResponse{status: http.StatusAccepted, body: clipCreateBody}},
-		{outgress.TypeClip, `{"clipper":"viewer","reply":"/announce {clip}"}`, scriptedResponse{status: http.StatusAccepted, body: clipCreateBody}},
+		{"clip link", outgress.TypeClip, `{"clipper":"viewer"}`, created, "/helix/chat/messages", "viewer made a clip → " + testClipURL},
+		{"clip announcement", outgress.TypeClip, `{"clipper":"viewer","reply":"/announce {clip:url}"}`, created, "/helix/chat/announcements", testClipURL},
+		{"title change", outgress.TypeChannelUpdate, `{"field":"title","value":"New title","locale":"en","user":"alice"}`, nil, "/helix/chat/messages", "@alice updated the title to: New title"},
+		{"stream marker", outgress.TypeStreamMarker, `{"description":"d","locale":"en","user":"alice"}`, marked, "/helix/chat/messages", "@alice dropped a stream marker."},
 	} {
-		t.Run(tc.kind+tc.payload, func(t *testing.T) {
-			rt := &scriptedTransport{responses: []scriptedResponse{tc.response}}
+		t.Run(tc.name, func(t *testing.T) {
+			rt := &scriptedTransport{responses: tc.script}
 			w := pipelineWorker(t, rt)
 			w.runtime = &fakeRuntime{servingSnapshot()}
+
 			require.NoError(t, w.Process(dispatchEnvelope(t, tc.kind, []byte(tc.payload))))
-			require.Equal(t, 2, rt.callCount(), "the job and its reply")
+
+			requests := rt.recorded()
+			require.Len(t, requests, 2)
+			require.Equal(t, [2]string{tc.path, tc.line}, [2]string{requests[1].Path, sentMessage(t, requests[1])})
 		})
 	}
 }

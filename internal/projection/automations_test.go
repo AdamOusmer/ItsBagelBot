@@ -51,11 +51,17 @@ func TestAutomationsReadProjectionBeforeOwner(t *testing.T) {
 	require.Len(t, cold, 1)
 	assert.Equal(t, "cold", cold[0].ID, "an unprojected channel reads the owner")
 
-	require.NoError(t, store.SetAutomations(ctx, 6, []automation.Automation{{ID: "warm", Name: "warm"}}))
-	require.NoError(t, store.ApplyAutomation(ctx, data.AutomationChangedDTO{UserID: 6, ID: "late", Automation: &automation.Automation{ID: "late"}}))
+	changes := []data.AutomationChangedDTO{
+		{UserID: 6, ID: "late", Automation: &automation.Automation{ID: "late"}},
+		{UserID: 6, ID: "gone", Deleted: true},
+	}
+	require.NoError(t, store.SetAutomations(ctx, 6, []automation.Automation{{ID: "warm", Name: "warm"}, {ID: "gone", Name: "gone"}}))
+	for _, change := range changes {
+		require.NoError(t, store.ApplyAutomation(ctx, change))
+	}
 	warm, err := c.Automations(ctx, 6)
 	require.NoError(t, err)
-	assert.Len(t, warm, 2)
+	assert.Len(t, warm, 2, "a deleted recipe is not listed")
 	assert.Equal(t, int32(1), calls.Load(), "a projected channel never reaches the owner")
 }
 

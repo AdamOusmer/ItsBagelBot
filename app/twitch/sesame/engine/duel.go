@@ -29,14 +29,15 @@ func ClampDuelSeconds(secs, def int64) int64 {
 }
 
 type DuelStake struct {
-	Login    string
-	ViewerID uint64
-	Stake    int64
+	Login    string `json:"login"`
+	ViewerID uint64 `json:"viewer_id"`
+	Stake    int64  `json:"stake"`
 }
 
 type DuelParty struct {
-	ID    uint64
-	Login string
+	ID      uint64
+	Login   string
+	Message string
 }
 
 func (p DuelParty) stake(amount int64) DuelStake {
@@ -129,26 +130,14 @@ func parseDuelLedger(m map[string]string) []DuelStake {
 	entries := make([]DuelStake, 0, len(m))
 	for field, v := range m {
 		entry, err := parseLedgerEntry(field, v)
-		if validStake(entry.Stake, err) {
+		if err == nil && entry.payable() {
 			entries = append(entries, entry)
 		}
 	}
 	return SortDuelStakes(entries)
 }
 
-func validStake(n int64, err error) bool {
-	return err == nil && n > 0
-}
-
-func sumStakes(vals []string) int64 {
-	var total int64
-	for _, v := range vals {
-		if n, _, err := parseLedgerValue(v); err == nil {
-			total += n
-		}
-	}
-	return total
-}
+func (e DuelStake) payable() bool { return e.ViewerID != 0 && e.Stake > 0 }
 
 func ledgerMap(sorted []DuelStake) map[string]int64 {
 	m := make(map[string]int64, len(sorted))

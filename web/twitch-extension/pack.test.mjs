@@ -27,6 +27,13 @@ test('every language has the same keys', () => {
   Object.entries(catalog).forEach(([lang, lines]) => assert.deepEqual(Object.keys(lines).sort(), keys, lang));
 });
 
+test('a line under the Bits snacks says in every language that the Twitch name shows on stream', () => {
+  ['panel.html', 'component.html'].forEach((page) => {
+    assert.match(source(page), /id="shelf"[^>]*><\/div>\s*<p class="note" data-text="bitsName"><\/p>/, page);
+  });
+  Object.entries(catalog).forEach(([lang, lines]) => assert.match(lines.bitsName, /Bits.*Twitch/, lang));
+});
+
 test('the helper is the first script on every page', () => {
   pages.forEach((page) => {
     const first = source(page).match(/<script[^>]*src="([^"]*)"/)?.[1];

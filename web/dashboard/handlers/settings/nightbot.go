@@ -95,7 +95,7 @@ func nightbotConnect(r *web.Request) *web.Response {
 	}
 	state := oauth.RandomToken(nightbotStateBytes)
 	res := web.Redirect(nightbotAuthURL(app, state)).WithStatus(http.StatusFound).
-		WithCookie(scoped(cookie.New(nightbotStateCookie, state, cookies.StateTTL), nightbotStatePath))
+		WithCookie(scoped(oauth.StateCookie(nightbotStateCookie, state, session.Current(r).UserID), nightbotStatePath))
 	if welcome {
 		return res.WithCookie(scoped(cookie.New(nightbotReturnCookie, "welcome", cookies.StateTTL), nightbotStatePath))
 	}
@@ -113,8 +113,13 @@ func nightbotCallback(r *web.Request) *web.Response {
 			WithCookie(scoped(cookie.Forget(nightbotReturnCookie), nightbotStatePath))
 	}
 	failed := res(wizard + "&e=nb_oauth")
+	query, userID := r.URL.Query(), session.Current(r).UserID
+	startedBy, ok := oauth.MatchState(query.Get("state"), r.CookieValue(nightbotStateCookie))
+	if !ok || startedBy != userID {
+		return failed
+	}
 	app := services.From(r.Context()).Config.Nightbot
-	code := oauth.CallbackCode(r.URL.Query(), r.CookieValue(nightbotStateCookie))
+	code := query.Get("code")
 	if code == "" || !app.Configured() {
 		return failed
 	}
@@ -123,5 +128,5 @@ func nightbotCallback(r *web.Request) *web.Response {
 		services.From(r.Context()).Log.Error("[nightbot-callback] code exchange failed", zap.Error(err))
 		return failed
 	}
-	return res(wizard).WithCookie(cookie.New(nightbotTokenCookie, token, nightbotTokenTTL))
+	return res(wizard).WithCookie(cookie.New(nightbotTokenCookie, userID+":"+token, nightbotTokenTTL))
 }

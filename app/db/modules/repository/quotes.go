@@ -240,10 +240,17 @@ func (q *Quotes) List(ctx context.Context, userID uint64) ([]modulesrpc.Quote, e
 	return slices.Clone(quotes), err
 }
 
-func (q *Quotes) Remove(ctx context.Context, userID, number uint64) (bool, error) {
-	n, err := db.WithQuery(ctx, q.client.Quote.Delete().
-		Where(quote.UserID(userID), quote.Number(number)).
-		Exec)
+type QuoteRemoval struct {
+	Number uint64
+	Text   string
+}
+
+func (q *Quotes) Remove(ctx context.Context, userID uint64, gone QuoteRemoval) (bool, error) {
+	removal := q.client.Quote.Delete().Where(quote.UserID(userID), quote.Number(gone.Number))
+	if gone.Text != "" {
+		removal.Where(quote.Text(gone.Text))
+	}
+	n, err := db.WithQuery(ctx, removal.Exec)
 	if err != nil {
 		return false, err
 	}

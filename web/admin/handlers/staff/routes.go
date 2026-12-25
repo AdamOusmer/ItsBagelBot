@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"go.laravel.com/inertia"
@@ -18,6 +19,7 @@ import (
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 
 	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/session"
 
 	"ItsBagelBot/web/admin/access"
 	"ItsBagelBot/web/admin/actions"
@@ -76,6 +78,7 @@ func upsert(r *web.Request) *web.Response {
 		Login:       strings.TrimSpace(form["login"]),
 		DisplayName: strings.TrimSpace(form["display_name"]),
 		Role:        adminauth.Role(strings.TrimSpace(form["role"])),
+		Restore:     form["restore"] == "true",
 	}
 	if target.DisplayName == "" {
 		target.DisplayName = target.Login
@@ -85,12 +88,32 @@ func upsert(r *web.Request) *web.Response {
 	}
 	entry := actions.Entry{Admin: admin, Action: "staff_upsert", Target: target.UserID, Detail: target.Login + ":" + string(target.Role)}
 	run := func(ctx context.Context) ([]usersrpc.AdminAcctView, error) {
-		return services.From(ctx).StaffUpsert(ctx, admin.ID, target)
+		svc := services.From(ctx)
+		before := svc.LoadRoster(ctx)
+		staff, err := svc.StaffUpsert(ctx, admin.ID, target)
+		if err == nil && losesViewAs(before, target) {
+			svc.Revocations.RevokeAll(ctx, target.UserID, session.TTL)
+		}
+		return staff, err
 	}
 	return actions.Audited(r, entry, run, func(staff []usersrpc.AdminAcctView) *web.Response {
 		notice := actions.Text(r, "admin.staff.granted", map[string]string{"login": target.Login, "role": string(target.Role)})
 		return actions.Ok(r, notice, map[string]any{"staff": staff})
 	})
+}
+
+func losesViewAs(before services.Roster, target services.StaffTarget) bool {
+	return !access.Allows(target.Role, access.UsersImpersonate) && couldViewAs(before, target.UserID)
+}
+
+func couldViewAs(before services.Roster, userID string) bool {
+	return before.Degraded || slices.ContainsFunc(before.Staff, func(member usersrpc.AdminAcctView) bool {
+		return strconv.FormatUint(member.ID, 10) == userID && canViewAs(member)
+	})
+}
+
+func canViewAs(member usersrpc.AdminAcctView) bool {
+	return member.Active && access.Allows(adminauth.Role(member.Role), access.UsersImpersonate)
 }
 
 func upsertRefusal(r *web.Request, admin *access.Admin, target services.StaffTarget) *web.Response {
@@ -130,7 +153,13 @@ func remove(r *web.Request) *web.Response {
 	}
 	entry := actions.Entry{Admin: admin, Action: "staff_remove", Target: userID, Detail: string(targetRole)}
 	run := func(ctx context.Context) ([]usersrpc.AdminAcctView, error) {
-		return services.From(ctx).StaffRemove(ctx, services.UserRef{ActorID: admin.ID, UserID: userID})
+		svc := services.From(ctx)
+		before := svc.LoadRoster(ctx)
+		staff, err := svc.StaffRemove(ctx, services.UserRef{ActorID: admin.ID, UserID: userID})
+		if err == nil && couldViewAs(before, userID) {
+			svc.Revocations.RevokeAll(ctx, userID, session.TTL)
+		}
+		return staff, err
 	}
 	return actions.Audited(r, entry, run, func(staff []usersrpc.AdminAcctView) *web.Response {
 		return actions.Ok(r, actions.Text(r, "admin.staff.removed", nil), map[string]any{"staff": staff})

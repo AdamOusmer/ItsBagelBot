@@ -2,7 +2,8 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
   import Cluster from '@bagel/ui/svelte/Cluster.svelte';
-  import { afterNavigate } from '$app/navigation';
+  import type { SubmitFunction } from '$app/forms';
+  import { afterNavigate, invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
   import { untrack } from 'svelte';
   import { livePoll } from '@bagel/kit/live-poll';
@@ -30,6 +31,13 @@
   );
   let enabled = $state(untrack(() => data.enabled));
   reseedOnChange(() => data.enabled, (next) => { enabled = next; });
+  const reloadGames = (save: SubmitFunction): SubmitFunction => async (input) => {
+    const settle = await save(input);
+    return async (outcome) => {
+      if (settle) await settle(outcome);
+      if (outcome.result.type === 'success') await invalidateAll();
+    };
+  };
   let raffle = $state<RaffleStatus | null>(untrack(() => data.raffle));
   reseedOnChange(() => data.raffle, (next) => { raffle = next; });
 
@@ -80,6 +88,7 @@
         label={t('loyalty.botOn')}
         hint={t('loyalty.botOnHint')}
         failMessage={t('loyalty.toastToggleFailed')}
+        wrapSubmit={reloadGames}
       />
     {/snippet}
   </ModulePageHead>

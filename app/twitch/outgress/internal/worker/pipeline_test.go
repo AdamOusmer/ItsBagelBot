@@ -118,6 +118,18 @@ func TestChatActionsPostAsTheApp(t *testing.T) {
 	})
 }
 
+func TestShoutoutAsksForTheLoginItKeepsTheAnswerUnder(t *testing.T) {
+	rt := &scriptedTransport{responses: []scriptedResponse{{status: 200, body: `{"data":[{"id":"777","login":"kim"}]}`}}}
+	w := pipelineWorker(t, rt)
+
+	for _, to := range []string{"@\u212aIM", "kim"} {
+		require.NoError(t, testMessage{Type: "shoutout", To: to}.send(w))
+	}
+
+	shoutout := call("POST", "/helix/chat/shoutouts?from_broadcaster_id=44322889&to_broadcaster_id=777&"+mod, appAuth, "")
+	assert.Equal(t, []recordedRequest{userLookup("kim"), shoutout, shoutout}, rt.recorded())
+}
+
 func TestAnnouncementsPostWithColor(t *testing.T) {
 	runActionCases(t, []actionCase{
 		{

@@ -40,6 +40,5 @@
   "bannedCount": "Spettatori esclusi dalle richieste: {count}.",
   "unbanned": "{name} può di nuovo richiedere brani.",
   "listFailed": "Impossibile aggiornare l'elenco. Riprova.",
-  "listFull": "L'elenco è pieno. Rimuovi qualcosa per aggiungere altro.",
-  "conflict": "L'elenco è cambiato in un'altra scheda. Riprova."
+  "listFull": "L'elenco è pieno. Rimuovi qualcosa per aggiungere altro."
 }

@@ -34,6 +34,10 @@ func TestDynamicPinsPayloadEdges(t *testing.T) {
 		{"{random:1..6}", "", false},
 		{"{random:9-2}", "", false},
 		{"{random:-5-5}", "", false},
+		{"{random:+5-+5}", "5", true},
+		{"{random:0-9223372036854775807}", "", false},
+		{"{random:1-9223372036854775808}", "", false},
+		{"{random:9223372036854775807-9223372036854775807}", "9223372036854775807", true},
 		{"{nothing}", "", false},
 	}
 	for _, tc := range tests {

@@ -11,6 +11,7 @@ Transactions owns billing-provider operations and giveaways.
 | --- | --- |
 | Staff | Persisted moderator, admin or owner membership, independent of customer access. |
 | Active staff | Membership currently allowed to act; caller-supplied roles never grant authority. |
+| Restore | The only way to turn a switched-off membership back on: a staff upsert with `restore` set, sent by the console access switch and by adding a member. A role change without it and the startup bootstrap keep the stored access. Only an active owner can restore an owner, and the restored owner's role stays unchanged. |
 | Audit entry | An operator action with actor, target, result and timestamp. |
 | Audit operation ID | Optional delivery identity that makes a committed customer mutation safe to audit repeatedly. Legacy console entries have no operation ID. |
 | Analytics cell | One catalog metric, period, window and allowed dimension tuple. Distinct counts retain their original window. |

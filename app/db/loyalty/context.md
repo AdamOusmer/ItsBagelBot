@@ -124,6 +124,11 @@ Generated Ent code is not the schema source.
   keeps the channel counter values of that moment and the end row stores the
   difference. Rows live as long as the account, so never add viewer identity or
   data read from Twitch (title, category, viewer count) to this table.
+- An end closes the newest open stream. Twitch can deliver a restarted stream's old
+  end after the new start, so an end within three minutes of the newest start closes
+  the stream before it when that one is still open and started at most 48 hours and
+  three minutes earlier (the longest broadcast plus the same delay). An end never
+  reopens or extends a finished stream.
 - Redemption counters cover rewards that Bagel runs. Sesame counts each one once
   when it arrives, so a redemption refunded later stays in the total.
 - User change/delete events restore or retire account instances using source

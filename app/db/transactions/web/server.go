@@ -34,6 +34,7 @@ const (
 
 type Store interface {
 	SaveWebhookEvent(ctx context.Context, event repository.WebhookEvent) error
+	PaymentEventTypes(ctx context.Context, transactionID string) ([]string, error)
 }
 
 type GiftNotice struct {
@@ -226,24 +227,52 @@ func (s *Server) verifiedBody(w http.ResponseWriter, r *http.Request) ([]byte, b
 	return body, true
 }
 
-func expiredDispute(event tebexEvent, payment recordablePayment) bool {
-	if event.Type != eventDisputeWon || payment.ExpiresAt == nil {
+func settledAfterCoverage(event tebexEvent, payment recordablePayment) bool {
+	if event.Type != eventDisputeWon && event.Type != eventPaymentRefunded {
+		return false
+	}
+	if payment.ExpiresAt == nil {
 		return false
 	}
 	occurredAt, ok := parseTebexTime(event.Date)
 	return ok && !payment.ExpiresAt.After(occurredAt)
 }
 
-func (s *Server) processBillingEvent(ctx context.Context, w http.ResponseWriter, work billingWork) {
-	event, action, notify := work.event, work.action, work.notify
-
-	payment, err := s.recordableFromEvent(event)
+func (s *Server) superseded(ctx context.Context, work billingWork, payment recordablePayment) (bool, error) {
+	if settledAfterCoverage(work.event, payment) {
+		return true, nil
+	}
+	if work.action != billingrpc.ActionActivate && work.event.Type != eventDisputeWon {
+		return false, nil
+	}
+	if payment.unnamedRenewal {
+		return false, nil
+	}
+	recorded, err := s.store.PaymentEventTypes(ctx, payment.TransactionID)
 	if err != nil {
-		s.failEvent(ctx, w, eventFailure{event: event, payment: payment, status: http.StatusUnprocessableEntity, cause: err})
+		return false, err
+	}
+	return paymentReturned(append(recorded, work.event.Type)), nil
+}
+
+func (s *Server) processBillingEvent(ctx context.Context, w http.ResponseWriter, work billingWork) {
+	payment, err := s.recordableFromEvent(work.event)
+	if err != nil {
+		s.failEvent(ctx, w, eventFailure{event: work.event, payment: payment, status: http.StatusUnprocessableEntity, cause: err})
 		return
 	}
+	s.settlePayment(ctx, w, work, payment)
+}
 
-	if expiredDispute(event, payment) {
+func (s *Server) settlePayment(ctx context.Context, w http.ResponseWriter, work billingWork, payment recordablePayment) {
+	event, action, notify := work.event, work.action, work.notify
+
+	superseded, err := s.superseded(ctx, work, payment)
+	if err != nil {
+		s.failEvent(ctx, w, eventFailure{event: event, payment: payment, status: http.StatusInternalServerError, cause: err})
+		return
+	}
+	if superseded {
 		s.auditIgnored(ctx, w, event)
 		return
 	}
@@ -292,15 +321,7 @@ func (s *Server) trialLifecycle(ctx context.Context, w http.ResponseWriter, even
 	if !ok {
 		return
 	}
-
-	if err := s.applyBilling(ctx, event, payment, action); err != nil {
-		s.failEvent(ctx, w, eventFailure{event: event, payment: payment, status: http.StatusInternalServerError, cause: err})
-		return
-	}
-	if !s.finishApplied(ctx, w, appliedEvent{event: event, payment: payment, action: action}) {
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
+	s.settlePayment(ctx, w, billingWork{event: event, action: action}, payment)
 }
 
 func (s *Server) finishApplied(ctx context.Context, w http.ResponseWriter, applied appliedEvent) bool {
@@ -365,11 +386,7 @@ func (s *Server) applyBilling(ctx context.Context, event tebexEvent, payment rec
 	if err != nil {
 		return fmt.Errorf("invalid webhook date: %w", err)
 	}
-	expiresAt := payment.ExpiresAt
-	if action == billingrpc.ActionActivate && expiresAt == nil {
-		fallback := occurredAt.AddDate(0, 1, 0)
-		expiresAt = &fallback
-	}
+	expiresAt := coverageEnd(event, action, occurredAt, payment.ExpiresAt)
 	if grantsPaid(action) && expiresAt == nil {
 		return errors.New("missing purchase expiry for billing adjustment")
 	}
@@ -379,9 +396,23 @@ func (s *Server) applyBilling(ctx context.Context, event tebexEvent, payment rec
 		Action:             action,
 		OccurredAt:         occurredAt,
 		ExpiresAt:          expiresAt,
+		ExpiryEstimated:    event.Type == eventPaymentCompleted && payment.undatedAgreement,
 		RecurringReference: payment.RecurringReference,
 		GifterID:           payment.GiftedByID,
+		Reinstates:         event.Type == eventDisputeWon,
+		AgreementContinues: action == billingrpc.ActionRevoke && event.Type != eventRecurringEnded,
 	})
+}
+
+func coverageEnd(event tebexEvent, action billingrpc.Action, occurredAt time.Time, paidUntil *time.Time) *time.Time {
+	switch {
+	case event.Type == eventRecurringEnded, action == billingrpc.ActionPaymentFailed:
+		return &occurredAt
+	case action == billingrpc.ActionActivate && paidUntil == nil:
+		fallback := occurredAt.AddDate(0, 1, 0)
+		return &fallback
+	}
+	return paidUntil
 }
 
 func (s *Server) failEvent(ctx context.Context, w http.ResponseWriter, failure eventFailure) {

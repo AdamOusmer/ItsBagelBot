@@ -124,13 +124,13 @@ func (s Store) Block(ctx context.Context, songs []SongBlock) (Result, error) {
 	for i := range songs {
 		songs[i].Name = viewers.StoredName(songs[i].Name)
 	}
-	return s.editConfig(ctx, func(view View) map[string]any {
+	return s.editList(ctx, func(view View) map[string]any {
 		return map[string]any{"blocklist": withEntries(view.Blocklist, songs)}
 	})
 }
 
 func (s Store) Unblock(ctx context.Context, songs []SongBlock) (Result, error) {
-	return s.editConfig(ctx, func(view View) map[string]any {
+	return s.editList(ctx, func(view View) map[string]any {
 		return map[string]any{"blocklist": withoutEntries(view.Blocklist, songs)}
 	})
 }
@@ -139,34 +139,26 @@ func (s Store) Ban(ctx context.Context, banned []BannedViewer) (Result, error) {
 	for i := range banned {
 		banned[i].Name = viewers.StoredName(banned[i].Name)
 	}
-	return s.editConfig(ctx, func(view View) map[string]any {
+	return s.editList(ctx, func(view View) map[string]any {
 		return map[string]any{"bannedViewers": withEntries(view.BannedViewers, banned)}
 	})
 }
 
 func (s Store) Unban(ctx context.Context, viewers []BannedViewer) (Result, error) {
-	return s.editConfig(ctx, func(view View) map[string]any {
+	return s.editList(ctx, func(view View) map[string]any {
 		return map[string]any{"bannedViewers": withoutEntries(view.BannedViewers, viewers)}
 	})
 }
 
-func (s Store) editConfig(ctx context.Context, edit func(View) map[string]any) (Result, error) {
-	rows, err := s.backend.ListModulesForEditing(ctx, s.userID)
-	if err != nil {
-		return Result{}, err
-	}
-	view := rowView(rows)
-	_, revision := services.ModuleEditState(services.ModuleRow(rows, moduleName))
-	saved, err := s.backend.PatchModule(ctx, services.ModulePatch{
-		UserID: s.userID, Name: moduleName, IsEnabled: view.Enabled, Partial: edit(view), ExpectedRev: &revision,
-	})
-	switch {
-	case rpc.CodeOf(err) == rpc.CodeInvalid:
+func (s Store) editList(ctx context.Context, edit func(View) map[string]any) (Result, error) {
+	result, err := s.editConfig(ctx, nil, edit)
+	switch rpc.CodeOf(err) {
+	case rpc.CodeInvalid:
 		return Result{Code: "list_full"}, nil
-	case saved.Conflict:
-		return Result{Code: "conflict"}, nil
+	case rpc.CodeConflict:
+		return conflicted, nil
 	}
-	return succeeded, err
+	return result, err
 }
 
 func (r SongRules) detail() string {

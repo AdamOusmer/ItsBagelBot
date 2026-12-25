@@ -58,6 +58,7 @@
   "errNameTaken": "!{name} ist bereits vorhanden. Wähle einen anderen Namen oder öffne den Befehl.",
   "errAliasTaken": "Ein alternativer Name wird bereits von einem anderen oder integrierten Befehl verwendet.",
   "errUnavailable": "Deine vorhandenen Befehle konnten nicht geprüft werden. Versuche es gleich erneut.",
+  "errChanged": "Dieser Befehl wurde geändert oder gelöscht, seit du ihn geöffnet hast. Speichere jetzt, um deine Version zu behalten.",
   "openExisting": "Öffnen",
   "sortLabel": "Befehle sortieren",
   "sortUses": "Am häufigsten verwendet",

@@ -449,6 +449,7 @@ func TestCacheKeysFoldPlayerRegionAndPlatform(t *testing.T) {
 	}{
 		{"rank", gossiprpc.Request{Account: "Frosty#EUW1", Region: "NA"}},
 		{"rank", gossiprpc.Request{Account: "  FrOsTy # euw1 ", Region: " Na ", Platform: " Console "}},
+		{"rank", gossiprpc.Request{Account: "\u0130NCI#EUW1", Region: "na"}},
 		{"leaderboard", gossiprpc.Request{Region: "kr"}},
 		{"leaderboard", gossiprpc.Request{Account: "  FrOsTy#EUW1  ", Region: "eu", Platform: "Console"}},
 	} {
@@ -460,8 +461,10 @@ func TestCacheKeysFoldPlayerRegionAndPlatform(t *testing.T) {
 		"gossip:valorant:leaderboard:frosty#euw1:eu:console",
 		"gossip:valorant:rank:frosty#euw1:na:console",
 		"gossip:valorant:rank:frosty#euw1:na:pc",
+		"gossip:valorant:rank:\u0130nci#euw1:na:pc",
 		"gossip:valorant:record:frosty#euw1:na:console",
 		"gossip:valorant:record:frosty#euw1:na:pc",
+		"gossip:valorant:record:\u0130nci#euw1:na:pc",
 	}, store.Keys())
 }
 

@@ -17,11 +17,14 @@ import (
 	"time"
 )
 
+var onboardedAccount = accountStanding{onboarded: true}
+
 func TestLifecycleBanUnbanDisableAndStaleRecovery(t *testing.T) {
 	client, repo := lifecycleSetup(t)
 	defer repo.Close(context.Background())
 	ctx := t.Context()
 	require.NoError(t, repo.Register(ctx, Registration{ID: 1001, Username: "mavey", DisplayName: "Mavey", Email: "mavey@example.com"}))
+	require.NoError(t, repo.SetOnboarded(ctx, 1001, true))
 	row := client.User.GetX(ctx, 1001)
 	inc := row.CreatedAt.UnixMicro()
 	now := time.Now().UTC()
@@ -52,18 +55,18 @@ func TestLifecycleModerationOrderingAndIndependentGrant(t *testing.T) {
 	s := lifecycle.State{Version: 1, DesiredEnabled: true, RuntimeState: lifecycle.Active, AdmissionGeneration: 1, ChatRestriction: lifecycle.RestrictionNone, GrantHealth: lifecycle.GrantHealthy}
 	now := time.Now().UTC()
 	req := usersrpc.LifecycleRequest{Action: "unban", EventID: "new", ObservedAt: now}
-	changed, err := transitionLifecycle(&s, req, now, false)
+	changed, err := transitionLifecycle(&s, req, now, onboardedAccount)
 	require.NoError(t, err)
 	require.True(t, changed)
-	changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "ban", EventID: "old", ObservedAt: now.Add(-time.Second)}, now, false)
+	changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "ban", EventID: "old", ObservedAt: now.Add(-time.Second)}, now, onboardedAccount)
 	require.NoError(t, err)
 	require.False(t, changed)
 	require.Equal(t, lifecycle.RestrictionNone, s.ChatRestriction)
-	_, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "ban", EventID: "ban", ObservedAt: now.Add(time.Second)}, now, false)
+	_, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "ban", EventID: "ban", ObservedAt: now.Add(time.Second)}, now, onboardedAccount)
 	require.NoError(t, err)
-	_, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "grant_missing", EventID: "grant-revoked", ObservedAt: now.Add(time.Second), AdmissionGeneration: s.AdmissionGeneration}, now, false)
+	_, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "grant_missing", EventID: "grant-revoked", ObservedAt: now.Add(time.Second), AdmissionGeneration: s.AdmissionGeneration}, now, onboardedAccount)
 	require.NoError(t, err)
-	_, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "unban", EventID: "unban", ObservedAt: now.Add(2 * time.Second)}, now, false)
+	_, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "unban", EventID: "unban", ObservedAt: now.Add(2 * time.Second)}, now, onboardedAccount)
 	require.NoError(t, err)
 	require.Equal(t, lifecycle.GrantMissing, s.GrantHealth)
 	require.Equal(t, lifecycle.Blocked, s.RuntimeState)
@@ -73,37 +76,37 @@ func TestLifecycleModerationOrderingAndIndependentGrant(t *testing.T) {
 func TestLifecycleDormancyWakeAndBoundedRecovery(t *testing.T) {
 	now := time.Now().UTC()
 	s := lifecycle.State{Version: 1, DesiredEnabled: true, RuntimeState: lifecycle.Active, AdmissionGeneration: 1, ChatRestriction: lifecycle.RestrictionNone, GrantHealth: lifecycle.GrantHealthy, LastEngagedAt: now.Add(-lifecycle.DormancyPeriod)}
-	changed, err := transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "dormancy", Reason: "offline", AdmissionGeneration: s.AdmissionGeneration}, now, false)
+	changed, err := transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "dormancy", Reason: "offline", AdmissionGeneration: s.AdmissionGeneration}, now, onboardedAccount)
 	require.NoError(t, err)
 	require.True(t, changed)
 	require.True(t, s.AllowsRuntime())
 	require.False(t, s.AllowsBackground())
 	generation := s.AdmissionGeneration
-	changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "engage", EventID: "command", ObservedAt: now, AdmissionGeneration: generation}, now, false)
+	changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "engage", EventID: "command", ObservedAt: now, AdmissionGeneration: generation}, now, onboardedAccount)
 	require.NoError(t, err)
 	require.True(t, changed)
 	require.Equal(t, lifecycle.Active, s.RuntimeState)
-	changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "engage", EventID: "command", ObservedAt: now, AdmissionGeneration: generation}, now, false)
+	changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "engage", EventID: "command", ObservedAt: now, AdmissionGeneration: generation}, now, onboardedAccount)
 	require.NoError(t, err)
 	require.False(t, changed)
-	_, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "retry"}, now, false)
+	_, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "retry"}, now, onboardedAccount)
 	require.NoError(t, err)
 	for i := 0; i < 3; i++ {
 		req := usersrpc.LifecycleRequest{Action: "claim", OperationID: s.OperationID, AdmissionGeneration: s.AdmissionGeneration}
-		changed, err = transitionLifecycle(&s, req, now, false)
+		changed, err = transitionLifecycle(&s, req, now, onboardedAccount)
 		require.NoError(t, err)
 		require.True(t, changed)
 		req.Action = "recovery_failed"
-		_, err = transitionLifecycle(&s, req, now, false)
+		_, err = transitionLifecycle(&s, req, now, onboardedAccount)
 		require.NoError(t, err)
 		now = now.Add(10 * time.Minute)
 	}
 	require.Equal(t, lifecycle.Degraded, s.RuntimeState)
 	require.False(t, s.AllowsRuntime())
-	changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "degraded_retry"}, now, false)
+	changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "degraded_retry"}, now, onboardedAccount)
 	require.NoError(t, err)
 	require.False(t, changed, "degraded channels wait out the retry delay")
-	changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "degraded_retry"}, s.NextAttemptAt, false)
+	changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "degraded_retry"}, s.NextAttemptAt, onboardedAccount)
 	require.NoError(t, err)
 	require.True(t, changed, "degraded channels retry automatically after a transient failure")
 	require.Equal(t, lifecycle.Recovering, s.RuntimeState)
@@ -174,6 +177,22 @@ func TestLifecycleErasureSurvivesRecreation(t *testing.T) {
 	due, err = repo.Lifecycle(ctx, usersrpc.LifecycleRequest{Action: "due"})
 	require.NoError(t, err)
 	require.Empty(t, due.Erasures)
+}
+
+func TestLifecycleErasuresWaitingLongestComeFirst(t *testing.T) {
+	client, repo := lifecycleSetup(t)
+	defer repo.Close(context.Background())
+	now := time.Now().UTC()
+	for _, waiting := range []struct {
+		userID uint64
+		since  time.Duration
+	}{{1001, time.Second}, {1002, time.Minute}} {
+		client.LifecycleErasure.Create().SetUserID(waiting.userID).SetAccountCreatedAt(1).SetNextAttemptAt(now.Add(-waiting.since)).ExecX(t.Context())
+	}
+	due, err := repo.Lifecycle(t.Context(), usersrpc.LifecycleRequest{Action: "due"})
+	require.NoError(t, err)
+	require.Len(t, due.Erasures, 2)
+	require.Equal(t, [2]uint64{1002, 1001}, [2]uint64{due.Erasures[0].UserID, due.Erasures[1].UserID})
 }
 
 func TestLifecycleConcurrentBanAndDisable(t *testing.T) {
@@ -282,7 +301,7 @@ func TestLifecycleRetractionQueueNeverOverwrites(t *testing.T) {
 		s.RuntimeState = lifecycle.Recovering
 		s.OperationID = "op"
 		s.IncidentID = lifecycleIdentity()
-		changed, err := transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "recovery_success", OperationID: "op", AdmissionGeneration: s.AdmissionGeneration}, now, false)
+		changed, err := transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "recovery_success", OperationID: "op", AdmissionGeneration: s.AdmissionGeneration}, now, onboardedAccount)
 		require.NoError(t, err)
 		require.True(t, changed)
 	}
@@ -291,12 +310,12 @@ func TestLifecycleRetractionQueueNeverOverwrites(t *testing.T) {
 	s.RuntimeState = lifecycle.Recovering
 	s.OperationID = "op"
 	s.IncidentID = "ninth"
-	changed, err := transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "recovery_success", OperationID: "op", AdmissionGeneration: s.AdmissionGeneration}, now, false)
+	changed, err := transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "recovery_success", OperationID: "op", AdmissionGeneration: s.AdmissionGeneration}, now, onboardedAccount)
 	require.NoError(t, err)
 	require.False(t, changed)
 	require.Equal(t, first, s.RetractionIncidentID)
 	require.Len(t, s.Retractions, 8)
-	_, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "retraction_ack", IncidentID: first}, now, false)
+	_, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "retraction_ack", IncidentID: first}, now, onboardedAccount)
 	require.NoError(t, err)
 	require.Len(t, s.Retractions, 7)
 	require.Equal(t, s.Retractions[0].IncidentID, s.RetractionIncidentID)
@@ -348,12 +367,12 @@ func TestLifecycleCASRejectsRecreatedAccountWithSameRevision(t *testing.T) {
 func TestLifecycleTimeoutFallbackCannotBecomePermanent(t *testing.T) {
 	now := time.Now().UTC()
 	s := lifecycle.State{Version: 1, DesiredEnabled: true, RuntimeState: lifecycle.Active, AdmissionGeneration: 1, ChatRestriction: lifecycle.RestrictionNone, GrantHealth: lifecycle.GrantHealthy, ChatSubscriptionID: "chat"}
-	changed, err := transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "timeout", EventID: "timeout", ObservedAt: now, TimeoutUntil: now.Add(time.Hour)}, now, false)
+	changed, err := transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "timeout", EventID: "timeout", ObservedAt: now, TimeoutUntil: now.Add(time.Hour)}, now, onboardedAccount)
 	require.NoError(t, err)
 	require.True(t, changed)
 	incident := s.IncidentID
 	deadline := s.TimeoutUntil
-	changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "ban", EventID: "fallback", ObservedAt: now.Add(time.Second), SubscriptionID: "chat"}, now, false)
+	changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "ban", EventID: "fallback", ObservedAt: now.Add(time.Second), SubscriptionID: "chat"}, now, onboardedAccount)
 	require.NoError(t, err)
 	require.False(t, changed)
 	require.Equal(t, lifecycle.RestrictionTimeout, s.ChatRestriction)
@@ -363,18 +382,18 @@ func TestLifecycleTimeoutFallbackCannotBecomePermanent(t *testing.T) {
 func TestLifecycleGrantOrderingRejectsDelayedRestore(t *testing.T) {
 	now := time.Now().UTC()
 	s := lifecycle.State{Version: 1, DesiredEnabled: true, RuntimeState: lifecycle.Active, AdmissionGeneration: 1, ChatRestriction: lifecycle.RestrictionNone, GrantHealth: lifecycle.GrantHealthy}
-	changed, err := transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "grant_missing", EventID: "revoke", ObservedAt: now, AdmissionGeneration: s.AdmissionGeneration}, now, false)
+	changed, err := transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "grant_missing", EventID: "revoke", ObservedAt: now, AdmissionGeneration: s.AdmissionGeneration}, now, onboardedAccount)
 	require.NoError(t, err)
 	require.True(t, changed)
 	generation := s.AdmissionGeneration
-	changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "grant_restored", EventID: "old-grant", ObservedAt: now.Add(-time.Second), AdmissionGeneration: generation}, now, false)
+	changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "grant_restored", EventID: "old-grant", ObservedAt: now.Add(-time.Second), AdmissionGeneration: generation}, now, onboardedAccount)
 	require.NoError(t, err)
 	require.False(t, changed)
 	require.Equal(t, lifecycle.GrantMissing, s.GrantHealth)
-	changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "grant_restored", EventID: "old-generation", ObservedAt: now.Add(time.Second), AdmissionGeneration: generation - 1}, now, false)
+	changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "grant_restored", EventID: "old-generation", ObservedAt: now.Add(time.Second), AdmissionGeneration: generation - 1}, now, onboardedAccount)
 	require.NoError(t, err)
 	require.False(t, changed)
-	changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "grant_restored", EventID: "fresh", ObservedAt: now.Add(time.Second), AdmissionGeneration: generation}, now, false)
+	changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "grant_restored", EventID: "fresh", ObservedAt: now.Add(time.Second), AdmissionGeneration: generation}, now, onboardedAccount)
 	require.NoError(t, err)
 	require.True(t, changed)
 	require.Equal(t, lifecycle.Recovering, s.RuntimeState)
@@ -413,7 +432,7 @@ func TestLifecycleEngagementCoalescesAtAuthorityAcrossReplicas(t *testing.T) {
 	require.Equal(t, first.StateRevision, second.StateRevision)
 	s := first.State
 	s.RuntimeState = lifecycle.Dormant
-	changed, err := transitionLifecycle(&s, request, at, false)
+	changed, err := transitionLifecycle(&s, request, at, onboardedAccount)
 	require.NoError(t, err)
 	require.True(t, changed)
 	require.Equal(t, lifecycle.Active, s.RuntimeState)
@@ -422,37 +441,37 @@ func TestLifecycleDormancyRequiresEvidenceAndClaimsProbeOnce(t *testing.T) {
 	now := time.Now().UTC()
 	s := lifecycle.State{Version: 1, DesiredEnabled: true, RuntimeState: lifecycle.Active, AdmissionGeneration: 1, ChatRestriction: lifecycle.RestrictionNone, GrantHealth: lifecycle.GrantHealthy, LastEngagedAt: now.Add(-lifecycle.DormancyPeriod)}
 	r := usersrpc.LifecycleRequest{Action: "dormancy", AdmissionGeneration: 1}
-	changed, err := transitionLifecycle(&s, r, now, false)
+	changed, err := transitionLifecycle(&s, r, now, onboardedAccount)
 	require.NoError(t, err)
 	require.False(t, changed)
 	r.Action = "dormancy_claim"
-	changed, err = transitionLifecycle(&s, r, now, false)
+	changed, err = transitionLifecycle(&s, r, now, onboardedAccount)
 	require.NoError(t, err)
 	require.True(t, changed)
-	changed, err = transitionLifecycle(&s, r, now, false)
+	changed, err = transitionLifecycle(&s, r, now, onboardedAccount)
 	require.NoError(t, err)
 	require.False(t, changed)
 	r.Action = "dormancy_probe"
-	changed, err = transitionLifecycle(&s, r, now, false)
+	changed, err = transitionLifecycle(&s, r, now, onboardedAccount)
 	require.NoError(t, err)
 	require.True(t, changed)
-	changed, err = transitionLifecycle(&s, r, now, false)
+	changed, err = transitionLifecycle(&s, r, now, onboardedAccount)
 	require.NoError(t, err)
 	require.False(t, changed)
 	r.Action = "dormancy_live"
-	_, err = transitionLifecycle(&s, r, now, false)
+	_, err = transitionLifecycle(&s, r, now, onboardedAccount)
 	require.NoError(t, err)
 	require.Equal(t, now.Add(time.Hour), s.DormancyAfter)
 	require.Equal(t, now.Add(-lifecycle.DormancyPeriod), s.LastEngagedAt)
 	r.Action = "dormancy_defer"
-	_, err = transitionLifecycle(&s, r, now, false)
+	_, err = transitionLifecycle(&s, r, now, onboardedAccount)
 	require.NoError(t, err)
 	r.Action = "dormancy"
 	r.Reason = "unavailable"
-	changed, err = transitionLifecycle(&s, r, now.Add(23*time.Hour), false)
+	changed, err = transitionLifecycle(&s, r, now.Add(23*time.Hour), onboardedAccount)
 	require.NoError(t, err)
 	require.False(t, changed)
-	changed, err = transitionLifecycle(&s, r, now.Add(24*time.Hour), false)
+	changed, err = transitionLifecycle(&s, r, now.Add(24*time.Hour), onboardedAccount)
 	require.NoError(t, err)
 	require.True(t, changed)
 	require.Equal(t, lifecycle.Dormant, s.RuntimeState)
@@ -460,35 +479,35 @@ func TestLifecycleDormancyRequiresEvidenceAndClaimsProbeOnce(t *testing.T) {
 func TestNormalCleanupIsDurableBoundedAndCanceledByUnban(t *testing.T) {
 	now := time.Now().UTC()
 	s := lifecycle.State{Version: 1, DesiredEnabled: true, RuntimeState: lifecycle.Active, GrantHealth: lifecycle.GrantHealthy, ChatRestriction: lifecycle.RestrictionNone, AdmissionGeneration: 1}
-	changed, err := transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "ban", EventID: "ban", ObservedAt: now}, now, false)
+	changed, err := transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "ban", EventID: "ban", ObservedAt: now}, now, onboardedAccount)
 	require.NoError(t, err)
 	require.True(t, changed)
 	require.Equal(t, now, s.NormalCleanupAt)
 	generation := s.AdmissionGeneration
 	for attempt := 0; attempt < 3; attempt++ {
 		at := s.NormalCleanupAt
-		changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "cleanup_claim", AdmissionGeneration: generation}, at, false)
+		changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "cleanup_claim", AdmissionGeneration: generation}, at, onboardedAccount)
 		require.NoError(t, err)
 		require.True(t, changed)
-		changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "cleanup_failed", AdmissionGeneration: generation}, at, false)
+		changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "cleanup_failed", AdmissionGeneration: generation}, at, onboardedAccount)
 		require.NoError(t, err)
 		require.True(t, changed)
 		if attempt == 2 {
 			require.Equal(t, at.Add(24*time.Hour), s.NormalCleanupAt)
 		}
 	}
-	changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "unban", EventID: "unban", ObservedAt: now.Add(time.Second)}, now.Add(time.Second), false)
+	changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "unban", EventID: "unban", ObservedAt: now.Add(time.Second)}, now.Add(time.Second), onboardedAccount)
 	require.NoError(t, err)
 	require.True(t, changed)
 	require.True(t, s.NormalCleanupAt.IsZero())
-	changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "cleanup_success", AdmissionGeneration: generation}, now.Add(time.Second), false)
+	changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "cleanup_success", AdmissionGeneration: generation}, now.Add(time.Second), onboardedAccount)
 	require.NoError(t, err)
 	require.False(t, changed)
 }
 func TestStaleLegacySeedCannotReplaceRestoredGrant(t *testing.T) {
 	now := time.Now().UTC()
 	s := lifecycle.State{Version: 1, DesiredEnabled: true, RuntimeState: lifecycle.Active, GrantHealth: lifecycle.GrantHealthy, ChatRestriction: lifecycle.RestrictionNone, AdmissionGeneration: 3, GrantObservedAt: now, GrantEventID: "restored"}
-	changed, err := transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "seed_blocked", AdmissionGeneration: 1, Reason: "grant_missing"}, now, false)
+	changed, err := transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "seed_blocked", AdmissionGeneration: 1, Reason: "grant_missing"}, now, onboardedAccount)
 	require.NoError(t, err)
 	require.False(t, changed)
 	require.Equal(t, lifecycle.GrantHealthy, s.GrantHealth)
@@ -497,7 +516,7 @@ func TestStaleLegacySeedCannotReplaceRestoredGrant(t *testing.T) {
 func TestBannedGrantControlRepairRetriesBoundedly(t *testing.T) {
 	now := time.Now().UTC()
 	s := lifecycle.State{Version: 1, DesiredEnabled: true, RuntimeState: lifecycle.Blocked, ChatRestriction: lifecycle.RestrictionBanned, GrantHealth: lifecycle.GrantMissing, AdmissionGeneration: 2}
-	changed, err := transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "grant_restored", EventID: "fresh-grant", ObservedAt: now, AdmissionGeneration: 2}, now, false)
+	changed, err := transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "grant_restored", EventID: "fresh-grant", ObservedAt: now, AdmissionGeneration: 2}, now, onboardedAccount)
 	require.NoError(t, err)
 	require.True(t, changed)
 	require.Equal(t, lifecycle.Blocked, s.RuntimeState)
@@ -505,10 +524,10 @@ func TestBannedGrantControlRepairRetriesBoundedly(t *testing.T) {
 	generation := s.AdmissionGeneration
 	for attempt := 0; attempt < 3; attempt++ {
 		at := s.ControlRepairAt
-		changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "control_claim", AdmissionGeneration: generation}, at, false)
+		changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "control_claim", AdmissionGeneration: generation}, at, onboardedAccount)
 		require.NoError(t, err)
 		require.True(t, changed)
-		changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "control_failed", AdmissionGeneration: generation}, at, false)
+		changed, err = transitionLifecycle(&s, usersrpc.LifecycleRequest{Action: "control_failed", AdmissionGeneration: generation}, at, onboardedAccount)
 		require.NoError(t, err)
 		require.True(t, changed)
 	}

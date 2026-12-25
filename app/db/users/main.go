@@ -97,8 +97,9 @@ func main() {
 
 	go expireSubscriptions(ctx, repo, log)
 	go expirePremiumGrants(ctx, repo, log)
-	go cleanupDeviceAuth(ctx, repo, log)
-	go cleanupVoiceUsageReceipts(ctx, repo, log)
+	for _, spec := range cleanupSweeps(repo) {
+		go runPeriodicSweep(ctx, log, spec)
+	}
 	go deliverAdminAudits(ctx, repo, log)
 	campaigns := newCampaignService(repo, log)
 	if campaigns != nil {
@@ -271,24 +272,30 @@ func deliverAdminAudits(ctx context.Context, repo *repository.Users, log *zap.Lo
 	runPeriodicSweep(ctx, log, spec)
 }
 
-func cleanupDeviceAuth(ctx context.Context, repo *repository.Users, log *zap.Logger) {
-	runPeriodicSweep(ctx, log, sweepSpec{
-		interval:       env.GetDuration("USERS_DEVICE_AUTH_SWEEP_INTERVAL", 5*time.Minute),
-		timeout:        10 * time.Second,
-		errorMessage:   "failed to clean up device authorization",
-		successMessage: "cleaned up device authorization",
-		run:            repo.CleanupDeviceAuth,
-	})
-}
-
-func cleanupVoiceUsageReceipts(ctx context.Context, repo *repository.Users, log *zap.Logger) {
-	runPeriodicSweep(ctx, log, sweepSpec{
-		interval:       5 * time.Minute,
-		timeout:        10 * time.Second,
-		errorMessage:   "failed to clean up voice usage receipts",
-		successMessage: "cleaned up voice usage receipts",
-		run:            repo.CleanupVoiceUsageReceipts,
-	})
+func cleanupSweeps(repo *repository.Users) []sweepSpec {
+	return []sweepSpec{
+		{
+			interval:       env.GetDuration("USERS_DEVICE_AUTH_SWEEP_INTERVAL", 5*time.Minute),
+			timeout:        10 * time.Second,
+			errorMessage:   "failed to clean up device authorization",
+			successMessage: "cleaned up device authorization",
+			run:            repo.CleanupDeviceAuth,
+		},
+		{
+			interval:       5 * time.Minute,
+			timeout:        10 * time.Second,
+			errorMessage:   "failed to clean up voice usage receipts",
+			successMessage: "cleaned up voice usage receipts",
+			run:            repo.CleanupVoiceUsageReceipts,
+		},
+		{
+			interval:       5 * time.Minute,
+			timeout:        10 * time.Second,
+			errorMessage:   "failed to clean up delegations",
+			successMessage: "cleaned up delegations",
+			run:            repo.CleanupDelegations,
+		},
+	}
 }
 
 type sweepSpec struct {

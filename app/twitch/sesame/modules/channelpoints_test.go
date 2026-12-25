@@ -66,6 +66,7 @@ type rewardCase struct {
 	want    []module.Output
 	earns   []earnCall
 	bumps   []bumpCall
+	unread  bool
 }
 
 var rewardCases = []rewardCase{
@@ -108,6 +109,9 @@ var rewardCases = []rewardCase{
 	{name: "leading slashes and spaces never reach the reply", input: " /announce pwned",
 		config: rewardConfig(`{"id":"rw-1","action":"chat","message":"[{input}]"}`),
 		want:   []module.Output{rewardChat("[announce pwned]")}},
+	{name: "a repeated redemption text never starts a slash verb", input: "2:/announce hi",
+		config: rewardConfig(`{"id":"rw-1","action":"chat","message":"{repeat:{input}}"}`),
+		want:   []module.Output{rewardChat("announce hi /announce hi")}},
 	{name: "points are awarded to the redeemer",
 		config: rewardConfig(`{"id":"rw-1","action":"chat","message":"{user} bought {points} points!","points":250}`),
 		want:   []module.Output{rewardChat("CoolViewer bought 250 points!")},
@@ -115,6 +119,10 @@ var rewardCases = []rewardCase{
 	{name: "a counter binding bumps and reports the new value",
 		config: rewardConfig(`{"id":"rw-1","action":"chat","message":"{user} death #{counter}","counter":"deaths"}`),
 		want:   []module.Output{rewardChat("CoolViewer death #1")},
+		bumps:  []bumpCall{{2, "deaths", 9, "Say hi", 1}}},
+	{name: "a counter binding leaves out a total that was not read", unread: true,
+		config: rewardConfig(`{"id":"rw-1","action":"chat","message":"{user} death #{counter|?}{counter}","counter":"deaths"}`),
+		want:   []module.Output{rewardChat("CoolViewer death #?")},
 		bumps:  []bumpCall{{2, "deaths", 9, "Say hi", 1}}},
 	{name: "a live only reward grants nothing while offline but still chats", live: liveOffline,
 		config: rewardConfig(`{"id":"rw-1","action":"chat","message":"{user} +1","counter":"deaths","points":50,"liveOnly":true}`),
@@ -138,7 +146,7 @@ func TestChannelPointsRedemptions(t *testing.T) {
 	cases := rewardCases
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			fake := &fakeLoyalty{}
+			fake := &fakeLoyalty{totalUnread: tc.unread}
 			proj := &fakeProj{}
 			if tc.loyalty != "" {
 				proj.modules = []projection.ModuleView{{Name: catalog.ModLoyalty, IsEnabled: true, Configs: []byte(tc.loyalty)}}

@@ -15,7 +15,10 @@ import (
 	"ItsBagelBot/pkg/importer"
 )
 
-const createdOnSave = "created-on-save"
+const (
+	createdOnSave = "created-on-save"
+	rewardShared  = "reward_shared"
+)
 
 type DraftJSON string
 
@@ -31,12 +34,20 @@ type ManagedReward struct {
 type RewardSync struct {
 	Definition automation.Definition
 	Failure    string
+	Warnings   []string
+	titleInUse bool
 }
+
+var rewardTitleInUse = &RewardFailure{DuplicateTitle: true}
 
 func triggerParams(definition automation.Definition) map[string]any {
 	params := map[string]any{}
 	_ = codec.Unmarshal(definition.Trigger.Params, &params)
 	return params
+}
+
+func triggerRewardID(definition automation.Definition) string {
+	return JSString(triggerParams(definition)["reward_id"])
 }
 
 func paramNumber(params map[string]any, key string, missing float64) float64 {
@@ -82,39 +93,78 @@ func withReward(definition automation.Definition, mirrored MirroredReward) (auto
 	return definition, err
 }
 
+func linksReward(definition automation.Definition, id RewardID) bool {
+	if _, created := ManagedRewardOf(definition); created || id == "" {
+		return false
+	}
+	return definition.Trigger.Type == domain.TriggerReward && triggerRewardID(definition) == string(id)
+}
+
+func (s *Services) keepCreatedReward(ctx context.Context, owner RewardOwner, stored, sent automation.Definition) (automation.Definition, error) {
+	reward, _ := ManagedRewardOf(stored)
+	id := existingRewardID(reward)
+	if !linksReward(sent, id) {
+		return sent, nil
+	}
+	own, err := s.ownRewardID(ctx, owner, id)
+	if err != nil || own != id {
+		return sent, err
+	}
+	created, err := s.RefreshManagedReward(ctx, owner.UserID, stored)
+	if err != nil {
+		return sent, err
+	}
+	params := triggerParams(created)
+	if chosen := JSString(triggerParams(sent)["on_redeem"]); chosen != "" {
+		params["on_redeem"] = chosen
+	}
+	encoded, err := codec.Marshal(params)
+	sent.Trigger.Params = encoded
+	return sent, err
+}
+
 func sameTitle(left, right string) bool {
 	return strings.ToLower(importer.TrimJS(left)) == strings.ToLower(importer.TrimJS(right))
 }
 
-func (s *Services) adoptableID(ctx context.Context, userID string, reward ManagedReward) (RewardID, error) {
-	if known := existingRewardID(reward); known != "" {
-		return known, nil
-	}
-	reply, err := s.CallReward(ctx, rewardList, manage.RewardRequest{BroadcasterID: userID})
-	if err != nil {
-		return "", err
-	}
-	for _, listed := range reply.Rewards {
-		if listed.ID != "" && sameTitle(listed.Title, reward.Title) {
-			return RewardID(listed.ID), nil
+func titledRewardID(rewards []manage.Reward, title string) RewardID {
+	for _, listed := range rewards {
+		if listed.ID != "" && sameTitle(listed.Title, title) {
+			return RewardID(listed.ID)
 		}
 	}
-	return "", nil
+	return ""
 }
 
-func (s *Services) pushReward(ctx context.Context, userID string, reward ManagedReward, enabled bool) (*RewardFailure, MirroredReward, error) {
-	id, err := s.adoptableID(ctx, userID, reward)
+func (s *Services) adoptableID(ctx context.Context, owner RewardOwner, reward ManagedReward) (RewardID, *RewardFailure, error) {
+	if known := existingRewardID(reward); known != "" {
+		return known, nil, nil
+	}
+	reply, err := s.CallReward(ctx, rewardList, manage.RewardRequest{BroadcasterID: owner.UserID})
 	if err != nil {
-		return nil, MirroredReward{}, err
+		return "", nil, err
+	}
+	titled := titledRewardID(reply.Rewards, reward.Title)
+	own, err := s.ownRewardID(ctx, owner, titled)
+	if err != nil || own == titled {
+		return own, nil, err
+	}
+	return "", rewardTitleInUse, nil
+}
+
+func (s *Services) pushReward(ctx context.Context, owner RewardOwner, reward ManagedReward, enabled bool) (*RewardFailure, MirroredReward, error) {
+	id, failure, err := s.adoptableID(ctx, owner, reward)
+	if err != nil || failure != nil {
+		return failure, MirroredReward{}, err
 	}
 	var mirrored MirroredReward
 	save := RewardSave{
 		Draft:      RewardSaveDraft{Title: reward.Title, Cost: reward.Cost, Color: reward.Color, Cooldown: reward.Cooldown},
 		Prompt:     reward.Title,
 		ExistingID: id,
-		Flags:      RewardFlags{Disabled: !enabled, SkipUserInput: !reward.InputRequired},
+		Flags:      RewardFlags{Shown: &enabled, SkipUserInput: !reward.InputRequired},
 	}
-	failure, err := s.SaveRewardFlow(ctx, userID, save, func(reply MirroredReward) error {
+	failure, err = s.SaveRewardFlow(ctx, owner.UserID, save, func(reply MirroredReward) error {
 		mirrored = reply
 		return nil
 	})
@@ -128,39 +178,70 @@ func rewardFailureReason(failure *RewardFailure) string {
 	return failure.Reason()
 }
 
-func (s *Services) SyncReward(ctx context.Context, userID string, definition automation.Definition, enabled bool) (RewardSync, error) {
+func (s *Services) SyncReward(ctx context.Context, owner RewardOwner, definition automation.Definition, enabled bool) (RewardSync, error) {
 	reward, managed := ManagedRewardOf(definition)
 	if !managed {
 		return RewardSync{Definition: definition}, nil
 	}
-	failure, mirrored, err := s.pushReward(ctx, userID, reward, enabled)
+	known := existingRewardID(reward)
+	own, err := s.ownRewardID(ctx, owner, known)
+	if err != nil {
+		return RewardSync{}, err
+	}
+	if own != known {
+		return RewardSync{Definition: definition, Warnings: []string{rewardShared}}, nil
+	}
+	failure, mirrored, err := s.pushReward(ctx, owner, reward, enabled)
 	if err != nil || failure != nil {
-		return RewardSync{Failure: rewardFailureReason(failure)}, err
+		return RewardSync{Failure: rewardFailureReason(failure), titleInUse: failure == rewardTitleInUse}, err
 	}
 	synced, err := withReward(definition, mirrored)
 	return RewardSync{Definition: synced}, err
 }
 
-func (s *Services) SetRewardEnabled(ctx context.Context, userID string, definition automation.Definition, enabled bool) (string, error) {
-	reward, managed := ManagedRewardOf(definition)
-	if !managed || existingRewardID(reward) == "" {
-		return "", nil
+func (s *Services) SetRewardEnabled(ctx context.Context, owner RewardOwner, definition automation.Definition, enabled bool) (RewardSync, error) {
+	reward, _ := ManagedRewardOf(definition)
+	known := existingRewardID(reward)
+	own, err := s.ownRewardID(ctx, owner, known)
+	if err != nil || known == "" {
+		return RewardSync{}, err
 	}
-	failure, err := s.pushVisibility(ctx, userID, RewardID(reward.RewardID), enabled)
+	if own != known {
+		return RewardSync{Warnings: []string{rewardShared}}, nil
+	}
+	failure, err := s.pushVisibility(ctx, owner.UserID, own, enabled)
+	return RewardSync{Failure: rewardFailureReason(failure)}, err
+}
+
+func (s *Services) DeleteManagedReward(ctx context.Context, owner RewardOwner, definition automation.Definition) (string, error) {
+	reward, _ := ManagedRewardOf(definition)
+	id, err := s.ownRewardID(ctx, owner, existingRewardID(reward))
+	if err != nil || id == "" {
+		return "", err
+	}
+	failure, err := s.DeleteRemoteReward(ctx, owner.UserID, id)
 	return rewardFailureReason(failure), err
 }
 
-func (s *Services) DeleteManagedReward(ctx context.Context, userID string, definition automation.Definition) (string, error) {
-	reward, managed := ManagedRewardOf(definition)
-	if !managed || existingRewardID(reward) == "" {
-		return "", nil
+func (s *Services) showsReward(ctx context.Context, owner RewardOwner) (bool, error) {
+	if owner.RecipeID == "" {
+		return true, nil
 	}
-	failure, err := s.DeleteRemoteReward(ctx, userID, RewardID(reward.RewardID))
-	return rewardFailureReason(failure), err
+	recipe, err := s.AutomationGet(ctx, owner.UserID, owner.RecipeID)
+	return recipe != nil && recipe.Enabled, err
 }
 
-func (s *Services) SaveManagedReward(ctx context.Context, userID string, reward ManagedReward) (MirroredReward, string, error) {
-	failure, mirrored, err := s.pushReward(ctx, userID, reward, true)
+func (s *Services) SaveManagedReward(ctx context.Context, owner RewardOwner, reward ManagedReward) (MirroredReward, string, error) {
+	own, err := s.ownRewardID(ctx, owner, existingRewardID(reward))
+	if err != nil {
+		return MirroredReward{}, "", err
+	}
+	shown, err := s.showsReward(ctx, owner)
+	if err != nil {
+		return MirroredReward{}, "", err
+	}
+	reward.RewardID = string(own)
+	failure, mirrored, err := s.pushReward(ctx, owner, reward, shown)
 	return mirrored, rewardFailureReason(failure), err
 }
 

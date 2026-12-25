@@ -143,11 +143,18 @@
     (tmr: TimerDef): SubmitFunction =>
     () => {
       const was = tmr.enabled;
-      timers = timers.map((x) => (x.id === tmr.id ? { ...x, enabled: !was } : x));
+      const setEnabled = (value: boolean) => {
+        timers = timers.map((x) => (x.id === tmr.id ? { ...x, enabled: value } : x));
+        if (draft && inspector.selectedId === tmr.id) {
+          draft = { ...draft, enabled: value };
+          inspector.rebase({ enabled: value });
+        }
+      };
+      setEnabled(!was);
       return async ({ result }) => {
         const payload = actionPayload(result);
         if (result.type === 'success' && payload?.ok) return;
-        timers = timers.map((x) => (x.id === tmr.id ? { ...x, enabled: was } : x));
+        setEnabled(was);
         failed(payload, t('timers.toastToggleFailed'));
       };
     };
@@ -175,9 +182,13 @@
     const fd = new FormData();
     fd.set('timer', JSON.stringify(tmr));
     fd.set('restore', '1');
-    const res = await postAction('create', fd);
-    if (res?.ok) await invalidateAll();
-    else failed(res ?? undefined, t('timers.toastDeleteFailed'));
+    const res = await postAction('create', fd, '/timers');
+    if (!res?.ok) {
+      failed(res ?? undefined, t('timers.toastSaveFailed'));
+      return;
+    }
+    timers = [...timers.filter((x) => x.id !== tmr.id), tmr];
+    await invalidateAll();
   }
 </script>
 

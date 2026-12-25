@@ -91,17 +91,21 @@ func (p RecurringPayment) HasCancellation() bool {
 	return p.Cancelled || p.CancellationRequested || p.CancellationDate != nil
 }
 
-func (p RecurringPayment) CanProtect(reference string) bool {
-	if p.Ambiguous || !p.MatchesReference(reference) {
+func (p RecurringPayment) Renews() bool {
+	if p.HasCancellation() {
 		return false
 	}
-	if p.HasCancellation() {
+	return p.Status == "Active" || p.Status == "Paused"
+}
+
+func (p RecurringPayment) CanProtect(reference string) bool {
+	if p.Ambiguous || !p.MatchesReference(reference) {
 		return false
 	}
 	if p.Interval != "P1M" || p.NextPaymentDate == nil {
 		return false
 	}
-	return p.Status == "Active" || p.Status == "Paused"
+	return p.Renews()
 }
 
 func (p RecurringPayment) ProtectedThrough(reference string, until time.Time) bool {

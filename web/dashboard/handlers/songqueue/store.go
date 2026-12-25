@@ -4,6 +4,7 @@
 package songqueue
 
 import (
+	"cmp"
 	"context"
 	"slices"
 
@@ -11,7 +12,6 @@ import (
 	"ItsBagelBot/internal/domain/rpc/manage"
 	"ItsBagelBot/internal/domain/rpc/projection"
 	spotifyrpc "ItsBagelBot/internal/domain/rpc/spotify"
-	"ItsBagelBot/pkg/catalog"
 
 	"ItsBagelBot/web/console/platform/rpc"
 	"ItsBagelBot/web/dashboard/services"
@@ -24,7 +24,7 @@ type Backend interface {
 	ListModules(ctx context.Context, userID string) ([]projection.ModuleView, error)
 	ListModulesForEditing(ctx context.Context, userID string) ([]projection.ModuleView, error)
 	PatchModule(ctx context.Context, patch services.ModulePatch) (services.ModulePatchResult, error)
-	PatchModuleConfig(ctx context.Context, userID, name string, partial map[string]any) error
+	SaveDisabledTriggers(ctx context.Context, userID, moduleID string, edit services.TriggerEdit) (services.SavedTriggers, error)
 	LiveRewards(ctx context.Context, userID string) services.LiveRewards
 	SongqueueRewardCall(ctx context.Context, verb string, request manage.RewardRequest) (manage.RewardReply, error)
 	SongqueueEnsureOptionalEventSub(ctx context.Context, broadcasterID string) error
@@ -39,6 +39,7 @@ type Backend interface {
 
 type Result struct {
 	OK                  bool
+	Revision            int
 	MissingScope        bool
 	MissingSpotifyScope bool
 	DuplicateTitle      bool
@@ -47,7 +48,10 @@ type Result struct {
 	Error               string
 }
 
-var succeeded = Result{OK: true}
+var (
+	succeeded  = Result{OK: true}
+	conflicted = Result{Code: "conflict"}
+)
 
 type Store struct {
 	backend Backend
@@ -139,23 +143,41 @@ func (s Store) Disconnect(ctx context.Context) (Result, error) {
 	return replyResult(s.backend.SpotifyClear(ctx, s.userID))
 }
 
-func (s Store) patch(ctx context.Context, enabled bool, partial map[string]any) (Result, error) {
-	_, err := s.backend.PatchModule(ctx, services.ModulePatch{UserID: s.userID, Name: moduleName, IsEnabled: enabled, Partial: partial})
-	return succeeded, err
+func (s Store) patch(ctx context.Context, patch services.ModulePatch) (Result, error) {
+	patch.UserID, patch.Name = s.userID, moduleName
+	saved, err := s.backend.PatchModule(ctx, patch)
+	if saved.Conflict {
+		return Result{}, rpc.Refusal("module settings changed", rpc.CodeConflict)
+	}
+	return Result{OK: true, Revision: saved.Rev}, err
 }
 
-func (s Store) patchConfig(ctx context.Context, partial map[string]any) (Result, error) {
-	return succeeded, s.backend.PatchModuleConfig(ctx, s.userID, moduleName, partial)
+func (s Store) editConfig(ctx context.Context, opened *int, edit func(View) map[string]any) (Result, error) {
+	view, err := s.authoritative(ctx)
+	if err != nil {
+		return Result{}, err
+	}
+	return s.patch(ctx, services.ModulePatch{IsEnabled: view.Enabled, Partial: edit(view), ExpectedRev: cmp.Or(opened, &view.Revision)})
+}
+
+func (s Store) saveForm(ctx context.Context, opened *int, edit func(View) map[string]any) (Result, error) {
+	result, err := s.editConfig(ctx, opened, edit)
+	if rpc.CodeOf(err) == rpc.CodeConflict {
+		return conflicted, nil
+	}
+	return result, err
 }
 
 func (s Store) rewards() rewardFlow { return rewardFlow{backend: s.backend, userID: s.userID} }
 
 func (s Store) SetEnabled(ctx context.Context, enabled bool) (Result, error) {
-	return s.patch(ctx, enabled, map[string]any{})
+	return s.patch(ctx, services.ModulePatch{IsEnabled: enabled, Partial: map[string]any{}})
 }
 
-func (s Store) SaveSr(ctx context.Context, sr SrConfig) (Result, error) {
-	return s.patchConfig(ctx, map[string]any{"sr": serializeSr(sr)})
+func (s Store) SaveSr(ctx context.Context, opened *int, sr SrConfig) (Result, error) {
+	return s.saveForm(ctx, opened, func(View) map[string]any {
+		return map[string]any{"sr": serializeSr(sr)}
+	})
 }
 
 func (s Store) configureOnConnect(ctx context.Context, requests bool) (Result, error) {
@@ -171,65 +193,60 @@ func (s Store) configureOnConnect(ctx context.Context, requests bool) (Result, e
 	} else if !hasSavedSr(rows) {
 		partial["sr"] = serializeSr(readSr(nil))
 	}
-	return s.patch(ctx, requests, partial)
+	_, revision := services.ModuleEditState(services.ModuleRow(rows, moduleName))
+	return s.patch(ctx, services.ModulePatch{IsEnabled: requests, Partial: partial, ExpectedRev: &revision})
 }
 
-func (s Store) SaveLimits(ctx context.Context, limits Limits) (Result, error) {
+func (s Store) SaveLimits(ctx context.Context, opened *int, limits Limits) (Result, error) {
 	depth := 0
 	if limits.MaxDepth != nil {
 		depth = *limits.MaxDepth
 	}
-	return s.patchConfig(ctx, map[string]any{"quotas": quotaMap(limits.Quotas), "maxDepth": depth, "rules": limits.Rules})
+	return s.saveForm(ctx, opened, func(View) map[string]any {
+		return map[string]any{"quotas": quotaMap(limits.Quotas), "maxDepth": depth, "rules": limits.Rules}
+	})
 }
 
-func (s Store) SaveDisabledTriggers(ctx context.Context, raw string) (Result, error) {
-	def, _ := catalog.Module(catalog.ModSongqueue)
-	disabled := make([]string, 0)
-	for name := range catalog.ParseDisabledTriggers(raw) {
-		disabled = append(disabled, name)
-	}
-	slices.Sort(disabled)
-	normalized := catalog.FormatDisabledTriggers(disabled, def.AllowedTriggers())
-	return s.patchConfig(ctx, map[string]any{catalog.DisabledTriggersKey: normalized})
+func (s Store) SetRedeemPath(ctx context.Context, opened *int, enabled, allowOffline bool) (Result, error) {
+	return s.saveForm(ctx, opened, func(current View) map[string]any {
+		redeem := current.Redeem
+		redeem.Enabled, redeem.AllowOffline = enabled, allowOffline
+		return map[string]any{"redeem": serializeRedeem(redeem)}
+	})
 }
 
-func (s Store) SetRedeemPath(ctx context.Context, enabled, allowOffline bool) (Result, error) {
-	current, err := s.authoritative(ctx)
-	if err != nil {
-		return Result{}, err
-	}
-	redeem := current.Redeem
-	redeem.Enabled, redeem.AllowOffline = enabled, allowOffline
-	return s.patch(ctx, current.Enabled, map[string]any{"redeem": serializeRedeem(redeem)})
-}
-
-func (s Store) DeleteReward(ctx context.Context) (Result, error) {
+func (s Store) DeleteReward(ctx context.Context, opened *int) (Result, error) {
 	current, err := s.authoritative(ctx)
 	if err != nil || current.Redeem.RewardID == "" {
 		return succeeded, err
+	}
+	if opened != nil && *opened != current.Revision {
+		return conflicted, nil
 	}
 	remote, err := s.rewards().remove(ctx, current.Redeem.RewardID)
 	if err != nil || !remote.OK {
 		return remote, err
 	}
-	return s.patchConfig(ctx, map[string]any{"redeem": serializeRedeem(blankRedeem())})
+	return s.editConfig(ctx, nil, func(View) map[string]any {
+		return map[string]any{"redeem": serializeRedeem(blankRedeem())}
+	})
 }
 
-func (s Store) SaveReward(ctx context.Context, draft services.RewardCore) (Result, error) {
+func (s Store) SaveReward(ctx context.Context, opened *int, draft services.RewardCore) (Result, error) {
 	initial, err := s.authoritative(ctx)
 	if err != nil {
 		return Result{}, err
 	}
+	if opened != nil && *opened != initial.Revision {
+		return conflicted, nil
+	}
 	save := rewardSave{draft: draft, existingID: initial.Redeem.RewardID}
-	return s.rewards().save(ctx, save, func(mirrored Reward) error {
-		latest, err := s.authoritative(ctx)
-		if err != nil {
-			return err
-		}
-		redeem := latest.Redeem
-		redeem.RewardID, redeem.OnRedeem, redeem.ReplyMessage, redeem.Reward = mirrored.RewardID, draft.OnRedeem, draft.ReplyMessage, &mirrored
-		_, err = s.patch(ctx, latest.Enabled, map[string]any{"redeem": serializeRedeem(redeem)})
-		return err
+	return s.rewards().save(ctx, save, func(mirrored Reward) (Result, error) {
+		return s.editConfig(ctx, nil, func(latest View) map[string]any {
+			redeem := latest.Redeem
+			redeem.RewardID, redeem.OnRedeem, redeem.ReplyMessage, redeem.Reward = mirrored.RewardID, draft.OnRedeem, draft.ReplyMessage, &mirrored
+			return map[string]any{"redeem": serializeRedeem(redeem)}
+		})
 	})
 }
 

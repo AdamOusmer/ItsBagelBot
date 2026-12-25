@@ -10,6 +10,8 @@ import (
 	"ItsBagelBot/pkg/valkey"
 )
 
+const pausePoll = time.Minute
+
 func (s *Store) liveState(ctx context.Context, round Round) (LiveState, error) {
 	if s.cfg.Live == nil || round.Terms.Kind != KindGiveaway {
 		return LiveState{Live: true}, nil
@@ -30,8 +32,16 @@ func (s *Store) entryPause(ctx context.Context, r Round, now time.Time) (valkey.
 		return valkey.DrawSchedule{}, false, nil
 	}
 	state, err := s.liveState(ctx, r)
-	schedule := valkey.DrawSchedule{Parked: expiry.IsZero(), After: max(time.Millisecond, expiry.Sub(now))}
-	return schedule, state.offlineSince(r.OpenedAt, r.LiveAtOpen), err
+	return r.pauseSchedule(now), state.offlineSince(r.OpenedAt, r.LiveAtOpen), err
+}
+
+func (r Round) pauseSchedule(now time.Time) valkey.DrawSchedule {
+	next := now.Add(pausePoll)
+	if expiry := r.snapshotExpiry(); !expiry.IsZero() {
+		next = earlier(next, expiry)
+	}
+	ends := r.OpenedAt.Add(roundTTL)
+	return valkey.DrawSchedule{After: max(time.Millisecond, next.Sub(now)), TTL: max(time.Millisecond, ends.Sub(now))}
 }
 
 type claimClockResult uint8

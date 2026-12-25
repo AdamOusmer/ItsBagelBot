@@ -105,8 +105,6 @@ func (p *api) statsBudget(ctx context.Context, req gossiprpc.Request) error {
 	return p.buckets.Enforce(ctx, p.limiter, req.IsPremium)
 }
 
-func accountKey(account string) string { return strings.ToLower(strings.TrimSpace(account)) }
-
 type playerResponse struct {
 	Success bool `json:"success"`
 	Player  *struct {

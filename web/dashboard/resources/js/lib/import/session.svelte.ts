@@ -23,13 +23,12 @@ import {
   diagsAt,
   indexDiagnostics,
   isChecked,
-  mergeRetry,
   retryable,
   type RowKind,
   type Selection
 } from './helpers';
 import { postImportAction, type ActionOutcome } from './request';
-import { importOutcome, type ImportOutcome } from './outcome';
+import { importOutcome, mergeRetry, type ImportOutcome } from './outcome';
 
 export type ImportTranslate = (text: string, params?: Record<string, string | number>) => string;
 export type RunResult = 'ok' | 'failed' | 'cancelled' | 'idle';

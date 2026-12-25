@@ -38,7 +38,7 @@ func (p *api) resolveUUID(ctx context.Context, account string) (string, error) {
 	if looksLikeUUID(account) {
 		return strings.ReplaceAll(account, "-", ""), nil
 	}
-	key := core.Key(providerName, "uuid", accountKey(account))
+	key := core.Key(providerName, "uuid", core.CacheID(account))
 	return core.Cached(ctx, p.cache, key, uuidTTL, negativeTTL, nil, func(ctx context.Context) (string, error) {
 		var profile mojangProfile
 		if err := p.mojang.GetJSON(ctx, "/users/profiles/minecraft/"+account, nil, &profile); err != nil {

@@ -66,8 +66,7 @@
   // svelte-ignore state_referenced_locally
   let setupOpen = $state(!(data.keyPresent || data.keyUnknown));
   const showSetup = $derived(!data.degraded && !keyUnknown && (!keyPresent || setupOpen));
-  // svelte-ignore state_referenced_locally
-  let bindings = $state<GoveeBinding[]>([...(data.bindings ?? [])]);
+  const bindings = $derived<GoveeBinding[]>(data.bindings ?? []);
   // svelte-ignore state_referenced_locally
   let groups = $state<GoveeGroup[]>([...(data.groups ?? [])]);
   $effect(() => {
@@ -77,13 +76,11 @@
     keyPresent = data.keyPresent ?? false;
   });
   $effect(() => {
-    bindings = [...(data.bindings ?? [])];
-  });
-  $effect(() => {
     groups = [...(data.groups ?? [])];
   });
 
   const bindingFor = (deviceId: string) => bindings.find((b) => b.device === deviceId) ?? null;
+  const rewardOn = (deviceId: string) => bindingFor(deviceId)?.rewardId ?? '';
   const savedDevice = (b: GoveeBinding): GoveeDevice => ({ device: b.device, sku: b.sku, name: b.deviceName, color: true });
   const unlisted = (lights: GoveeDevice[]) => bindings.filter((b) => !lights.some((d) => d.device === b.device));
 
@@ -158,6 +155,7 @@
 
   const inspector = createInspector<GoveeDraft>();
   let selected = $state<GoveeDevice | null>(null);
+  let openedReward = $state('');
   let selectedGroup = $state<{ rewardId: string; options: GoveeLight[] } | null>(null);
   let draft = $state<GoveeDraft | null>(null);
   let busy = $state(false);
@@ -170,7 +168,7 @@
   });
 
   const selectedBinding = $derived(selected ? bindingFor(selected.device) : null);
-  const isNew = $derived(selectedGroup ? !selectedGroup.rewardId : !selectedBinding?.rewardId);
+  const isNew = $derived(selectedGroup ? !selectedGroup.rewardId : !openedReward);
   const canSave = $derived(isNew || inspector.dirty);
 
   function doClose() {
@@ -193,6 +191,7 @@
         t('govee.defaultTitle', { name: name || t('govee.theLights') })
       );
       selected = d;
+      openedReward = rewardOn(d.device);
       selectedGroup = null;
       inspector.open(d.device, base);
       draft = { ...base };
@@ -229,7 +228,16 @@
   }
 
   function saveFields(d: GoveeDraft) {
-    return selectedGroup ? goveeGroupFormFields(d, selectedGroup.rewardId) : goveeFormFields(d);
+    return selectedGroup ? goveeGroupFormFields(d, selectedGroup.rewardId) : goveeFormFields(d, openedReward);
+  }
+
+  async function relink(light?: string) {
+    await invalidateAll();
+    if (data.degraded) return;
+    if (selected && selected.device === light) openedReward = rewardOn(selected.device);
+    const open = selectedGroup;
+    const saved: GoveeGroup[] = data.groups ?? [];
+    if (open && !saved.some((g) => g.rewardId === open.rewardId)) selectedGroup = { ...open, rewardId: '' };
   }
 
   const saveSubmit: SubmitFunction = (input) => {
@@ -245,6 +253,7 @@
     }
     for (const [name, value] of Object.entries(saveFields(draft))) input.formData.set(name, value);
     const createdGroup = selectedGroup !== null && !selectedGroup.rewardId;
+    const savedLight = selected?.device;
     const requestId = inspector.beginSave()?.requestId;
     busy = true;
     return async ({ result }) => {
@@ -254,15 +263,17 @@
       if (requestId) inspector.resolved(requestId, { type: ok ? 'success' : 'error' });
       if (!ok) {
         failed(payload, t('govee.toastSaveFailed'));
+        if (payload?.code === 'not_found') await relink(savedLight);
         return;
       }
       if (createdGroup) doClose();
       toast('success', t('govee.toastSaved'));
       await invalidateAll();
+      if (savedLight && savedLight === selected?.device) openedReward ||= rewardOn(savedLight);
     };
   };
 
-  type DeleteTarget = { kind: 'light' | 'group'; id: string; name: string };
+  type DeleteTarget = { kind: 'light' | 'group'; device?: string; rewardId: string; name: string };
   let deleteTarget = $state<DeleteTarget | null>(null);
   let deleting = $state(false);
   let deleteForm = $state<HTMLFormElement | null>(null);
@@ -274,20 +285,20 @@
       const target = deleteTarget;
       deleteTarget = null;
       const payload = actionPayload<GoveeActionOk>(result);
-      if (!isOk(result, payload)) {
-        failed(payload, t('govee.toastDeleteFailed'));
-        return;
-      }
+      const deleted = isOk(result, payload);
+      if (deleted) toast('success', t('govee.toastDeleted'));
+      else failed(payload, t('govee.toastDeleteFailed'));
+      if (!deleted && payload?.code !== 'not_found') return;
       if (target && editing(target)) doClose();
-      toast('success', t('govee.toastDeleted'));
       await invalidateAll();
     };
   };
 
   const editing = (target: DeleteTarget) =>
-    target.kind === 'group' ? selectedGroup?.rewardId === target.id : selected?.device === target.id;
-  const deleteLight = (d: GoveeDevice) => (deleteTarget = { kind: 'light', id: d.device, name: d.name || t('govee.thisLight') });
-  const deleteGroup = (rewardId: string, name: string) => (deleteTarget = { kind: 'group', id: rewardId, name });
+    target.kind === 'group' ? selectedGroup?.rewardId === target.rewardId : selected?.device === target.device;
+  const deleteLight = (d: GoveeDevice, rewardId = rewardOn(d.device)) =>
+    (deleteTarget = { kind: 'light', device: d.device, rewardId, name: d.name || t('govee.thisLight') });
+  const deleteGroup = (rewardId: string, name: string) => (deleteTarget = { kind: 'group', rewardId, name });
 
   const colorDevices = (devices: GoveeDevice[]) => devices.filter((d) => d.color);
 </script>
@@ -445,7 +456,7 @@
                       {busy}
                       attempted={validationAttempted}
                       onRequestDelete={() => {
-                        if (selected) deleteLight(selected);
+                        if (selected) deleteLight(selected, openedReward);
                         else if (selectedGroup) deleteGroup(selectedGroup.rewardId, draft?.name ?? '');
                       }}
                     />
@@ -524,7 +535,8 @@
   tone="danger"
 />
 <form method="POST" action={deleteTarget?.kind === 'group' ? '?/deleteGroup' : '?/deleteReward'} use:enhance={deleteSubmit} bind:this={deleteForm} hidden>
-  <input type="hidden" name={deleteTarget?.kind === 'group' ? 'reward_id' : 'device'} value={deleteTarget?.id ?? ''} />
+  {#if deleteTarget?.device}<input type="hidden" name="device" value={deleteTarget.device} />{/if}
+  <input type="hidden" name="reward_id" value={deleteTarget?.rewardId ?? ''} />
 </form>
 
 <ConfirmDialog

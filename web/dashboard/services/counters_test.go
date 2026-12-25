@@ -186,6 +186,29 @@ func TestATimerListWithNoRowReadsAsDisabledAndEmpty(t *testing.T) {
 	}
 }
 
+func TestParseTimerID(t *testing.T) {
+	cases := []struct {
+		name string
+		id   string
+		ok   bool
+	}{
+		{"a new timer has none", "", true},
+		{"a saved timer keeps its own", "0b9f3c52-6f0e-4b53-9d0a-2f3f1f6f7a11", true},
+		{"a recipe timer id is not a chat timer", "auto:0b9f3c52-6f0e-4b53-9d0a-2f3f1f6f7a11", false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			draft := services.ParseTimer(`{"id":"` + c.id + `","message":"hi"}`)
+			if (draft != nil) != c.ok {
+				t.Fatalf("draft %+v, want parsed %v", draft, c.ok)
+			}
+			if draft != nil && draft.ID != c.id {
+				t.Fatalf("id %q, want %q", draft.ID, c.id)
+			}
+		})
+	}
+}
+
 func TestNormalizeCounterName(t *testing.T) {
 	cases := []struct{ in, want string }{
 		{"", ""}, {"  Deaths ", "deaths"}, {"!Deaths", "deaths"}, {"!!x", "!x"},

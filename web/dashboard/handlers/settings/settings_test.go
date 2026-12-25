@@ -107,6 +107,27 @@ func TestSettingsKeepsFailedReadsUnknown(t *testing.T) {
 		AssertProp("given", []any{}).AssertProp("received", nil).AssertProp("sessionReplay.enabled", true)
 }
 
+func TestSettingsTellsWhetherASubscriptionIsStillRunning(t *testing.T) {
+	cases := []struct {
+		name    string
+		state   string
+		running bool
+	}{
+		{"a stored agreement", `{"status":"paid","active":true,"subscription_ref":"tbx-r-1"}`, true},
+		{"a stored agreement on a free account", `{"status":"free","active":true,"subscription_ref":"tbx-r-1"}`, true},
+		{"a pending cancellation", `{"status":"paid","active":true,"subscription_ref":"tbx-r-1","subscription_cancel_pending":true}`, false},
+		{"no agreement", `{"status":"paid","active":true}`, false},
+		{"an unreadable account", `{"error":"unavailable","code":"unavailable"}`, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			g := tests.NewRig(t, nil)
+			g.AnswerState(t, c.state)
+			g.Client.Get("/settings").AssertOK().AssertInertia("Settings").AssertProp("subscriptionRunning", c.running)
+		})
+	}
+}
+
 func TestImportPreviewRefusals(t *testing.T) {
 	t.Run("a delegate is refused", func(t *testing.T) {
 		g := tests.NewDelegateRig(t, nil)

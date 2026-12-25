@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"cmp"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -18,6 +19,17 @@ import (
 )
 
 const trialEventPrefix = "recurring-payment.trial"
+
+const (
+	eventPaymentCompleted = "payment.completed"
+	eventPaymentRefunded  = "payment.refunded"
+	eventDisputeOpened    = "payment.dispute.opened"
+	eventDisputeLost      = "payment.dispute.lost"
+	eventDisputeWon       = "payment.dispute.won"
+	eventRecurringEnded   = "recurring-payment.ended"
+)
+
+type eventKind string
 
 type tebexEvent struct {
 	ID      string           `json:"id"`
@@ -71,6 +83,8 @@ type recordablePayment struct {
 	GiftMessage        string
 	RecurringReference string
 	ExpiresAt          *time.Time
+	undatedAgreement   bool
+	unnamedRenewal     bool
 }
 
 var (
@@ -78,22 +92,28 @@ var (
 	errPaymentUserMissing  = errors.New("payment user id missing")
 )
 
-const eventDisputeWon = "payment.dispute.won"
-
 var billingEventActions = map[string]struct {
 	action billingrpc.Action
 	notify bool
 }{
-	"payment.completed":                        {billingrpc.ActionActivate, true},
+	eventPaymentCompleted:                      {billingrpc.ActionActivate, true},
 	"recurring-payment.started":                {billingrpc.ActionActivate, true},
 	"recurring-payment.renewed":                {billingrpc.ActionActivate, true},
 	"recurring-payment.cancellation.requested": {billingrpc.ActionCancelRequested, false},
 	"recurring-payment.cancellation.aborted":   {billingrpc.ActionCancelAborted, false},
 	eventDisputeWon:                            {billingrpc.ActionCancelAborted, false},
-	"recurring-payment.ended":                  {billingrpc.ActionRevoke, false},
-	"payment.refunded":                         {billingrpc.ActionRevoke, false},
-	"payment.dispute.opened":                   {billingrpc.ActionRevoke, false},
-	"payment.dispute.lost":                     {billingrpc.ActionRevoke, false},
+	eventRecurringEnded:                        {billingrpc.ActionRevoke, false},
+	eventPaymentRefunded:                       {billingrpc.ActionRevoke, false},
+	eventDisputeOpened:                         {billingrpc.ActionRevoke, false},
+	eventDisputeLost:                           {billingrpc.ActionRevoke, false},
+}
+
+func paymentReturned(eventTypes []string) bool {
+	if slices.Contains(eventTypes, eventPaymentRefunded) {
+		return true
+	}
+	disputed := slices.Contains(eventTypes, eventDisputeOpened) || slices.Contains(eventTypes, eventDisputeLost)
+	return disputed && !slices.Contains(eventTypes, eventDisputeWon)
 }
 
 func declinedRenewal(event tebexEvent) bool {
@@ -136,40 +156,48 @@ func (s *Server) recordableFromEvent(event tebexEvent) (recordablePayment, error
 		if err := codec.Unmarshal(event.Subject, &payment); err != nil {
 			return recordablePayment{}, err
 		}
-		return s.recordableFromPayment(event.Type, &payment, nil)
+		return s.recordableFromPayment(eventKind(event.Type), &payment, nil)
 
 	case strings.HasPrefix(event.Type, "recurring-payment."):
-		return s.recordableFromRecurring(event.Type, event.Subject)
+		return s.recordableFromRecurring(eventKind(event.Type), event.Subject)
 
 	default:
 		return recordablePayment{}, errNoRecordablePayment
 	}
 }
 
-func (s *Server) recordableFromRecurring(eventType string, subject codec.RawMessage) (recordablePayment, error) {
+func (s *Server) recordableFromRecurring(kind eventKind, subject codec.RawMessage) (recordablePayment, error) {
 	var recurring recurringSubject
 	if err := codec.Unmarshal(subject, &recurring); err != nil {
 		return recordablePayment{}, err
 	}
-	source, alternate := recurring.paymentSources(eventType)
+	source, alternate := recurring.paymentSources(kind)
 	if source == nil {
 		return recordablePayment{}, errNoRecordablePayment
 	}
-	payment, err := s.recordableFromPayment(eventType, source, alternate)
+	payment, err := s.recordableFromPayment(kind, source, alternate)
 	if err != nil {
 		return payment, err
 	}
 	payment.RecurringReference = cmp.Or(recurring.Reference, payment.RecurringReference)
-	payment.ExpiresAt = recurring.expiry(eventType, source)
+	payment.ExpiresAt = recurring.expiry(kind, source)
+	payment.unnamedRenewal = recurring.unnamedRenewal(kind, source)
 	return payment, nil
 }
 
-func (r recurringSubject) expiry(eventType string, source *paymentSubject) *time.Time {
+func (r recurringSubject) unnamedRenewal(kind eventKind, source *paymentSubject) bool {
+	if kind != "recurring-payment.renewed" || r.InitialPayment == nil {
+		return false
+	}
+	return source.TransactionID == r.InitialPayment.TransactionID
+}
+
+func (r recurringSubject) expiry(kind eventKind, source *paymentSubject) *time.Time {
 	if next, ok := parseTebexTime(r.NextPaymentAt); ok {
 		return &next
 	}
-	if strings.HasPrefix(eventType, trialEventPrefix) {
-		return source.trialExpiry()
+	if strings.HasPrefix(string(kind), trialEventPrefix) {
+		return source.createdPlus(0, transactionsrpc.TrialDays)
 	}
 	if r.LastPayment != nil {
 		return cmp.Or(r.LastPayment.expiry(), source.expiry())
@@ -177,22 +205,23 @@ func (r recurringSubject) expiry(eventType string, source *paymentSubject) *time
 	return source.expiry()
 }
 
-func (r recurringSubject) paymentSources(eventType string) (*paymentSubject, *paymentSubject) {
-	useLatest := eventType == "recurring-payment.renewed" && r.LastPayment != nil
+func (r recurringSubject) paymentSources(kind eventKind) (*paymentSubject, *paymentSubject) {
+	useLatest := kind == "recurring-payment.renewed" && r.LastPayment != nil
 	if r.InitialPayment == nil || useLatest {
 		return r.LastPayment, r.InitialPayment
 	}
 	return r.InitialPayment, r.LastPayment
 }
 
-func (s *Server) recordableFromPayment(eventType string, payment, alternate *paymentSubject) (recordablePayment, error) {
+func (s *Server) recordableFromPayment(kind eventKind, payment, alternate *paymentSubject) (recordablePayment, error) {
 	if payment.TransactionID == "" {
 		return recordablePayment{}, errors.New("payment transaction_id missing")
 	}
 	result := recordablePayment{
 		TransactionID:      payment.TransactionID,
 		RecurringReference: payment.RecurringPaymentReference,
-		ExpiresAt:          payment.expiry(),
+		ExpiresAt:          payment.expiryFor(kind),
+		undatedAgreement:   payment.RecurringPaymentReference != "" && latestProductExpiry(payment.Products) == nil,
 	}
 	for _, source := range []*paymentSubject{payment, alternate} {
 		if err := result.readAttribution(source, s.cfg.WebhookSecret); err != nil {
@@ -202,31 +231,34 @@ func (s *Server) recordableFromPayment(eventType string, payment, alternate *pay
 	if result.UserID == 0 {
 		return recordablePayment{TransactionID: payment.TransactionID}, errPaymentUserMissing
 	}
-	if result.giftRejection != "" || eventType == "recurring-payment.renewed" {
+	if result.giftRejection != "" || kind == "recurring-payment.renewed" {
 		result.GiftedByID, result.GiftMessage = 0, ""
 	}
 	return result, nil
 }
 
-func (p *paymentSubject) expiry() *time.Time {
-	if expiry := latestProductExpiry(p.Products); expiry != nil {
-		return expiry
+func (p *paymentSubject) expiryFor(kind eventKind) *time.Time {
+	expires, monthEnd := p.expiry(), p.createdPlus(1, 0)
+	if monthEnd == nil || !paymentReturned([]string{string(kind)}) {
+		return expires
 	}
-	created, ok := parseTebexTime(p.CreatedAt)
-	if !ok {
-		return nil
+	if monthEnd.After(*expires) {
+		return monthEnd
 	}
-	expires := created.AddDate(0, 1, 0)
-	return &expires
+	return expires
 }
 
-func (p *paymentSubject) trialExpiry() *time.Time {
+func (p *paymentSubject) expiry() *time.Time {
+	return cmp.Or(latestProductExpiry(p.Products), p.createdPlus(1, 0))
+}
+
+func (p *paymentSubject) createdPlus(months, days int) *time.Time {
 	created, ok := parseTebexTime(p.CreatedAt)
 	if !ok {
 		return nil
 	}
-	ends := created.AddDate(0, 0, transactionsrpc.TrialDays)
-	return &ends
+	end := created.AddDate(0, months, days)
+	return &end
 }
 
 func latestProductExpiry(products []productLine) *time.Time {

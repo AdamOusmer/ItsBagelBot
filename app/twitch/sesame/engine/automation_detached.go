@@ -31,8 +31,13 @@ func (p *Pipeline) detachedEmit(ctx context.Context, broadcasterID uint64, local
 	if u.Premium() {
 		regress = module.RegressPremium
 	}
-	state := &emitState{subject: p.laneSubject(regress), locale: locale, baseDone: true, replayBase: detachedReplayBase(broadcasterID, replayKey)}
-	return detachedEmission{emit: p.newEmit(ctx, strconv.FormatUint(broadcasterID, 10), state), state: state, broadcasterID: broadcasterID, accountCreatedAt: u.AccountCreatedAt}
+	admission, allowed, err := p.runtimeAdmission(ctx, broadcasterID)
+	state := &emitState{admission: admission, err: err, subject: p.laneSubject(regress), locale: locale, baseDone: true, replayBase: detachedReplayBase(broadcasterID, replayKey)}
+	emit := p.newEmit(ctx, strconv.FormatUint(broadcasterID, 10), state)
+	if err == nil && !allowed {
+		emit = func(*module.Output) {}
+	}
+	return detachedEmission{emit: emit, state: state, broadcasterID: broadcasterID, accountCreatedAt: u.AccountCreatedAt}
 }
 
 func detachedReplayBase(broadcasterID uint64, key string) string {

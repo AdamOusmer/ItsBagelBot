@@ -32,7 +32,6 @@
 
   const r = $derived(timer);
   const idx = $derived(index !== undefined ? String(index).padStart(2, '0') : '');
-  const togglePayload = $derived(JSON.stringify({ ...r, enabled: !r.enabled }));
 
   const schedule = $derived(formatDuration(r.intervalSeconds, t, locale));
 
@@ -82,8 +81,9 @@
     </span>
   {/snippet}
   {#snippet actions()}
-    <form method="POST" action="?/update" use:enhance={toggleSubmit}>
-      <input type="hidden" name="timer" value={togglePayload} />
+    <form method="POST" action="?/visibility" use:enhance={toggleSubmit}>
+      <input type="hidden" name="id" value={r.id} />
+      <input type="hidden" name="is_enabled" value={r.enabled ? 'off' : 'on'} />
       <Switch type="submit" checked={r.enabled} label={t('timers.toggleAria', { name: r.message })} />
     </form>
     <RowDeleteButton label={t('timers.deleteAria', { name: r.message })} onclick={onDelete} />

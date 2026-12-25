@@ -79,6 +79,16 @@ func (w orderedDrawWake) Wake(_ context.Context, channel draw.ChannelID) error {
 	return nil
 }
 
+type orderedQueue struct {
+	engine.QueueStore
+	log *lifecycleLog
+}
+
+func (q orderedQueue) StartStream(_ context.Context, channel uint64) error {
+	q.log.add("games:" + strconv.FormatUint(channel, 10))
+	return nil
+}
+
 type lifecycleLog struct {
 	mu    sync.Mutex
 	items []string
@@ -192,6 +202,16 @@ func TestRapidOnlineThenOfflineLeavesChannelOffline(t *testing.T) {
 		"wake:2",
 	}, got, "offline effects must follow the online's, never interleave")
 	assert.False(t, fx.live.isLive, "channel must end offline")
+}
+
+func TestQueueStartsAFreshCountEachStream(t *testing.T) {
+	log := &lifecycleLog{}
+	deps := liveTestDeps(&versionedLive{log: log}, log)
+	deps.Queue = orderedQueue{log: log}
+
+	runLifecycle(t, Live(deps), "stream.online", "1970-01-01T00:00:01Z")
+
+	assert.Equal(t, []string{"set:1000", "games:2", "greets", "arm"}, waitForLog(t, log, 4))
 }
 
 type orderedHistory struct {

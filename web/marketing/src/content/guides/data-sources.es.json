@@ -150,7 +150,7 @@
   "limits.b1.rows.12.0": "Redirecciones",
   "limits.b1.rows.12.1": "Hasta 3 saltos, manteniéndose cada uno en https.",
   "limits.b1.rows.13.0": "Un host que falla seguido",
-  "limits.b1.rows.13.1": "Cinco fallos de transporte seguidos, y ese host descansa 60 segundos.",
+  "limits.b1.rows.13.1": "Cinco conexiones fallidas seguidas, y ese host descansa 60 segundos.",
   "limits.b1.rows.2.0": "Dirección web",
   "limits.b1.rows.2.1": "Solo https, absoluta, de hasta 512 caracteres.",
   "limits.b1.rows.3.0": "Direcciones rechazadas",

@@ -6,6 +6,7 @@ package modules
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -20,9 +21,16 @@ import (
 	"go.uber.org/zap"
 )
 
+type commandWrites struct {
+	creates []upsertCall
+	upserts []upsertCall
+	deletes []upsertCall
+}
+
 type fakeCommandManager struct {
-	upserts   []upsertCall
-	deletes   []deleteCall
+	commandWrites
+	taken     bool
+	createErr error
 	upsertErr error
 	deleteErr error
 }
@@ -31,30 +39,37 @@ type upsertCall struct {
 	UserID string
 	Cmd    projection.Command
 }
-type deleteCall struct{ UserID, Name string }
 
-func (f *fakeCommandManager) Upsert(_ context.Context, userID string, cmd projection.Command) error {
-	f.upserts = append(f.upserts, upsertCall{userID, cmd})
-	return f.upsertErr
+func (f *fakeCommandManager) Create(_ context.Context, userID string, cmd projection.Command) (bool, error) {
+	f.creates = append(f.creates, upsertCall{userID, cmd})
+	return !f.taken && f.createErr == nil, f.createErr
 }
 
-func (f *fakeCommandManager) Delete(_ context.Context, userID, name string) error {
-	f.deletes = append(f.deletes, deleteCall{userID, name})
-	return f.deleteErr
+func (f *fakeCommandManager) Upsert(_ context.Context, userID string, cmd projection.Command) (bool, error) {
+	f.upserts = append(f.upserts, upsertCall{userID, cmd})
+	return f.upsertErr == nil, f.upsertErr
+}
+
+func (f *fakeCommandManager) Delete(_ context.Context, userID string, cmd projection.Command) (bool, error) {
+	f.deletes = append(f.deletes, upsertCall{userID, cmd})
+	return f.deleteErr == nil, f.deleteErr
 }
 
 func cmdDeps(proj projection.Reader, cmds engine.CommandManager) engine.Deps {
 	return engine.Deps{Proj: proj, Commands: cmds, Log: zap.NewNop()}
 }
 
+const storedAlias = "hey"
+
 func storedCommand(name string, active bool) projection.Command {
-	return projection.Command{Name: name, Aliases: []string{"hey"}, Response: "Hi!", IsActive: active, Perm: "vip", Cooldown: 30, UserCooldown: 5, AllowedUserID: "77", BumpCounter: "hits"}
+	return projection.Command{CommandID: 7, Revision: 3, Name: name, Aliases: []string{storedAlias}, Response: "Hi!", IsActive: active, Perm: "vip", Cooldown: 30, UserCooldown: 5, AllowedUserID: "77", BumpCounter: "hits"}
 }
 
 func existingCommands(names ...string) map[string]projection.Command {
-	cmds := make(map[string]projection.Command, len(names))
+	cmds := make(map[string]projection.Command, 2*len(names))
 	for _, name := range names {
 		cmds[name] = storedCommand(name, true)
+		cmds[storedAlias] = cmds[name]
 	}
 	return cmds
 }
@@ -75,11 +90,14 @@ type cmdCase struct {
 	viewer    bool
 	existing  []string
 	disabled  []string
+	taken     bool
 	lookupErr error
+	createErr error
 	upsertErr error
 	deleteErr error
+	creates   []upsertCall
 	upserts   []upsertCall
-	deletes   []deleteCall
+	deletes   []upsertCall
 	contains  []string
 }
 
@@ -91,15 +109,14 @@ func runCmdCases(t *testing.T, cases []cmdCase) {
 			for _, name := range tc.disabled {
 				stored[name] = storedCommand(name, false)
 			}
-			cmds := &fakeCommandManager{upsertErr: tc.upsertErr, deleteErr: tc.deleteErr}
+			cmds := &fakeCommandManager{taken: tc.taken, createErr: tc.createErr, upsertErr: tc.upsertErr, deleteErr: tc.deleteErr}
 			m := Cmd(cmdDeps(&fakeProj{commands: stored, cmdErr: tc.lookupErr}, cmds))
 			c := chatCtx("42", "alice", "moderator")
 			if tc.viewer {
 				c = chatCtx("42", "alice")
 			}
 			out := runChat(t, m, c, tc.text)
-			assert.Equal(t, tc.upserts, cmds.upserts)
-			assert.Equal(t, tc.deletes, cmds.deletes)
+			assert.Equal(t, commandWrites{creates: tc.creates, upserts: tc.upserts, deletes: tc.deletes}, cmds.commandWrites)
 			require.Len(t, out, min(len(tc.contains), 1))
 			for _, want := range tc.contains {
 				assert.Contains(t, out[0].Text, want)
@@ -111,11 +128,13 @@ func runCmdCases(t *testing.T, cases []cmdCase) {
 func TestCmdManagement(t *testing.T) {
 	runCmdCases(t, []cmdCase{
 		{name: "adds a command and confirms it", text: "!cmd add hello Hello world!",
-			upserts: []upsertCall{{"100", newCommand("hello", "Hello world!")}}, contains: []string{"@alice", "hello", "added"}},
+			creates: []upsertCall{{"100", newCommand("hello", "Hello world!")}}, contains: []string{"@alice", "hello", "added"}},
 		{name: "strips the leading bang from the name", text: "!cmd add !test Hello",
-			upserts: []upsertCall{{"100", newCommand("test", "Hello")}}, contains: []string{"test", "added"}},
+			creates: []upsertCall{{"100", newCommand("test", "Hello")}}, contains: []string{"test", "added"}},
 		{name: "refuses to overwrite an existing command", text: "!cmd add hello New", existing: []string{"hello"},
 			contains: []string{"already exists", "!cmd edit"}},
+		{name: "answers exists when the command service already holds the name", text: "!cmd add hello New", taken: true,
+			creates: []upsertCall{{"100", newCommand("hello", "New")}}, contains: []string{"hello", "already exists", "!cmd edit"}},
 		{name: "asks for a response when add has none", text: "!cmd add hello", contains: []string{"response"}},
 		{name: "prints usage when add has no name", text: "!cmd add", contains: []string{"Usage"}},
 		{name: "edits the response and keeps every dashboard setting", text: "!cmd edit hello Updated!", existing: []string{"hello"},
@@ -128,18 +147,24 @@ func TestCmdManagement(t *testing.T) {
 			contains: []string{"not found", "!cmd add"}},
 		{name: "asks for a response when edit has none", text: "!cmd edit hello", contains: []string{"response"}},
 		{name: "prints usage when edit has no name", text: "!cmd edit", contains: []string{"Usage"}},
-		{name: "removes a command", text: "!cmd remove hello",
-			deletes: []deleteCall{{"100", "hello"}}, contains: []string{"removed"}},
-		{name: "accepts delete as an alias of remove", text: "!cmd delete test",
-			deletes: []deleteCall{{"100", "test"}}, contains: []string{"removed"}},
+		{name: "removes a command by name", text: "!cmd remove !Hello", existing: []string{"hello"},
+			deletes: []upsertCall{{"100", storedCommand("hello", true)}}, contains: []string{"hello", "removed"}},
+		{name: "removes a command by alias and names the command", text: "!cmd remove hey", existing: []string{"hello"},
+			deletes: []upsertCall{{"100", storedCommand("hello", true)}}, contains: []string{"hello", "removed"}},
+		{name: "accepts delete as an alias of remove", text: "!cmd delete test", existing: []string{"test"},
+			deletes: []upsertCall{{"100", storedCommand("test", true)}}, contains: []string{"removed"}},
+		{name: "refuses to remove an unknown command", text: "!cmd remove nope", existing: []string{"hello"},
+			contains: []string{"nope", "not found"}},
 		{name: "prints usage when remove has no name", text: "!cmd remove", contains: []string{"Usage"}},
-		{name: "stays silent when the add RPC fails", text: "!cmd add test Hi", upsertErr: errors.New("rpc timeout"),
-			upserts: []upsertCall{{"100", newCommand("test", "Hi")}}},
-		{name: "stays silent when the remove RPC fails", text: "!cmd remove test", deleteErr: errors.New("rpc timeout"),
-			deletes: []deleteCall{{"100", "test"}}},
+		{name: "stays silent when the add RPC fails", text: "!cmd add test Hi", createErr: errors.New("rpc timeout"),
+			creates: []upsertCall{{"100", newCommand("test", "Hi")}}},
+		{name: "stays silent when the remove RPC fails", text: "!cmd remove test", existing: []string{"test"},
+			deleteErr: errors.New("rpc timeout"), deletes: []upsertCall{{"100", storedCommand("test", true)}}},
 		{name: "add stays silent and writes nothing when the lookup fails", text: "!cmd add hello Hi",
 			lookupErr: errors.New("projection unavailable")},
 		{name: "edit stays silent and writes nothing when the lookup fails", text: "!cmd edit hello Hi",
+			lookupErr: errors.New("projection unavailable")},
+		{name: "remove stays silent and deletes nothing when the lookup fails", text: "!cmd remove hello",
 			lookupErr: errors.New("projection unavailable")},
 		{name: "viewers get the page link instead of managing", text: "!cmd add hi yo", viewer: true,
 			contains: []string{"/user/streamer"}},
@@ -177,6 +202,36 @@ func TestCmdToggleAndPerm(t *testing.T) {
 	})
 }
 
+func TestCmdNameSpellings(t *testing.T) {
+	hello := []string{"hello"}
+	cases := []cmdCase{
+		{name: "add creates the bare name", text: "!cmd add !!new Hi",
+			creates: []upsertCall{{"100", newCommand("new", "Hi")}}, contains: []string{"command new has been added"}},
+		{name: "add without a name after the bangs prints usage", text: "!cmd add !! Hi", contains: []string{"Usage"}},
+		{name: "edit without a name after the bang prints usage", text: "!cmd edit ! Hi", contains: []string{"Usage"}},
+		{name: "remove without a name after the bangs prints usage", text: "!cmd remove !!", contains: []string{"Usage"}},
+		{name: "enable without a name after the bangs prints usage", text: "!cmd enable !!", contains: []string{"Usage"}},
+		{name: "perm without a name after the bangs prints usage", text: "!cmd perm !! vip", contains: []string{"Usage", "!cmd perm"}},
+	}
+	for _, spelling := range []string{"!!hello", "!!!hello", "!!\u00a0hello", "!\u00a0!Hello", "hello\u00a0"} {
+		cases = append(cases,
+			cmdCase{name: fmt.Sprintf("add refuses %q", spelling), text: "!cmd add " + spelling + " New", existing: hello,
+				contains: []string{"command hello already exists"}},
+			cmdCase{name: fmt.Sprintf("edit finds %q", spelling), text: "!cmd edit " + spelling + " New", existing: hello,
+				upserts:  []upsertCall{{"100", storedWith("hello", func(c *projection.Command) { c.Response = "New" })}},
+				contains: []string{"hello", "modified"}},
+			cmdCase{name: fmt.Sprintf("remove finds %q", spelling), text: "!cmd remove " + spelling, existing: hello,
+				deletes: []upsertCall{{"100", storedCommand("hello", true)}}, contains: []string{"hello", "removed"}},
+			cmdCase{name: fmt.Sprintf("disable finds %q", spelling), text: "!cmd disable " + spelling, existing: hello,
+				upserts: []upsertCall{{"100", storedCommand("hello", false)}}, contains: []string{"hello", "disabled"}},
+			cmdCase{name: fmt.Sprintf("perm finds %q", spelling), text: "!cmd perm " + spelling + " mod", existing: hello,
+				upserts:  []upsertCall{{"100", storedWith("hello", func(c *projection.Command) { c.Perm = "mod" })}},
+				contains: []string{"hello", "mod"}},
+		)
+	}
+	runCmdCases(t, cases)
+}
+
 func TestCmdSubcommandRoles(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -206,7 +261,7 @@ func TestCmdSubcommandRoles(t *testing.T) {
 			m := Cmd(cmdDeps(&fakeProj{commands: existingCommands("hello")}, cmds))
 			out := runChat(t, m, withConfig(chatCtx("42", "alice", tc.badges...), tc.config), tc.text)
 			require.Len(t, out, 1)
-			assert.Equal(t, tc.manages, len(cmds.upserts)+len(cmds.deletes) == 1)
+			assert.Equal(t, tc.manages, len(cmds.creates)+len(cmds.upserts)+len(cmds.deletes) == 1)
 			assert.Equal(t, !tc.manages, strings.Contains(out[0].Text, "/user/streamer"))
 		})
 	}

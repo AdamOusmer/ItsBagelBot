@@ -40,6 +40,5 @@
   "bannedCount": "Espectadores banidos dos pedidos: {count}.",
   "unbanned": "{name} pode pedir músicas de novo.",
   "listFailed": "Não foi possível atualizar a lista. Tente de novo.",
-  "listFull": "A lista está cheia. Remova algo para adicionar mais.",
-  "conflict": "A lista mudou em outra aba. Tente de novo."
+  "listFull": "A lista está cheia. Remova algo para adicionar mais."
 }

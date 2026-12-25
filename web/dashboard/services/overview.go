@@ -150,9 +150,16 @@ func (s *Services) readConn(ctx context.Context, uid string) connReads {
 	return r
 }
 
+func (r connReads) termsAccepted() bool {
+	return r.stateErr == nil && !kit.NeedsTerms(r.state.TermsVersion, r.state.Onboarded)
+}
+
 func (s *Services) OverviewConn(ctx context.Context, uid string) ConnData {
 	reads := s.readConn(ctx, uid)
-	sub := s.verifiedIfUnknown(ctx, uid, reads.sub)
+	sub := reads.sub
+	if reads.termsAccepted() {
+		sub = s.verifiedIfUnknown(ctx, uid, sub)
+	}
 	signals := kit.ConnSignals{Grant: kit.Tri{}, Active: kit.Tri{}, Status: "unknown", Sub: sub.State}
 	if reads.grantErr == nil {
 		signals.Grant = kit.Known(reads.grant)

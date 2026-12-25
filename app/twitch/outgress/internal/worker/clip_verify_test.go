@@ -8,8 +8,13 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
+
+	"ItsBagelBot/internal/domain/outgress"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 const (
@@ -51,6 +56,25 @@ func TestClipConfirmedAbsentCanceledContextStaysSilent(t *testing.T) {
 
 	assert.False(t, got)
 	assert.Zero(t, rt.callCount())
+}
+
+func TestClipFailureNoticeFollowsTheClipRequest(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		rt := &scriptedTransport{responses: []scriptedResponse{
+			{status: http.StatusAccepted, body: clipCreateBody}, {status: http.StatusNoContent},
+			{status: http.StatusOK, body: clipEmptyBody}, {status: http.StatusOK, body: clipEmptyBody},
+		}}
+		w := pipelineWorker(t, rt)
+		w.runtime = &fakeRuntime{servingSnapshot()}
+		require.NoError(t, w.Process(dispatchEnvelope(t, outgress.TypeClip, []byte(`{"clipper":"viewer"}`))))
+
+		time.Sleep(clipVerifyTimeout)
+		synctest.Wait()
+
+		requests := rt.recorded()
+		require.Len(t, requests, 5)
+		assert.Equal(t, clipFailedText("viewer"), sentMessage(t, requests[4]))
+	})
 }
 
 func TestClipFailedText(t *testing.T) {

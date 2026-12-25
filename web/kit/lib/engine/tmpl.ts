@@ -77,17 +77,38 @@ export function intactSpan(name: string, payload: string | null): string | null 
   return token.fallback === null ? span : null;
 }
 
-export function expand(template: string, resolve: (token: VarToken) => string | null): string {
-  const flat = unnest(template, (raws) => raws.map((raw) => renderSpan(parseSpan(raw), resolve)));
-  return lex(flat)
-    .map((token) => (token.kind === 'literal' ? token.text : renderSpan(token, resolve)))
-    .join('');
+interface Placed {
+  line: string;
+  token: VarToken;
 }
 
-function renderSpan(token: VarToken, resolve: (token: VarToken) => string | null): string {
+const BARE_SLASH = /(?:^|\n)\/$/;
+const WORD_START = /^\p{L}/u;
+
+export function dropsSlash({ line, token }: Placed, value: string | null): boolean {
+  return opensWord(token, value) && BARE_SLASH.test(line);
+}
+
+function opensWord(token: VarToken, value: string | null): boolean {
+  return token.name !== 'choice' && WORD_START.test(value ?? '');
+}
+
+export function expand(template: string, resolve: (token: VarToken) => string | null): string {
+  const flat = unnest(template, (raws) => raws.map((raw) => appendSpan({ line: '', token: parseSpan(raw) }, resolve)));
+  let line = '';
+  for (const token of lex(flat)) {
+    line = token.kind === 'literal' ? line + token.text : appendSpan({ line, token }, resolve);
+  }
+  return line;
+}
+
+function appendSpan(placed: Placed, resolve: (token: VarToken) => string | null): string {
+  const { line, token } = placed;
   const cond = parseCond(token);
-  if (cond === null) return resolveToken(token, resolve(token));
-  return condText(token, cond, resolve(cond.ref));
+  if (cond !== null) return line + condText(token, cond, resolve(cond.ref));
+  const value = resolve(token);
+  const kept = dropsSlash(placed, value) ? line.slice(0, -1) : line;
+  return kept + resolveToken(token, value);
 }
 
 const COND_NAME = 'if';

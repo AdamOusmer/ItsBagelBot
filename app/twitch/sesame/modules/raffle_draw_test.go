@@ -103,15 +103,17 @@ func (f raffleFixture) run(channel draw.ChannelID, chatter *lane.Envelope, comma
 
 func TestRaffleProcessOpensOnlyValidPointsRounds(t *testing.T) {
 	for i, tc := range []struct {
-		command  string
-		want     draw.WinnerPolicy
-		reply    string
-		off      bool
-		paused   bool
-		busy     draw.Kind
-		config   string
-		currency string
-		exact    bool
+		command   string
+		want      draw.WinnerPolicy
+		reply     string
+		off       bool
+		paused    bool
+		busy      draw.Kind
+		config    string
+		currency  string
+		exact     bool
+		modPoints int
+		owner     bool
 	}{
 		{command: "!raffle 5k 30", want: draw.WinnerPolicy{Count: 1}, reply: "5000 points"},
 		{command: "!raffle 5k 30", want: draw.WinnerPolicy{Count: 1}, reply: "5000 bagels", currency: "bagels"},
@@ -133,14 +135,23 @@ func TestRaffleProcessOpensOnlyValidPointsRounds(t *testing.T) {
 		{command: "!raffle", paused: true, want: draw.WinnerPolicy{Count: 1}, reply: "1000 points"},
 		{command: "!raffle", busy: draw.KindGiveaway, reply: "A giveaway is already open"},
 		{command: "!raffle", busy: draw.KindRaffle, want: draw.WinnerPolicy{Count: 2}, reply: "A raffle is already running"},
+		{command: "!raffle 500 30", modPoints: -1, reply: "that action is turned off in this channel."},
+		{command: "!sraffle 5k 30", modPoints: -1, reply: "that action is turned off in this channel."},
+		{command: "!mraffle 5k 30 5", modPoints: -1, reply: "that action is turned off in this channel."},
+		{command: "!raffle", modPoints: -1, want: draw.WinnerPolicy{Count: 1}, reply: "1000 points"},
+		{command: "!mraffle", modPoints: -1, want: draw.WinnerPolicy{Count: 3}, reply: "3 winners split 1000 points"},
+		{command: "!raffle 5k 30", modPoints: -1, owner: true, want: draw.WinnerPolicy{Count: 1}, reply: "5000 points"},
 	} {
 		t.Run(tc.command+tc.reply, func(t *testing.T) {
 			f := newRaffleFixture(t, !tc.off, tc.paused)
-			f.configure(raffleFixtureConfig{raffle: tc.config, currency: tc.currency})
+			f.configure(raffleFixtureConfig{raffle: tc.config, currency: tc.currency, modPoints: tc.modPoints})
 			ch := draw.ChannelID(80200 + i)
 			f.occupy(ch, tc.busy)
-			mod := chatCtx("42", "mod", "moderator").Env
-			out := f.run(ch, &mod, tc.command)
+			caller := chatCtx("42", "mod", "moderator").Env
+			if tc.owner {
+				caller = chatCtx(strconv.Itoa(80200+i), "streamer", "broadcaster").Env
+			}
+			out := f.run(ch, &caller, tc.command)
 			require.Len(t, out, 1)
 			require.Contains(t, out[0], tc.reply)
 			if tc.exact {
@@ -156,11 +167,12 @@ func TestRaffleProcessOpensOnlyValidPointsRounds(t *testing.T) {
 
 type raffleFixtureConfig struct {
 	raffle, currency string
+	modPoints        int
 }
 
 func (f raffleFixture) configure(cfg raffleFixtureConfig) {
 	f.proj.modules[1].Configs = []byte(cfg.raffle)
-	f.proj.modules[0].Configs = []byte(fmt.Sprintf(`{"pointsName":%q}`, cfg.currency))
+	f.proj.modules[0].Configs = []byte(fmt.Sprintf(`{"pointsName":%q,"modAdjustPoints":%d}`, cfg.currency, cfg.modPoints))
 }
 
 func (f raffleFixture) occupy(ch draw.ChannelID, kind draw.Kind) {

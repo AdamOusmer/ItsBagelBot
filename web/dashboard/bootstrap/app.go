@@ -68,7 +68,7 @@ func OptionsWith(build func(*config.Env, *laravel.App) *services.Services) larav
 				appmiddleware.ErrorPages(),
 				spans.Middleware(),
 				appmiddleware.Prepare(),
-				inertia.Middleware{Share: appmiddleware.RootProps, ErrorPage: "Error"},
+				inertia.Middleware{Share: appmiddleware.RootProps, ErrorPage: "Error", EncryptHistory: true},
 				appmiddleware.RateLimit(),
 				appmiddleware.Guard(),
 				appmiddleware.RootLang(),

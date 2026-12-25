@@ -21,62 +21,27 @@
   import { toast } from '@bagel/ui/svelte/toast';
   import { getI18n, LOYALTY_DEFAULTS, type LoyaltyConfig, type MessageKey } from '@bagel/kit';
   import { reseedOnChange } from '#lib/client-actions.svelte';
+  import { earningDraftFor, earningEdits, RATE_KEYS, rebaseEarning, TIER_KEYS, type RateKey, type TierKey } from './earning-draft';
 
   let { initial }: { initial: LoyaltyConfig } = $props();
   const { t, locale } = getI18n();
-  let config = $state<LoyaltyConfig>(untrack(() => ({ ...initial })));
+  let stored = $state.raw(untrack(() => initial));
+  let { config, rates, tiers } = $state(untrack(() => earningDraftFor(initial)));
 
   const RATE_MAX = 1_000_000;
-  const RATE_KEYS = ['subPoints', 'resubPoints', 'giftSubPoints', 'cheerPointsPer100', 'watchPointsPerTick'] as const;
-  type RateKey = (typeof RATE_KEYS)[number];
-  type RateState = { on: boolean; amount: number | null; touched: boolean };
-  function seedRates(cfg: LoyaltyConfig): Record<RateKey, RateState> {
-    return Object.fromEntries(
-      RATE_KEYS.map((k) => [k, { on: cfg[k] >= 0, amount: cfg[k] > 0 ? cfg[k] : LOYALTY_DEFAULTS[k], touched: false }])
-    ) as Record<RateKey, RateState>;
-  }
-  let rates = $state(untrack(() => seedRates(initial)));
-
   const TIER_MIN = 1;
   const TIER_MAX = 10;
-  const TIER_KEYS = ['watchTier1Percent', 'watchTier2Percent', 'watchTier3Percent'] as const;
-  type TierKey = (typeof TIER_KEYS)[number];
-  type TierState = { multiplier: number | null; touched: boolean };
-  function seedTiers(cfg: LoyaltyConfig): Record<TierKey, TierState> {
-    return Object.fromEntries(
-      TIER_KEYS.map((k) => [k, { multiplier: (cfg[k] > 0 ? cfg[k] : LOYALTY_DEFAULTS[k]) / 100, touched: false }])
-    ) as Record<TierKey, TierState>;
-  }
-  let tiers = $state(untrack(() => seedTiers(initial)));
   let attempted = $state(false);
   let formEl = $state<HTMLFormElement | null>(null);
   let busy = $state(false);
 
   reseedOnChange(() => JSON.stringify(initial), () => {
-    config = { ...initial };
-    rates = seedRates(initial);
-    tiers = seedTiers(initial);
+    ({ config, rates, tiers } = rebaseEarning(stored, { config, rates, tiers }, initial));
+    stored = initial;
   });
 
-  function encodeRate(key: RateKey): number {
-    const r = rates[key];
-    if (!r.on) return -1;
-    return r.amount === LOYALTY_DEFAULTS[key] ? 0 : (r.amount ?? 0);
-  }
-  function encodeTier(key: TierKey): number {
-    const m = tiers[key].multiplier;
-    if (m === null || tierInvalid(key)) return 0;
-    const percent = Math.round(m * 100);
-    return percent === LOYALTY_DEFAULTS[key] ? 0 : percent;
-  }
   const numberFmt = $derived(new Intl.NumberFormat(locale));
-  const payload = $derived(
-    JSON.stringify({
-      ...config,
-      ...Object.fromEntries(RATE_KEYS.map((k) => [k, encodeRate(k)])),
-      ...Object.fromEntries(TIER_KEYS.map((k) => [k, encodeTier(k)]))
-    })
-  );
+  const edits = $derived(earningEdits(stored, { config, rates, tiers }));
 
   function oneDecimal(m: number): boolean {
     return Math.abs(m * 10 - Math.round(m * 10)) < 1e-9;
@@ -119,21 +84,19 @@
     }
     busy = true;
     markSave('saving');
+    const sent = edits;
     return async ({ result }) => {
       busy = false;
       if (result.type === 'success') {
+        stored = { ...stored, ...sent };
         markSave('saved', 4000);
         toast('success', t('loyalty.toastSaved'));
         await invalidateAll();
         return;
       }
       markSave('error', 4000);
-      if (result.type === 'failure' && result.status === 409) {
-        toast('danger', t('modules.patchConflict'));
-        await invalidateAll();
-        return;
-      }
       toast('danger', t('loyalty.toastSaveFailed'));
+      if (result.type === 'failure' && result.status === 409) await invalidateAll();
     };
   };
 
@@ -178,7 +141,7 @@
       <div class="hint"><Text size="xs" tone="muted">{t('loyalty.ratesHint')}</Text></div>
 
       <form method="POST" action="?/save" use:enhance={saveSubmit} class="rates" novalidate bind:this={formEl}>
-        <input type="hidden" name="config" value={payload} />
+        <input type="hidden" name="changes" value={JSON.stringify(edits)} />
 
         <Grid min="21rem" gap={5}>
           <Field label={t('loyalty.fieldName')} tag={t('common.optional')}>

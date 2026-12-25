@@ -58,7 +58,6 @@ func Queue(d engine.Deps) module.Module {
 	m.Command("pos").Run(queueRun(d, queueHost.position))
 	m.Command("list").Run(queueRun(d, queueHost.list))
 	m.On(eventsub.RewardRedemption, queueEvent(d, queueHost.redeemed))
-	m.On(eventsub.StreamOnline, queueEvent(d, queueHost.streamStarted))
 	return m.Build()
 }
 

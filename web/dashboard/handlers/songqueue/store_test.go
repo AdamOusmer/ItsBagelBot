@@ -8,12 +8,15 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/stretchr/testify/require"
+
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/internal/domain/rpc/manage"
 	"ItsBagelBot/internal/domain/rpc/projection"
 	spotifyrpc "ItsBagelBot/internal/domain/rpc/spotify"
 	"ItsBagelBot/pkg/codec"
 
+	"ItsBagelBot/web/console/platform/rpc"
 	"ItsBagelBot/web/dashboard/handlers/songqueue"
 	"ItsBagelBot/web/dashboard/services"
 )
@@ -30,11 +33,14 @@ type fakeBackend struct {
 	statusErr error
 	conflict  bool
 	patchErr  error
+	revision  int
+	patches   []services.ModulePatch
+	onReward  func()
 }
 
 func (f *fakeBackend) rows(configs map[string]any) []projection.ModuleView {
 	raw, _ := codec.Marshal(configs)
-	return []projection.ModuleView{{Name: "songqueue", IsEnabled: f.enabled, Configs: raw}}
+	return []projection.ModuleView{{Name: "songqueue", IsEnabled: f.enabled, Configs: raw, Revision: f.revision}}
 }
 
 func (f *fakeBackend) ListModules(context.Context, string) ([]projection.ModuleView, error) {
@@ -49,6 +55,7 @@ func (f *fakeBackend) ListModulesForEditing(context.Context, string) ([]projecti
 }
 
 func (f *fakeBackend) PatchModule(_ context.Context, patch services.ModulePatch) (services.ModulePatchResult, error) {
+	f.patches = append(f.patches, patch)
 	if f.conflict || f.patchErr != nil {
 		return services.ModulePatchResult{Conflict: f.conflict}, f.patchErr
 	}
@@ -59,11 +66,8 @@ func (f *fakeBackend) PatchModule(_ context.Context, patch services.ModulePatch)
 	return services.ModulePatchResult{}, nil
 }
 
-func (f *fakeBackend) PatchModuleConfig(_ context.Context, _, _ string, partial map[string]any) error {
-	for key, value := range partial {
-		f.configs[key] = value
-	}
-	return nil
+func (f *fakeBackend) SaveDisabledTriggers(context.Context, string, string, services.TriggerEdit) (services.SavedTriggers, error) {
+	return services.SavedTriggers{}, errors.New("unexpected command switch")
 }
 
 func (f *fakeBackend) SongqueueRewardCall(_ context.Context, verb string, request manage.RewardRequest) (manage.RewardReply, error) {
@@ -71,6 +75,9 @@ func (f *fakeBackend) SongqueueRewardCall(_ context.Context, verb string, reques
 		return manage.RewardReply{Rewards: []manage.Reward{f.remote}}, nil
 	}
 	f.rewards, f.sent = append(f.rewards, verb), request.Reward
+	if f.onReward != nil {
+		f.onReward()
+	}
 	return manage.RewardReply{Reward: &manage.Reward{ID: "rew-new", Title: "New Reward", Cost: 100}}, nil
 }
 
@@ -136,7 +143,7 @@ func TestQueueLengthRoundTrip(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			backend := newBackend(map[string]any{"maxDepth": float64(100)})
 			store := songqueue.NewStore(backend, "1")
-			if _, err := store.SaveLimits(context.Background(), songqueue.Limits{MaxDepth: c.saved}); err != nil {
+			if _, err := store.SaveLimits(context.Background(), nil, songqueue.Limits{MaxDepth: c.saved}); err != nil {
 				t.Fatal(err)
 			}
 			view, _ := store.Read(context.Background())
@@ -171,21 +178,6 @@ func TestLegacyLengthsRead(t *testing.T) {
 	}
 }
 
-func TestDisabledTriggersNormalizeAndSurviveLimitSaves(t *testing.T) {
-	backend := newBackend(map[string]any{"maxDepth": float64(10)})
-	store := songqueue.NewStore(backend, "1")
-	ctx := context.Background()
-	if _, err := store.SaveDisabledTriggers(ctx, " !SONG, bogus, sr "); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.SaveLimits(ctx, songqueue.Limits{MaxDepth: ptr(20)}); err != nil {
-		t.Fatal(err)
-	}
-	if got := backend.configs["disabledTriggers"]; got != "song,sr" {
-		t.Errorf("disabledTriggers %v, want song,sr", got)
-	}
-}
-
 func TestSavesIgnoreStaleCacheAndKeepSiblings(t *testing.T) {
 	backend := newBackend(map[string]any{
 		"disabledTriggers": "skip",
@@ -196,10 +188,10 @@ func TestSavesIgnoreStaleCacheAndKeepSiblings(t *testing.T) {
 	backend.staleRow = map[string]any{"redeem": map[string]any{"enabled": false, "allowOffline": false, "rewardId": ""}}
 	store := songqueue.NewStore(backend, "1")
 	ctx := context.Background()
-	if _, err := store.SaveSr(ctx, songqueue.SrConfig{Enabled: true, Perm: "sub", AllowOffline: true}); err != nil {
+	if _, err := store.SaveSr(ctx, nil, songqueue.SrConfig{Enabled: true, Perm: "sub", AllowOffline: true}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.SetRedeemPath(ctx, true, true); err != nil {
+	if _, err := store.SetRedeemPath(ctx, nil, true, true); err != nil {
 		t.Fatal(err)
 	}
 	backend.staleRow = nil
@@ -223,11 +215,11 @@ func TestEnableLimitsAndRewardKeepRedeemMetadata(t *testing.T) {
 	if _, err := store.SetEnabled(ctx, false); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.SaveLimits(ctx, songqueue.Limits{MaxDepth: ptr(5)}); err != nil {
+	if _, err := store.SaveLimits(ctx, nil, songqueue.Limits{MaxDepth: ptr(5)}); err != nil {
 		t.Fatal(err)
 	}
 	draft := services.RewardCore{Title: "Reward", Cost: 50, Color: "#ff0000", OnRedeem: "leave", ReplyMessage: "queued {songqueue:track}"}
-	if _, err := store.SaveReward(ctx, draft); err != nil {
+	if _, err := store.SaveReward(ctx, nil, draft); err != nil {
 		t.Fatal(err)
 	}
 	view, _ := store.Read(ctx)
@@ -236,6 +228,55 @@ func TestEnableLimitsAndRewardKeepRedeemMetadata(t *testing.T) {
 	for i := range want {
 		if got[i] != want[i] {
 			t.Errorf("field %d is %v, want %v", i, got[i], want[i])
+		}
+	}
+}
+
+type saveAnswer struct {
+	result songqueue.Result
+	err    error
+}
+
+var (
+	savedAnswer   = saveAnswer{result: songqueue.Result{OK: true}}
+	refusedAnswer = saveAnswer{err: rpc.Refusal("module settings changed", rpc.CodeConflict)}
+)
+
+var songSaves = []struct {
+	name    string
+	save    func(context.Context, songqueue.Store) (songqueue.Result, error)
+	want    services.ModulePatch
+	refused saveAnswer
+}{
+	{"switching song requests off", func(ctx context.Context, store songqueue.Store) (songqueue.Result, error) {
+		return store.SetEnabled(ctx, false)
+	}, services.ModulePatch{UserID: "1", Name: "songqueue", Partial: map[string]any{}}, refusedAnswer},
+	{"saving the redeem path", func(ctx context.Context, store songqueue.Store) (songqueue.Result, error) {
+		return store.SetRedeemPath(ctx, nil, false, true)
+	}, services.ModulePatch{UserID: "1", Name: "songqueue", IsEnabled: true, ExpectedRev: ptr(3), Partial: map[string]any{"redeem": map[string]any{
+		"enabled": false, "allowOffline": true, "rewardId": "r1", "onRedeem": "fulfill", "replyMessage": "", "reward": &songqueue.Reward{RewardID: "r1"},
+	}}}, saveAnswer{result: songqueue.Result{Code: "conflict"}}},
+	{"saving the reward", func(ctx context.Context, store songqueue.Store) (songqueue.Result, error) {
+		return store.SaveReward(ctx, nil, services.RewardCore{Title: "New Reward", Cost: 100, OnRedeem: "leave"})
+	}, services.ModulePatch{UserID: "1", Name: "songqueue", ExpectedRev: ptr(4), Partial: map[string]any{"redeem": map[string]any{
+		"enabled": true, "allowOffline": false, "rewardId": "rew-new", "onRedeem": "leave", "replyMessage": "",
+		"reward": &songqueue.Reward{RewardID: "rew-new", Title: "New Reward", Cost: 100},
+	}}}, refusedAnswer},
+}
+
+func TestSongSavesKeepLaterChanges(t *testing.T) {
+	for _, c := range songSaves {
+		for name, want := range map[string]saveAnswer{"on the latest settings": savedAnswer, "while somebody else saves": c.refused} {
+			t.Run(c.name+" "+name, func(t *testing.T) {
+				backend := newBackend(map[string]any{"redeem": map[string]any{"enabled": true, "rewardId": "r1"}})
+				backend.revision, backend.conflict = 3, want != savedAnswer
+				backend.onReward = func() { backend.enabled, backend.revision = false, 4 }
+
+				result, err := c.save(t.Context(), songqueue.NewStore(backend, "1"))
+
+				require.Equal(t, want, saveAnswer{result, err})
+				require.Equal(t, []services.ModulePatch{c.want}, backend.patches)
+			})
 		}
 	}
 }
@@ -250,12 +291,12 @@ func TestSongRewardFollowsTwitchAndKeepsItsLimits(t *testing.T) {
 	if err != nil || *view.Redeem.Reward != (songqueue.Reward{RewardID: "r1", Title: "Renamed", Cost: 900}) {
 		t.Fatalf("reward = %+v, %v", view.Redeem.Reward, err)
 	}
-	if _, err := store.SaveReward(context.Background(), services.RewardCore{Title: "Renamed", Cost: 100, OnRedeem: "fulfill"}); err != nil {
+	if _, err := store.SaveReward(context.Background(), nil, services.RewardCore{Title: "Renamed", Cost: 100, OnRedeem: "fulfill"}); err != nil {
 		t.Fatal(err)
 	}
-	got := [4]any{backend.sent.Cost, backend.sent.IsPaused, backend.sent.MaxPerUserPerStreamEnabled, backend.sent.MaxPerUserPerStream}
-	if got != [4]any{100, true, true, 2} {
-		t.Fatalf("save dropped the Twitch limits: %+v", backend.sent)
+	got := [5]any{backend.sent.Cost, backend.sent.IsEnabled, backend.sent.IsPaused, backend.sent.MaxPerUserPerStreamEnabled, backend.sent.MaxPerUserPerStream}
+	if got != [5]any{100, false, true, true, 2} {
+		t.Fatalf("save changed what Twitch had: %+v", backend.sent)
 	}
 }
 

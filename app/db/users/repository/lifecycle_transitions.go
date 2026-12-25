@@ -7,11 +7,16 @@ import (
 	"time"
 )
 
+type accountStanding struct {
+	serviceBanned bool
+	onboarded     bool
+}
+
 type lifecycleTransition struct {
+	accountStanding
 	state            *lifecycle.State
 	request          usersrpc.LifecycleRequest
 	now              time.Time
-	serviceBanned    bool
 	beforeGeneration int64
 }
 
@@ -39,6 +44,7 @@ var lifecycleActions = map[usersrpc.LifecycleAction]func(*lifecycleTransition) (
 	usersrpc.LifecycleScopeMissing:      (*lifecycleTransition).observeScopeMissing,
 	usersrpc.LifecycleDegradedRetry:     (*lifecycleTransition).retryDegraded,
 	usersrpc.LifecycleGrantSaved:        (*lifecycleTransition).resumeAfterReconnect,
+	usersrpc.LifecycleOnboarded:         (*lifecycleTransition).resumeAfterOnboarding,
 	usersrpc.LifecycleClaim:             (*lifecycleTransition).claimRecovery,
 	usersrpc.LifecycleRecoverySuccess:   (*lifecycleTransition).completeRecovery,
 	usersrpc.LifecycleRecoveryFailed:    (*lifecycleTransition).completeRecovery,
@@ -54,12 +60,12 @@ var lifecycleActions = map[usersrpc.LifecycleAction]func(*lifecycleTransition) (
 	usersrpc.LifecycleTimeoutExpired:    (*lifecycleTransition).expireTimeout,
 }
 
-func transitionLifecycle(s *lifecycle.State, r usersrpc.LifecycleRequest, now time.Time, serviceBanned bool) (bool, error) {
+func transitionLifecycle(s *lifecycle.State, r usersrpc.LifecycleRequest, now time.Time, account accountStanding) (bool, error) {
 	apply, found := lifecycleActions[r.Action]
 	if !found {
 		return false, errors.New("unknown lifecycle action")
 	}
-	return apply(&lifecycleTransition{state: s, request: r, now: now, serviceBanned: serviceBanned, beforeGeneration: s.AdmissionGeneration})
+	return apply(&lifecycleTransition{accountStanding: account, state: s, request: r, now: now, beforeGeneration: s.AdmissionGeneration})
 }
 func (t *lifecycleTransition) bump() { t.state.AdmissionGeneration = t.beforeGeneration + 1 }
 func (t *lifecycleTransition) incident(reason string) {
@@ -109,10 +115,29 @@ func (t *lifecycleTransition) recover() {
 	s := t.state
 	s.NormalCleanupAt = time.Time{}
 	s.NormalCleanupAttempts = 0
+	s.Attempts = 0
+	if !t.onboarded {
+		t.activate()
+		return
+	}
 	s.RuntimeState = lifecycle.Recovering
 	s.OperationID = lifecycleIdentity()
-	s.Attempts = 0
 	s.NextAttemptAt = t.now
+	t.bump()
+}
+func (t *lifecycleTransition) activate() {
+	s := t.state
+	s.GrantHealth = lifecycle.GrantHealthy
+	s.RuntimeState = lifecycle.Active
+	s.LastEngagedAt = t.now
+	s.OperationID = ""
+	s.NextAttemptAt = time.Time{}
+	s.DegradedRetries = 0
+	t.retractIncident()
+	s.IncidentID = ""
+	s.IncidentReason = ""
+	s.IncidentAnnounced = false
+	s.LastFailure = ""
 	t.bump()
 }
 

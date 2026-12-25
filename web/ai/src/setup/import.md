@@ -40,7 +40,7 @@ Assistants guiding the signed-in channel owner through importing supported confi
 - Moobot uses a JSON settings export; Streamlabs Chatbot desktop uses `Chatbot.db`.
 - Preview reads and validates input without writing configuration. The apply action writes the selected items.
 - Commands, timers, triggers, and quotes can be selected in the review. Rows with validation errors start unchecked.
-- "{{console:import.overwriteToggle}}" defaults off; existing command-name and alias collisions are skipped.
+- "{{console:import.overwriteToggle}}" defaults off; existing command-name and alias collisions are skipped. A command whose name or alias is the time left command of a recipe is always skipped.
 - Nightbot moderation terms are attached to the selected manifest when at least one command, timer, trigger, or quote is selected. They are not individually selectable rows.
 - The browser limits Moobot exports to 10 MiB and Streamlabs files to 20 MiB. Import requests time out after 30 seconds.
 - Module settings and provider connections need separate configuration after import.

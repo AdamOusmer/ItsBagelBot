@@ -62,7 +62,7 @@ func writeStaffRow(ctx context.Context, tx *ent.Tx, existing *ent.AdminUser, row
 			SetLogin(row.login).
 			SetDisplayName(row.display).
 			SetRole(row.role).
-			SetActive(true).
+			SetActive(existing.Active || row.restore).
 			Exec(ctx)
 	}
 	err := tx.AdminUser.Create().

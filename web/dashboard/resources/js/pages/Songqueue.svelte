@@ -18,7 +18,7 @@
   import Field from '@bagel/ui/svelte/Field.svelte';
   import SwitchRow from '@bagel/ui/svelte/SwitchRow.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
-  import { toast } from '@bagel/ui/svelte/toast';
+  import { dismissToast, toast } from '@bagel/ui/svelte/toast';
   import { focusFirstInvalid } from '@bagel/ui/svelte/forms';
   import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
   import {
@@ -50,7 +50,9 @@
   import SpotifyQueueCard from '#lib/components/spotify/SpotifyQueueCard.svelte';
   import ModuleRewardRow from '#lib/components/channelpoints/ModuleRewardRow.svelte';
   import ModuleCommandList from '#lib/components/modules/ModuleCommandList.svelte';
+  import { changedFields, rebaseFields } from '#lib/changed-fields';
   import { createTriggerToggle } from '#lib/client-actions.svelte';
+  import { createRevisionQueue } from '#lib/revision-queue';
   import '@bagel/ui/styles/elements/collapse.css';
   import SpotifyRewardEditor from '#lib/components/spotify/SpotifyRewardEditor.svelte';
   import {
@@ -67,10 +69,6 @@
   const failed = toastFailure(toast);
 
   const songCommands = SONGQUEUE_MODULE.commands ?? [];
-  const triggers = createTriggerToggle(
-    () => data.disabledTriggers ?? '',
-    () => toast('danger', t('modules.saveFailed'))
-  );
 
   type QuotaDraft = Record<(typeof SPOTIFY_QUOTA_TIERS)[number], string>;
   const quotaStrings = (q: SpotifyQuotas): QuotaDraft =>
@@ -105,8 +103,6 @@
   let rules = $state<SongRules>(data.rules ?? blankRules());
   // svelte-ignore state_referenced_locally
   let rulesDraft = $state<RulesDraft>(rulesStrings(data.rules ?? blankRules()));
-  const blocklist = $derived<SongBlock[]>(data.blocklist ?? []);
-  const bannedViewers = $derived<BannedViewer[]>(data.bannedViewers ?? []);
   let app = $derived<{ present: boolean; clientId: string }>(data.app ?? { present: false, clientId: '' });
   // svelte-ignore state_referenced_locally
   let queue = $state<QueueView | null>(data.queue ?? null);
@@ -121,40 +117,101 @@
     depthDirty || rulesDirty || SPOTIFY_QUOTA_TIERS.some((tier) => String(quotaDraft[tier] ?? '') !== String(quotas[tier] ?? ''))
   );
 
-  type SavedLimits = { quotas: SpotifyQuotas; maxDepth: number | null; rules: SongRules };
-  const savedLimits = (): SavedLimits => ({
+  type SongSettings = {
+    revision: number;
+    enabled: boolean;
+    sr: SpotifySrConfig;
+    redeem: SpotifyRedeemConfig;
+    quotas: SpotifyQuotas;
+    maxDepth: number | null;
+    rules: SongRules;
+    blocklist: SongBlock[];
+    bannedViewers: BannedViewer[];
+    disabledTriggers: string;
+  };
+  const pageSettings = (): SongSettings => ({
+    revision: data.revision ?? 0,
+    enabled: data.enabled ?? false,
+    sr: data.sr ?? blankSpotifySr(),
+    redeem: data.redeem ?? blankSpotifyRedeem(),
     quotas: data.quotas ?? blankSpotifyQuotas(),
     maxDepth: data.maxDepth ?? null,
-    rules: data.rules ?? blankRules()
+    rules: data.rules ?? blankRules(),
+    blocklist: data.blocklist ?? [],
+    bannedViewers: data.bannedViewers ?? [],
+    disabledTriggers: data.disabledTriggers ?? ''
   });
+  let settings = $state.raw(pageSettings());
 
-  function keepLimits(next: SavedLimits) {
+  function resetLimits(next: SongSettings) {
     quotas = next.quotas;
     maxDepth = next.maxDepth;
     rules = next.rules;
-  }
-
-  function resetLimits(next: SavedLimits) {
-    keepLimits(next);
     quotaDraft = quotaStrings(next.quotas);
     depthDraft = String(next.maxDepth ?? '');
     rulesDraft = rulesStrings(next.rules);
   }
 
-  $effect(() => {
-    enabled = data.enabled ?? false;
+  function rebaseLimits(next: SongSettings) {
+    const quotaEdits = rebaseFields(quotaStrings(quotas), quotaDraft, quotaStrings(next.quotas));
+    const ruleEdits = rebaseFields(rulesStrings(rules), rulesDraft, rulesStrings(next.rules));
+    const depthEdit = depthDirty ? depthDraft : String(next.maxDepth ?? '');
+    resetLimits(next);
+    quotaDraft = quotaEdits;
+    rulesDraft = ruleEdits;
+    depthDraft = depthEdit;
+  }
+
+  let savedLimits = '';
+  const limitsSnapshot = () => JSON.stringify([quotaDraft, depthDraft, rulesDraft]);
+
+  function showSettings(next: SongSettings): boolean {
+    if (!revisions.load(next.revision)) return false;
+    settings = next;
+    enabled = next.enabled;
+    sr = next.sr;
+    redeem = next.redeem;
+    if (limitsSnapshot() === savedLimits) resetLimits(next);
+    else rebaseLimits(next);
+    savedLimits = '';
+    rebaseReward();
+    return true;
+  }
+
+  // svelte-ignore state_referenced_locally
+  const revisions = createRevisionQueue(settings.revision, () => {
+    if (!showSettings(pageSettings())) void invalidateAll();
   });
+
+  function inTurn(submit: SubmitFunction): SubmitFunction {
+    return async (input) => {
+      const settling = submit(input);
+      if (!settling) return;
+      const done = await revisions.turn();
+      input.formData.set('expected_rev', String(revisions.opened));
+      return async (outcome) => {
+        const settled = await settling;
+        const finished = settled ? settled(outcome) : undefined;
+        done(actionPayload<SongQueueActionOk>(outcome.result)?.revision);
+        await finished;
+      };
+    };
+  }
+
+  const triggers = createTriggerToggle(
+    () => settings.disabledTriggers,
+    () => toast('danger', t('modules.saveFailed')),
+    async (post) => {
+      const done = await revisions.turn();
+      const reply = await post();
+      done(reply?.revision);
+      return reply;
+    }
+  );
+
   $effect(() => {
-    const next = data.sr ?? blankSpotifySr();
-    if (!untrack(() => srSync.busy)) sr = next;
-  });
-  $effect(() => {
-    const next = data.redeem ?? blankSpotifyRedeem();
-    if (!untrack(() => redeemSync.busy)) redeem = next;
-  });
-  $effect(() => {
-    const next = savedLimits();
-    untrack(() => (quotaDirty ? keepLimits(next) : resetLimits(next)));
+    const next = pageSettings();
+    untrack(() => showSettings(next));
   });
   $effect(() => {
     queue = data.queue ?? null;
@@ -175,14 +232,24 @@
     mod: 'spotify.quota.mod'
   };
 
-  type SongQueueActionOk = ActionOk & { code?: string; missingScope?: boolean; missingSpotifyScope?: boolean };
+  type SongQueueActionOk = ActionOk & { code?: string; revision?: number; missingScope?: boolean; missingSpotifyScope?: boolean };
   let missingScope = $state(false);
   let missingSpotifyScope = $state(false);
 
   const isOk = (result: { type: string }, payload: SongQueueActionOk | undefined) =>
     result.type === 'success' && payload?.ok !== false;
 
+  let changedToast = 0;
+  function reportChanged() {
+    dismissToast(changedToast);
+    changedToast = toast('danger', t('modules.patchConflict'));
+  }
+
   function reportFailure(payload: SongQueueActionOk | undefined, fallback: string) {
+    if (payload?.code === 'conflict') {
+      reportChanged();
+      return invalidateAll();
+    }
     if (payload?.missingScope) {
       missingScope = true;
       toast('danger', t('spotify.connection.twitchScopeGap'));
@@ -308,7 +375,6 @@
     settled?: (ok: boolean) => boolean | void;
     onFail?: () => void;
     onOk?: () => void;
-    refreshed?: () => void;
   }) {
     return async ({ result }: { result: ActionResult }) => {
       const payload = actionPayload<SongQueueActionOk>(result);
@@ -316,14 +382,12 @@
       const refresh = opts.settled?.(ok) !== false;
       if (!ok) {
         opts.onFail?.();
-        reportFailure(payload, opts.fail);
-        return;
+        return reportFailure(payload, opts.fail);
       }
       opts.onOk?.();
       if (!refresh) return;
       if (opts.ok) toast('success', opts.ok);
-      await invalidateAll();
-      opts.refreshed?.();
+      if (!payload?.revision) await invalidateAll();
     };
   }
 
@@ -375,7 +439,7 @@
     ok?: string;
     revert: () => void;
   }): SubmitFunction {
-    return ({ formData }) => {
+    return inTurn(({ formData }) => {
       for (const [name, value] of Object.entries(opts.fields())) formData.set(name, value);
       return settle({
         fail: opts.fail,
@@ -383,7 +447,7 @@
         settled: (ok) => sync.settle(ok),
         onFail: opts.revert
       });
-    };
+    });
   }
 
   let srForm = $state<HTMLFormElement | null>(null);
@@ -400,7 +464,6 @@
       return true;
     }
     return {
-      get busy() { return inFlight || queued; },
       trigger() {
         if (inFlight) {
           queued = true;
@@ -433,7 +496,7 @@
     }),
     fail: t('spotify.sr.saveFailed'),
     ok: t('spotify.sr.saved'),
-    revert: () => (sr = data.sr ?? blankSpotifySr())
+    revert: () => (sr = settings.sr)
   });
 
   const redeemToggleSubmit = settingsSubmit(redeemSync, {
@@ -442,35 +505,30 @@
       redeem_allow_offline: redeem.allowOffline ? 'on' : ''
     }),
     fail: t('spotify.masterFail'),
-    revert: () => (redeem = data.redeem ?? blankSpotifyRedeem())
+    revert: () => (redeem = settings.redeem)
   });
 
   let quotaSaving = $state(false);
-  const quotaSnapshot = () => JSON.stringify([quotaDraft, depthDraft, rulesDraft]);
-  const quotasSubmit: SubmitFunction = () => {
+  const quotasSubmit = inTurn(() => {
     quotaSaving = true;
-    const submitted = quotaSnapshot();
+    const submitted = limitsSnapshot();
     return settle({
       fail: t('spotify.quota.saveFailed'),
       ok: t('spotify.quota.saved'),
       settled: () => {
         quotaSaving = false;
       },
-      refreshed: () => {
-        if (quotaSnapshot() === submitted) resetLimits(savedLimits());
+      onOk: () => {
+        savedLimits = submitted;
       }
     });
-  };
+  });
 
   const LIST_ACTIONS: Record<SongListEdit['action'], { ok: string; count: string }> = {
     block: { ok: 'spotify.rules.blocked', count: 'spotify.rules.blockedCount' },
     unblock: { ok: 'spotify.rules.unblocked', count: 'spotify.rules.unblocked' },
     ban: { ok: 'spotify.rules.banned', count: 'spotify.rules.bannedCount' },
     unban: { ok: 'spotify.rules.unbanned', count: 'spotify.rules.unbanned' }
-  };
-  const LIST_ERROR_KEYS: Record<string, string> = {
-    conflict: 'spotify.rules.conflict',
-    list_full: 'spotify.rules.listFull'
   };
   let listEdit = $state<SongListEdit | null>(null);
   let listForm = $state<HTMLFormElement | null>(null);
@@ -482,7 +540,7 @@
     listForm?.requestSubmit();
   }
 
-  const listSubmit: SubmitFunction = ({ cancel }) => {
+  const listSubmit = inTurn(({ cancel }) => {
     if (!listEdit) return cancel();
     const { action, entries } = listEdit;
     return async ({ result }) => {
@@ -491,15 +549,12 @@
       if (isOk(result, payload)) {
         const { ok, count } = LIST_ACTIONS[action];
         toast('success', entries.length > 1 ? t(count, { count: entries.length }) : t(ok, { name: entries[0].n || entries[0].id }));
-        await invalidateAll();
         return;
       }
-      const key = LIST_ERROR_KEYS[payload?.code ?? ''];
-      if (key) toast('danger', t(key));
-      else reportFailure(payload, t('spotify.rules.listFailed'));
-      if (payload?.code === 'conflict') await invalidateAll();
+      if (payload?.code === 'list_full') toast('danger', t('spotify.rules.listFull'));
+      else await reportFailure(payload, t('spotify.rules.listFailed'));
     };
-  };
+  });
 
   function enableSr() {
     sr.enabled = true;
@@ -525,6 +580,8 @@
     inspector.reset();
   }
   const discard = createDiscardGuard(() => inspector.dirty, doClose);
+  const latestReward = () => spotifyDraftFor(redeem, t('spotify.reward.defaultTitle'));
+  let editedReward: string | null = null;
 
   function openReward() {
     if (inspector.isOpen) {
@@ -532,9 +589,25 @@
       return;
     }
     validationAttempted = false;
-    const base = spotifyDraftFor(redeem, t('spotify.reward.defaultTitle'));
+    const base = latestReward();
+    editedReward = redeem.rewardId;
     inspector.open('reward', base);
     draft = { ...base };
+  }
+
+  function rebaseReward() {
+    const opened = inspector.state.committed;
+    if (!opened || !draft) return;
+    editedReward ??= redeem.rewardId;
+    if (editedReward !== redeem.rewardId) {
+      doClose();
+      reportChanged();
+      return;
+    }
+    const latest = latestReward();
+    if (!Object.keys(changedFields(opened, latest)).length) return;
+    draft = rebaseFields(opened, draft, latest);
+    inspector.rebase(latest);
   }
   const closeInspector = () => discard.guard(doClose);
 
@@ -549,7 +622,7 @@
     }
   }
 
-  const saveSubmit: SubmitFunction = (input) => {
+  const saveSubmit = inTurn((input) => {
     if (!draft) {
       input.cancel();
       return;
@@ -569,15 +642,18 @@
       settled: (ok) => {
         busy = false;
         if (requestId) inspector.resolved(requestId, { type: ok ? 'success' : 'error' });
+      },
+      onOk: () => {
+        editedReward = null;
       }
     });
-  };
+  });
 
   let deletePending = $state(false);
   let deleting = $state(false);
   let deleteForm = $state<HTMLFormElement | null>(null);
 
-  const deleteSubmit: SubmitFunction = () => {
+  const deleteSubmit = inTurn(() => {
     deleting = true;
     return settle({
       fail: t('spotify.toast.deleteFailed'),
@@ -588,7 +664,7 @@
       },
       onOk: doClose
     });
-  };
+  });
 </script>
 
 {#snippet master()}
@@ -600,6 +676,7 @@
       hint={enabled ? t('spotify.masterHintOn') : t('spotify.masterHintOff')}
       ariaLabel={t('spotify.masterAria')}
       failMessage={t('spotify.masterFail')}
+      wrapSubmit={inTurn}
     />
   </div>
 {/snippet}
@@ -873,7 +950,7 @@
   </div>
 
   <div hidden={section !== 'blocked'}>
-    <SpotifyBlockedCard {blocklist} {bannedViewers} busy={listEdit !== null} onEdit={editList} />
+    <SpotifyBlockedCard blocklist={settings.blocklist} bannedViewers={settings.bannedViewers} busy={listEdit !== null} onEdit={editList} />
   </div>
 
   {#if songCommands.length}

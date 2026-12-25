@@ -71,7 +71,7 @@ func show(r *web.Request) *web.Response {
 		consentProp = consent.Fields()
 	}
 	return inertia.Render("Welcome", inertia.Props{
-		"name": cmp.Or(current.DisplayName, current.Login), "login": current.Login,
+		"name": cmp.Or(current.DisplayName, current.Login), "login": current.Login, "board": current.EffectiveID(),
 		"connected": settings.ConnectedSources(r), "accepted": accepted, "consent": consentProp,
 		"askEmails": askEmails,
 		"askReplay": gate.NeedsReplayChoice(state, current), "replay": gate.SessionReplay(svc, state, current),

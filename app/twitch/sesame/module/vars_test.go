@@ -45,6 +45,21 @@ func TestExpandResolvesTokensThroughTheReplacer(t *testing.T) {
 	}
 }
 
+func TestPaletteKeepsSlashVerbsForTheTemplate(t *testing.T) {
+	palette := module.KV("input", "/pin x", "count", "2:/pin x", "options", "|/pin x,/pin x", "blank", "/")
+	tests := []struct{ in, want string }{
+		{"{input}", "pin x"},
+		{"{blank}/{input}", "pin x"},
+		{"/announce {input}", "/announce pin x"},
+		{"{repeat:{count}}", "pin x /pin x"},
+		{"{choice:{options}}", "pin x"},
+		{"{choice:/pin x,/pin x}", "/pin x"},
+	}
+	for _, tt := range tests {
+		assert.Equal(t, tt.want, palette.ExpandString(tt.in), tt.in)
+	}
+}
+
 func TestExpandDynamicTokensAreCaseInsensitive(t *testing.T) {
 	assert.Equal(t, "5", module.ExpandString("{Random:5-5}", tmpl.Dynamic))
 }

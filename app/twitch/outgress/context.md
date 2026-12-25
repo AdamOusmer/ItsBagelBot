@@ -84,13 +84,49 @@ currently returns before fact publication.
   lookup; tagged origin is the current executor boundary.
 - API 429/5xx produce retryable errors. Permanent 4xx are dropped; 401/403 after
   token refresh require reauthorization/moderator correction, not repeated sends.
+- The stored login decides what a broadcaster source refreshes: when the users
+  service answers that none exists, the source forgets its refresh token until the
+  person signs in again. A failed load forgets nothing, and only a source with a
+  configured seed keeps its own copy. A login renewed during a refresh is kept: the
+  result is dropped when the store holds another refresh token than the one sent
+  to Twitch.
+- A revoked chat subscription names the bot in `user_id` and never changes the
+  streamer's grant health. When the bot's own authorization is withdrawn
+  (`authorization_revoked`, `user_removed`) the channel is marked failing and the
+  unhealthy sweep enrolls it again; `chat_user_banned` still records the ban.
+- Deleting an account sends no disable job: the erasure record removes the
+  subscriptions, so a refused deletion leaves them in place. The removal holds the
+  enroll lock. When no newer account of the same person exists, it removes every
+  subscription of that broadcaster on our conduit, including the stream, update and
+  raid ones that are never recorded as owned. When a newer account exists, it removes
+  only the recorded IDs and keeps every ID that account has recorded as its own.
+- Shoutouts, raids, whispers and role changes share one cache of target user IDs.
+  Normalize the login once, then use that value both in the `login:` key and in the
+  Twitch request.
 - Outgoing floor checking lives in Sesame; this executor has no shared
   `replysafety` package or final generic-Helix text guard. Account for that actual
   boundary when adding new producers or completion replies.
+- A line this executor writes itself (clip link, clip failure notice, title or
+  game confirmation, scope notice) carries the admission of the message that
+  caused it. An empty admission is refused once the channel's generation passes 1.
+- A reward change with `reset_on_stream_end` reads the reward before every attempt,
+  redeliveries included. A field is saved again only when its live value is neither
+  the saved original nor a value a recipe set or tried, because Twitch can apply an
+  unanswered change after that read. An attempt joins the snapshot (`tried`) only
+  after the rate limiter admits it, and before it is sent. A success or a refusal
+  removes it; one without an answer stays until its redelivery succeeds or the
+  stream ends. The restore leaves a field alone when a person gave it any other
+  value. A snapshot without `set` goes back whole.
 - Rate limits are fleet-coordinated; do not replace them with independent pod
   counters or assume one chat rate bucket covers every Helix endpoint.
-- A batch checkpoints completed children; changing checkpoint/lease ordering
-  can repeat external side effects during redelivery.
+- A batch saves its position before it sends a child, so a child that fails is not
+  sent again: a repeated chat line, clip, raid or poll would be a second one. A child
+  that sets or settles the same thing however often it is sent (`retriesSafely`:
+  redemptions, rewards, title, game and tags changes, branded content, bans and other
+  moderation, roles, chat modes, ending a poll, prediction or raid) saves the position
+  after Twitch answers. A failure repeats it, and the children after it wait, so chat
+  does not announce it early. Changing this order can repeat external side effects
+  during redelivery.
 - Nothing in this repository scores incoming chat. There is no
   `OUTGRESS_AUTOMOD_ENABLED` setting, moderation action stream or journal
   claim/result protocol; do not document those as existing guarantees.

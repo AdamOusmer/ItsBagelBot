@@ -158,6 +158,17 @@ func revokedBy(found valkey.Revocation, s Session) bool {
 }
 
 func (r *Revocations) IsRevoked(ctx context.Context, s Session) bool {
+	if r.accountRevoked(ctx, s) {
+		return true
+	}
+	if !s.Impersonating() {
+		return false
+	}
+	s.UserID = s.ImpersonatorID
+	return r.accountRevoked(ctx, s)
+}
+
+func (r *Revocations) accountRevoked(ctx context.Context, s Session) bool {
 	if r.revokedHere(s, time.Now()) {
 		return true
 	}

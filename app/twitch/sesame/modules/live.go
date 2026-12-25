@@ -53,14 +53,15 @@ func liveOnlineHandler(d engine.Deps, log *zap.Logger) module.EventHandler {
 			wakeSongWatch(wctx, d, id, log)
 			feedErr := publishSession(wctx, d, id, session)
 			wakeErr := wakeDraw(wctx, d.Draw, id)
+			queueErr := startQueueStream(wctx, d.Queue, id)
 			if err := d.Greet.ResetGreets(wctx, id); err != nil {
 				log.Warn("live: failed to reset greets", module.BIDField(id), zap.Error(err))
-				return errors.Join(err, wakeErr, feedErr)
+				return errors.Join(err, wakeErr, queueErr, feedErr)
 			}
 			if d.Timers != nil {
 				d.Timers.ArmOnline(wctx, id)
 			}
-			return errors.Join(wakeErr, feedErr, recordStream(wctx, d.StreamHistory, started))
+			return errors.Join(wakeErr, queueErr, feedErr, recordStream(wctx, d.StreamHistory, started))
 		})
 
 		emit(&module.Output{
@@ -111,6 +112,13 @@ func wakeDraw(ctx context.Context, store engine.DrawStore, channel uint64) error
 		return nil
 	}
 	return store.Wake(ctx, draw.ChannelID(channel))
+}
+
+func startQueueStream(ctx context.Context, store engine.QueueStore, channel uint64) error {
+	if store == nil {
+		return nil
+	}
+	return store.StartStream(ctx, channel)
 }
 
 func recordStream(ctx context.Context, history engine.StreamHistory, change engine.StreamChange) error {

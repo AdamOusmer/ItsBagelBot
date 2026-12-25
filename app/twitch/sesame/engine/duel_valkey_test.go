@@ -8,9 +8,15 @@ import (
 	"sync"
 	"testing"
 
+	"ItsBagelBot/internal/channelruntime"
+	"ItsBagelBot/internal/domain/rpc"
+	"ItsBagelBot/pkg/bus"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+const duelAccountInstance = 101
 
 var duelViewerIDs = map[string]uint64{"alice": 1, "bob": 2, "carol": 3, "ghost": 4, "mod": 5}
 
@@ -29,32 +35,66 @@ func duelAccountName(id uint64) string {
 type fakeWallet struct {
 	mu       sync.Mutex
 	balances map[string]int64
+	debits   map[string]debitAnswer
+	credits  map[string]PointCredit
 }
 
-func accountOf(entry DuelStake) string {
-	if entry.ViewerID == 0 {
-		return entry.Login
-	}
-	return duelAccountName(entry.ViewerID)
+type debitAnswer struct {
+	debit        PointDebit
+	found, spent bool
 }
 
-func (w *fakeWallet) Debit(_ context.Context, _ uint64, entry DuelStake) (found, spent bool, err error) {
+func (w *fakeWallet) Debit(_ context.Context, debit PointDebit) (found, spent bool, err error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	name := accountOf(entry)
+	answer, replayed := w.debits[debit.Key]
+	switch {
+	case !replayed:
+		answer = w.spend(debit)
+	case answer.debit != debit:
+		return false, false, bus.RPCReplyError{Code: rpc.CodeConflict}
+	}
+	return answer.found, answer.spent, nil
+}
+
+func (w *fakeWallet) spend(debit PointDebit) debitAnswer {
+	name := duelAccountName(debit.ViewerID)
 	balance, known := w.balances[name]
-	if !known || balance < entry.Stake {
-		return known, false, nil
+	answer := debitAnswer{debit: debit, found: known, spent: known && balance >= debit.Value}
+	if answer.spent {
+		w.balances[name] = balance - debit.Value
 	}
-	w.balances[name] = balance - entry.Stake
-	return true, true, nil
+	w.debits[debit.Key] = answer
+	return answer
 }
 
-func (w *fakeWallet) Credit(_ context.Context, _ uint64, entry DuelStake) (int64, error) {
+func (w *fakeWallet) stakesTaken(viewerID uint64) int64 {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	name := accountOf(entry)
-	w.balances[name] += entry.Stake
+	taken := int64(0)
+	for _, answer := range w.debits {
+		if answer.spent && answer.debit.ViewerID == viewerID {
+			taken++
+		}
+	}
+	return taken
+}
+
+func (w *fakeWallet) Credit(_ context.Context, credit PointCredit) (int64, error) {
+	if credit.ViewerID == 0 {
+		return 0, bus.RPCReplyError{Code: rpc.CodeInvalid}
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	name := duelAccountName(credit.ViewerID)
+	paid, replayed := w.credits[credit.Key]
+	switch {
+	case !replayed:
+		w.credits[credit.Key] = credit
+		w.balances[name] += credit.Value
+	case paid != credit:
+		return 0, bus.RPCReplyError{Code: rpc.CodeConflict}
+	}
 	return w.balances[name], nil
 }
 
@@ -71,7 +111,7 @@ func (w *fakeWallet) snapshot() map[string]int64 {
 func duelStoreFor(t *testing.T, balances map[string]int64) (*ValkeyDuelStore, *fakeWallet, uint64) {
 	t.Helper()
 	client := newHotPathTestClient(t)
-	wallet := &fakeWallet{balances: balances}
+	wallet := &fakeWallet{balances: balances, debits: map[string]debitAnswer{}, credits: map[string]PointCredit{}}
 	id := freshChannel()
 	t.Cleanup(func() {
 		client.Do(context.Background(), client.B().Del().Key(
@@ -79,7 +119,11 @@ func duelStoreFor(t *testing.T, balances map[string]int64) (*ValkeyDuelStore, *f
 			duelKey(duelDrawPrefix, id), duelKey(duelLastPrefix, id),
 		).Build())
 	})
-	return NewValkeyDuelStore(client, DuelConfig{Wallet: wallet}, nil), wallet, id
+	announce := AnnouncementConfig{
+		Runtime: announcementRuntime{channelruntime.Snapshot{Registered: true, AccountCreatedAt: duelAccountInstance}},
+		Proj:    fakeReader{}, Pub: &fakePublisher{},
+	}
+	return NewValkeyDuelStore(client, DuelConfig{AnnouncementConfig: announce, Wallet: wallet}, nil), wallet, id
 }
 
 func TestValkeyDuelOpenValidatesTheSpecAndTheOpenersBalance(t *testing.T) {
@@ -168,6 +212,143 @@ func TestValkeyDuelCancelRefundsOnlyTheValidLedgerEntries(t *testing.T) {
 	assert.Equal(t, DuelCancelResult{Found: true}, stranger, "only the opener or a moderator may cancel")
 	assert.Equal(t, DuelCancelResult{Found: true, Cancelled: true, Refunded: 2, Total: 120}, cancelled)
 	assert.Equal(t, map[string]int64{"alice": 500, "bob": 100}, wallet.snapshot(), "every valid stake came back, junk entries paid nothing")
+}
+
+func duelRoundWithout(t *testing.T, round DuelOpenSpec, lost ...string) (*ValkeyDuelStore, *fakeWallet, uint64) {
+	t.Helper()
+	store, wallet, id := duelStoreFor(t, map[string]int64{"alice": 500, "bob": 100, "carol": 50})
+	ctx := context.Background()
+	_, err := store.Open(ctx, id, round)
+	require.NoError(t, err)
+	_, err = store.Join(ctx, id, p("bob"), 20)
+	require.NoError(t, err)
+	client := newHotPathTestClient(t)
+	for _, prefix := range lost {
+		require.NoError(t, client.Do(ctx, client.B().Del().Key(duelKey(prefix, id)).Build()).Error())
+	}
+	return store, wallet, id
+}
+
+func TestValkeyDuelOpenWaitsForTheRoundThatHoldsStakes(t *testing.T) {
+	cases := []struct {
+		name  string
+		round DuelOpenSpec
+		want  DuelCancelResult
+	}{
+		{"an undrawn pot keeps every stake", DuelOpenSpec{Kind: DuelPot, Opener: p("alice"), Stake: 100},
+			DuelCancelResult{Found: true, Cancelled: true, Refunded: 2, Total: 120}},
+		{"an unanswered challenge keeps the opener's stake", DuelOpenSpec{Kind: DuelChallenge, Opener: p("alice"), Challenged: p("bob"), Stake: 100},
+			DuelCancelResult{Found: true, Cancelled: true, Refunded: 1, Total: 100}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			store, wallet, id := duelRoundWithout(t, tc.round, duelDeadlinePrefix)
+			ctx := context.Background()
+
+			second, err := store.Open(ctx, id, DuelOpenSpec{Kind: DuelChallenge, Opener: p("carol"), Challenged: p("bob"), Stake: 1})
+			require.NoError(t, err)
+			assert.Equal(t, DuelOpenResult{Busy: true}, second)
+
+			status, err := store.Status(ctx, id)
+			require.NoError(t, err)
+			assert.True(t, status.Open, "the round has a deadline again")
+			assert.Equal(t, tc.want.Total, status.Pot)
+
+			cancelled, err := store.Cancel(ctx, id, p("mod"), true)
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, cancelled)
+			assert.Equal(t, map[string]int64{"alice": 500, "bob": 100, "carol": 50}, wallet.snapshot(), "every stake came back")
+		})
+	}
+}
+
+func TestValkeyDuelJoinedPotAlwaysHasADeadline(t *testing.T) {
+	cases := []struct {
+		name        string
+		lost        []string
+		wantSeconds int64
+	}{
+		{"a running pot keeps its own deadline", nil, 300},
+		{"a pot without a deadline gets the default one", []string{duelDeadlinePrefix}, DuelDefaultPotSeconds},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			pot := DuelOpenSpec{Kind: DuelPot, Opener: p("alice"), Stake: 100, PotSeconds: 300}
+			store, _, id := duelRoundWithout(t, pot, tc.lost...)
+			ctx := context.Background()
+
+			joined, err := store.Join(ctx, id, p("carol"), 30)
+			require.NoError(t, err)
+			assert.Equal(t, DuelJoinResult{Open: true, Joined: true, Pot: 150, Entrants: 3}, joined)
+
+			status, err := store.Status(ctx, id)
+			require.NoError(t, err)
+			assert.True(t, status.Open)
+			assert.InDelta(t, tc.wantSeconds, status.SecondsLeft, 10)
+		})
+	}
+}
+
+func TestValkeyDuelOpenReturnsTheStakesOfAnEarlierRound(t *testing.T) {
+	ctx := context.Background()
+	cases := []struct {
+		name   string
+		next   DuelOpenSpec
+		finish func(*ValkeyDuelStore, uint64) error
+	}{
+		{"before a challenge that is declined", DuelOpenSpec{Kind: DuelChallenge, Opener: p("carol"), Challenged: p("bob"), Stake: 1},
+			func(store *ValkeyDuelStore, id uint64) error {
+				_, err := store.Decline(ctx, id, p("bob"))
+				return err
+			}},
+		{"before a pot that is cancelled", DuelOpenSpec{Kind: DuelPot, Opener: p("carol"), Stake: 1},
+			func(store *ValkeyDuelStore, id uint64) error {
+				_, err := store.Cancel(ctx, id, p("mod"), true)
+				return err
+			}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			earlier := DuelOpenSpec{Kind: DuelPot, Opener: p("alice"), Stake: 100}
+			store, wallet, id := duelRoundWithout(t, earlier, duelStatePrefix, duelDeadlinePrefix)
+
+			opened, err := store.Open(ctx, id, tc.next)
+			require.NoError(t, err)
+			assert.Equal(t, DuelOpenResult{Started: true}, opened)
+			assert.Equal(t, map[string]int64{"alice": 500, "bob": 100, "carol": 49}, wallet.snapshot(), "only the new stake is held")
+
+			status, err := store.Status(ctx, id)
+			require.NoError(t, err)
+			assert.EqualValues(t, 1, status.Pot, "the new round starts from its own stake")
+
+			require.NoError(t, tc.finish(store, id))
+			assert.Equal(t, map[string]int64{"alice": 500, "bob": 100, "carol": 50}, wallet.snapshot(), "every stake came back")
+
+			client := newHotPathTestClient(t)
+			entries, err := client.Do(ctx, client.B().Hlen().Key(duelKey(duelEntriesPrefix, id)).Build()).AsInt64()
+			require.NoError(t, err)
+			assert.Zero(t, entries, "the ledger holds nothing from the earlier round")
+		})
+	}
+}
+
+func TestValkeyDuelOpenStartsOnlyOnceTheLedgerIsReadable(t *testing.T) {
+	store, wallet, id := duelStoreFor(t, map[string]int64{"alice": 500, "bob": 100})
+	ctx := context.Background()
+	client := newHotPathTestClient(t)
+	ledgerKey := duelKey(duelEntriesPrefix, id)
+	require.NoError(t, client.Do(ctx, client.B().Set().Key(ledgerKey).Value("not a ledger").Build()).Error())
+	spec := DuelOpenSpec{Kind: DuelChallenge, Opener: p("alice"), Challenged: p("bob"), Stake: 50}
+
+	refused, err := store.Open(ctx, id, spec)
+	require.Error(t, err)
+	assert.Equal(t, DuelOpenResult{}, refused)
+	assert.Equal(t, map[string]int64{"alice": 500, "bob": 100}, wallet.snapshot(), "no stake was taken")
+
+	require.NoError(t, client.Do(ctx, client.B().Del().Key(ledgerKey).Build()).Error())
+	opened, err := store.Open(ctx, id, spec)
+	require.NoError(t, err)
+	assert.Equal(t, DuelOpenResult{Started: true}, opened)
 }
 
 func TestValkeyDuelChallengeSettlement(t *testing.T) {

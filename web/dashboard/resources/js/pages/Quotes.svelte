@@ -272,6 +272,7 @@
         return;
       }
       failed(payload, t('quotes.toastDeleteFailed'));
+      if (result.status === 404) await invalidateAll();
     };
   };
 
@@ -461,6 +462,7 @@
 />
 <form method="POST" action="?/delete" use:enhance={deleteSubmit} bind:this={deleteForm} hidden>
   <input type="hidden" name="number" value={deleteTarget?.number ?? ''} />
+  <input type="hidden" name="text" value={deleteTarget?.text ?? ''} />
 </form>
 
 <style>

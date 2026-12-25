@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	catalog "ItsBagelBot/internal/domain/analytics"
@@ -62,7 +63,7 @@ type Recorder struct {
 	flight  *pending
 	client  valkey.Client
 	log     *zap.Logger
-	reg     catalog.Registry
+	reg     atomic.Pointer[catalog.Registry]
 	now     func() time.Time
 
 	mu        sync.Mutex
@@ -82,10 +83,10 @@ func WithClock(now func() time.Time) Option { return func(r *Recorder) { r.now =
 // WithoutTicker leaves flushing to explicit Flush calls.
 func WithoutTicker() Option { return func(r *Recorder) { r.done = nil } }
 
-// Register replaces the accepted module and command names; call it before the recorder is shared.
 func (r *Recorder) Register(registered map[catalog.Kind][]string) {
 	if r != nil {
-		r.reg = catalog.NewRegistry(registered)
+		reg := catalog.NewRegistry(registered)
+		r.reg.Store(&reg)
 	}
 }
 
@@ -93,13 +94,13 @@ func New(client valkey.Client, log *zap.Logger, registered map[catalog.Kind][]st
 	r := &Recorder{
 		client:    client,
 		log:       log,
-		reg:       catalog.NewRegistry(registered),
 		now:       time.Now,
 		counts:    map[slot]int64{},
 		distincts: map[distinctSet]map[uint64]struct{}{},
 		done:      make(chan struct{}),
 		kick:      make(chan struct{}, 1),
 	}
+	r.Register(registered)
 	for _, opt := range opts {
 		opt(r)
 	}
@@ -129,7 +130,7 @@ func (r *Recorder) loop() {
 func (r *Recorder) Count(m catalog.Metric, dims ...string) { r.Add(m, 1, dims...) }
 
 func (r *Recorder) accepts(m catalog.Metric, t catalog.Type, dims []string) bool {
-	return r != nil && catalog.Valid(m, t, dims, r.reg)
+	return r != nil && catalog.Valid(m, t, dims, *r.reg.Load())
 }
 
 func cohortInput(channelID uint64, signup time.Time) bool {

@@ -9,9 +9,13 @@ import (
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/internal/domain/validate"
+	"ItsBagelBot/internal/utils"
 )
 
 func capChatText(text string) (string, bool) {
+	if len(text) <= validate.MaxResponseLineLength && strings.Count(text, "\n") < validate.MaxResponseLines {
+		return text, false
+	}
 	lines := strings.Split(text, "\n")
 	changed := false
 	if len(lines) > validate.MaxResponseLines {
@@ -31,10 +35,10 @@ func capChatText(text string) (string, bool) {
 }
 
 func capEmitText(o *module.Output) {
-	if o.Type != outgress.TypeChat {
-		return
-	}
-	if capped, changed := capChatText(o.Text); changed {
-		o.Text = capped
+	switch o.Type {
+	case outgress.TypeChat:
+		o.Text, _ = capChatText(o.Text)
+	case outgress.TypeAnnounce:
+		o.Text = utils.TruncateRunes(o.Text, outgress.MaxAnnounceRunes)
 	}
 }

@@ -21,6 +21,7 @@ type rig struct {
 	*testing.T
 	store   *playqueue.Store
 	channel uint64
+	order   playqueue.Order
 	now     time.Time
 }
 
@@ -71,7 +72,7 @@ func (r *rig) next(c playqueue.Call) playqueue.Called {
 func (r *rig) boost(id string) playqueue.BoostResult {
 	r.Helper()
 	r.now = r.now.Add(time.Second)
-	result, err := r.store.Boost(r.Context(), r.channel, playqueue.BoostRequest{Viewer: playqueue.ViewerID(id), Now: r.now})
+	result, err := r.store.Boost(r.Context(), r.channel, playqueue.BoostRequest{Viewer: playqueue.ViewerID(id), Order: r.order, Now: r.now})
 	require.NoError(r, err)
 	return result
 }
@@ -140,6 +141,32 @@ func TestGamesAndRestLimitReturningPlayers(t *testing.T) {
 	require.Zero(t, r.snapshot().Waiting[0].Games)
 }
 
+func TestTheBreakStartsWhenAPlayerLeavesTheGame(t *testing.T) {
+	r := newRig(t).open().fill("player", "waiting")
+	r.next(playqueue.Call{Count: 1})
+	r.now = r.now.Add(20 * time.Minute)
+	_, err := r.store.Remove(t.Context(), r.channel, r.now, "player", "waiting")
+	require.NoError(t, err)
+
+	limits := playqueue.Limits{Rest: 15 * time.Minute}
+	require.Equal(t, playqueue.JoinResult{Outcome: playqueue.Resting, RestLeft: 15*time.Minute - time.Second}, r.join("player", playqueue.Seat{}, limits))
+	require.Equal(t, playqueue.Joined, r.join("waiting", playqueue.Seat{}, limits).Outcome)
+}
+
+func TestGoingLiveFreesTheSeatsAndKeepsTheLine(t *testing.T) {
+	r := newRig(t).open().fill("player", "waiting")
+	r.next(playqueue.Call{Count: 1})
+	require.NoError(t, r.store.StartStream(t.Context(), r.channel))
+
+	snapshot := r.snapshot()
+	require.Empty(t, snapshot.Playing)
+	require.True(t, snapshot.CalledAt.IsZero())
+
+	limits := playqueue.Limits{Games: 1, Rest: 10 * time.Minute}
+	require.Equal(t, playqueue.JoinResult{Position: 2, Total: 2}, r.join("player", playqueue.Seat{Tier: 4}, limits))
+	r.line("waiting", "player")
+}
+
 func TestPriorityAndFairSeats(t *testing.T) {
 	r := newRig(t).open().fill("viewer")
 	r.join("sub", playqueue.Seat{Tier: 2}, playqueue.Limits{})
@@ -166,7 +193,7 @@ func TestBoosts(t *testing.T) {
 	require.Equal(t, playqueue.BoostFirst, r.boost("d").Outcome)
 	require.Equal(t, playqueue.BoostAbsent, r.boost("ghost").Outcome)
 
-	_, err := r.store.Remove(t.Context(), r.channel, "d")
+	_, err := r.store.Remove(t.Context(), r.channel, r.now, "d")
 	require.NoError(t, err)
 	require.EqualValues(t, 1, r.join("d", playqueue.Seat{Tier: 4}, playqueue.Limits{}).Position)
 
@@ -231,6 +258,28 @@ func TestRandomDrawsFromTheTopGroup(t *testing.T) {
 	require.Len(t, first, 7)
 }
 
+func TestBoostingTheFirstViewerOfARandomDraw(t *testing.T) {
+	for name, tc := range map[string]struct {
+		tiers []int
+		want  playqueue.BoostOutcome
+	}{
+		"among viewers with the same chance": {[]int{4, 4, 4, 4, 4, 4, 4, 4}, playqueue.BoostMoved},
+		"alone in line":                      {[]int{4}, playqueue.BoostFirst},
+		"alone in the top group":             {[]int{2, 4, 4}, playqueue.BoostFirst},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t).open()
+			r.order = playqueue.OrderRandom
+			for i, tier := range tc.tiers {
+				r.join(fmt.Sprintf("viewer%d", i), playqueue.Seat{Tier: tier}, playqueue.Limits{})
+			}
+			require.Equal(t, tc.want, r.boost("viewer0").Outcome)
+			require.Equal(t, playqueue.BoostFirst, r.boost("viewer0").Outcome)
+			require.Equal(t, []string{"viewer0"}, names(r.next(playqueue.Call{Count: 1, Order: r.order}).Players))
+		})
+	}
+}
+
 func TestPickAddsToTheRunningGame(t *testing.T) {
 	r := newRig(t).open().fill("a", "b", "c", "d")
 	r.next(playqueue.Call{Count: 1})
@@ -254,7 +303,7 @@ func TestPickAddsToTheRunningGame(t *testing.T) {
 func TestRemoveTakesWaitingAndPlayingViewers(t *testing.T) {
 	r := newRig(t).open().fill("a", "b", "c")
 	r.next(playqueue.Call{Count: 1})
-	removed, err := r.store.Remove(t.Context(), r.channel, "a", "ghost", "c")
+	removed, err := r.store.Remove(t.Context(), r.channel, r.now, "a", "ghost", "c")
 	require.NoError(t, err)
 	require.True(t, removed)
 	require.Empty(t, r.snapshot().Playing)
@@ -368,7 +417,7 @@ func TestRemoveClearAndSpot(t *testing.T) {
 	require.Zero(t, playing.Position)
 
 	for id, want := range map[string]bool{"a": true, "b": true, "ghost": false} {
-		removed, err := r.store.Remove(t.Context(), r.channel, playqueue.ViewerID(id))
+		removed, err := r.store.Remove(t.Context(), r.channel, r.now, playqueue.ViewerID(id))
 		require.NoError(t, err)
 		require.Equal(t, want, removed, id)
 	}
@@ -419,7 +468,7 @@ func TestFindAnswersToSpotNameAndGuest(t *testing.T) {
 
 	r.next(playqueue.Call{Count: 1})
 	expect("yuki playing", map[string]playqueue.ViewerID{"yuki": "1", "1": "2"})
-	_, err := r.store.Remove(t.Context(), r.channel, "2")
+	_, err := r.store.Remove(t.Context(), r.channel, r.now, "2")
 	require.NoError(t, err)
 	expect("sam removed", map[string]playqueue.ViewerID{"sam": "guest:sam"})
 	require.NoError(t, r.store.Clear(t.Context(), r.channel))

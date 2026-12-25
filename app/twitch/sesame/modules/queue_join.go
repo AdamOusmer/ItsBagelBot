@@ -179,7 +179,7 @@ func (h queueHost) leave(ctx context.Context, _ string, emit module.Emit) error 
 	if h.viewer() == "" {
 		return nil
 	}
-	removed, err := h.d.Queue.Remove(ctx, h.c.BroadcasterID, h.viewer())
+	removed, err := h.d.Queue.Remove(ctx, h.c.BroadcasterID, h.now, h.viewer())
 	if err != nil {
 		return err
 	}

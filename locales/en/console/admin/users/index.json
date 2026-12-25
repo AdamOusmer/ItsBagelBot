@@ -117,6 +117,7 @@
   "confirmClearTokenBody": "@{login} has to re-authorize before the bot can act for them again.",
   "confirmResetTitle": "Reset this account",
   "confirmResetBody": "@{login} loses their stored tokens and returns to a fresh state.",
+  "confirmSubscriptionRunning": "@{login} has a Tebex subscription ({reference}) that may still charge. Cancel it on Tebex too.",
   "confirmImpersonateTitle": "Mint a view-as link",
   "confirmImpersonateBody": "The link signs you into @{login}'s dashboard for 5 minutes. Every write is attributed to you.",
   "grantTitle": "Grant paid tier",

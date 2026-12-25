@@ -49,6 +49,15 @@ func updateTimer(c call) (outcome, error) {
 	return done(draft.Message), svc.UpdateTimer(ctx, c.UserID, *draft)
 }
 
+func switchTimer(c call) (outcome, error) {
+	id, enabled := c.Form.Text("id"), c.Form.Checked("is_enabled")
+	if id == "" {
+		return invalid(), nil
+	}
+	ctx, svc := environment(c)
+	return done(id + "=" + strconv.FormatBool(enabled)), svc.SetTimerEnabled(ctx, c.UserID, id, enabled)
+}
+
 func deleteTimer(c call) (outcome, error) {
 	id := c.Form.Text("id")
 	if id == "" {
@@ -67,10 +76,11 @@ func toggleTimers(c call) (outcome, error) {
 var invalidTimer = commands.ModuleActionOpts{Invalid: "Invalid timer."}
 
 var timerActions = map[string]web.Handler{
-	"create": timersModule.action("create", invalidTimer, createTimer),
-	"update": timersModule.action("update", invalidTimer, updateTimer),
-	"delete": timersModule.action("delete", commands.ModuleActionOpts{Invalid: "Missing timer id."}, deleteTimer),
-	"toggle": timersModule.action("toggle", invalidTimer, toggleTimers),
+	"create":     timersModule.action("create", invalidTimer, createTimer),
+	"update":     timersModule.action("update", invalidTimer, updateTimer),
+	"visibility": timersModule.action("visibility", invalidTimer, switchTimer),
+	"delete":     timersModule.action("delete", commands.ModuleActionOpts{Invalid: "Missing timer id."}, deleteTimer),
+	"toggle":     timersModule.action("toggle", invalidTimer, toggleTimers),
 }
 
 func timerAction(r *web.Request) *web.Response {

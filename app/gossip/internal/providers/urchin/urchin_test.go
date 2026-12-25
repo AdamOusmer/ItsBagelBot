@@ -138,6 +138,20 @@ func TestSniperAndTagsRepliesAreShapedFromTheUpstreamPayload(t *testing.T) {
 		})
 }
 
+func TestTagsAreKeptPerNameAsked(t *testing.T) {
+	upstream := providertest.NewSequence(t,
+		providertest.Reply{Status: http.StatusNotFound, Body: `{"error":"player not found"}`},
+		providertest.Reply{Body: `{"uuid":"deadbeef","displayname":"kim","tags":[]}`})
+	p := newProvider(t, upstream)
+
+	refused := providertest.Call[gossiprpc.UrchinTagsReply](t, p, "tags", gossiprpc.Request{Account: "\u212aim"})
+	asked := providertest.Call[gossiprpc.UrchinTagsReply](t, p, "tags", gossiprpc.Request{Account: "kim"})
+
+	assert.Equal(t, "player not found", refused.Error)
+	assert.Empty(t, asked.Error)
+	assert.Equal(t, 2, upstream.Hits())
+}
+
 func TestTagsAndSniperShareOneUpstreamFetch(t *testing.T) {
 	for _, tc := range []struct{ name, first, second string }{
 		{"tags then sniper", "tags", "sniper"},

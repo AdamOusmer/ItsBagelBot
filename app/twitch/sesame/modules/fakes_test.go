@@ -338,6 +338,7 @@ type fakeLoyalty struct {
 	topViewers  []topViewer
 	balances    map[string]int64
 	bumpVal     int64
+	totalUnread bool
 	counters    map[string]loyaltyrpc.Counter
 	deleted     []string
 	setCalls    int
@@ -345,16 +346,20 @@ type fakeLoyalty struct {
 	getPoints   int64
 	viewerPts   map[uint64]int64
 	wagerLimit  bool
+	wagerErr    error
 }
 
 func (f *fakeLoyalty) Earn(e engine.PointEarning) {
 	f.earns = append(f.earns, earnCall{e.BroadcasterID, e.ViewerID, e.Login, e.Name, e.Points, e.WatchSeconds})
 }
 
-func (f *fakeLoyalty) CounterBump(_ context.Context, b engine.CounterBump) (int64, error) {
+func (f *fakeLoyalty) CounterBump(_ context.Context, b engine.CounterBump) (int64, bool, error) {
 	f.bumps = append(f.bumps, bumpCall{b.BroadcasterID, engine.NormalizeCounterName(b.Name), b.Viewer.ID, b.Command, b.Delta})
+	if f.totalUnread {
+		return 0, false, nil
+	}
 	f.bumpVal += b.Delta
-	return f.bumpVal, nil
+	return f.bumpVal, true, nil
 }
 
 func (f *fakeLoyalty) CounterPeek(_ context.Context, target engine.CounterTarget) (loyaltyrpc.Counter, bool, error) {
@@ -424,7 +429,7 @@ func (f *fakeLoyalty) BalanceWager(_ context.Context, wager engine.PointWager) (
 	}
 	f.balances[wager.Login] = bal.Points
 	out.Balance, out.Applied = bal, true
-	return out, nil
+	return out, f.wagerErr
 }
 
 func (f *fakeLoyalty) Top(_ context.Context, _ uint64, limit int) ([]loyaltyrpc.Balance, error) {

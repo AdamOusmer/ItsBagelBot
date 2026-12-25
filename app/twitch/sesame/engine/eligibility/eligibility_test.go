@@ -25,10 +25,10 @@ type eligibilityData struct {
 	balance loyaltyrpc.BalanceSnapshot
 	follow  time.Time
 	account time.Time
-	winners []uint64
+	won     bool
 	err     error
 	calls   []string
-	since   time.Time
+	winner  eligibility.WinnerLookup
 	lookups []eligibility.StandingLookup
 }
 
@@ -48,10 +48,10 @@ func (d *eligibilityData) CreatedAt(context.Context, uint64) (time.Time, bool, e
 	return d.account, !d.account.IsZero(), d.err
 }
 
-func (d *eligibilityData) WonWithin(_ context.Context, _ uint64, _ []uint64, since time.Time) ([]uint64, error) {
+func (d *eligibilityData) WonSince(_ context.Context, lookup eligibility.WinnerLookup) (bool, error) {
 	d.calls = append(d.calls, "winners")
-	d.since = since
-	return d.winners, d.err
+	d.winner = lookup
+	return d.won, d.err
 }
 
 func newChecker(t *testing.T, data *eligibilityData) *eligibility.Checker {
@@ -158,18 +158,18 @@ func TestVerifyDrawRules(t *testing.T) {
 		{"follow too recent", draw.KindGiveaway, eligibilityData{follow: old.Add(time.Second)}, rejectedAge(eligibility.ReasonFollowAge), []string{"follow"}, nil},
 		{"account missing", draw.KindGiveaway, eligibilityData{follow: old}, rejectedAge(eligibility.ReasonAccountAge), []string{"follow", "account"}, nil},
 		{"account too new", draw.KindGiveaway, eligibilityData{follow: old, account: old.Add(time.Second)}, rejectedAge(eligibility.ReasonAccountAge), []string{"follow", "account"}, nil},
-		{"recent winner", draw.KindGiveaway, eligibilityData{follow: old, account: old, winners: []uint64{7}}, rejectedAge(eligibility.ReasonRecentWinner), []string{"follow", "account", "winners"}, nil},
+		{"recent winner", draw.KindGiveaway, eligibilityData{follow: old, account: old, won: true}, rejectedAge(eligibility.ReasonRecentWinner), []string{"follow", "account", "winners"}, nil},
 		{"throttled", draw.KindGiveaway, eligibilityData{err: retry}, draw.Verdict{}, []string{"follow"}, retry},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := newChecker(t, &tc.data)
-			r := draw.Round{Channel: 2, Terms: draw.Terms{Kind: tc.kind, Rules: raw}}
+			r := draw.Round{ID: "checked", Channel: 2, Terms: draw.Terms{Kind: tc.kind, Rules: raw}}
 			got, err := c.Verify(t.Context(), draw.Check{Round: r, Viewer: "7"})
 			require.ErrorIs(t, err, tc.err)
 			require.Equal(t, tc.want, got)
 			require.Equal(t, tc.calls, tc.data.calls)
 			if len(tc.calls) == 3 {
-				require.Equal(t, old, tc.data.since)
+				require.Equal(t, eligibility.WinnerLookup{Channel: 2, Viewer: 7, ExceptRound: "checked", Since: old}, tc.data.winner)
 			}
 		})
 	}

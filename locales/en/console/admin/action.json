@@ -20,5 +20,6 @@
   "invalidPrNumber": "invalid pr number",
   "invalidChangelog": "invalid changelog",
   "runIdRequired": "run_id required",
+  "termsNotAccepted": "the owner has not accepted the terms yet",
   "invalidStage": "invalid stage"
 }

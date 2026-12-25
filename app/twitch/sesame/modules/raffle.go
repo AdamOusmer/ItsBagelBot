@@ -97,9 +97,12 @@ func (rc raffleCommands) start(ctx context.Context, input raffleStartInput, emit
 		rc.reply(emit, "", raffleUsageKey(input.args))
 		return nil
 	}
-	round, refusal, err := engine.StartRaffle(ctx, rc.deps, draw.OpenRequest{
-		Channel: rc.channel(), Actor: rc.actor(), Duration: req.duration,
-		Terms: rc.cfg.Terms(engine.RaffleLaunch{Points: req.prize, Winners: req.winners, Multi: req.multi}),
+	round, refusal, err := engine.StartRaffle(ctx, rc.deps, engine.RaffleStart{
+		OpenRequest: draw.OpenRequest{
+			Channel: rc.channel(), Actor: rc.actor(), Duration: req.duration,
+			Terms: rc.cfg.Terms(engine.RaffleLaunch{Points: req.prize, Winners: req.winners, Multi: req.multi}),
+		},
+		ModAmount: req.amountTyped && !rc.c.Chatter().Allows(module.RoleBroadcaster),
 	})
 	if err != nil {
 		return err
@@ -119,6 +122,7 @@ var raffleStartKeys = map[string]replyKey{
 	"busy_giveaway": "draw.open.busy_giveaway",
 	"busy_raffle":   "raffle.open.already",
 	"loyalty_off":   "raffle.open.loyalty_off",
+	"points_off":    "loyalty.points.disabled",
 	"invalid":       "raffle.err.usage",
 }
 

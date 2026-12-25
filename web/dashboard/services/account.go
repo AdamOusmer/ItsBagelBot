@@ -19,6 +19,8 @@ import (
 	"ItsBagelBot/web/console/platform/fabric"
 	"ItsBagelBot/web/console/platform/rpc"
 	"ItsBagelBot/web/console/platform/session"
+
+	"go.uber.org/zap"
 )
 
 type AccountState struct {
@@ -184,7 +186,11 @@ func (s *Services) AuditImpersonation(ctx context.Context, sess *session.Session
 		Target: sess.UserID, Detail: detail, OK: true,
 	}
 	call := rpc.Call{Subject: s.Config.Subjects.Audit + ".append", Body: body, Timeout: rpc.WriteTimeout}
-	go func() { _, _ = rpc.Request[map[string]any](context.WithoutCancel(ctx), s.RPC, call) }()
+	go func() {
+		if _, err := rpc.Request[map[string]any](context.WithoutCancel(ctx), s.RPC, call); err != nil {
+			s.Log.Error("view-as audit append failed", zap.String("actor_id", body.ActorID), zap.String("target_id", body.Target), zap.Error(err))
+		}
+	}()
 }
 
 func (s *Services) publishEventSub(ctx context.Context, broadcasterID string, job any, flush bool) error {

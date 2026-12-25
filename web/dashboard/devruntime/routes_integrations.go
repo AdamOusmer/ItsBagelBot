@@ -50,8 +50,8 @@ func (rt *runtime) setKey(name string, present bool) route {
 	}
 }
 
-func (rt *runtime) goveeDevices(object) any {
-	if !rt.keys["govee"] {
+func (rt *runtime) goveeDevices(body object) any {
+	if text(body, "govee_key") == "" && !rt.keys["govee"] {
 		return object{"key_rejected": true}
 	}
 	return object{"devices": goveeDevices()}

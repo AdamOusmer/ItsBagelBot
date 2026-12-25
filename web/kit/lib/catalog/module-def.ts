@@ -84,6 +84,7 @@ export interface ModuleDef {
   parent?: ModuleId;
   href?: string;
   delegateSections?: readonly string[];
+  ownerOnly?: boolean;
 }
 
 export interface BuiltinCommandDef {
@@ -108,6 +109,7 @@ export interface BuiltinCommandDef {
 }
 
 export function moduleDelegateSections(def: ModuleDef): readonly string[] {
+  if (def.ownerOnly) return [];
   return def.delegateSections ?? ['modules'];
 }
 

@@ -69,19 +69,19 @@ func (s AutomationScope) Plan(context.Context, []Var) (Values, error) { return s
 func (s AutomationScope) Get(v Var) (string, bool) {
 	switch v.Name {
 	case "args":
-		return SanitizeVar(s.Args), true
+		return s.Args, true
 	case PointsToken:
 		return s.Points, true
 	case "arg":
-		return SanitizeVar(s.ArgMap[v.Payload]), true
+		return s.ArgMap[v.Payload], true
 	case localTokenName:
-		return SanitizeVar(s.Locals[strings.ToLower(v.Payload)]), true
+		return s.Locals[strings.ToLower(v.Payload)], true
 	case "countdown":
 		return s.timeLeft(s.CountdownEndMS), true
 	case domain.CooldownTokenName:
 		return s.timeLeft(s.CooldownEndMS), true
 	default:
-		return SanitizeVar(s.Event[strings.TrimPrefix(v.Name, eventTokenPrefix)]), true
+		return s.Event[strings.TrimPrefix(v.Name, eventTokenPrefix)], true
 	}
 }
 
@@ -154,5 +154,5 @@ func wantedVariableNames(token string, wants []Var) []string {
 
 // Stored text renders once as a value: it is never lexed, so a saved {arg:1} stays literal.
 func (v variableValues) Get(tok Var) (string, bool) {
-	return SanitizeVar(v[tok.Name+":"+strings.ToLower(tok.Payload)]), true
+	return v[tok.Name+":"+strings.ToLower(tok.Payload)], true
 }

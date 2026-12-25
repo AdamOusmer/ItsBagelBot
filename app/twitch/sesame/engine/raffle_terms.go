@@ -8,8 +8,6 @@ import (
 	"time"
 
 	"ItsBagelBot/app/twitch/sesame/engine/draw"
-	"ItsBagelBot/internal/projection"
-	"ItsBagelBot/pkg/catalog"
 )
 
 type RaffleLaunch struct {
@@ -34,11 +32,6 @@ func RaffleGame(r draw.Round) string {
 		return "mraffle"
 	}
 	return "raffle"
-}
-
-func LoyaltyOn(ctx context.Context, proj projection.Reader, ch uint64) (bool, error) {
-	_, state, err := ModuleLookup{Proj: proj, BroadcasterID: ch, Name: catalog.ModLoyalty, Absent: ModuleOff}.Resolve(ctx)
-	return state == ModuleOn, err
 }
 
 func (d Deps) ReadRaffleStatus(ctx context.Context, ch uint64) (RaffleStatus, error) {

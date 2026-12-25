@@ -149,7 +149,7 @@ func (w *Worker) HandleAuthzSubRevoked(msg *bus.Message) error {
 func (w *Worker) applySubscriptionRevocation(ctx context.Context, ev authzSubRevoked) error {
 	reason := ev.Status + ": " + ev.Type
 	switch {
-	case consentRevokedStatus(ev.Status):
+	case consentRevokedStatus(ev.Status) && ev.UserID != w.botID:
 		if w.lifecycleNC != nil {
 			return w.observeGrant(ctx, grantObservation{userID: ev.BroadcasterID, action: usersrpc.LifecycleGrantMissing, eventID: ev.EventID, observedAt: ev.ObservedAt, provider: true})
 		}

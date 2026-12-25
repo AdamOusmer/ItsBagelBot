@@ -34,7 +34,7 @@ func TestChatAddRefusesARecipeTimeLeftName(t *testing.T) {
 
 	out := runChat(t, Cmd(deps), chatCtx("42", "alice", "moderator"), "!cmd add timeleft Hello")
 
-	assert.Empty(t, cmds.upserts)
+	assert.Empty(t, cmds.commandWrites)
 	require.Len(t, out, 1)
 	assert.Contains(t, out[0].Text, "already exists")
 }

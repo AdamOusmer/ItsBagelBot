@@ -120,8 +120,6 @@ type account string
 
 func (a account) String() string { return string(a) }
 
-func (a account) cacheKey() string { return strings.ToLower(strings.TrimSpace(string(a))) }
-
 type sessionResponse struct {
 	UUID        string           `json:"uuid"`
 	DisplayName *string          `json:"displayname"`
@@ -202,7 +200,7 @@ func (p *api) fetchTags(ctx context.Context, acct account) (tagsResponse, error)
 }
 
 func (p *api) playerTags(ctx context.Context, acct account) (tagsResponse, error) {
-	id := acct.cacheKey()
+	id := core.CacheID(acct.String())
 	fetch := func(ctx context.Context) (tagsResponse, error) { return p.fetchTags(ctx, acct) }
 	if cuuid, ok := canonicalUUID(acct); ok {
 		id = string(cuuid)

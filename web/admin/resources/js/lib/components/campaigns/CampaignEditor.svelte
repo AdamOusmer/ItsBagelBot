@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import { tick } from 'svelte';
   import { invalidate } from '$app/navigation';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { actionPayload } from '@bagel/kit';
@@ -19,6 +20,7 @@
   import StatRow, { type Stat } from '@bagel/ui/svelte/StatRow.svelte';
   import Textarea from '@bagel/ui/svelte/Textarea.svelte';
   import TextLink from '@bagel/ui/svelte/TextLink.svelte';
+  import { prefersReducedMotion } from '@bagel/ui/lib/motion-query';
   import { giveawayNotice } from '#lib/giveaway-workflow';
   import { applyStreamed } from '#lib/streamed-load';
   import {
@@ -51,8 +53,11 @@
   let name = $state(campaign.name);
   // svelte-ignore state_referenced_locally
   let content = $state(draftContent(campaign.content));
+  // svelte-ignore state_referenced_locally
+  let revision = $state(campaign.revision);
   let locale = $state<CampaignLocale>('en');
   let busy = $state<string>();
+  let noticeEl = $state<HTMLElement>();
   let audienceCounts = $state.raw<CampaignAudience | null>();
 
   const editable = $derived(campaign.status === 'draft');
@@ -79,7 +84,13 @@
     return async ({ result, update }) => {
       try {
         await update({ reset: false, refreshAll: false, navigate: false });
-        if (actionPayload<{ action?: { ok?: boolean } }>(result)?.action?.ok) await invalidate('admin:campaign');
+        if (!actionPayload<{ action?: { ok?: boolean } }>(result)?.action?.ok) {
+          await tick();
+          noticeEl?.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+          return;
+        }
+        if (busy === 'save') revision += 1;
+        await invalidate('admin:campaign');
       } finally {
         busy = undefined;
       }
@@ -99,7 +110,7 @@
 <StatRow even {stats} />
 
 <Stack gap={5}>
-  <div class="operation-notice" aria-live="polite">
+  <div class="operation-notice" aria-live="polite" bind:this={noticeEl}>
     {#if notice}
       <AlertBanner tone={notice.failed ? 'danger' : 'success'} role="note" flush>{notice.text}</AlertBanner>
     {/if}
@@ -111,6 +122,7 @@
     <section>
       <CardHead variant="list" title={t('admin.campaigns.contentTitle')} headingLevel={2} />
       <form method="POST" action="?/save" use:enhance={submit} aria-busy={busy === 'save'} style="--field-mb: 0">
+        <input type="hidden" name="revision" value={revision} />
         <input type="hidden" name="content" value={serialized} />
         <Stack gap={3}>
           <Field label={t('admin.campaigns.fieldName')} fit>
@@ -156,6 +168,7 @@
     margin-inline-start: var(--bb-space-3);
   }
 
+  .operation-notice { scroll-margin-top: calc(var(--bb-topbar-height) + var(--bb-space-4)); }
   .operation-notice:empty { position: absolute; }
 
   .save-action {

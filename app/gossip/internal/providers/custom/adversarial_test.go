@@ -5,6 +5,7 @@ package custom
 
 import (
 	"ItsBagelBot/pkg/codec"
+	"cmp"
 	"context"
 	"fmt"
 	"net/http"
@@ -77,6 +78,97 @@ func TestAdvThreeMegabyteFloodIsCappedNotBreakerArming(t *testing.T) {
 
 	_, armed, _ := h.store.Get(context.Background(), breakerKey("127.0.0.1"))
 	assert.False(t, armed, "a policy-refused payload proves reachability and must not arm the breaker")
+}
+
+type storedKey string
+
+func (k storedKey) FetchKey(context.Context, string, string) (string, error) { return string(k), nil }
+
+func cutBody(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Length", "100")
+	_, _ = w.Write([]byte("x"))
+}
+
+func redirectTo(location string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, location, http.StatusFound)
+	}
+}
+
+func TestFetchPausesOnlyAHostItCannotReach(t *testing.T) {
+	second := httptest.NewServer(http.HandlerFunc(cutBody))
+	t.Cleanup(second.Close)
+	secondURL := strings.Replace(second.URL, "127.0.0.1", "localhost", 1)
+
+	for _, tc := range []struct {
+		name     string
+		send     func(*testing.T, *harness, gossiprpc.Request) gossiprpc.CustomFetchReply
+		upstream http.HandlerFunc
+		keyLabel string
+		sidecar  string
+		url      string
+		host     string
+		want     gossiprpc.FetchStatus
+	}{
+		{name: "a stored key with a line break is a bad definition",
+			send: call, upstream: http.NotFound, keyLabel: "prod", want: gossiprpc.FetchBadDef},
+		{name: "a stopped sidecar says nothing about the host",
+			send: call, upstream: http.NotFound, sidecar: "127.0.0.1:1", want: gossiprpc.FetchLimited},
+		{name: "a host that closes without an answer was reached",
+			send: call, upstream: func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }, want: gossiprpc.FetchTimeout},
+		{name: "a host that cuts its body has answered",
+			send: call, upstream: cutBody, want: gossiprpc.FetchTimeout},
+		{name: "a host that redirects to itself has answered",
+			send: call, upstream: redirectTo("/"), want: gossiprpc.FetchUpstreamError},
+		{name: "a host that redirects to an unreachable host has answered",
+			send: call, upstream: redirectTo("http://localhost:1/never"), want: gossiprpc.FetchTimeout},
+		{name: "a host that redirects to a host that cuts its body has answered",
+			send: call, upstream: redirectTo(secondURL), want: gossiprpc.FetchTimeout},
+		{name: "a host that redirects to an unreadable location has answered",
+			send: call, upstream: redirectTo("http://x:y/"), want: gossiprpc.FetchTimeout},
+		{name: "a host that redirects a post to an unreadable location has answered",
+			send: callPost, upstream: redirectTo("http://x:y/"), want: gossiprpc.FetchTimeout},
+		{name: "a host spelled with a dotted capital i is not the plain i host",
+			send: call, upstream: http.NotFound, url: "http://ap\u0130.invalid/", host: "api.invalid", want: gossiprpc.FetchTimeout},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t)
+			h.p.keys = storedKey("live credential\r\nsample")
+			h.p.egress.WARPProxy = cmp.Or(tc.sidecar, h.p.egress.WARPProxy)
+			h.p.http = h.p.egress.ProviderClient(h.p.http.Lane(), "", nil, fetchTimeout)
+			upstream := httptest.NewServer(tc.upstream)
+			t.Cleanup(upstream.Close)
+			req := gossiprpc.Request{ChannelID: "ch1", Def: &gossiprpc.FetchDef{URL: cmp.Or(tc.url, upstream.URL), IsActive: true, KeyLabel: tc.keyLabel}}
+
+			for range breakerThreshold {
+				assert.Equal(t, tc.want, tc.send(t, h, req).Status)
+			}
+
+			_, armed, _ := h.store.Get(context.Background(), breakerKey(cmp.Or(tc.host, "127.0.0.1")))
+			assert.False(t, armed)
+		})
+	}
+}
+
+func TestACallerOutOfTimeSaysNothingAboutTheHost(t *testing.T) {
+	spent, stop := context.WithCancel(context.Background())
+	stop()
+	req := gossiprpc.Request{ChannelID: "ch1", Def: &gossiprpc.FetchDef{URL: "https://blackhole.invalid/never", IsActive: true}}
+
+	for name, send := range map[string]func(*api, context.Context, gossiprpc.Request) any{
+		"fetch": (*api).fetch, "post": (*api).post,
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t)
+			for range breakerThreshold - 1 {
+				send(h.p, spent, req)
+			}
+			send(h.p, context.Background(), req)
+
+			_, armed, _ := h.store.Get(context.Background(), breakerKey("blackhole.invalid"))
+			assert.False(t, armed)
+		})
+	}
 }
 
 func TestAdvEncodingLieStaysBounded(t *testing.T) {

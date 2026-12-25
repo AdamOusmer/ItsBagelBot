@@ -105,6 +105,23 @@ func TestClientCachesAbsentResults(t *testing.T) {
 	}
 }
 
+func TestClientCommandPrefersItsNameOverAnAlias(t *testing.T) {
+	for _, tc := range []struct{ name, reply, want string }{
+		{"a command named like an earlier alias", `{"commands":[{"name":"hello","aliases":["hey"]},{"name":"hey"}]}`, "hey"},
+		{"an alias no command is named after", `{"commands":[{"name":"hello","aliases":["hey"]}]}`, "hello"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, nc := rpcTestClient(t)
+			bustest.Respond(t, nc, rpcSubjects.Commands, tc.reply)
+
+			cmd, found, err := c.Command(context.Background(), 7, "hey")
+			require.NoError(t, err)
+			require.True(t, found)
+			require.Equal(t, tc.want, cmd.Name)
+		})
+	}
+}
+
 func TestClientAbsentUserIsStandard(t *testing.T) {
 	c, nc := rpcTestClient(t)
 	bustest.Respond(t, nc, rpcSubjects.Users, absentUserReply)

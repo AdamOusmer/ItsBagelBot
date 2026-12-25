@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
 	"time"
 
@@ -24,11 +23,20 @@ type Accounts interface {
 	CreatedAt(ctx context.Context, viewer uint64) (time.Time, bool, error)
 }
 
-type Winners interface {
-	WonWithin(ctx context.Context, channel uint64, viewers []uint64, since time.Time) ([]uint64, error)
+type WinnerLookup struct {
+	Channel, Viewer uint64
+	ExceptRound     draw.RoundID
+	Since           time.Time
 }
 
-type Member struct{ Channel, Viewer uint64 }
+type Winners interface {
+	WonSince(context.Context, WinnerLookup) (bool, error)
+}
+
+type Member struct {
+	Channel, Viewer uint64
+	ExceptRound     draw.RoundID
+}
 
 type candidate struct {
 	Member
@@ -55,7 +63,7 @@ func (c *Checker) Verify(ctx context.Context, chk draw.Check) (draw.Verdict, err
 	if err != nil {
 		return draw.Verdict{}, err
 	}
-	return c.Check(ctx, rules, Member{Channel: uint64(chk.Round.Channel), Viewer: viewer})
+	return c.Check(ctx, rules, Member{Channel: uint64(chk.Round.Channel), Viewer: viewer, ExceptRound: chk.Round.ID})
 }
 
 func (c *Checker) Check(ctx context.Context, rules Rules, m Member) (draw.Verdict, error) {
@@ -91,9 +99,9 @@ func (c *Checker) drawRules(r Rules, entry candidate) []drawRule {
 			}},
 		{enabled: r.SkipWinnersDays > 0, days: r.SkipWinnersDays, missing: ReasonRecentWinner,
 			lookup: func(ctx context.Context) (time.Time, bool, error) {
-				since := entry.now.Add(-daySpan(r.SkipWinnersDays))
-				winners, err := c.ports.Winners.WonWithin(ctx, entry.Channel, []uint64{entry.Viewer}, since)
-				return time.Time{}, !slices.Contains(winners, entry.Viewer), err
+				won, err := c.ports.Winners.WonSince(ctx, WinnerLookup{Channel: entry.Channel, Viewer: entry.Viewer,
+					ExceptRound: entry.ExceptRound, Since: entry.now.Add(-daySpan(r.SkipWinnersDays))})
+				return time.Time{}, !won, err
 			}},
 	}
 }

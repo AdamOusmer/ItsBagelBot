@@ -75,7 +75,7 @@ func TestValkeyRunLogKeepsOnlyRunsKept(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, got, automation.RunsKept)
 	assert.Equal(t, "r59", got[0].RunID)
-	requirePositiveTTL(t, ctx, client, runLogKey(bid))
+	requirePositiveTTL(t, ctx, client, automation.RunLogKey(bid))
 }
 
 func TestValkeyRunLogFailsOpen(t *testing.T) {
@@ -113,7 +113,7 @@ func TestValkeyRunLogCloseFlushesQueued(t *testing.T) {
 	runs.Close()
 	runs.Close()
 
-	n, err := client.Do(ctx, client.B().Llen().Key(runLogKey(bid)).Build()).AsInt64()
+	n, err := client.Do(ctx, client.B().Llen().Key(automation.RunLogKey(bid)).Build()).AsInt64()
 	require.NoError(t, err)
 	assert.EqualValues(t, 30, n)
 }
@@ -154,7 +154,7 @@ func TestValkeyRunLogConcurrentRecordThenRecent(t *testing.T) {
 	got, err := runs.Recent(ctx, bid, "", 1000)
 	require.NoError(t, err)
 	assert.Len(t, got, automation.RunsKept)
-	requirePositiveTTL(t, ctx, client, runLogKey(bid))
+	requirePositiveTTL(t, ctx, client, automation.RunLogKey(bid))
 }
 
 func TestValkeyRunLogBatchKeepsOrderAndTrimPerBroadcaster(t *testing.T) {
@@ -179,8 +179,8 @@ func TestValkeyRunLogBatchKeepsOrderAndTrimPerBroadcaster(t *testing.T) {
 	gotSecond, err := runs.Recent(ctx, second, "", 1000)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"b2", "b1", "b0"}, runIDs(gotSecond))
-	requirePositiveTTL(t, ctx, client, runLogKey(first))
-	requirePositiveTTL(t, ctx, client, runLogKey(second))
+	requirePositiveTTL(t, ctx, client, automation.RunLogKey(first))
+	requirePositiveTTL(t, ctx, client, automation.RunLogKey(second))
 }
 
 func TestValkeyRunLogRecordDoesNotAllocate(t *testing.T) {

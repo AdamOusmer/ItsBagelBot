@@ -39,14 +39,16 @@ func TestFlowShareSetupGapsNoneLeft(t *testing.T) {
 }
 
 func TestFlowShareSetupGapsUsersAllowList(t *testing.T) {
+	users := domain.Condition{Type: "users", Params: fsTestRaw(map[string]any{"allow": []string{SetupLogin}})}
+	branch := domain.Action{Type: "if", Params: fsTestRaw(map[string]any{"condition": users, "then": []any{fsChatAction("yes")}})}
 	def := Definition{
 		Version:    1,
 		Trigger:    domain.Trigger{Type: "event", Params: fsTestRaw(map[string]any{"kind": "channel.follow"})},
-		Conditions: []domain.Condition{{Type: "users", Params: fsTestRaw(map[string]any{"allow": []string{SetupLogin}})}},
-		Actions:    []domain.Action{fsChatAction("hi")},
+		Conditions: []domain.Condition{users},
+		Actions:    []domain.Action{fsChatAction("hi"), branch},
 	}
 	got := SetupGaps(def)
-	want := []Issue{{Path: "conditions[0]", Code: "setup_required"}}
+	want := []Issue{{Path: "conditions[0]", Code: "setup_required"}, {Path: "actions[1]", Code: "setup_required"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v want %+v", got, want)
 	}

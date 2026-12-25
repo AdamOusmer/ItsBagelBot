@@ -82,7 +82,7 @@ func (q *quotesRPC) handleEdit(ctx context.Context, req modulesrpc.QuoteRequest,
 }
 
 func (q *quotesRPC) handleRemove(ctx context.Context, req modulesrpc.QuoteRequest, id uint64) (modulesrpc.QuoteReply, error) {
-	found, err := q.repo.Remove(ctx, id, req.Number)
+	found, err := q.repo.Remove(ctx, id, repository.QuoteRemoval{Number: req.Number, Text: req.Text})
 	return modulesrpc.QuoteReply{Found: found}, err
 }
 

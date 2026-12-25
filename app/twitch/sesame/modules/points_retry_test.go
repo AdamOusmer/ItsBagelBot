@@ -5,63 +5,44 @@ package modules
 
 import (
 	"context"
-	"errors"
 	"testing"
+	"time"
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	loyaltyrpc "ItsBagelBot/internal/domain/rpc/loyalty"
-	"ItsBagelBot/pkg/bus"
 
-	"github.com/stretchr/testify/require"
+	"github.com/stretchr/testify/assert"
 	"go.uber.org/zap"
 )
 
-type retryPointsStore struct {
+type unansweredPoints struct {
 	fakeLoyalty
-	err error
 }
 
-func TestPointsCommandsReplyOnFinalFailure(t *testing.T) {
-	for _, command := range []string{"add", "give"} {
-		t.Run(command, func(t *testing.T) {
-			store := &retryPointsStore{err: errors.New("terminal store failure")}
-			m := Loyalty(engine.Deps{Loyalty: store, Log: zap.NewNop()})
+func (s *unansweredPoints) BalanceAdjustViewer(ctx context.Context, a engine.BalanceAdjustment) (loyaltyrpc.Balance, bool, error) {
+	_, _, _ = s.fakeLoyalty.BalanceAdjustViewer(ctx, a)
+	return loyaltyrpc.Balance{}, false, context.DeadlineExceeded
+}
+
+func (s *unansweredPoints) BalanceTransfer(ctx context.Context, transfer engine.PointTransfer) (loyaltyrpc.Balance, bool, bool, error) {
+	_, _, _, _ = s.fakeLoyalty.BalanceTransfer(ctx, transfer)
+	return loyaltyrpc.Balance{}, false, false, context.DeadlineExceeded
+}
+
+func TestUnansweredPointsCommandMovesPointsOnceAndSaysSo(t *testing.T) {
+	for _, verb := range []string{"add", "remove", "set", "give"} {
+		t.Run(verb, func(t *testing.T) {
+			store := &unansweredPoints{}
+			claims := loyaltyClaims{}
 			c := loyaltyChat(streamer, "")
-			args := command + " @bagelfan 50"
-			c.Env.Text, c.Env.Mentions = "!points "+args, textMentions(args)
-			msg := bus.NewMessage("final-points", nil)
-			msg.MarkFinalDelivery()
-			ctx := msg.WithDeliveryContext(t.Context())
-			var replies collector
-			err := findCmd(t, m, "points").Run(ctx, c, args, replies.emit)
-			require.ErrorIs(t, err, store.err)
-			require.Len(t, replies.out, 1)
-		})
-	}
-}
-
-func (s *retryPointsStore) BalanceAdjustViewer(context.Context, engine.BalanceAdjustment) (loyaltyrpc.Balance, bool, error) {
-	return loyaltyrpc.Balance{Points: 500}, true, s.err
-}
-
-func (s *retryPointsStore) BalanceTransfer(context.Context, engine.PointTransfer) (loyaltyrpc.Balance, bool, bool, error) {
-	return loyaltyrpc.Balance{Points: 500}, true, true, s.err
-}
-
-func TestPointsCommandsReplyOnlyAfterTerminalOutcome(t *testing.T) {
-	for _, command := range []string{"add", "give"} {
-		t.Run(command, func(t *testing.T) {
-			store := &retryPointsStore{err: errors.New("temporary store failure")}
-			m := Loyalty(engine.Deps{Loyalty: store, Log: zap.NewNop()})
-			c := loyaltyChat(streamer, "")
-			text := "!points " + command + " @bagelfan 50"
-			out, err := runChatErr(t, m, c, text)
-			require.ErrorIs(t, err, store.err)
-			require.Empty(t, out)
-			store.err = nil
-			out, err = runChatErr(t, m, c, text)
-			require.NoError(t, err)
-			require.Len(t, out, 1)
+			c.Env.MsgID = "chat-one"
+			var replies []string
+			for range 2 {
+				m := Loyalty(engine.Deps{Loyalty: store, Dedup: engine.NewEventDedup(claims, "", time.Hour, nil), Log: zap.NewNop()})
+				replies = append(replies, texts(runChat(t, m, c, "!points "+verb+" @receiver 100"))...)
+			}
+			assert.Equal(t, 1, len(store.adjusts)+len(store.transfers))
+			assert.Equal(t, []string{"@coolviewer that didn't work, please try again."}, replies)
 		})
 	}
 }

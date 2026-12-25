@@ -31,7 +31,7 @@ func rewardServices(t *testing.T, verb, reply string) *services.Services {
 
 func rewardClient(nc *nats.Conn) *services.Services {
 	return &services.Services{
-		Config: services.Config{Subjects: services.Subjects{OutgressRPC: "rpc.outgress"}},
+		Config: services.Config{Subjects: services.Subjects{OutgressRPC: "rpc.outgress", Modules: "rpc.modules"}},
 		RPC:    rpc.NewClient(nc),
 		Log:    zap.NewNop(),
 	}
@@ -93,21 +93,26 @@ func TestRecipeRewardWritesLeaveTwitchLimitsAlone(t *testing.T) {
 	})
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = sub.Unsubscribe() })
+	bustest.Respond(t, nc, "rpc.modules.list", `{}`)
+	bustest.Respond(t, nc, "rpc.modules.automation.list", `{}`)
+	bustest.Respond(t, nc, "rpc.modules.automation.get", `{"automation":{"id":"own","enabled":true}}`)
 	svc, hidden := rewardClient(nc), false
+	owner := services.RewardOwner{UserID: "1", RecipeID: "own"}
 	cases := []struct {
 		name  string
 		write func() (string, error)
 		want  manage.RewardRequest
 	}{
 		{"saving keeps them", func() (string, error) {
-			_, reason, err := svc.SaveManagedReward(context.Background(), "1", services.ManagedReward{RewardID: "rw-1", Title: "New", Cost: 10})
+			_, reason, err := svc.SaveManagedReward(context.Background(), owner, services.ManagedReward{RewardID: "rw-1", Title: "New", Cost: 10})
 			return reason, err
 		}, manage.RewardRequest{BroadcasterID: "1", RewardID: "rw-1", Reward: &manage.Reward{
 			ID: "rw-1", Title: "New", Cost: 10, Prompt: "New", IsEnabled: true, IsPaused: true,
 			MaxPerStream: 1, MaxPerUserPerStreamEnabled: true, MaxPerUserPerStream: 3,
 		}}},
 		{"switching off only hides", func() (string, error) {
-			return svc.SetRewardEnabled(context.Background(), "1", rewardRecipe(), false)
+			synced, err := svc.SetRewardEnabled(context.Background(), owner, rewardRecipe(), false)
+			return synced.Failure, err
 		}, manage.RewardRequest{BroadcasterID: "1", RewardID: "rw-1", IsEnabled: &hidden}},
 	}
 	for _, c := range cases {

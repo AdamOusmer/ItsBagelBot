@@ -15,6 +15,7 @@ import (
 	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/internal/domain/outgress"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
+	autocore "ItsBagelBot/pkg/automation"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/tmpl"
@@ -66,21 +67,17 @@ func resolveLinked(c *module.Context, s accountSources) (account, display string
 	return account, resolveAccount(s)
 }
 
+func literalText(text string) string {
+	return tmpl.ValueEscaper.Replace(autocore.SanitizeVar(text))
+}
+
 func chatReplyError(c *module.Context, emit module.Emit, account string, err error) bool {
 	var re bus.RPCReplyError
 	if errors.As(err, &re) {
-		emit(&module.Output{
-			Type:          outgress.TypeChat,
-			BroadcasterID: c.Env.BroadcasterUserID,
-			Text:          tmpl.ValueEscaper.Replace(account + ": " + re.Message),
-		})
+		emitChat(c, emit, literalText(account+": "+re.Message))
 		return true
 	}
-	emit(&module.Output{
-		Type:          outgress.TypeChat,
-		BroadcasterID: c.Env.BroadcasterUserID,
-		Text:          tmpl.ValueEscaper.Replace(account) + ": " + i18n.T(c.Locale, "external.retry"),
-	})
+	emitChat(c, emit, literalText(account+": "+i18n.T(c.Locale, "external.retry")))
 	return false
 }
 
@@ -157,11 +154,20 @@ func (h statsHandler[C, R]) run(ctx context.Context, c *module.Context, args str
 	}
 
 	var reply R
-	if err := h.d.Gossip.Call(ctx, h.route, h.request(call, subject), &reply); err != nil {
+	if err := h.d.Gossip.Call(ctx, h.route, withStreamStart(ctx, h.d, h.request(call, subject)), &reply); err != nil {
 		return gossipCallErr(c, emit, subject.Display, err)
 	}
 	emitChat(c, emit, h.render(call, &reply))
 	return nil
+}
+
+func withStreamStart(ctx context.Context, d engine.Deps, req gossiprpc.Request) gossiprpc.Request {
+	if req.ChannelID == "" || d.Uptime == nil {
+		return req
+	}
+	stream, _ := d.Uptime.Lookup(ctx, req.ChannelID)
+	req.StreamStartedAt = stream.StartedAt
+	return req
 }
 
 func gossipCallErr(c *module.Context, emit module.Emit, display string, err error) error {
@@ -221,7 +227,7 @@ func (e externalCommand[C, R]) run(d engine.Deps) module.RunFunc { return e.hand
 
 func (e externalCommand[C, R]) render(call statsCall[C], reply *R) string {
 	if text, ok := specialText(e.special, call, reply); ok {
-		return text
+		return literalText(text)
 	}
 	return e.tokens.ExpandNamespaced(module.Namespace(externalNamespace(e.route)), orDefault(e.message(call.Cfg), e.fallback), reply)
 }

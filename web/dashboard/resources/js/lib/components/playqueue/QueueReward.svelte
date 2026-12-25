@@ -19,7 +19,7 @@
   import { rewardCoreErrors, type RewardCoreDraft } from '#lib/reward-fields';
   import type { QueueReward } from '#lib/wire/playqueue';
 
-  type RewardReply = ActionOk & { missingScope?: boolean; duplicateTitle?: boolean; notAffiliate?: boolean };
+  type RewardReply = ActionOk & { code?: string; missingScope?: boolean; duplicateTitle?: boolean; notAffiliate?: boolean };
 
   let { reward, disabled, refresh }: { reward: QueueReward | null; disabled: boolean; refresh: () => Promise<void> } = $props();
 
@@ -70,10 +70,11 @@
     if (reply?.missingScope) toast('danger', t('channelpoints.reconnect'));
     else if (reply?.duplicateTitle) toast('danger', t('channelpoints.toastDuplicateTitle'));
     else if (reply?.notAffiliate) toast('danger', t('channelpoints.toastNotAffiliate'));
+    else if (reply?.code === 'not_found') toast('danger', t('playQueue.refused.changed'));
     else toast('danger', reply?.error ?? t('playQueue.actionFailed'));
   }
 
-  async function send(action: 'saveReward' | 'deleteReward', fields: Record<string, string> = {}): Promise<boolean> {
+  async function send(action: 'saveReward' | 'deleteReward', fields: Record<string, string>): Promise<boolean> {
     working = true;
     const body = new FormData();
     for (const [name, value] of Object.entries(fields)) body.set(name, value);
@@ -97,13 +98,19 @@
       return;
     }
     const request = inspector.beginSave();
-    const saved = await send('saveReward', { title: draft.title, cost: String(draft.cost), color: draft.color, cooldown: String(draft.cooldown) });
+    const saved = await send('saveReward', {
+      reward_id: reward?.id ?? '',
+      title: draft.title,
+      cost: String(draft.cost),
+      color: draft.color,
+      cooldown: String(draft.cooldown)
+    });
     if (request) inspector.resolved(request.requestId, { type: saved ? 'success' : 'error' });
     if (saved) toast('success', t('playQueue.reward.saved'));
   }
 
   async function remove() {
-    const removed = await send('deleteReward').finally(() => { removing = false; });
+    const removed = await send('deleteReward', { reward_id: reward?.id ?? '' }).finally(() => { removing = false; });
     if (!removed) return;
     close();
     toast('success', t('playQueue.reward.removed'));

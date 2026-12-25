@@ -20,9 +20,11 @@ type ModuleName string
 type TriggerName string
 
 type Redemption struct {
-	Reward string
-	Viewer string
-	Points int64
+	Reward   string
+	Viewer   string
+	Points   int64
+	Settled  bool
+	Refunded bool
 }
 
 // Pooled by the engine: modules must not retain it past the call.

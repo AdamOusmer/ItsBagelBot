@@ -29,6 +29,8 @@ type PageLease struct {
 	Heartbeat bool
 }
 
+func (p PageLease) Preview() string { return "preview:" + p.Channel + ":" + p.Session }
+
 func (w WatchedDue) keys(id string) []string {
 	return []string{w.Key, w.Key + ":watch:" + id, w.Key + ":pages:" + id}
 }
@@ -51,7 +53,7 @@ if ttl==0 then
 end
 if ARGV[4]=='true' and not redis.call('ZSCORE',KEYS[3],ARGV[2]) then return '' end
 if not state then
- state='preview:'..ARGV[1]..':'..ARGV[2]
+ state=ARGV[5]
  redis.call('ZADD',KEYS[1],now,ARGV[1])
 end
 redis.call('ZADD',KEYS[3],now+ttl,ARGV[2])
@@ -60,7 +62,7 @@ redis.call('SET',KEYS[2],state,'PX',ttl)
 return state`)
 
 func (w WatchedDue) Track(ctx context.Context, client valkey_go.Client, page PageLease) (string, error) {
-	args := []string{page.Channel, page.Session, strconv.FormatInt(page.Lifetime.Milliseconds(), 10), strconv.FormatBool(page.Heartbeat)}
+	args := []string{page.Channel, page.Session, strconv.FormatInt(page.Lifetime.Milliseconds(), 10), strconv.FormatBool(page.Heartbeat), page.Preview()}
 	return trackWatched.Exec(ctx, client, w.keys(page.Channel), args).ToString()
 }
 
