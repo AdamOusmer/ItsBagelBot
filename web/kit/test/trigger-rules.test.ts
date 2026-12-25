@@ -8,7 +8,8 @@ import {
   serializeRules,
   TriggerRules,
   type Rule,
-  type RuleHost
+  type RuleHost,
+  type RuleOutcome
 } from '../../dashboard/resources/js/lib/components/modules/trigger-rules.svelte';
 
 type Answer = [phrase: string, response: string];
@@ -23,6 +24,8 @@ const raid: Answer = ['raid', 'welcome raiders'];
 function triggersPage(...answers: Answer[]) {
   let stored = list(...answers);
   let elsewhere: Rule[] | null = null;
+  let refusals = 0;
+  const status: Record<string, string> = {};
   const discard = createDiscardGuard(() => rules.dirty());
   const host: RuleHost = {
     expanded: null,
@@ -44,10 +47,15 @@ function triggersPage(...answers: Answer[]) {
       host.expanded = null;
       rules.index = null;
     },
-    setSaving: () => {},
-    ackSaved: () => {},
-    flagError: () => {},
+    setSaving: (key) => void (status[key] = 'saving'),
+    clearStatus: (key) => void (status[key] = 'idle'),
+    ackSaved: (key) => void (status[key] = 'saved'),
+    flagError: (key) => void (status[key] = 'error'),
     persist: async (serialized) => {
+      if (refusals > 0) {
+        refusals -= 1;
+        return 'failed';
+      }
       if (!elsewhere) {
         stored = parseRules(serialized);
         return 'saved';
@@ -63,6 +71,8 @@ function triggersPage(...answers: Answer[]) {
     discard,
     host,
     rules,
+    status,
+    refuse: (times: number) => void (refusals = times),
     stored: () => stored,
     changeElsewhere: (...next: Answer[]) => {
       elsewhere = list(...next);
@@ -159,4 +169,65 @@ test('a new trigger stays open until it is saved', async () => {
   await saving;
   expect([page.rules.index, page.rules.phrase]).toEqual([1, 'lurk']);
   expect(page.stored()).toEqual(list(hi, lurk));
+  expect(page.status).toEqual({ 'rule:new': 'idle', 'rule:1': 'saved' });
+});
+
+test('a deleted trigger leaves no save message on the row that takes its place', async () => {
+  const page = triggersPage(hi, lurk);
+  page.rules.open(0);
+  page.rules.askDelete();
+  page.rules.confirmDelete();
+  await Bun.sleep(0);
+  expect(page.rules.rules).toEqual(list(lurk));
+  expect(page.status).toEqual({ 'rule:0': 'idle' });
+});
+
+test.each([1, 2])('a switch refused %d time(s) goes back to its saved position', async (times) => {
+  const page = triggersPage(hi, lurk);
+  page.refuse(times);
+  await Promise.all(Array.from({ length: times }, () => page.rules.toggle(0)));
+  expect(page.rules.rules).toEqual(list(hi, lurk));
+});
+
+test('an open trigger keeps its row when its switch meets a changed list', async () => {
+  const see: Answer = ['lurk', 'see you soon'];
+  const page = triggersPage(hi, lurk, see);
+  page.rules.open(2);
+  page.changeElsewhere(lurk, see);
+  await page.rules.toggle(2);
+  expect([page.rules.index, page.host.expanded]).toEqual([1, 'rule:1']);
+  expect(page.rules.rules).toEqual(list(lurk, see));
+});
+
+test('a refused switch is not stored by the next save', async () => {
+  const page = triggersPage(hi, lurk);
+  page.refuse(1);
+  await Promise.all([page.rules.toggle(0), page.rules.toggle(1)]);
+  expect(page.stored().map((rule) => rule.enabled)).toEqual([true, false]);
+  expect(page.rules.rules).toEqual(page.stored());
+});
+
+test('a save waits for the switch before it and keeps it', async () => {
+  const page = triggersPage(hi, lurk);
+  page.rules.open(1);
+  page.host.editMessage = 'typed';
+  await Promise.all([page.rules.toggle(1), page.rules.save()]);
+  expect(page.stored()).toEqual([...list(hi), { ...list(['lurk', 'typed'])[0], enabled: false }]);
+  expect(page.rules.rules).toEqual(page.stored());
+});
+
+test('a refused switch goes back when the next one meets a conflict', async () => {
+  const page = triggersPage(hi, lurk);
+  const answers: RuleOutcome[] = ['failed', 'conflict'];
+  page.host.persist = async () => answers.shift() ?? 'saved';
+  await Promise.all([page.rules.toggle(0), page.rules.toggle(1)]);
+  expect(page.rules.rules).toEqual(list(hi, lurk));
+});
+
+test('a switch moves before its save is answered', async () => {
+  const page = triggersPage(hi, lurk);
+  const saving = page.rules.toggle(0);
+  expect(page.rules.rules[0].enabled).toBe(false);
+  await saving;
+  expect(page.stored()[0].enabled).toBe(false);
 });

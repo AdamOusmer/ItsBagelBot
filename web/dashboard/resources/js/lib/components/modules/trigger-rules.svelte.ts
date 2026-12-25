@@ -9,6 +9,7 @@ export type Match = 'word' | 'contains' | 'exact' | 'prefix';
 export type Rule = { phrase: string; response: string; match: Match; enabled: boolean };
 type RuleKey = string;
 type RuleSource = string;
+type RuleChange = (rules: Rule[]) => Rule[];
 export type RuleOutcome = 'saved' | 'conflict' | 'failed';
 
 export type RuleText = {
@@ -31,6 +32,7 @@ export type RuleHost = {
   closeInspector(): void;
   doClose(): void;
   setSaving(key: RuleKey): void;
+  clearStatus(key: RuleKey): void;
   ackSaved(key: RuleKey): void;
   flagError(key: RuleKey): void;
   persist(serialized: RuleSource): Promise<RuleOutcome>;
@@ -120,16 +122,23 @@ export class TriggerRules {
   match = $state<Match>('word');
   deleteIndex = $state<number | null>(null);
   private host: RuleHost;
+  private stored: Rule[];
+  private ticket = 0;
+  private revision = 0;
+  private queue: Promise<unknown> = Promise.resolve();
 
   constructor(raw: RuleSource, host: RuleHost) {
     this.host = host;
-    this.rules = parseRules(raw);
+    this.stored = parseRules(raw);
+    this.rules = this.stored;
   }
 
   reset(raw: RuleSource) {
-    const before = this.rules;
+    const before = this.stored;
     const opened = this.index === null ? undefined : before[this.index];
-    this.rules = parseRules(raw);
+    this.revision += 1;
+    this.stored = parseRules(raw);
+    this.rules = this.stored;
     this.deleteIndex = null;
     this.host.cancelGuard();
     if (!opened) return;
@@ -194,16 +203,18 @@ export class TriggerRules {
     const index = this.index;
     if (index === null) return;
     host.editMessage = namespaceTrigger(host.editMessage);
-    const keepOn = index === -1 ? true : (this.rules[index]?.enabled ?? true);
-    const draft: Rule = { phrase: this.phrase.trim(), response: host.editMessage, match: this.match, enabled: keepOn };
-    const next = index === -1 ? [...this.rules, draft] : this.rules.map((r, i) => (i === index ? draft : r));
-    await this.commit(next, host.expanded ?? 'rule', {
+    const draft = { phrase: this.phrase.trim(), response: host.editMessage, match: this.match };
+    const place: RuleChange = (rules) =>
+      index === -1 ? [...rules, { ...draft, enabled: true }] : rules.map((r, i) => (i === index ? { ...r, ...draft } : r));
+    await this.commit(place, host.expanded ?? 'rule', {
       busy: true,
       onSaved: () => {
+        const at = index === -1 ? this.stored.length - 1 : index;
         if (this.index === -1) {
-          this.index = next.length - 1;
-          host.expanded = `rule:${next.length - 1}`;
+          this.index = at;
+          host.expanded = `rule:${at}`;
         }
+        host.ackSaved(`rule:${at}`);
         this.toastSaved();
       },
       failText: () => host.text.saveFailed()
@@ -222,18 +233,21 @@ export class TriggerRules {
   }
 
   async toggle(i: number) {
-    const next = this.rules.map((r, idx) => (idx === i ? { ...r, enabled: !r.enabled } : r));
     const host = this.host;
-    await this.commit(next, `rule:${i}`, {
+    const rule = this.rules[i];
+    const enabled = !rule.enabled;
+    const flip: RuleChange = (rules) => rules.map((r, idx) => (idx === i ? { ...r, enabled } : r));
+    this.rules = flip(this.rules);
+    await this.commit(flip, `rule:${i}`, {
       onSaved: () => host.ackSaved(`rule:${i}`),
-      failText: () => host.text.couldNotToggle(this.rules[i])
+      failText: () => host.text.couldNotToggle(rule)
     });
   }
 
   private async remove(i: number) {
     const host = this.host;
     await this.commit(
-      this.rules.filter((_, idx) => idx !== i),
+      (rules) => rules.filter((_, idx) => idx !== i),
       `rule:${i}`,
       {
         busy: true,
@@ -251,21 +265,36 @@ export class TriggerRules {
   }
 
   private async commit(
-    next: Rule[],
+    change: RuleChange,
     key: RuleKey,
     outcomeHandlers: { busy?: boolean; onSaved: () => void; failText: () => string }
   ) {
     const host = this.host;
+    const ticket = ++this.ticket;
     if (outcomeHandlers.busy) host.busy = true;
     host.setSaving(key);
-    const outcome = await host.persist(serializeRules(next));
+    const outcome = await this.write(change);
     if (outcomeHandlers.busy) host.busy = false;
+    if (ticket === this.ticket) this.rules = this.stored;
     if (outcome === 'saved') {
-      this.rules = next;
+      host.clearStatus(key);
       outcomeHandlers.onSaved();
       return;
     }
     host.flagError(key);
     if (outcome === 'failed') toast('danger', outcomeHandlers.failText());
+  }
+
+  private write(change: RuleChange): Promise<RuleOutcome> {
+    const revision = this.revision;
+    const written = this.queue.then(async (): Promise<RuleOutcome> => {
+      if (revision !== this.revision) return 'failed';
+      const next = change(this.stored);
+      const outcome = await this.host.persist(serializeRules(next));
+      if (outcome === 'saved') this.stored = next;
+      return outcome;
+    });
+    this.queue = written;
+    return written;
   }
 }

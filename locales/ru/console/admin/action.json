@@ -20,5 +20,6 @@
   "invalidPrNumber": "недопустимый номер PR",
   "invalidChangelog": "недопустимый список изменений",
   "runIdRequired": "требуется run_id",
+  "termsNotAccepted": "аккаунт ещё не принял условия",
   "invalidStage": "недопустимый этап"
 }

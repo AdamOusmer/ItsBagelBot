@@ -132,8 +132,13 @@
       if (en !== undefined) refetchEdits.enabled = en;
     }
     const generation = writeGeneration;
+    const modulePath = location.pathname;
     const result = writeChain
-      .then(() => generation === writeGeneration ? runPatch(partial, en) : 'conflict' as const)
+      .then((): PatchOutcome | Promise<PatchOutcome> => {
+        // The action posts to the open page, so a write queued for a module that was left would change another one.
+        if (modulePath !== location.pathname) return 'failed';
+        return generation === writeGeneration ? runPatch(partial, en) : 'conflict';
+      })
       .catch(() => 'failed' as const);
     writeChain = result;
     return result;
@@ -333,6 +338,7 @@
     closeInspector,
     doClose,
     setSaving: (key) => setStatus(key, 'saving'),
+    clearStatus: (key) => setStatus(key, 'idle'),
     ackSaved,
     flagError,
     persist: async (serialized) => {

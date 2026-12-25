@@ -20,5 +20,6 @@
   "invalidPrNumber": "numéro de PR invalide",
   "invalidChangelog": "journal des modifications invalide",
   "runIdRequired": "run_id requis",
+  "termsNotAccepted": "les conditions n'ont pas encore été acceptées par ce compte",
   "invalidStage": "étape invalide"
 }

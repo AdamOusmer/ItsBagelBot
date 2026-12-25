@@ -20,5 +20,6 @@
   "invalidPrNumber": "numero PR non valido",
   "invalidChangelog": "changelog non valido",
   "runIdRequired": "run_id obbligatorio",
+  "termsNotAccepted": "l'account non ha ancora accettato i termini",
   "invalidStage": "fase non valida"
 }

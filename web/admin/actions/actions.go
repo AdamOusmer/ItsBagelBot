@@ -55,6 +55,7 @@ var fixedActionKeys = map[string]string{
 	"invalid changelog":                                      "admin.action.invalidChangelog",
 	"run_id required":                                        "admin.action.runIdRequired",
 	"invalid stage":                                          "admin.action.invalidStage",
+	"the owner has not accepted the terms yet":               "admin.action.termsNotAccepted",
 }
 
 func Text(r *web.Request, key string, params map[string]string) string {
@@ -127,7 +128,7 @@ func Audited[T any](r *web.Request, entry Entry, run func(context.Context) (T, e
 		if IsForbidden(err) {
 			return Fail(r, http.StatusForbidden, err.Error())
 		}
-		return Notice(r, err.Error())
+		return Notice(r, Error(r, err.Error()))
 	}
 	line.OK = true
 	Record(r, entry.Admin, line)

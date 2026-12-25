@@ -26,7 +26,8 @@
   import { reseedOnChange } from '#lib/client-actions.svelte';
   import { fmtDateTime } from '@bagel/kit/format';
   import { page } from '$app/state';
-  import { invalidateAll, replaceState } from '$app/navigation';
+  import { invalidateAll } from '$app/navigation';
+  import { router } from '@inertiajs/svelte';
   import { onMount, tick } from 'svelte';
   import type { BillingState, PrizeAward } from '#lib/wire/billing';
   import { boardItem } from '#lib/board-storage';
@@ -135,11 +136,10 @@
     }
   }
 
-  function stripCheckoutParam() {
-    const url = new URL(window.location.href);
-    if (!url.searchParams.has('checkout')) return;
-    url.searchParams.delete('checkout');
-    replaceState(url, {});
+  const address = new URL(page.url);
+  function dropParam(name: string, onFinish?: () => void) {
+    address.searchParams.delete(name);
+    router.replace({ url: address.pathname + address.search + address.hash, preserveState: true, preserveScroll: true, onFinish });
   }
 
   async function openGift() {
@@ -190,23 +190,20 @@
   }
 
   onMount(() => {
-    if (!page.url.searchParams.has('from')) return;
-    const url = new URL(window.location.href);
-    url.searchParams.delete('from');
-    replaceState(url, {});
+    if (page.url.searchParams.has('from')) dropParam('from');
   });
 
   onMount(() => {
-    pendingAutostart = Boolean(data.autostart);
+    pendingAutostart = Boolean(data.autostart) && page.url.searchParams.has('subscribe');
   });
 
   $effect(() => {
     if (!pendingAutostart || subscribeLocked) return;
     pendingAutostart = false;
-    const url = new URL(window.location.href);
-    url.searchParams.delete('subscribe');
-    replaceState(url, {});
-    if (canSubscribe && !launching) subscribeForm?.requestSubmit();
+    // A submit before the address is clean sends the visitor back to ?subscribe, which submits again.
+    dropParam('subscribe', () => {
+      if (canSubscribe && !launching) subscribeForm?.requestSubmit();
+    });
   });
 
   function watchActivation(): () => void {
@@ -237,7 +234,7 @@
     celebrateKind = intent?.kind ?? 'premium';
     celebrateRecipient = intent?.recipient ?? '';
     celebrateOpen = true;
-    stripCheckoutParam();
+    dropParam('checkout');
 
     if (celebrateKind === 'gift' || isPaid) return;
     return watchActivation();
@@ -253,6 +250,7 @@
     if (checkoutToasted) return;
     if (page.url.searchParams.get('checkout') !== 'cancelled') return;
     checkoutToasted = true;
+    dropParam('checkout');
     toast('danger', t('billing.toastCheckoutCancelled'));
   });
 

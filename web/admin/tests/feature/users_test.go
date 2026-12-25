@@ -86,6 +86,11 @@ func TestUserRefusalsFollowTheStaffLocale(t *testing.T) {
 			name: "an unknown status", role: adminauth.Admin, path: "/users?/setStatus&lang=fr", form: url.Values{"user_id": {"21"}, "status": {"nope"}},
 			status: http.StatusBadRequest, json: map[string]any{"error": "statut invalide"}, unsent: []string{userSetStatus},
 		},
+		{
+			name: "an activation before the terms", role: adminauth.Admin, path: "/users?/setActive&lang=fr", form: url.Values{"user_id": {"21"}, "active": {"true"}},
+			replies: map[string]string{userGet: unfinishedUser}, status: http.StatusOK,
+			json: map[string]any{"action.notice": "les conditions n'ont pas encore été acceptées par ce compte"}, unsent: []string{userSetActive},
+		},
 	})
 }
 

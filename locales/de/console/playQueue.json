@@ -90,7 +90,7 @@
   },
   "reward": {
     "title": "Kanalpunkte-Belohnung",
-    "hint": "Zuschauer in der Schlange lösen diese Belohnung ein, um vor allen vorzurücken, die sie noch nicht genutzt haben. Die Punkte kommen zurück, wenn der Zuschauer gesperrt, schon Erster oder nicht in der Schlange ist oder wenn etwas schiefgeht.",
+    "hint": "Wartende rücken mit dieser Belohnung vor alle, die sie nicht genutzt haben. Punkte kommen zurück, wenn jemand gesperrt, Erster oder nicht in der Schlange ist oder etwas schiefgeht.",
     "defaultTitle": "In der Warteschlange vorrücken",
     "create": "Belohnung erstellen",
     "saved": "Belohnung gespeichert.",

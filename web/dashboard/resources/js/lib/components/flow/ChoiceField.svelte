@@ -114,6 +114,7 @@
 {#if field.type === 'target'}
   <Field fit {label} {error} errorId="{id}-error">
     <SegmentedControl {id} {label} {options} even wrap plain value={targetMode(node.config)}
+      style="--tab-columns: repeat(2, minmax(0, 1fr)); --tab-flow: row"
       aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined}
       onValueChange={(next) => chooseTarget(node, next)} />
   </Field>

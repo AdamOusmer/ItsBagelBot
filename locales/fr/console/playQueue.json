@@ -90,7 +90,7 @@
   },
   "reward": {
     "title": "Récompense de points de chaîne",
-    "hint": "Les viewers dans la file échangent cette récompense pour passer devant tous ceux qui ne l'ont pas utilisée. Les points sont rendus si le viewer est bloqué, déjà premier ou absent de la file, ou en cas d'erreur.",
+    "hint": "Les viewers dans la file échangent cette récompense pour doubler ceux qui ne l'ont pas fait. Les points sont rendus si le viewer est bloqué, déjà premier ou hors file, ou en cas d'erreur.",
     "defaultTitle": "Avancer dans la file",
     "create": "Créer la récompense",
     "saved": "Récompense enregistrée.",

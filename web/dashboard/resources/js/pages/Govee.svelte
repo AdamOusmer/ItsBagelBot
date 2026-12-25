@@ -231,6 +231,15 @@
     return selectedGroup ? goveeGroupFormFields(d, selectedGroup.rewardId) : goveeFormFields(d, openedReward);
   }
 
+  async function relink(light?: string) {
+    await invalidateAll();
+    if (data.degraded) return;
+    if (selected && selected.device === light) openedReward = rewardOn(selected.device);
+    const open = selectedGroup;
+    const saved: GoveeGroup[] = data.groups ?? [];
+    if (open && !saved.some((g) => g.rewardId === open.rewardId)) selectedGroup = { ...open, rewardId: '' };
+  }
+
   const saveSubmit: SubmitFunction = (input) => {
     if (!draft) {
       input.cancel();
@@ -254,6 +263,7 @@
       if (requestId) inspector.resolved(requestId, { type: ok ? 'success' : 'error' });
       if (!ok) {
         failed(payload, t('govee.toastSaveFailed'));
+        if (payload?.code === 'not_found') await relink(savedLight);
         return;
       }
       if (createdGroup) doClose();
