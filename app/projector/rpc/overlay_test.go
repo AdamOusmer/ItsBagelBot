@@ -13,6 +13,7 @@ import (
 	"ItsBagelBot/internal/domain/invalidate"
 	domainrpc "ItsBagelBot/internal/domain/rpc"
 	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
+	projectionrpc "ItsBagelBot/internal/domain/rpc/projection"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/internal/valkeytest"
 	"ItsBagelBot/pkg/bus"
@@ -24,14 +25,15 @@ import (
 )
 
 type overlayFixture struct {
-	f      poweredFixture
-	owned  map[overlaysrpc.TokenHash]overlaysrpc.Overlay
-	owners *atomic.Int32
+	f        poweredFixture
+	accounts testAccounts
+	owned    map[overlaysrpc.TokenHash]overlaysrpc.Overlay
+	owners   *atomic.Int32
 }
 
 func newOverlayFixture(t *testing.T, owned ...overlaysrpc.Overlay) overlayFixture {
 	t.Helper()
-	o := overlayFixture{owned: map[overlaysrpc.TokenHash]overlaysrpc.Overlay{}, owners: &atomic.Int32{}}
+	o := overlayFixture{accounts: testAccounts{}, owned: map[overlaysrpc.TokenHash]overlaysrpc.Overlay{}, owners: &atomic.Int32{}}
 	for _, overlay := range owned {
 		o.owned[overlay.TokenHash] = overlay
 	}
@@ -39,7 +41,8 @@ func newOverlayFixture(t *testing.T, owned ...overlaysrpc.Overlay) overlayFixtur
 	o.f = poweredFixture{nc: nc, store: projection.NewStore(valkeytest.Spawn(t)), hub: bus.NewInvalidations(nil, "", zap.NewNop()), owner: o.owners}
 	wiring := bus.RPCWiring{NC: nc, Queue: "overlay-test", Log: zap.NewNop()}
 	require.NoError(t, bus.Serve(wiring, overlaysrpc.OwnerPoweredByTokenSubject, o.ownerReply))
-	require.NoError(t, SubscribePowered(wiring, PoweredConfig{Store: o.f.store, Invalidations: o.f.hub}))
+	require.NoError(t, bus.Serve(wiring, testUsersSubject, o.accounts.reply))
+	require.NoError(t, SubscribePowered(wiring, PoweredConfig{Store: o.f.store, UsersTopic: testUsersSubject, Invalidations: o.f.hub}))
 	return o
 }
 
@@ -117,6 +120,27 @@ func TestOverlayResolveAllowsByKindAndAlpha(t *testing.T) {
 			want.Document = c.overlay.Document
 		}
 		assert.Equal(t, want, reply, c.name)
+	}
+}
+
+func TestOverlayResolveAsksUsersWhenTheProfileIsMissing(t *testing.T) {
+	ranked := testOverlay(10, 48, "system", "ranked-cold")
+	ranked.Template = "mcsr"
+	ranked.Document = []byte(`{"version":2,"kind":"system","template":"mcsr"}`)
+	cases := []struct {
+		name             string
+		account          projectionrpc.UserReply
+		allowed, premium bool
+	}{
+		{"alpha account", projectionrpc.UserReply{Status: "free", IsActive: true, VoicePlan: "free", Alpha: true}, true, false},
+		{"premium account without alpha", projectionrpc.UserReply{Status: "paid", IsActive: true, VoicePlan: "premium"}, false, true},
+	}
+	for _, c := range cases {
+		o := newOverlayFixture(t, ranked)
+		o.accounts["48"] = c.account
+		reply := o.resolve(t, ranked.TokenHash)
+		assert.Equal(t, [2]bool{c.allowed, c.premium}, [2]bool{reply.Allowed, reply.Premium}, c.name)
+		assert.Equal(t, domainrpc.CodeOK, reply.Code, c.name)
 	}
 }
 

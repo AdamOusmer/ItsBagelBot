@@ -12,6 +12,7 @@ import (
 	"ItsBagelBot/internal/domain/invalidate"
 	domainrpc "ItsBagelBot/internal/domain/rpc"
 	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
+	projectionrpc "ItsBagelBot/internal/domain/rpc/projection"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/internal/valkeytest"
 	"ItsBagelBot/pkg/bus"
@@ -48,8 +49,19 @@ func newPoweredFixture(t *testing.T, owned map[string]*overlaysrpc.PoweredOverla
 	})
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = sub.Unsubscribe() })
-	require.NoError(t, SubscribePowered(bus.RPCWiring{NC: f.nc, Queue: "projector-rpc", Log: zap.NewNop()}, PoweredConfig{Store: f.store, Invalidations: f.hub}))
+	wiring := bus.RPCWiring{NC: f.nc, Queue: "projector-rpc", Log: zap.NewNop()}
+	require.NoError(t, bus.Serve(wiring, testUsersSubject, testAccounts{}.reply))
+	require.NoError(t, SubscribePowered(wiring, PoweredConfig{Store: f.store, UsersTopic: testUsersSubject, Invalidations: f.hub}))
 	return f
+}
+
+type testAccounts map[string]projectionrpc.UserReply
+
+func (a testAccounts) reply(_ context.Context, req projectionrpc.Request) projectionrpc.UserReply {
+	if account, ok := a[req.UserID]; ok {
+		return account
+	}
+	return projectionrpc.UserReply{Refusal: domainrpc.Refused(domainrpc.CodeNotFound, "user not found")}
 }
 
 func ownerReply(owned map[string]*overlaysrpc.PoweredOverlay, token string) overlaysrpc.OwnerPoweredReply {

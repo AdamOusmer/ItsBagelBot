@@ -30,7 +30,7 @@ See the [shared vocabulary](../../CONTEXT.md) and [context map](../../CONTEXT-MA
 | [hydration/hydrator.go](hydration/hydrator.go) | Background section filling/refreshing with bounded concurrency, per-user gates, and fetch retries. |
 | [rpc/dashboard.go](rpc/dashboard.go) | Commands/modules projection reads and replacements; cold reads call owners and seed hydration. |
 | [overlays.go](overlays.go) | Powered-by overlay fold: revision-gated link writes, previous-token removal on rotate, tombstone on delete, `overlays` invalidation keyed by token. |
-| [rpc/overlays.go](rpc/overlays.go) | `rpc.internal.projector.overlays.powered.resolve`: token to config plus premium flag. Process cache, then Valkey, then the Overlays owner by token with write-back. Premium reads only the projected user, never Users. |
+| [rpc/overlays.go](rpc/overlays.go) | `rpc.internal.projector.overlays.powered.resolve`: token to config plus premium flag. Process cache, then Valkey, then the Overlays owner by token with write-back. Premium and alpha read the projected user and ask Users when it is missing ([rpc/users.go](rpc/users.go)). |
 | [rpc/status.go](rpc/status.go) | Broadcaster account-status read with cache and Users fallback. A Users not-found reply reads as standard; any other fallback failure replies standard with a `status unavailable` error. |
 | [rpc/live.go](rpc/live.go) | Live reads and cold-read escalation to Twitch Outgress's system lane. |
 | [rpc/streaminfo.go](rpc/streaminfo.go) | Live flag for the dashboard, without the cold-read escalation of `rpc/live.go`. |

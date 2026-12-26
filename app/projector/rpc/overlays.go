@@ -8,8 +8,6 @@ import (
 	"errors"
 	"time"
 
-	"github.com/nats-io/nats.go"
-
 	"ItsBagelBot/internal/domain/invalidate"
 	domainrpc "ItsBagelBot/internal/domain/rpc"
 	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
@@ -33,8 +31,7 @@ type poweredEntry struct {
 }
 
 type poweredRPC struct {
-	store    *projection.Store
-	nc       *nats.Conn
+	userReader
 	tokens   *cache.Cache[poweredEntry]
 	overlays *cache.Cache[overlayEntry]
 	premium  *cache.Cache[bool]
@@ -43,13 +40,14 @@ type poweredRPC struct {
 
 type PoweredConfig struct {
 	Store         *projection.Store
+	UsersTopic    string
 	Invalidations cache.Feed
 }
 
 func SubscribePowered(w bus.RPCWiring, cfg PoweredConfig) error {
 	s := &poweredRPC{
-		store:    cfg.Store,
-		nc:       w.NC,
+		userReader: userReader{nc: w.NC, store: cfg.Store, subject: cfg.UsersTopic},
+
 		tokens:   cache.New[poweredEntry](poweredCacheCapacity, poweredCacheTTL).InvalidateOn(cfg.Invalidations, invalidatedTokens, invalidate.ScopeOverlays),
 		overlays: cache.New[overlayEntry](poweredCacheCapacity, poweredCacheTTL).InvalidateOn(cfg.Invalidations, invalidatedTokens, invalidate.ScopeOverlays),
 		premium:  cache.New[bool](poweredCacheCapacity, poweredCacheTTL).InvalidateOn(cfg.Invalidations, cache.UserKeys(premiumPrefix), invalidate.ScopeUserProjection, invalidate.ScopeLive),
@@ -111,14 +109,14 @@ func (s *poweredRPC) ownerToken(ctx context.Context, token string) (poweredEntry
 
 func (s *poweredRPC) alphaOf(ctx context.Context, userID uint64) (bool, error) {
 	return s.alpha.GetOrLoad(ctx, cache.UserKey(alphaPrefix, userID), func(ctx context.Context) (bool, error) {
-		user, _, err := s.store.GetUserRuntime(ctx, userID)
+		user, err := s.user(ctx, userID)
 		return user.IsAlpha(), err
 	})
 }
 
 func (s *poweredRPC) premiumOf(ctx context.Context, userID uint64) (bool, error) {
 	return s.premium.GetOrLoad(ctx, cache.UserKey(premiumPrefix, userID), func(ctx context.Context) (bool, error) {
-		user, _, err := s.store.GetUserRuntime(ctx, userID)
+		user, err := s.user(ctx, userID)
 		return user.Premium(), err
 	})
 }
