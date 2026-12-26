@@ -255,7 +255,11 @@ func missedPurchase(u *ent.User, req billingrpc.ApplyRequest) bool {
 	if !paysForPlan(u, req) {
 		return false
 	}
-	return u.Status == user.StatusFree && isStaleBilling(u, req) && isFuture(req.ExpiresAt)
+	return isStaleBilling(u, req) && isFuture(req.ExpiresAt) && lacksPurchase(u, req)
+}
+
+func lacksPurchase(u *ent.User, req billingrpc.ApplyRequest) bool {
+	return u.Status == user.StatusFree || req.RecurringReference == "" && restoresLongerPurchase(u, req)
 }
 
 func returnsStoredPeriod(u *ent.User, req billingrpc.ApplyRequest) bool {

@@ -199,7 +199,8 @@ Users) running.
   that agreement alone. A returned one-time purchase that arrives after a newer event
   still ends the plan when the stored expiry is the end of that purchase. A dated
   purchase that arrives after a newer event still starts a plan when the account
-  is free. A won dispute (`reinstates`) restores access only when the
+  is free, and one without a reference extends a running `tebex` plan that ends sooner,
+  because Transactions stacks one-time purchases. A won dispute (`reinstates`) restores access only when the
   account is not already paid, or when the running `tebex` plan ends sooner.
   It never changes the stored reference, because the
   agreement may have ended during the dispute. A purchase ending before the running

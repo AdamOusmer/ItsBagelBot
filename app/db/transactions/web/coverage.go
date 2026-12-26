@@ -30,7 +30,6 @@ func startsPaidPeriod(eventType string) bool {
 }
 
 type returnedPurchase struct {
-	coversUntil    *time.Time
 	otherPaidUntil *time.Time
 	otherPaidKnown bool
 	countedEvents  []string
@@ -50,11 +49,7 @@ func (s *Server) returnedPurchase(ctx context.Context, event tebexEvent, returne
 	if event.Type == eventRecurringEnded {
 		excluded = &loggedPayment{}
 	}
-	result := history.paidBeside(excluded)
-	if own.agreement == "" {
-		result.coversUntil = own.coversUntil
-	}
-	return result, nil
+	return history.paidBeside(excluded), nil
 }
 
 func (s *Server) agreementEndedAfter(ctx context.Context, payment recordablePayment, since time.Time) (bool, error) {
@@ -86,7 +81,7 @@ func (s *Server) paymentHistory(ctx context.Context, userID uint64) (paymentHist
 
 func (h paymentHistory) payment(transactionID string) *loggedPayment {
 	if h.payments[transactionID] == nil {
-		h.payments[transactionID] = &loggedPayment{}
+		h.payments[transactionID] = &loggedPayment{transactionID: transactionID}
 	}
 	return h.payments[transactionID]
 }
@@ -102,6 +97,8 @@ func (h paymentHistory) paidBeside(returned *loggedPayment) returnedPurchase {
 			beside.otherPaidKnown = false
 		}
 	}
+	purchases := h.stack(func(p *loggedPayment) bool { return h.paidAside(p, returned) })
+	beside.otherPaidUntil = laterOf(beside.otherPaidUntil, stackEnd(purchases))
 	return beside
 }
 
@@ -143,6 +140,8 @@ func (h paymentHistory) agreementEndedOn(p *loggedPayment) bool {
 }
 
 type loggedPayment struct {
+	transactionID string
+	boughtAt      time.Time
 	eventTypes    []string
 	coversUntil   *time.Time
 	undatedPeriod bool
@@ -151,6 +150,12 @@ type loggedPayment struct {
 }
 
 func (p *loggedPayment) record(event repository.WebhookEvent) {
+	if refundedAfterItsPeriod(event) {
+		return
+	}
+	if p.boughtAt.IsZero() && event.CoversUntil != nil {
+		p.boughtAt = occurredAt(event)
+	}
 	p.eventTypes = append(p.eventTypes, event.Type)
 	p.agreement = cmp.Or(event.RecurringReference, p.agreement)
 	p.coversUntil = laterOf(p.coversUntil, event.CoversUntil)
@@ -159,6 +164,10 @@ func (p *loggedPayment) record(event repository.WebhookEvent) {
 		p.wonAt = &won
 	}
 	p.undatedPeriod = p.undatedPeriod || undatedPeriodRunning(event)
+}
+
+func refundedAfterItsPeriod(event repository.WebhookEvent) bool {
+	return event.Type == eventPaymentRefunded && event.Status == repository.WebhookIgnored
 }
 
 func occurredAt(event repository.WebhookEvent) time.Time {

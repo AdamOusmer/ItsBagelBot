@@ -4,7 +4,6 @@
 package web
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -17,6 +16,7 @@ import (
 	"ItsBagelBot/app/db/transactions/kofi"
 	"ItsBagelBot/app/db/transactions/repository"
 	billingrpc "ItsBagelBot/internal/domain/rpc/billing"
+	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/health"
 	"ItsBagelBot/pkg/monitor"
@@ -231,20 +231,25 @@ func (s *Server) verifiedBody(w http.ResponseWriter, r *http.Request) ([]byte, b
 	return body, true
 }
 
-func settledAfterCoverage(event tebexEvent, payment recordablePayment) bool {
+func (s *Server) settledAfterCoverage(ctx context.Context, event tebexEvent, payment recordablePayment) (bool, error) {
 	if event.Type != eventDisputeWon && event.Type != eventPaymentRefunded {
-		return false
+		return false, nil
 	}
-	if payment.ExpiresAt == nil {
-		return false
+	purchase, err := s.stackedPurchase(ctx, payment)
+	end := purchase.ownEnd
+	if event.Type == eventDisputeWon {
+		end = purchase.allEnd
 	}
 	occurredAt, ok := parseTebexTime(event.Date)
-	return ok && !payment.ExpiresAt.After(occurredAt)
+	if err != nil || end == nil {
+		return false, err
+	}
+	return ok && !end.After(occurredAt), nil
 }
 
 func (s *Server) superseded(ctx context.Context, work billingWork, payment recordablePayment) (bool, error) {
-	if settledAfterCoverage(work.event, payment) {
-		return true, nil
+	if settled, err := s.settledAfterCoverage(ctx, work.event, payment); settled || err != nil {
+		return settled, err
 	}
 	if !dependsOnEarlierEvents(work) || payment.unnamedRenewal {
 		return false, nil
@@ -306,7 +311,7 @@ func (s *Server) settlePayment(ctx context.Context, w http.ResponseWriter, work 
 		s.saveError(w)
 		return
 	}
-	if err := s.applyBilling(ctx, event, payment, action); err != nil {
+	if err := s.applyBilling(ctx, event, payment, action); err != nil && !endsPlanOfMissingAccount(action, err) {
 		s.failEvent(ctx, w, eventFailure{event: event, payment: payment, status: http.StatusInternalServerError, cause: err})
 		return
 	}
@@ -317,6 +322,10 @@ func (s *Server) settlePayment(ctx context.Context, w http.ResponseWriter, work 
 		s.notifyGift(ctx, event, payment)
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func endsPlanOfMissingAccount(action billingrpc.Action, err error) bool {
+	return action != billingrpc.ActionActivate && bus.NotFoundReply(err)
 }
 
 func (s *Server) handleValidation(ctx context.Context, w http.ResponseWriter, event tebexEvent) {
@@ -417,7 +426,11 @@ func (s *Server) applyBilling(ctx context.Context, event tebexEvent, payment rec
 	if err != nil {
 		return fmt.Errorf("invalid webhook date: %w", err)
 	}
-	expiresAt, err := requiredCoverageEnd(event, action, occurredAt, payment.ExpiresAt)
+	purchase, err := s.stackedPurchase(ctx, payment)
+	if err != nil {
+		return err
+	}
+	expiresAt, err := requiredCoverageEnd(event, action, occurredAt, purchase.allEnd)
 	if err != nil {
 		return err
 	}
@@ -430,7 +443,7 @@ func (s *Server) applyBilling(ctx context.Context, event tebexEvent, payment rec
 		EventID:            event.ID,
 		Action:             action,
 		OccurredAt:         occurredAt,
-		ExpiresAt:          cmp.Or(purchases.coversUntil, expiresAt),
+		ExpiresAt:          expiresAt,
 		ExpiryEstimated:    event.Type == eventPaymentCompleted && payment.undatedAgreement,
 		RecurringReference: payment.RecurringReference,
 		GifterID:           payment.GiftedByID,

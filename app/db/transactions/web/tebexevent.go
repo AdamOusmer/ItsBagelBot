@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"ItsBagelBot/app/db/transactions/repository"
 	"ItsBagelBot/app/db/transactions/tebex"
 	billingrpc "ItsBagelBot/internal/domain/rpc/billing"
 	transactionsrpc "ItsBagelBot/internal/domain/rpc/transactions"
@@ -26,7 +27,7 @@ const (
 	eventDisputeOpened    = "payment.dispute.opened"
 	eventDisputeLost      = "payment.dispute.lost"
 	eventDisputeWon       = "payment.dispute.won"
-	eventRecurringEnded   = "recurring-payment.ended"
+	eventRecurringEnded   = repository.EventRecurringEnded
 )
 
 type eventKind string

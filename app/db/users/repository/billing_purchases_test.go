@@ -30,7 +30,18 @@ func secondPurchaseCases(bought time.Time) []purchaseCase {
 	lateBesideAnother := returned(&firstEnd, &secondEnd)
 	lateBesideAnother.OccurredAt = bought.Add(time.Hour)
 
+	stackedEnd := secondEnd.AddDate(0, 1, 0)
+	stacked := func(purchase billingrpc.ApplyRequest) billingrpc.ApplyRequest {
+		purchase.ExpiresAt = &stackedEnd
+		return purchase
+	}
+	stackedReturn := returned(&stackedEnd, &secondEnd)
+	stackedReturn.OtherPaidKnown, stackedReturn.CountedEvents = true, []string{"evt-0", "evt-1", "evt-2"}
+
 	return []purchaseCase{
+		{"the second purchase adds its month", []billingrpc.ApplyRequest{first, stacked(second)}, paidUntil(&stackedEnd)},
+		{"the older of two stacked purchases arrives last", []billingrpc.ApplyRequest{second, stacked(first)}, paidUntil(&stackedEnd)},
+		{"one of two stacked purchases is returned", []billingrpc.ApplyRequest{first, stacked(second), stackedReturn}, paidUntil(&secondEnd)},
 		{"both are returned and the older return arrives last", []billingrpc.ApplyRequest{first, second, returned(&secondEnd, &firstEnd), late},
 			paidPlan{Status: user.StatusFree}},
 		{"a purchase arrives after the other one was returned", []billingrpc.ApplyRequest{first, returned(&firstEnd, nil), second}, paidUntil(&secondEnd)},

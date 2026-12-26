@@ -14,7 +14,9 @@ import (
 	"time"
 
 	"ItsBagelBot/app/db/transactions/repository"
+	domainrpc "ItsBagelBot/internal/domain/rpc"
 	billingrpc "ItsBagelBot/internal/domain/rpc/billing"
+	"ItsBagelBot/pkg/bus"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -241,7 +243,7 @@ func TestLateDisputeAfterAWinIsIgnored(t *testing.T) {
 func TestReturnedPurchaseEndsWhenItsPurchaseDid(t *testing.T) {
 	covers := time.Date(2026, 7, 31, 23, 59, 50, 0, time.UTC)
 	recorded := recordedForFirstPayment("payment.completed")
-	recorded[0].CoversUntil, recorded[0].UserID = &covers, 1001
+	recorded[0].CoversUntil, recorded[0].UserID, recorded[0].CreatedAt = &covers, 1001, covers.AddDate(0, -1, 0)
 	store := &fakeStore{events: recorded}
 
 	require.Equal(t, http.StatusNoContent, postWebhook(t, newTestApp(store),
@@ -376,4 +378,27 @@ func TestPurchaseArrivingAfterItsAgreementEndedIsIgnored(t *testing.T) {
 	}
 	require.Len(t, store.changes, 1)
 	assert.Equal(t, billingrpc.ActionRevoke, store.changes[0].Action)
+}
+
+func TestEventsOfAMissingAccount(t *testing.T) {
+	for name, tc := range map[string]struct {
+		eventType  string
+		wantStatus int
+		wantLogged repository.WebhookStatus
+	}{
+		"the end of its agreement is settled": {"recurring-payment.ended", http.StatusNoContent, repository.WebhookProcessed},
+		"its cancellation is settled":         {"recurring-payment.cancellation.requested", http.StatusNoContent, repository.WebhookProcessed},
+		"a charge stays a failure":            {"recurring-payment.renewed", http.StatusInternalServerError, repository.WebhookFailed},
+	} {
+		t.Run(name, func(t *testing.T) {
+			store := &fakeStore{}
+			app := New(store, Config{WebhookSecret: testSecret, ApplyBilling: func(context.Context, billingrpc.ApplyRequest) error {
+				return bus.RPCReplyError{Message: "user not found", Code: domainrpc.CodeNotFound}
+			}}, nil)
+			body := `{"id":"e","type":"` + tc.eventType + `","date":"2026-07-02T00:00:00Z","subject":{"reference":"sub","initial_payment":` + firstPayment + `}}`
+			assert.Equal(t, tc.wantStatus, postWebhook(t, app, body))
+			require.Len(t, store.events, 1)
+			assert.Equal(t, tc.wantLogged, store.events[0].Status)
+		})
+	}
 }
