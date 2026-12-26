@@ -21,6 +21,7 @@ const (
 	feedPage     = 100
 	feedPages    = 5
 	feedOverlap  = 60
+	feedURLs     = 10
 )
 
 type feedState struct {
@@ -84,10 +85,14 @@ func (w *Watch) saveFeed(ctx context.Context, state feedState) error {
 	return w.cache.SetJSON(ctx, feedKey, state, feedResume)
 }
 
+func distinctURL(at time.Time) int64 {
+	return at.Unix() / int64(feedInterval/time.Second) % feedURLs
+}
+
 func (w *Watch) matchesAfter(ctx context.Context, cursor int64) (matches []matchInfo, whole bool, err error) {
 	query := url.Values{"count": {strconv.Itoa(feedPage)}, "includedecay": {"true"}}
 	if cursor > 0 {
-		query.Set("after", strconv.FormatInt(max(0, cursor-feedOverlap), 10))
+		query.Set("after", strconv.FormatInt(max(0, cursor-feedOverlap-distinctURL(time.Now())), 10))
 	}
 	var all []matchInfo
 	for range feedPages {
