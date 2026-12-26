@@ -44,6 +44,13 @@ func (f *fakeStore) SaveWebhookEvent(_ context.Context, event repository.Webhook
 	return nil
 }
 
+func (f *fakeStore) LogWebhookEvent(ctx context.Context, event repository.WebhookEvent) error {
+	if slices.ContainsFunc(f.events, func(known repository.WebhookEvent) bool { return known.ID == event.ID }) {
+		return nil
+	}
+	return f.SaveWebhookEvent(ctx, event)
+}
+
 func (f *fakeStore) PaymentEventTypes(_ context.Context, transactionID string) ([]string, error) {
 	var types []string
 	for _, event := range f.events {

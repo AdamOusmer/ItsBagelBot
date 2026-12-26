@@ -90,6 +90,9 @@ func applyBillingReceipt(ctx context.Context, tx *ent.Tx, req billingrpc.ApplyRe
 	if returnedBeforeLastEvent(users.recipient, req) {
 		return endReturnedPlan(ctx, tx, req)
 	}
+	if missedPurchase(users.recipient, req) {
+		req.OccurredAt = *users.recipient.BillingEventAt
+	}
 	switch billingOutcomeFor(users.recipient, req) {
 	case billingSkip:
 		return skip, errBillingSkip
@@ -212,6 +215,13 @@ func returnedBeforeLastEvent(u *ent.User, req billingrpc.ApplyRequest) bool {
 		return false
 	}
 	return returnsStoredPeriod(u, req)
+}
+
+func missedPurchase(u *ent.User, req billingrpc.ApplyRequest) bool {
+	if req.Action != billingrpc.ActionActivate || req.RecurringReference != "" {
+		return false
+	}
+	return u.Status == user.StatusFree && isStaleBilling(u, req) && isFuture(req.ExpiresAt)
 }
 
 func returnsStoredPeriod(u *ent.User, req billingrpc.ApplyRequest) bool {

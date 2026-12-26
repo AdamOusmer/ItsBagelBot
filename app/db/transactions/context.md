@@ -82,6 +82,7 @@ and [billing](../../../internal/domain/rpc/billing/). Other Ent files are genera
   for.
 - Every billing event is logged as `failed` before it is applied and becomes `processed`
   afterwards, so a return or purchase that is still being retried already counts.
+  Logging never changes a row that already exists.
 - A one-time `payment.completed` stores the end of its period in `covers_until`.
   When a one-time payment is returned, the latest `covers_until` of the user's other
   one-time payments that were not returned goes to Users as `other_paid_until`. Payments

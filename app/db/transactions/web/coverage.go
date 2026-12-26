@@ -19,25 +19,29 @@ func purchaseCoverage(audit eventAudit) *time.Time {
 	return audit.payment.ExpiresAt
 }
 
-func (s *Server) otherPurchaseEnd(ctx context.Context, returned recordablePayment, action billingrpc.Action) (*time.Time, error) {
+type returnedPurchase struct {
+	coversUntil    *time.Time
+	otherPaidUntil *time.Time
+}
+
+func (s *Server) returnedPurchase(ctx context.Context, returned recordablePayment, action billingrpc.Action) (returnedPurchase, error) {
 	if action != billingrpc.ActionRevoke || returned.RecurringReference != "" {
-		return nil, nil
+		return returnedPurchase{}, nil
 	}
 	events, err := s.store.UserPaymentEvents(ctx, returned.UserID)
 	if err != nil {
-		return nil, err
+		return returnedPurchase{}, err
 	}
-	purchases := map[string]*purchase{}
+	purchases := map[string]*purchase{returned.TransactionID: {}}
 	for _, event := range events {
-		if event.TransactionID == returned.TransactionID {
-			continue
-		}
 		if purchases[event.TransactionID] == nil {
 			purchases[event.TransactionID] = &purchase{}
 		}
 		purchases[event.TransactionID].record(event)
 	}
-	return latestPurchaseEnd(purchases), nil
+	coversUntil := purchases[returned.TransactionID].coversUntil
+	delete(purchases, returned.TransactionID)
+	return returnedPurchase{coversUntil: coversUntil, otherPaidUntil: latestPurchaseEnd(purchases)}, nil
 }
 
 type purchase struct {

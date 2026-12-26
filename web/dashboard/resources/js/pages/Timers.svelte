@@ -67,8 +67,7 @@
   });
 
   const creating = $derived(inspector.selectedId === NEW);
-  let toggling = $state<string[]>([]);
-  const canSave = $derived(creating || (inspector.dirty && !toggling.includes(inspector.selectedId ?? '')));
+  const canSave = $derived(creating || inspector.dirty);
 
   const discard = createDiscardGuard(() => inspector.dirty, () => {
     inspector.reset();
@@ -167,9 +166,7 @@
         }
       };
       setEnabled(!was);
-      toggling = [...toggling, tmr.id];
       return async ({ result }) => {
-        toggling = toggling.filter((id) => id !== tmr.id);
         const payload = actionPayload(result);
         if (result.type === 'success' && payload?.ok) return;
         setEnabled(was);

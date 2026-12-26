@@ -194,7 +194,8 @@ func TestBillingSkippedEventsCanBeResentAfterCorrection(t *testing.T) {
 				q := h.client.User.UpdateOneID(req.UserID)
 				switch reason {
 				case "stale":
-					q.SetBillingEventAt(req.OccurredAt.Add(time.Hour)).SetBillingEventID("b-later")
+					q.SetBillingEventAt(req.OccurredAt.Add(time.Hour)).SetBillingEventID("b-later").
+						SetStatus(user.StatusPaid).SetSubscriptionSource("tebex").SetSubscriptionExpiresAt(req.ExpiresAt.Add(time.Hour))
 				case "vip":
 					q.SetStatus(user.StatusVip)
 				case "ignored":

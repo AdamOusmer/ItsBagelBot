@@ -194,7 +194,9 @@ Users) running.
   event's expiry. When a returned one-time purchase ends the plan and the event names
   another one-time purchase that is still paid (`other_paid_until`), the plan keeps
   running until that date. A returned one-time purchase that arrives after a newer event
-  still ends the plan when the stored expiry is the end of that purchase. A won dispute (`reinstates`) restores access only when the
+  still ends the plan when the stored expiry is the end of that purchase. A
+  one-time purchase that arrives after a newer event still starts a plan when the account
+  is free. A won dispute (`reinstates`) restores access only when the
   account is not already paid, or when it runs on a one-time purchase that ends sooner.
   It never changes the stored reference, because the
   agreement may have ended during the dispute. A purchase ending before the running

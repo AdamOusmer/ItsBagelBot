@@ -201,24 +201,23 @@ type TimerEdit struct {
 	Draft  TimerDef
 }
 
-func (e TimerEdit) stale(stored json.RawMessage) bool {
-	if e.Opened == "" {
-		return false
-	}
+func (e TimerEdit) onto(stored json.RawMessage) (json.RawMessage, error) {
 	opened, current := ParseTimer(e.Opened), ParseTimer(string(stored))
 	if opened == nil || current == nil {
-		return opened != current
+		return timerRow(e.Draft)
 	}
-	return *opened != *current
+	if e.Draft.Enabled == opened.Enabled {
+		e.Draft.Enabled = current.Enabled
+	}
+	opened.Enabled = current.Enabled
+	if *opened != *current {
+		return nil, rpc.Refusal("timer changed since it was opened", rpc.CodeConflict)
+	}
+	return timerRow(e.Draft)
 }
 
 func (s *Services) UpdateTimer(ctx context.Context, userID string, edit TimerEdit) error {
-	return s.editTimer(ctx, userID, edit.Draft.ID, func(stored json.RawMessage) (json.RawMessage, error) {
-		if edit.stale(stored) {
-			return nil, rpc.Refusal("timer changed since it was opened", rpc.CodeConflict)
-		}
-		return timerRow(edit.Draft)
-	})
+	return s.editTimer(ctx, userID, edit.Draft.ID, edit.onto)
 }
 
 func (s *Services) SetTimerEnabled(ctx context.Context, userID twitchID, id string, enabled bool) error {

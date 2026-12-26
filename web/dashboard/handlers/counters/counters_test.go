@@ -147,7 +147,7 @@ func TestTimerSaveKeepsANewerSave(t *testing.T) {
 		{"nothing changed since", opened, opened, 200},
 		{"an older record with fewer fields", `{"id":"t-1","message":"hi"}`, `{"message":"hi","id":"t-1"}`, 200},
 		{"a new message since", `{"id":"t-1","message":"newer","intervalSeconds":600}`, opened, 409},
-		{"switched off since", `{"id":"t-1","message":"hi","intervalSeconds":600,"enabled":false}`, opened, 409},
+		{"only switched off since", `{"id":"t-1","message":"hi","intervalSeconds":600,"enabled":false,"chatWindowMinutes":5}`, opened, 200},
 		{"a page without the opened timer", `{"id":"t-1","message":"newer"}`, "", 200},
 	} {
 		t.Run(c.name, func(t *testing.T) {

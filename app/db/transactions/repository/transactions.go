@@ -44,23 +44,35 @@ func NewTransactions(client *ent.Client) *Transactions {
 	}
 }
 
-func (r *Transactions) SaveWebhookEvent(ctx context.Context, event WebhookEvent) error {
+func (r *Transactions) LogWebhookEvent(ctx context.Context, event WebhookEvent) error {
+	err := r.createWebhookEvent(ctx, event)
+	if ent.IsConstraintError(err) {
+		return nil
+	}
+	return err
+}
 
+func (r *Transactions) SaveWebhookEvent(ctx context.Context, event WebhookEvent) error {
+	err := r.createWebhookEvent(ctx, event)
+	if !ent.IsConstraintError(err) {
+		return err
+	}
+	return r.updateWebhookEvent(ctx, event)
+}
+
+func (r *Transactions) createWebhookEvent(ctx context.Context, event WebhookEvent) error {
 	if event.ID == "" {
 		return errors.New("webhook id required")
 	}
 	if event.Type == "" {
 		return errors.New("webhook type required")
 	}
-
 	status, err := webhookStatus(event.Status)
 	if err != nil {
 		return err
 	}
 
-	event.Error = truncateWebhookError(event.Error)
-
-	err = db.WithExec(ctx, func(ctx context.Context) error {
+	return db.WithExec(ctx, func(ctx context.Context) error {
 		create := r.client.TebexWebhookEvents.Create().
 			SetID(event.ID).
 			SetEventType(event.Type).
@@ -74,16 +86,16 @@ func (r *Transactions) SaveWebhookEvent(ctx context.Context, event WebhookEvent)
 			create.SetUserID(event.UserID)
 		}
 		if event.Error != "" {
-			create.SetError(event.Error)
+			create.SetError(truncateWebhookError(event.Error))
 		}
 
 		return create.Exec(ctx)
 	})
+}
 
-	if err == nil {
-		return nil
-	}
-	if !ent.IsConstraintError(err) {
+func (r *Transactions) updateWebhookEvent(ctx context.Context, event WebhookEvent) error {
+	status, err := webhookStatus(event.Status)
+	if err != nil {
 		return err
 	}
 
@@ -103,7 +115,7 @@ func (r *Transactions) SaveWebhookEvent(ctx context.Context, event WebhookEvent)
 			update.ClearUserID()
 		}
 		if event.Error != "" {
-			update.SetError(event.Error)
+			update.SetError(truncateWebhookError(event.Error))
 		} else {
 			update.ClearError()
 		}

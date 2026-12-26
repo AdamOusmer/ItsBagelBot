@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"testing"
+	"time"
 
 	"ItsBagelBot/app/db/transactions/repository"
 	billingrpc "ItsBagelBot/internal/domain/rpc/billing"
@@ -217,4 +218,26 @@ func TestReturnsAndPurchasesCountBeforeTheyAreApplied(t *testing.T) {
 			assert.Equal(t, tc.want, store.changes[len(store.changes)-1].OtherPaidUntil != nil)
 		})
 	}
+}
+
+func TestLateDisputeAfterAWinIsIgnored(t *testing.T) {
+	store := &fakeStore{events: recordedForFirstPayment("payment.completed", "payment.dispute.won")}
+	app := newTestApp(store)
+
+	require.Equal(t, http.StatusNoContent, postWebhook(t, app,
+		`{"id":"late","type":"payment.dispute.opened","date":"2026-07-02T00:00:00Z","subject":`+firstPayment+`}`))
+
+	assert.Empty(t, store.changes)
+}
+
+func TestReturnedPurchaseEndsWhenItsPurchaseDid(t *testing.T) {
+	covers := time.Date(2026, 7, 31, 23, 59, 50, 0, time.UTC)
+	recorded := recordedForFirstPayment("payment.completed")
+	recorded[0].CoversUntil, recorded[0].UserID = &covers, 1001
+	store := &fakeStore{events: recorded}
+
+	require.Equal(t, http.StatusNoContent, postWebhook(t, newTestApp(store),
+		`{"id":"back","type":"payment.refunded","date":"2026-07-02T00:00:00Z","subject":`+firstPayment+`}`))
+
+	assert.Equal(t, &covers, store.changes[0].ExpiresAt)
 }
