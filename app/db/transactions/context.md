@@ -86,9 +86,10 @@ and [billing](../../../internal/domain/rpc/billing/). Other Ent files are genera
 - A payment event that starts or renews a plan stores the end of its period in
   `covers_until` and its agreement in `recurring_reference`. When a payment is returned or
   an agreement ends, the latest end among the user's other payments goes to Users as
-  `other_paid_until`. Returned payments, ended agreements and other payments of the same
-  agreement do not count. `other_paid_known` is false while a payment of the last month
-  has no recorded period; Users then uses its own stored plan instead.
+  `other_paid_until`. Returned payments and ended agreements do not count, except a payment
+  whose dispute was won after its agreement ended. `other_paid_known` is false while a payment of the last month
+  has no recorded period; Users then uses its own stored plan instead. It does the same
+  when its last event is missing from `counted_events`, the log rows that were read.
 - A purchase or renewal that arrives after its agreement ended is ignored.
 - HTTP POST `/kofi` or `/webhooks/kofi` takes Ko-fi's form `data` JSON, checks
   `KOFI_VERIFICATION_TOKEN` and stores one row per `kofi_transaction_id`; redeliveries

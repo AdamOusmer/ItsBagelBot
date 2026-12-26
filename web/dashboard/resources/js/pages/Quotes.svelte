@@ -197,7 +197,7 @@
       const ok = result.type === 'success' && payload?.ok === true;
       const saved = !wasCreating && payload?.quote ? quoteDraft(payload.quote) : undefined;
       const applied = requestId ? inspector.resolved(requestId, ok ? { type: 'success', committed: saved } : { type: 'error' }) : false;
-      if (ok && saved && draft?.text === save?.snapshot.text && draft?.quoteDate === save?.snapshot.quoteDate) draft = saved;
+      if (applied && saved && draft?.text === save?.snapshot.text && saved.text !== draft?.text) draft = { ...draft, text: saved.text } as QuoteDraft;
       if (opened && payload?.code === 'conflict') {
         toast('danger', t('quotes.errChanged'));
         await keepEditsOnLatest(opened);

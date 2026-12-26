@@ -64,6 +64,7 @@ func purchaseBesideAgreementCases(bought time.Time) []purchaseCase {
 	settled := func(named string, hours int, otherEnd *time.Time) billingrpc.ApplyRequest {
 		refund := returned(named, &purchaseEnd, otherEnd)
 		refund.OccurredAt, refund.OtherPaidKnown = later.Add(time.Duration(hours)*time.Hour), true
+		refund.CountedEvents = []string{"evt-0", "evt-1", "evt-2", "evt-3", "evt-4"}
 		return refund
 	}
 	endedOther := settled("sub-2", 1, &agreementEnd)
@@ -72,6 +73,8 @@ func purchaseBesideAgreementCases(bought time.Time) []purchaseCase {
 	longer := billingEvent(billingrpc.ActionActivate, "sub", later.Add(time.Minute), &longerEnd)
 	endedAfterDispute := settled("sub", 2, &purchaseEnd)
 	endedAfterDispute.AgreementContinues = false
+	uncounted := settled("", 0, nil)
+	uncounted.OccurredAt, uncounted.CountedEvents = later.Add(time.Second), []string{"evt-0"}
 	wonAgreement := billingEvent(billingrpc.ActionCancelAborted, "sub", later.Add(3*time.Hour), &longerEnd)
 	wonAgreement.Reinstates = true
 
@@ -88,6 +91,8 @@ func purchaseBesideAgreementCases(bought time.Time) []purchaseCase {
 			paidPlan{Status: user.StatusFree, Reference: &reference}},
 		{"both are returned and the older return arrives last", []billingrpc.ApplyRequest{agreement, purchase, settled("sub", 2, &purchaseEnd), settled("", 1, nil)},
 			paidPlan{Status: user.StatusFree, Reference: &reference}},
+		{"a purchase the return did not count keeps running", []billingrpc.ApplyRequest{purchase, longer, uncounted},
+			paidPlan{Status: user.StatusPaid, Until: &longerEnd, Reference: &reference}},
 		{"another agreement ends while the stored one runs", []billingrpc.ApplyRequest{agreement, endedOther},
 			paidPlan{Status: user.StatusPaid, Until: &agreementEnd, Reference: &reference}},
 		{"a won dispute gives back the longer period of an agreement that ended", []billingrpc.ApplyRequest{purchase, longer, settled("sub", 1, &purchaseEnd), endedAfterDispute, wonAgreement},

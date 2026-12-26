@@ -181,8 +181,14 @@ func (s *Server) recordableFromRecurring(kind eventKind, subject codec.RawMessag
 	}
 	payment.RecurringReference = cmp.Or(recurring.Reference, payment.RecurringReference)
 	payment.ExpiresAt = recurring.expiry(kind, source)
+	payment.undatedAgreement = payment.undatedAgreement && !recurring.namesPeriodEnd(kind)
 	payment.unnamedRenewal = recurring.unnamedRenewal(kind, source)
 	return payment, nil
+}
+
+func (r recurringSubject) namesPeriodEnd(kind eventKind) bool {
+	_, dated := parseTebexTime(r.NextPaymentAt)
+	return dated || strings.HasPrefix(string(kind), trialEventPrefix)
 }
 
 func (r recurringSubject) unnamedRenewal(kind eventKind, source *paymentSubject) bool {

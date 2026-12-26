@@ -6,6 +6,7 @@ package repository
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"ItsBagelBot/app/db/users/ent"
@@ -115,7 +116,10 @@ func settlesPlan(u *ent.User, req billingrpc.ApplyRequest) bool {
 	if req.Action != billingrpc.ActionRevoke || !req.OtherPaidKnown {
 		return false
 	}
-	return u.SubscriptionSource == string(account.SourceTebex) && u.Status != user.StatusVip
+	if u.SubscriptionSource != string(account.SourceTebex) || u.Status == user.StatusVip {
+		return false
+	}
+	return u.BillingEventID == nil || slices.Contains(req.CountedEvents, *u.BillingEventID)
 }
 
 func lastEventAt(u *ent.User, req billingrpc.ApplyRequest) time.Time {
@@ -340,7 +344,7 @@ func endPurchase(q *ent.UserUpdate, u *ent.User, req billingrpc.ApplyRequest) {
 		return
 	}
 	q.SetSubscriptionExpiresAt(*req.OtherPaidUntil)
-	if besideStoredAgreement(u, req) {
+	if req.AgreementContinues || besideStoredAgreement(u, req) {
 		return
 	}
 	q.SetSubscriptionCancelPending(false).

@@ -299,6 +299,25 @@ func TestReturnSaysWhetherEveryOtherPaymentIsKnown(t *testing.T) {
 	}
 }
 
+func TestReturnedMonthKeepsTheOtherMonthsOfItsAgreement(t *testing.T) {
+	month := func(transaction, created string) string {
+		return `{"transaction_id":"` + transaction + `","recurring_payment_reference":"sub","created_at":"` + created + `",` + subjectCustom + `}`
+	}
+	first, second := month("tbx-m1", "2026-07-01T00:00:00Z"), month("tbx-m2", "2026-07-31T00:00:00Z")
+	renewed := `{"id":"r","type":"recurring-payment.renewed","date":"2026-07-31T00:00:00Z","subject":{"reference":"sub","next_payment_at":"2026-08-31T00:00:00Z","initial_payment":` + first + `,"last_payment":` + second + `}}`
+	disputed := `{"id":"d","type":"payment.dispute.opened","date":"2026-07-31T01:00:00Z","subject":` + first + `}`
+	store := &fakeStore{}
+	app := newTestApp(store)
+	for _, body := range []string{renewed, disputed} {
+		require.Equal(t, http.StatusNoContent, postWebhook(t, app, body))
+	}
+
+	sent := store.changes[1]
+	require.True(t, sent.OtherPaidKnown)
+	require.NotNil(t, sent.OtherPaidUntil)
+	assert.Equal(t, "2026-08-31T00:00:00Z", sent.OtherPaidUntil.Format(time.RFC3339))
+}
+
 func TestPurchaseArrivingAfterItsAgreementEndedIsIgnored(t *testing.T) {
 	started := `{"id":"s","type":"recurring-payment.started","date":"2026-07-01T00:00:00Z","subject":{"reference":"sub","initial_payment":` + firstPayment + `}}`
 	ended := `{"id":"e","type":"recurring-payment.ended","date":"2026-07-02T00:00:00Z","subject":{"reference":"sub","initial_payment":` + firstPayment + `}}`

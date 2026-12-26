@@ -31,7 +31,8 @@ type ApplyRequest struct {
 	OtherPaidUntil     *time.Time `json:"other_paid_until,omitempty"`
 
 	// Set only when OtherPaidUntil covers every other payment: Users then ends the plan when it is empty.
-	OtherPaidKnown bool `json:"other_paid_known,omitempty"`
+	OtherPaidKnown bool     `json:"other_paid_known,omitempty"`
+	CountedEvents  []string `json:"counted_events,omitempty"`
 }
 
 type ApplyReply struct {

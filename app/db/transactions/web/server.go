@@ -429,6 +429,7 @@ func (s *Server) applyBilling(ctx context.Context, event tebexEvent, payment rec
 		AgreementContinues: action == billingrpc.ActionRevoke && event.Type != eventRecurringEnded,
 		OtherPaidUntil:     purchases.otherPaidUntil,
 		OtherPaidKnown:     purchases.otherPaidKnown,
+		CountedEvents:      purchases.countedEvents,
 	})
 }
 
