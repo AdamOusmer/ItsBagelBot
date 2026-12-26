@@ -105,6 +105,10 @@ and [billing](../../../internal/domain/rpc/billing/). Other Ent files are genera
   has not ended, whether its cancellation is pending and whether its last payment failed.
   Users stores that state whatever payment the event is about, so delivery order does not
   change it.
+- After an ignored event, and when another event was logged while this one was applied,
+  Transactions reads the log again and sends the action `settle`: the end of everything still
+  paid and the state of the agreement. It never starts a plan. Users must know this action
+  before Transactions sends it, so release Users first.
 - A purchase or renewal that arrives after its agreement ended is ignored.
 - `agreements.Sweeper` cancels the Tebex agreement of banned and deleted accounts at boot
   and every 15 minutes, so a failed attempt is repeated. It reads agreements without an

@@ -106,11 +106,6 @@ func (p *loggedPayment) returnedPeriod(end time.Time) bool {
 	return paymentReturned(p.eventTypes) && period != nil && period.Sub(end).Abs() <= periodSlack
 }
 
-func (st settlement) agreementEndedAfter(since time.Time) bool {
-	agreement := st.history.agreements[st.payment.RecurringReference]
-	return agreement != nil && agreement.endedAt.After(since)
-}
-
 type paymentHistory struct {
 	payments   map[string]*loggedPayment
 	agreements map[string]*loggedAgreement

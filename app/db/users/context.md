@@ -195,8 +195,10 @@ Users) running.
   event names another payment that is still paid (`other_paid_until`), the plan keeps
   running until that date. With `other_paid_known` the event is the whole truth about the
   other payments: the plan ends then or at once, whatever reference or time is stored. A
-  one-time purchase with `other_paid_known` sets the exact end, also an earlier one, when
-  no reference is stored.
+  one-time purchase with `other_paid_known` sets the exact end, also an earlier one, and so
+  does the action `settle`, which writes no receipt and never starts a plan.
+  `staff_paid_until` keeps the end of a plan granted by staff, so it returns when a longer
+  purchase that replaced it is refunded or ends early.
   A return that names no stored agreement leaves the cancellation and payment state of
   that agreement alone. A returned one-time purchase that arrives after a newer event
   still ends the plan when the stored expiry is the end of that purchase. A dated

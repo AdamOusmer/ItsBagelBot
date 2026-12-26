@@ -448,7 +448,7 @@ func returnedPaymentCases(bought time.Time) []purchaseCase {
 
 func TestApplyBillingKeepsTheLongestPaidPlan(t *testing.T) {
 	bought := time.Now().UTC().Truncate(time.Second).AddDate(0, 0, -16)
-	for _, tc := range slices.Concat(secondAgreementCases(bought), lateAgreementCases(bought), storedAgreementCases(bought), returnedPaymentCases(bought), secondPurchaseCases(bought), purchaseBesideAgreementCases(bought)) {
+	for _, tc := range slices.Concat(secondAgreementCases(bought), lateAgreementCases(bought), storedAgreementCases(bought), returnedPaymentCases(bought), secondPurchaseCases(bought), purchaseBesideAgreementCases(bought), agreementStateCases(bought)) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := t.Context()
 			h := newCorrectnessHarness(t, "sqlite")

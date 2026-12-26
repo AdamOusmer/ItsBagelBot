@@ -15,6 +15,9 @@ const (
 	ActionCancelAborted   Action = "cancel_aborted"
 	ActionRevoke          Action = "revoke"
 	ActionPaymentFailed   Action = "payment_failed"
+
+	// Changes no plan by itself: a running tebex plan takes the end and agreement read from the whole log.
+	ActionSettle Action = "settle"
 )
 
 type ApplyRequest struct {

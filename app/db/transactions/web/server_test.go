@@ -26,10 +26,11 @@ import (
 const testSecret = "webhook-secret"
 
 type fakeStore struct {
-	events    []repository.WebhookEvent
-	changes   []billingrpc.ApplyRequest
-	incidents []BillingIncident
-	readErr   error
+	events      []repository.WebhookEvent
+	changes     []billingrpc.ApplyRequest
+	settlements []billingrpc.ApplyRequest
+	incidents   []BillingIncident
+	readErr     error
 }
 
 func (f *fakeStore) SaveWebhookEvent(_ context.Context, event repository.WebhookEvent) error {
@@ -78,6 +79,10 @@ func newTestApp(store *fakeStore) http.Handler {
 
 func applyFor(store *fakeStore) func(context.Context, billingrpc.ApplyRequest) error {
 	return func(_ context.Context, req billingrpc.ApplyRequest) error {
+		if req.Action == billingrpc.ActionSettle {
+			store.settlements = append(store.settlements, req)
+			return nil
+		}
 		store.changes = append(store.changes, req)
 		return nil
 	}

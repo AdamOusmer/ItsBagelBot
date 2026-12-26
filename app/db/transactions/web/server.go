@@ -275,11 +275,8 @@ func (st settlement) supersededBy(recorded []string) bool {
 		return paymentReturned(st.own.eventTypes)
 	case paymentReturned(append(recorded, st.event.Type)):
 		return true
-	case st.action == billingrpc.ActionActivate:
-		return st.agreementEndedAfter(time.Time{})
 	}
-	wonAt, _ := parseTebexTime(st.event.Date)
-	return st.agreementEndedAfter(wonAt)
+	return st.history.agreementEndedOn(st.own)
 }
 
 func eventTime(event tebexEvent) *time.Time {
@@ -338,10 +335,48 @@ func (s *Server) settle(ctx context.Context, work billingWork, payment recordabl
 		return false, err
 	}
 	superseded, err = s.superseded(ctx, st)
-	if superseded || err != nil {
-		return superseded, err
+	if err != nil {
+		return false, err
 	}
-	return false, s.applyBilling(ctx, st)
+	if superseded {
+		return true, s.settleFromLog(ctx, work, payment, 0)
+	}
+	if err := s.applyBilling(ctx, st); err != nil {
+		return false, err
+	}
+	return false, s.settleFromLog(ctx, work, payment, len(st.history.events))
+}
+
+// Two events handled at the same moment each miss the other one, so the log is read again until nothing was added.
+func (s *Server) settleFromLog(ctx context.Context, work billingWork, payment recordablePayment, counted int) error {
+	for {
+		st, err := s.settlement(ctx, work, payment)
+		if err != nil || len(st.history.events) == counted {
+			return err
+		}
+		if err := s.sendSettlement(ctx, st); err != nil {
+			return err
+		}
+		counted = len(st.history.events)
+	}
+}
+
+func (s *Server) sendSettlement(ctx context.Context, st settlement) error {
+	paid := st.history.paidBeside(nil)
+	err := s.cfg.ApplyBilling(ctx, billingrpc.ApplyRequest{
+		UserID:         st.payment.UserID,
+		EventID:        st.event.ID,
+		Action:         billingrpc.ActionSettle,
+		OccurredAt:     time.Now().UTC(),
+		OtherPaidUntil: paid.otherPaidUntil,
+		OtherPaidKnown: paid.otherPaidKnown,
+		Agreement:      st.history.agreementState(),
+		CountedEvents:  st.history.events,
+	})
+	if bus.NotFoundReply(err) {
+		return nil
+	}
+	return err
 }
 
 func endsPlanOfMissingAccount(action billingrpc.Action, err error) bool {

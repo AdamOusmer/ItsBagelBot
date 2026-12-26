@@ -350,6 +350,20 @@ func (_c *UserCreate) SetNillableSubscriptionPaymentFailed(v *bool) *UserCreate 
 	return _c
 }
 
+// SetStaffPaidUntil sets the "staff_paid_until" field.
+func (_c *UserCreate) SetStaffPaidUntil(v time.Time) *UserCreate {
+	_c.mutation.SetStaffPaidUntil(v)
+	return _c
+}
+
+// SetNillableStaffPaidUntil sets the "staff_paid_until" field if the given value is not nil.
+func (_c *UserCreate) SetNillableStaffPaidUntil(v *time.Time) *UserCreate {
+	if v != nil {
+		_c.SetStaffPaidUntil(*v)
+	}
+	return _c
+}
+
 // SetBillingEventAt sets the "billing_event_at" field.
 func (_c *UserCreate) SetBillingEventAt(v time.Time) *UserCreate {
 	_c.mutation.SetBillingEventAt(v)
@@ -1052,6 +1066,10 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 		_spec.SetField(user.FieldSubscriptionPaymentFailed, field.TypeBool, value)
 		_node.SubscriptionPaymentFailed = value
 	}
+	if value, ok := _c.mutation.StaffPaidUntil(); ok {
+		_spec.SetField(user.FieldStaffPaidUntil, field.TypeTime, value)
+		_node.StaffPaidUntil = &value
+	}
 	if value, ok := _c.mutation.BillingEventAt(); ok {
 		_spec.SetField(user.FieldBillingEventAt, field.TypeTime, value)
 		_node.BillingEventAt = &value
@@ -1647,6 +1665,24 @@ func (u *UserUpsert) SetSubscriptionPaymentFailed(v bool) *UserUpsert {
 // UpdateSubscriptionPaymentFailed sets the "subscription_payment_failed" field to the value that was provided on create.
 func (u *UserUpsert) UpdateSubscriptionPaymentFailed() *UserUpsert {
 	u.SetExcluded(user.FieldSubscriptionPaymentFailed)
+	return u
+}
+
+// SetStaffPaidUntil sets the "staff_paid_until" field.
+func (u *UserUpsert) SetStaffPaidUntil(v time.Time) *UserUpsert {
+	u.Set(user.FieldStaffPaidUntil, v)
+	return u
+}
+
+// UpdateStaffPaidUntil sets the "staff_paid_until" field to the value that was provided on create.
+func (u *UserUpsert) UpdateStaffPaidUntil() *UserUpsert {
+	u.SetExcluded(user.FieldStaffPaidUntil)
+	return u
+}
+
+// ClearStaffPaidUntil clears the value of the "staff_paid_until" field.
+func (u *UserUpsert) ClearStaffPaidUntil() *UserUpsert {
+	u.SetNull(user.FieldStaffPaidUntil)
 	return u
 }
 
@@ -2282,6 +2318,27 @@ func (u *UserUpsertOne) SetSubscriptionPaymentFailed(v bool) *UserUpsertOne {
 func (u *UserUpsertOne) UpdateSubscriptionPaymentFailed() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateSubscriptionPaymentFailed()
+	})
+}
+
+// SetStaffPaidUntil sets the "staff_paid_until" field.
+func (u *UserUpsertOne) SetStaffPaidUntil(v time.Time) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetStaffPaidUntil(v)
+	})
+}
+
+// UpdateStaffPaidUntil sets the "staff_paid_until" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateStaffPaidUntil() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateStaffPaidUntil()
+	})
+}
+
+// ClearStaffPaidUntil clears the value of the "staff_paid_until" field.
+func (u *UserUpsertOne) ClearStaffPaidUntil() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.ClearStaffPaidUntil()
 	})
 }
 
@@ -3112,6 +3169,27 @@ func (u *UserUpsertBulk) SetSubscriptionPaymentFailed(v bool) *UserUpsertBulk {
 func (u *UserUpsertBulk) UpdateSubscriptionPaymentFailed() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateSubscriptionPaymentFailed()
+	})
+}
+
+// SetStaffPaidUntil sets the "staff_paid_until" field.
+func (u *UserUpsertBulk) SetStaffPaidUntil(v time.Time) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetStaffPaidUntil(v)
+	})
+}
+
+// UpdateStaffPaidUntil sets the "staff_paid_until" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateStaffPaidUntil() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateStaffPaidUntil()
+	})
+}
+
+// ClearStaffPaidUntil clears the value of the "staff_paid_until" field.
+func (u *UserUpsertBulk) ClearStaffPaidUntil() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.ClearStaffPaidUntil()
 	})
 }
 

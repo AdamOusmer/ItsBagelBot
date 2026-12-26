@@ -5,6 +5,7 @@ package web
 
 import (
 	"cmp"
+	"slices"
 	"strings"
 	"time"
 
@@ -67,23 +68,22 @@ func (a *loggedAgreement) ended() bool { return !a.endedAt.IsZero() }
 
 func (a *loggedAgreement) cancelling() bool { return a.cancelRequested.After(a.cancelAborted) }
 
-func (a *loggedAgreement) startedAfter(other *loggedAgreement) bool {
-	return cmp.Or(a.since.Compare(other.since), cmp.Compare(a.reference, other.reference)) > 0
-}
-
 func (h paymentHistory) agreementState() *billingrpc.AgreementState {
 	if len(h.agreements) == 0 {
 		return nil
 	}
-	var running *loggedAgreement
+	var all []*loggedAgreement
 	for _, a := range h.agreements {
-		if !a.ended() && (running == nil || a.startedAfter(running)) {
-			running = a
+		if !a.ended() {
+			all = append(all, a)
 		}
 	}
-	if running == nil {
+	if len(all) == 0 {
 		return &billingrpc.AgreementState{}
 	}
+	running := slices.MaxFunc(all, func(a, b *loggedAgreement) int {
+		return cmp.Or(a.since.Compare(b.since), cmp.Compare(a.reference, b.reference))
+	})
 	return &billingrpc.AgreementState{
 		Reference:     running.reference,
 		CancelPending: running.cancelling(),

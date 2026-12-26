@@ -4,6 +4,7 @@
 package web
 
 import (
+	"context"
 	"net/http"
 	"testing"
 	"time"
@@ -111,4 +112,40 @@ func TestEventsTellTheStateOfTheAgreement(t *testing.T) {
 			assert.Equal(t, &tc.state, store.changes[last].Agreement)
 		})
 	}
+}
+
+func TestTheLogIsSettledAgain(t *testing.T) {
+	purchase := oneTimeEvent("payment.completed", "tbx-a", "2026-07-01", "2026-07-01")
+	refund := oneTimeEvent("payment.refunded", "tbx-a", "2026-07-01", "2026-07-05")
+	other := oneTimeEvent("payment.completed", "tbx-b", "2026-07-02", "2026-07-02")
+	settledUntil := func(store *fakeStore) []string {
+		var ends []string
+		for _, sent := range store.settlements {
+			ends = append(ends, sent.OtherPaidUntil.Format(time.DateOnly))
+		}
+		return ends
+	}
+	t.Run("after an ignored event", func(t *testing.T) {
+		store := &fakeStore{}
+		app := newTestApp(store)
+		for _, body := range []string{refund, other, purchase} {
+			require.Equal(t, http.StatusNoContent, postWebhook(t, app, body))
+		}
+		assert.Equal(t, []string{"2026-08-02"}, settledUntil(store))
+	})
+	t.Run("when another event arrives meanwhile", func(t *testing.T) {
+		store := &fakeStore{}
+		apply, meanwhile := applyFor(store), []string{other}
+		var app http.Handler
+		app = New(store, Config{WebhookSecret: testSecret, ApplyBilling: func(ctx context.Context, req billingrpc.ApplyRequest) error {
+			if len(meanwhile) > 0 {
+				body := meanwhile[0]
+				meanwhile = nil
+				require.Equal(t, http.StatusNoContent, postWebhook(t, app, body))
+			}
+			return apply(ctx, req)
+		}}, nil)
+		require.Equal(t, http.StatusNoContent, postWebhook(t, app, purchase))
+		assert.Equal(t, []string{"2026-09-01"}, settledUntil(store))
+	})
 }

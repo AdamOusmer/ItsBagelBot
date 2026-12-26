@@ -94,27 +94,8 @@ func purchaseBesideAgreementCases(bought time.Time) []purchaseCase {
 	uncounted.OccurredAt, uncounted.CountedEvents = later.Add(time.Second), []string{"evt-0"}
 	wonAgreement := billingEvent(billingrpc.ActionCancelAborted, "sub", later.Add(3*time.Hour), &longerEnd)
 	wonAgreement.Reinstates = true
-	knowing := func(req billingrpc.ApplyRequest, state billingrpc.AgreementState) billingrpc.ApplyRequest {
-		req.Agreement, req.CountedEvents = &state, []string{"evt-0", "evt-1", "evt-2"}
-		return req
-	}
-	troubled := billingrpc.AgreementState{Reference: "sub", CancelPending: true, PaymentFailed: true}
-	troubledUntil := func(end *time.Time) paidPlan {
-		return paidPlan{Status: user.StatusPaid, Until: end, Reference: &reference, Pending: true, Failed: true}
-	}
-	refunded := returned("sub", &agreementEnd, nil)
-	staleRequest := billingEvent(billingrpc.ActionCancelRequested, "sub", bought.Add(time.Hour), &agreementEnd)
-	lateAgreement := billingEvent(billingrpc.ActionActivate, "sub", bought, &longerEnd)
 
 	return []purchaseCase{
-		{"a purchase keeps the state of the agreement", []billingrpc.ApplyRequest{agreement, knowing(purchase, troubled)}, troubledUntil(&purchaseEnd)},
-		{"a won dispute after a refund restores the state", []billingrpc.ApplyRequest{agreement, refunded, knowing(won, troubled)}, troubledUntil(&purchaseEnd)},
-		{"an agreement arrives after a newer purchase", []billingrpc.ApplyRequest{purchase, knowing(lateAgreement, troubled)}, troubledUntil(&longerEnd)},
-		{"a skipped event still brings the state", []billingrpc.ApplyRequest{agreement, purchase, knowing(staleRequest, troubled)}, troubledUntil(&purchaseEnd)},
-		{"every agreement has ended", []billingrpc.ApplyRequest{agreement, purchase, knowing(staleRequest, billingrpc.AgreementState{})},
-			paidPlan{Status: user.StatusPaid, Until: &purchaseEnd}},
-		{"a free account keeps the reference only", []billingrpc.ApplyRequest{agreement, purchase, knowing(settled("", 1, nil), troubled)},
-			paidPlan{Status: user.StatusFree, Reference: &reference}},
 		{"the purchase is returned while the agreement runs", []billingrpc.ApplyRequest{agreement, purchase, returned("", &purchaseEnd, &agreementEnd)},
 			paidPlan{Status: user.StatusPaid, Until: &agreementEnd, Reference: &reference}},
 		{"the agreement payment is returned while the purchase runs", []billingrpc.ApplyRequest{agreement, purchase, returned("sub", &agreementEnd, &purchaseEnd)},
@@ -137,5 +118,53 @@ func purchaseBesideAgreementCases(bought time.Time) []purchaseCase {
 			paidPlan{Status: user.StatusPaid, Until: &longerEnd}},
 		{"a won dispute gives back the longer purchase beside an agreement", []billingrpc.ApplyRequest{agreement, purchase, returned("", &purchaseEnd, &agreementEnd), won},
 			paidPlan{Status: user.StatusPaid, Until: &purchaseEnd, Reference: &reference}},
+	}
+}
+
+func agreementStateCases(bought time.Time) []purchaseCase {
+	later, reference := bought.Add(9*time.Hour), "sub"
+	agreementEnd, purchaseEnd := bought.AddDate(0, 1, 0), later.AddDate(0, 1, 0)
+	longerEnd := purchaseEnd.AddDate(0, 0, 5)
+	agreement := billingEvent(billingrpc.ActionActivate, reference, bought, &agreementEnd)
+	purchase := billingEvent(billingrpc.ActionActivate, "", later, &purchaseEnd)
+	won := billingEvent(billingrpc.ActionCancelAborted, "", later.Add(2*time.Hour), &purchaseEnd)
+	won.Reinstates = true
+	returned := func(reference string, end *time.Time) billingrpc.ApplyRequest {
+		refund := billingEvent(billingrpc.ActionRevoke, reference, later.Add(time.Hour), end)
+		refund.AgreementContinues = true
+		return refund
+	}
+	bothReturned := returned("", &purchaseEnd)
+	bothReturned.OtherPaidKnown = true
+	knowing := func(req billingrpc.ApplyRequest, state billingrpc.AgreementState) billingrpc.ApplyRequest {
+		req.Agreement, req.CountedEvents = &state, []string{"evt-0", "evt-1", "evt-2"}
+		return req
+	}
+	troubled := billingrpc.AgreementState{Reference: "sub", CancelPending: true, PaymentFailed: true}
+	troubledUntil := func(end *time.Time) paidPlan {
+		return paidPlan{Status: user.StatusPaid, Until: end, Reference: &reference, Pending: true, Failed: true}
+	}
+	settlement := func(until *time.Time) billingrpc.ApplyRequest {
+		req := knowing(billingEvent(billingrpc.ActionSettle, "", later, nil), troubled)
+		req.OtherPaidUntil, req.OtherPaidKnown = until, true
+		return req
+	}
+	refunded := returned("sub", &agreementEnd)
+	staleRequest := billingEvent(billingrpc.ActionCancelRequested, "sub", bought.Add(time.Hour), &agreementEnd)
+	lateAgreement := billingEvent(billingrpc.ActionActivate, "sub", bought, &longerEnd)
+
+	return []purchaseCase{
+		{"a purchase keeps the state of the agreement", []billingrpc.ApplyRequest{agreement, knowing(purchase, troubled)}, troubledUntil(&purchaseEnd)},
+		{"a won dispute after a refund restores the state", []billingrpc.ApplyRequest{agreement, refunded, knowing(won, troubled)}, troubledUntil(&purchaseEnd)},
+		{"an agreement arrives after a newer purchase", []billingrpc.ApplyRequest{purchase, knowing(lateAgreement, troubled)}, troubledUntil(&longerEnd)},
+		{"a skipped event still brings the state", []billingrpc.ApplyRequest{agreement, purchase, knowing(staleRequest, troubled)}, troubledUntil(&purchaseEnd)},
+		{"the log says the plan ends earlier", []billingrpc.ApplyRequest{agreement, purchase, settlement(&agreementEnd)}, troubledUntil(&agreementEnd)},
+		{"the log has nothing paid", []billingrpc.ApplyRequest{agreement, purchase, settlement(nil)},
+			paidPlan{Status: user.StatusFree, Reference: &reference}},
+		{"the log does not start a plan", []billingrpc.ApplyRequest{settlement(&agreementEnd)}, paidPlan{Status: user.StatusFree, Reference: &reference}},
+		{"every agreement has ended", []billingrpc.ApplyRequest{agreement, purchase, knowing(staleRequest, billingrpc.AgreementState{})},
+			paidPlan{Status: user.StatusPaid, Until: &purchaseEnd}},
+		{"a free account keeps the reference only", []billingrpc.ApplyRequest{agreement, purchase, knowing(bothReturned, troubled)},
+			paidPlan{Status: user.StatusFree, Reference: &reference}},
 	}
 }
