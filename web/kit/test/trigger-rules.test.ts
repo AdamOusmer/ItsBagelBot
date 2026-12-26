@@ -49,6 +49,9 @@ function triggersPage(...answers: Answer[]) {
     },
     setSaving: (key) => void (status[key] = 'saving'),
     clearStatus: (key) => void (status[key] = 'idle'),
+    clearRuleStatuses: () => {
+      for (const key of Object.keys(status)) status[key] = 'idle';
+    },
     ackSaved: (key) => void (status[key] = 'saved'),
     flagError: (key) => void (status[key] = 'error'),
     persist: async (serialized) => {
@@ -179,6 +182,23 @@ test('a deleted trigger leaves no save message on the row that takes its place',
   page.rules.confirmDelete();
   await Bun.sleep(0);
   expect(page.rules.rules).toEqual(list(lurk));
+  expect(page.status).toEqual({ 'rule:0': 'idle' });
+});
+
+test('a deleted trigger clears the save messages of the rows that move up', async () => {
+  const page = triggersPage(hi, lurk, raid);
+  page.status['rule:1'] = 'saved';
+  page.rules.open(0);
+  page.rules.askDelete();
+  page.rules.confirmDelete();
+  await Bun.sleep(0);
+  expect(page.status).toEqual({ 'rule:0': 'idle', 'rule:1': 'idle' });
+});
+
+test('a list changed elsewhere leaves no save message on its rows', async () => {
+  const page = triggersPage(hi, lurk);
+  page.changeElsewhere(lurk);
+  await page.rules.toggle(0);
   expect(page.status).toEqual({ 'rule:0': 'idle' });
 });
 

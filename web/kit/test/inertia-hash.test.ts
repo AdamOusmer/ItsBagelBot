@@ -5,6 +5,7 @@ import { afterAll, beforeEach, expect, mock, test } from 'bun:test';
 
 const inertia = { url: '/analytics#revenue', component: 'Admin/Analytics', props: {}, version: null };
 const visits: Record<string, () => void> = {};
+mock.module('virtual:bagel-i18n', () => ({ locales: ['en'], localeNames: {}, urls: {}, loaders: {}, sliced: true }));
 mock.module('@inertiajs/svelte', () => ({
   page: inertia,
   router: { on: (name: string, run: () => void) => (visits[name] = run) }
