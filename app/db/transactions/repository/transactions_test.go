@@ -50,7 +50,7 @@ func TestSaveWebhookEventUpsertsState(t *testing.T) {
 	assert.Equal(t, []any{tebexwebhookevents.StatusProcessed, "", "tbx-1234", uint64(1001)}, []any{row.Status, row.Error, row.TransactionID, row.UserID})
 }
 
-func TestPaymentEventTypesListsOneTransaction(t *testing.T) {
+func TestEarlierEventTypesListOneTransaction(t *testing.T) {
 	client := enttest.Open(t, testdb.Driver, testdb.MemDSN("payment-event-types"))
 	t.Cleanup(func() { _ = client.Close() })
 	repo := repository.NewTransactions(client)
@@ -69,7 +69,7 @@ func TestPaymentEventTypesListsOneTransaction(t *testing.T) {
 		"tbx-5678": {"payment.dispute.opened"},
 		"tbx-9999": {},
 	} {
-		types, err := repo.PaymentEventTypes(t.Context(), transactionID)
+		types, err := repo.EarlierEventTypes(t.Context(), repository.WebhookEvent{ID: "wbh-current", TransactionID: transactionID})
 		require.NoError(t, err)
 		assert.ElementsMatch(t, want, types, transactionID)
 	}
@@ -93,6 +93,7 @@ func TestUserPaymentEventsKeepWhatAPurchaseCovers(t *testing.T) {
 	}
 
 	require.NoError(t, repo.LogWebhookEvent(t.Context(), failed))
+	require.NoError(t, repo.SaveWebhookEvent(t.Context(), failed))
 	events, err := repo.UserPaymentEvents(t.Context(), 1001)
 	require.NoError(t, err)
 	assert.Equal(t, []repository.WebhookEvent{processed}, events)

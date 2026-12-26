@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -118,7 +119,7 @@ func TestRetriedPurchaseAfterRefundIsIgnored(t *testing.T) {
 		}
 		return applyFor(store)(ctx, req)
 	}}, nil)
-	purchase, refund := webhookEvent("payment.completed", firstPayment), webhookEvent("payment.refunded", firstPayment)
+	purchase, refund := webhookEvent("payment.completed", firstPayment), strings.Replace(webhookEvent("payment.refunded", firstPayment), "evt-1", "evt-2", 1)
 
 	for _, body := range []string{purchase, refund} {
 		require.Equal(t, http.StatusInternalServerError, postWebhook(t, app, body))
@@ -221,7 +222,8 @@ func TestReturnsAndPurchasesCountBeforeTheyAreApplied(t *testing.T) {
 }
 
 func TestLateDisputeAfterAWinIsIgnored(t *testing.T) {
-	store := &fakeStore{events: recordedForFirstPayment("payment.completed", "payment.dispute.won")}
+	refused := repository.WebhookEvent{ID: "late", Type: "payment.dispute.opened", Status: repository.WebhookFailed, TransactionID: "tbx-1234"}
+	store := &fakeStore{events: append(recordedForFirstPayment("payment.completed", "payment.dispute.won"), refused)}
 	app := newTestApp(store)
 
 	require.Equal(t, http.StatusNoContent, postWebhook(t, app,

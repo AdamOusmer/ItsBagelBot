@@ -84,6 +84,11 @@ func applyBillingReceipt(ctx context.Context, tx *ent.Tx, req billingrpc.ApplyRe
 	if err != nil {
 		return skip, err
 	}
+	return applyToUsers(ctx, tx, users, req)
+}
+
+func applyToUsers(ctx context.Context, tx *ent.Tx, users billingUsers, req billingrpc.ApplyRequest) (billingWrite, error) {
+	skip := billingWrite{outcome: billingSkip}
 	if endedBeforeLastEvent(users.recipient, req) {
 		return clearEndedReference(ctx, tx, req.UserID)
 	}

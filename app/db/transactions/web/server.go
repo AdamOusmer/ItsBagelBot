@@ -37,7 +37,7 @@ const (
 type Store interface {
 	SaveWebhookEvent(ctx context.Context, event repository.WebhookEvent) error
 	LogWebhookEvent(ctx context.Context, event repository.WebhookEvent) error
-	PaymentEventTypes(ctx context.Context, transactionID string) ([]string, error)
+	EarlierEventTypes(ctx context.Context, event repository.WebhookEvent) ([]string, error)
 	UserPaymentEvents(ctx context.Context, userID uint64) ([]repository.WebhookEvent, error)
 }
 
@@ -249,7 +249,7 @@ func (s *Server) superseded(ctx context.Context, work billingWork, payment recor
 	if !dependsOnEarlierEvents(work) || payment.unnamedRenewal {
 		return false, nil
 	}
-	recorded, err := s.store.PaymentEventTypes(ctx, payment.TransactionID)
+	recorded, err := s.store.EarlierEventTypes(ctx, webhookRow(eventAudit{event: work.event, payment: payment}))
 	if err != nil {
 		return false, err
 	}

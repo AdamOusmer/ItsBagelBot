@@ -51,10 +51,10 @@ func (f *fakeStore) LogWebhookEvent(ctx context.Context, event repository.Webhoo
 	return f.SaveWebhookEvent(ctx, event)
 }
 
-func (f *fakeStore) PaymentEventTypes(_ context.Context, transactionID string) ([]string, error) {
+func (f *fakeStore) EarlierEventTypes(_ context.Context, current repository.WebhookEvent) ([]string, error) {
 	var types []string
 	for _, event := range f.events {
-		if event.TransactionID == transactionID {
+		if event.TransactionID == current.TransactionID && event.ID != current.ID {
 			types = append(types, event.Type)
 		}
 	}

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"ItsBagelBot/app/db/transactions/ent"
+	"ItsBagelBot/app/db/transactions/ent/predicate"
 	"ItsBagelBot/app/db/transactions/ent/tebexwebhookevents"
 	"ItsBagelBot/internal/utils"
 	"ItsBagelBot/pkg/db"
@@ -93,6 +94,14 @@ func (r *Transactions) createWebhookEvent(ctx context.Context, event WebhookEven
 	})
 }
 
+func replaceableRow(event WebhookEvent) predicate.TebexWebhookEvents {
+	row := tebexwebhookevents.IDEQ(event.ID)
+	if event.Status != WebhookFailed {
+		return row
+	}
+	return tebexwebhookevents.And(row, tebexwebhookevents.StatusNEQ(tebexwebhookevents.StatusProcessed))
+}
+
 func (r *Transactions) updateWebhookEvent(ctx context.Context, event WebhookEvent) error {
 	status, err := webhookStatus(event.Status)
 	if err != nil {
@@ -100,7 +109,8 @@ func (r *Transactions) updateWebhookEvent(ctx context.Context, event WebhookEven
 	}
 
 	return db.WithExec(ctx, func(ctx context.Context) error {
-		update := r.client.TebexWebhookEvents.UpdateOneID(event.ID).
+		update := r.client.TebexWebhookEvents.Update().
+			Where(replaceableRow(event)).
 			SetStatus(status).
 			SetNillableCoversUntil(event.CoversUntil)
 
@@ -133,10 +143,10 @@ func (r *Transactions) HasBillingHistory(ctx context.Context, userID uint64) (bo
 	})
 }
 
-func (r *Transactions) PaymentEventTypes(ctx context.Context, transactionID string) ([]string, error) {
+func (r *Transactions) EarlierEventTypes(ctx context.Context, event WebhookEvent) ([]string, error) {
 	return db.WithQuery(ctx, func(ctx context.Context) ([]string, error) {
 		return r.client.TebexWebhookEvents.Query().
-			Where(tebexwebhookevents.TransactionIDEQ(transactionID)).
+			Where(tebexwebhookevents.TransactionIDEQ(event.TransactionID), tebexwebhookevents.IDNEQ(event.ID)).
 			Select(tebexwebhookevents.FieldEventType).
 			Strings(ctx)
 	})
