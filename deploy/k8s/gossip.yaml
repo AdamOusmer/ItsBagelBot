@@ -174,7 +174,7 @@ spec:
               memory: 512Mi
       containers:
         - name: gossip
-          image: ghcr.io/adamousmer/itsbagelbot/core/gossip:sha-fa35807598fc-f277af957699@sha256:32db43d56f01a440dde09bba77a588a15f211829a8c06cf4f0c8bf3d5555611a
+          image: ghcr.io/adamousmer/itsbagelbot/core/gossip:sha-d6af3e6f7d37-f277af957699@sha256:90af95a458eb1f42345be2f5d803639886440ff32b8d70d306cc4ef0a0dfd74b
           imagePullPolicy: IfNotPresent
           env:
             - name: SONG_QUEUE_BRIDGE
