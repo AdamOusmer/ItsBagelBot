@@ -248,9 +248,14 @@ func (s *Server) settledAfterCoverage(ctx context.Context, event tebexEvent, pay
 }
 
 func (s *Server) superseded(ctx context.Context, work billingWork, payment recordablePayment) (bool, error) {
-	if settled, err := s.settledAfterCoverage(ctx, work.event, payment); settled || err != nil {
+	settled, err := s.settledAfterCoverage(ctx, work.event, payment)
+	if settled || err != nil {
 		return settled, err
 	}
+	return s.supersededByLog(ctx, work, payment)
+}
+
+func (s *Server) supersededByLog(ctx context.Context, work billingWork, payment recordablePayment) (bool, error) {
 	if !dependsOnEarlierEvents(work) || payment.unnamedRenewal {
 		return false, nil
 	}
@@ -404,6 +409,9 @@ func (s *Server) trialPayment(ctx context.Context, w http.ResponseWriter, event 
 }
 
 func (s *Server) logRejectedGift(ctx context.Context, event tebexEvent, payment recordablePayment) {
+	if payment.giftRejection == "" {
+		return
+	}
 	monitor.TxnLogger(ctx, s.log).Warn("discarded unverified gift attribution",
 		zap.String("webhook_id", event.ID),
 		zap.String("transaction_id", payment.TransactionID),
@@ -416,9 +424,7 @@ func (s *Server) logRejectedGift(ctx context.Context, event tebexEvent, payment 
 }
 
 func (s *Server) applyBilling(ctx context.Context, event tebexEvent, payment recordablePayment, action billingrpc.Action) error {
-	if payment.giftRejection != "" {
-		s.logRejectedGift(ctx, event, payment)
-	}
+	s.logRejectedGift(ctx, event, payment)
 	if s.cfg.ApplyBilling == nil {
 		return errors.New("billing entitlement handler not configured")
 	}
