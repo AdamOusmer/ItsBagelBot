@@ -132,7 +132,8 @@ func TestApplyBillingDuringVIPStoresOnlyADatedAgreement(t *testing.T) {
 
 func TestSettlingAfterAStaffChange(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
-	staffUntil, paidUntil := now.AddDate(0, 0, 20), now.AddDate(0, 1, 0)
+	staffUntil := now.AddDate(0, 0, 20)
+	paidUntil := staffUntil.Add(time.Hour)
 	before, after := now.Add(-time.Hour), now.Add(time.Minute)
 	for _, tc := range []struct {
 		name       string

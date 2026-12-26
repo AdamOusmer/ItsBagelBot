@@ -237,7 +237,7 @@ func outlastsPlan(u *ent.User, end *time.Time) bool {
 	if u.Status == user.StatusVip || !isFuture(end) {
 		return false
 	}
-	return u.SubscriptionExpiresAt == nil || coversLater(end, u.SubscriptionExpiresAt)
+	return u.SubscriptionExpiresAt == nil || end.After(*u.SubscriptionExpiresAt)
 }
 
 func endsAt(u *ent.User, end *time.Time) bool {

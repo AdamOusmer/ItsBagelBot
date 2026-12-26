@@ -164,10 +164,25 @@ func (h paymentHistory) paidAside(p, returned *loggedPayment) bool {
 
 // Tebex can name the first payment on a renewal, so that row may hold the period of a returned month.
 func (h paymentHistory) hidesReturnedMonth(p, returned *loggedPayment) bool {
-	if !slices.Contains(p.eventTypes, "recurring-payment.started") || !slices.Contains(p.eventTypes, "recurring-payment.renewed") {
-		return false
+	return p.holdsRenewal() && (p.sharesAgreement(returned) || h.agreementHasReturn(p))
+}
+
+func (p *loggedPayment) holdsRenewal() bool {
+	return slices.Contains(p.eventTypes, "recurring-payment.started") && slices.Contains(p.eventTypes, "recurring-payment.renewed")
+}
+
+func (h paymentHistory) endIsCertain() bool {
+	for _, p := range h.payments {
+		if p.holdsRenewal() && h.stillPaid(p) && h.returnedOrEnded(p) {
+			return false
+		}
 	}
-	return p.sharesAgreement(returned) || h.agreementHasReturn(p)
+	return true
+}
+
+func (h paymentHistory) returnedOrEnded(p *loggedPayment) bool {
+	agreement := h.agreements[p.agreement]
+	return h.agreementHasReturn(p) || agreement != nil && agreement.ended()
 }
 
 func (h paymentHistory) agreementHasReturn(p *loggedPayment) bool {

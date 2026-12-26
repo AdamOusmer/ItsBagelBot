@@ -369,7 +369,7 @@ func (s *Server) sendSettlement(ctx context.Context, st settlement) error {
 		Action:         billingrpc.ActionSettle,
 		OccurredAt:     st.history.lastPaidAt(),
 		OtherPaidUntil: paid.otherPaidUntil,
-		OtherPaidKnown: paid.otherPaidKnown,
+		OtherPaidKnown: paid.otherPaidKnown && st.history.endIsCertain(),
 		Agreement:      st.history.agreementState(),
 		CountedEvents:  st.history.events,
 	})

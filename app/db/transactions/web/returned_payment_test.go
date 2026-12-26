@@ -362,6 +362,7 @@ func TestReturnedMonthIsNotHiddenByItsOwnRenewal(t *testing.T) {
 		require.Equal(t, http.StatusNoContent, postWebhook(t, app, body))
 	}
 	assert.Nil(t, store.changes[2].OtherPaidUntil)
+	assert.False(t, store.settlements[len(store.settlements)-1].OtherPaidKnown)
 
 	require.Equal(t, http.StatusNoContent, postWebhook(t, app,
 		`{"id":"a","type":"payment.refunded","date":"2026-07-03T00:00:00Z","subject":`+anotherPayment+`}`))
