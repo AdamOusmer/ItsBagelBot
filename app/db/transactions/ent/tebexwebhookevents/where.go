@@ -89,6 +89,11 @@ func RecurringReference(v string) predicate.TebexWebhookEvents {
 	return predicate.TebexWebhookEvents(sql.FieldEQ(FieldRecurringReference, v))
 }
 
+// OccurredAt applies equality check predicate on the "occurred_at" field. It's identical to OccurredAtEQ.
+func OccurredAt(v time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldEQ(FieldOccurredAt, v))
+}
+
 // Error applies equality check predicate on the "error" field. It's identical to ErrorEQ.
 func Error(v string) predicate.TebexWebhookEvents {
 	return predicate.TebexWebhookEvents(sql.FieldEQ(FieldError, v))
@@ -437,6 +442,56 @@ func RecurringReferenceEqualFold(v string) predicate.TebexWebhookEvents {
 // RecurringReferenceContainsFold applies the ContainsFold predicate on the "recurring_reference" field.
 func RecurringReferenceContainsFold(v string) predicate.TebexWebhookEvents {
 	return predicate.TebexWebhookEvents(sql.FieldContainsFold(FieldRecurringReference, v))
+}
+
+// OccurredAtEQ applies the EQ predicate on the "occurred_at" field.
+func OccurredAtEQ(v time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldEQ(FieldOccurredAt, v))
+}
+
+// OccurredAtNEQ applies the NEQ predicate on the "occurred_at" field.
+func OccurredAtNEQ(v time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldNEQ(FieldOccurredAt, v))
+}
+
+// OccurredAtIn applies the In predicate on the "occurred_at" field.
+func OccurredAtIn(vs ...time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldIn(FieldOccurredAt, vs...))
+}
+
+// OccurredAtNotIn applies the NotIn predicate on the "occurred_at" field.
+func OccurredAtNotIn(vs ...time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldNotIn(FieldOccurredAt, vs...))
+}
+
+// OccurredAtGT applies the GT predicate on the "occurred_at" field.
+func OccurredAtGT(v time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldGT(FieldOccurredAt, v))
+}
+
+// OccurredAtGTE applies the GTE predicate on the "occurred_at" field.
+func OccurredAtGTE(v time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldGTE(FieldOccurredAt, v))
+}
+
+// OccurredAtLT applies the LT predicate on the "occurred_at" field.
+func OccurredAtLT(v time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldLT(FieldOccurredAt, v))
+}
+
+// OccurredAtLTE applies the LTE predicate on the "occurred_at" field.
+func OccurredAtLTE(v time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldLTE(FieldOccurredAt, v))
+}
+
+// OccurredAtIsNil applies the IsNil predicate on the "occurred_at" field.
+func OccurredAtIsNil() predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldIsNull(FieldOccurredAt))
+}
+
+// OccurredAtNotNil applies the NotNil predicate on the "occurred_at" field.
+func OccurredAtNotNil() predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldNotNull(FieldOccurredAt))
 }
 
 // ErrorEQ applies the EQ predicate on the "error" field.

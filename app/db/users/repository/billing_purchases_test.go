@@ -91,6 +91,8 @@ func purchaseBesideAgreementCases(bought time.Time) []purchaseCase {
 			paidPlan{Status: user.StatusFree, Reference: &reference}},
 		{"both are returned and the older return arrives last", []billingrpc.ApplyRequest{agreement, purchase, settled("sub", 2, &purchaseEnd), settled("", 1, nil)},
 			paidPlan{Status: user.StatusFree, Reference: &reference}},
+		{"a won dispute arrives after a later return", []billingrpc.ApplyRequest{purchase, longer, settled("sub", 2, &purchaseEnd), settled("", 4, nil), wonAgreement},
+			paidPlan{Status: user.StatusPaid, Until: &longerEnd, Reference: &reference}},
 		{"a purchase the return did not count keeps running", []billingrpc.ApplyRequest{purchase, longer, uncounted},
 			paidPlan{Status: user.StatusPaid, Until: &longerEnd, Reference: &reference}},
 		{"another agreement ends while the stored one runs", []billingrpc.ApplyRequest{agreement, endedOther},

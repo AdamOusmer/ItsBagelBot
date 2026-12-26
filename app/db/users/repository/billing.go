@@ -244,8 +244,15 @@ func returnedBeforeLastEvent(u *ent.User, req billingrpc.ApplyRequest) bool {
 	return returnsStoredPeriod(u, req)
 }
 
+func paysForPlan(u *ent.User, req billingrpc.ApplyRequest) bool {
+	if req.Reinstates {
+		return u.BillingEventID != nil
+	}
+	return req.Action == billingrpc.ActionActivate && !req.ExpiryEstimated
+}
+
 func missedPurchase(u *ent.User, req billingrpc.ApplyRequest) bool {
-	if req.Action != billingrpc.ActionActivate || req.ExpiryEstimated {
+	if !paysForPlan(u, req) {
 		return false
 	}
 	return u.Status == user.StatusFree && isStaleBilling(u, req) && isFuture(req.ExpiresAt)

@@ -6,6 +6,7 @@ package web
 import (
 	"cmp"
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -35,7 +36,7 @@ type returnedPurchase struct {
 	countedEvents  []string
 }
 
-func (s *Server) returnedPurchase(ctx context.Context, returned recordablePayment, action billingrpc.Action) (returnedPurchase, error) {
+func (s *Server) returnedPurchase(ctx context.Context, event tebexEvent, returned recordablePayment, action billingrpc.Action) (returnedPurchase, error) {
 	if action != billingrpc.ActionRevoke {
 		return returnedPurchase{}, nil
 	}
@@ -45,20 +46,23 @@ func (s *Server) returnedPurchase(ctx context.Context, returned recordablePaymen
 	}
 	own := history.payment(returned.TransactionID)
 	own.agreement = cmp.Or(returned.RecurringReference, own.agreement)
-	result := history.paidBeside(own)
+	excluded := own
+	if event.Type == eventRecurringEnded {
+		excluded = &loggedPayment{}
+	}
+	result := history.paidBeside(excluded)
 	if own.agreement == "" {
 		result.coversUntil = own.coversUntil
 	}
 	return result, nil
 }
 
-func (s *Server) agreementEnded(ctx context.Context, payment recordablePayment) (bool, error) {
+func (s *Server) agreementEndedAfter(ctx context.Context, payment recordablePayment, since time.Time) (bool, error) {
 	if payment.RecurringReference == "" {
 		return false, nil
 	}
 	history, err := s.paymentHistory(ctx, payment.UserID)
-	_, ended := history.endedAgreements[payment.RecurringReference]
-	return ended, err
+	return history.endedAgreements[payment.RecurringReference].After(since), err
 }
 
 type paymentHistory struct {
@@ -72,7 +76,7 @@ func (s *Server) paymentHistory(ctx context.Context, userID uint64) (paymentHist
 	events, err := s.store.UserPaymentEvents(ctx, userID)
 	for _, event := range events {
 		if event.Type == eventRecurringEnded {
-			history.endedAgreements[event.RecurringReference] = event.CreatedAt
+			history.endedAgreements[event.RecurringReference] = occurredAt(event)
 		}
 		history.events = append(history.events, event.ID)
 		history.payment(event.TransactionID).record(event)
@@ -90,7 +94,7 @@ func (h paymentHistory) payment(transactionID string) *loggedPayment {
 func (h paymentHistory) paidBeside(returned *loggedPayment) returnedPurchase {
 	beside := returnedPurchase{otherPaidKnown: true, countedEvents: h.events}
 	for _, p := range h.payments {
-		if p == returned || !h.stillPaid(p) {
+		if !h.paidAside(p, returned) {
 			continue
 		}
 		beside.otherPaidUntil = laterOf(beside.otherPaidUntil, p.coversUntil)
@@ -99,6 +103,18 @@ func (h paymentHistory) paidBeside(returned *loggedPayment) returnedPurchase {
 		}
 	}
 	return beside
+}
+
+func (h paymentHistory) paidAside(p, returned *loggedPayment) bool {
+	return p != returned && h.stillPaid(p) && !p.hidesReturnedMonth(returned)
+}
+
+// Tebex can name the first payment on a renewal, so that row may hold the period of the returned month.
+func (p *loggedPayment) hidesReturnedMonth(returned *loggedPayment) bool {
+	if p.agreement == "" || p.agreement != returned.agreement {
+		return false
+	}
+	return slices.Contains(p.eventTypes, "recurring-payment.started") && slices.Contains(p.eventTypes, "recurring-payment.renewed")
 }
 
 func (h paymentHistory) stillPaid(p *loggedPayment) bool {
@@ -126,9 +142,17 @@ func (p *loggedPayment) record(event repository.WebhookEvent) {
 	p.agreement = cmp.Or(event.RecurringReference, p.agreement)
 	p.coversUntil = laterOf(p.coversUntil, event.CoversUntil)
 	if event.Type == eventDisputeWon {
-		p.wonAt = &event.CreatedAt
+		won := occurredAt(event)
+		p.wonAt = &won
 	}
 	p.undatedPeriod = p.undatedPeriod || undatedPeriodRunning(event)
+}
+
+func occurredAt(event repository.WebhookEvent) time.Time {
+	if event.OccurredAt == nil {
+		return event.CreatedAt
+	}
+	return *event.OccurredAt
 }
 
 func undatedPeriodRunning(event repository.WebhookEvent) bool {

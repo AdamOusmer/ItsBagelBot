@@ -34,6 +34,8 @@ func (TebexWebhookEvents) Fields() []ent.Field {
 
 		field.String("recurring_reference").Optional(),
 
+		field.Time("occurred_at").Optional().Nillable(),
+
 		field.String("error").Optional().MaxLen(500),
 
 		field.Time("created_at").Default(time.Now).Immutable(),

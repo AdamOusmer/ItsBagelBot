@@ -259,9 +259,18 @@ func (s *Server) superseded(ctx context.Context, work billingWork, payment recor
 	case paymentReturned(append(recorded, work.event.Type)):
 		return true, nil
 	case work.action == billingrpc.ActionActivate:
-		return s.agreementEnded(ctx, payment)
+		return s.agreementEndedAfter(ctx, payment, time.Time{})
 	}
-	return false, nil
+	wonAt, _ := parseTebexTime(work.event.Date)
+	return s.agreementEndedAfter(ctx, payment, wonAt)
+}
+
+func eventTime(event tebexEvent) *time.Time {
+	at, ok := parseTebexTime(event.Date)
+	if !ok {
+		return nil
+	}
+	return &at
 }
 
 func wonBeforeOpening(recorded []string) bool {
@@ -412,7 +421,7 @@ func (s *Server) applyBilling(ctx context.Context, event tebexEvent, payment rec
 	if err != nil {
 		return err
 	}
-	purchases, err := s.returnedPurchase(ctx, payment, action)
+	purchases, err := s.returnedPurchase(ctx, event, payment, action)
 	if err != nil {
 		return err
 	}
@@ -515,6 +524,7 @@ func webhookRow(audit eventAudit) repository.WebhookEvent {
 		Error:         audit.message,
 
 		RecurringReference: audit.payment.RecurringReference,
+		OccurredAt:         eventTime(audit.event),
 	}
 }
 

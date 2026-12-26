@@ -29,6 +29,8 @@ type TebexWebhookEvents struct {
 	CoversUntil *time.Time `json:"covers_until,omitempty"`
 	// RecurringReference holds the value of the "recurring_reference" field.
 	RecurringReference string `json:"recurring_reference,omitempty"`
+	// OccurredAt holds the value of the "occurred_at" field.
+	OccurredAt *time.Time `json:"occurred_at,omitempty"`
 	// Error holds the value of the "error" field.
 	Error string `json:"error,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
@@ -47,7 +49,7 @@ func (*TebexWebhookEvents) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullInt64)
 		case tebexwebhookevents.FieldID, tebexwebhookevents.FieldEventType, tebexwebhookevents.FieldStatus, tebexwebhookevents.FieldTransactionID, tebexwebhookevents.FieldRecurringReference, tebexwebhookevents.FieldError:
 			values[i] = new(sql.NullString)
-		case tebexwebhookevents.FieldCoversUntil, tebexwebhookevents.FieldCreatedAt, tebexwebhookevents.FieldUpdatedAt:
+		case tebexwebhookevents.FieldCoversUntil, tebexwebhookevents.FieldOccurredAt, tebexwebhookevents.FieldCreatedAt, tebexwebhookevents.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -106,6 +108,13 @@ func (_m *TebexWebhookEvents) assignValues(columns []string, values []any) error
 				return fmt.Errorf("unexpected type %T for field recurring_reference", values[i])
 			} else if value.Valid {
 				_m.RecurringReference = value.String
+			}
+		case tebexwebhookevents.FieldOccurredAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field occurred_at", values[i])
+			} else if value.Valid {
+				_m.OccurredAt = new(time.Time)
+				*_m.OccurredAt = value.Time
 			}
 		case tebexwebhookevents.FieldError:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -180,6 +189,11 @@ func (_m *TebexWebhookEvents) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("recurring_reference=")
 	builder.WriteString(_m.RecurringReference)
+	builder.WriteString(", ")
+	if v := _m.OccurredAt; v != nil {
+		builder.WriteString("occurred_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
 	builder.WriteString(", ")
 	builder.WriteString("error=")
 	builder.WriteString(_m.Error)

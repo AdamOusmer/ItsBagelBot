@@ -318,6 +318,50 @@ func TestReturnedMonthKeepsTheOtherMonthsOfItsAgreement(t *testing.T) {
 	assert.Equal(t, "2026-08-31T00:00:00Z", sent.OtherPaidUntil.Format(time.RFC3339))
 }
 
+func TestDisputeWonAroundTheEndOfItsAgreement(t *testing.T) {
+	payment := `{"transaction_id":"tbx-s","recurring_payment_reference":"sub","created_at":"2026-07-01T00:00:00Z",` + subjectCustom + `}`
+	event := func(id, kind, hour, subject string) string {
+		return `{"id":"` + id + `","type":"` + kind + `","date":"2026-07-02T` + hour + `:00:00Z","subject":` + subject + `}`
+	}
+	agreement := `{"reference":"sub","initial_payment":` + payment + `}`
+	started, opened := event("s", "recurring-payment.started", "00", agreement), event("o", "payment.dispute.opened", "01", payment)
+	for _, tc := range []struct {
+		name  string
+		posts []string
+		paid  bool
+	}{
+		{"won after the end", []string{event("e", "recurring-payment.ended", "02", agreement), event("w", "payment.dispute.won", "03", payment)}, true},
+		{"won after the end, delivered swapped", []string{event("w", "payment.dispute.won", "03", payment), event("e", "recurring-payment.ended", "02", agreement)}, true},
+		{"won before the end", []string{event("w", "payment.dispute.won", "02", payment), event("e", "recurring-payment.ended", "03", agreement)}, false},
+		{"won before the end, delivered swapped", []string{event("e", "recurring-payment.ended", "03", agreement), event("w", "payment.dispute.won", "02", payment)}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &fakeStore{}
+			app := newTestApp(store)
+			for _, body := range append([]string{started, opened}, tc.posts...) {
+				require.Equal(t, http.StatusNoContent, postWebhook(t, app, body))
+			}
+			last := store.changes[len(store.changes)-1]
+			assert.Equal(t, tc.paid, last.Reinstates || last.OtherPaidUntil != nil)
+		})
+	}
+}
+
+func TestReturnedMonthIsNotHiddenByItsOwnRenewal(t *testing.T) {
+	first := `{"transaction_id":"tbx-m1","recurring_payment_reference":"sub","created_at":"2026-07-01T00:00:00Z",` + subjectCustom + `}`
+	second := `{"transaction_id":"tbx-m2","recurring_payment_reference":"sub","created_at":"2026-07-31T00:00:00Z",` + subjectCustom + `}`
+	store := &fakeStore{}
+	app := newTestApp(store)
+	for _, body := range []string{
+		`{"id":"s","type":"recurring-payment.started","date":"2026-07-01T00:00:00Z","subject":{"reference":"sub","initial_payment":` + first + `}}`,
+		`{"id":"r","type":"recurring-payment.renewed","date":"2026-07-31T00:00:00Z","subject":{"reference":"sub","next_payment_at":"2026-08-31T00:00:00Z","initial_payment":` + first + `}}`,
+		`{"id":"b","type":"payment.refunded","date":"2026-08-02T00:00:00Z","subject":` + second + `}`,
+	} {
+		require.Equal(t, http.StatusNoContent, postWebhook(t, app, body))
+	}
+	assert.Nil(t, store.changes[2].OtherPaidUntil)
+}
+
 func TestPurchaseArrivingAfterItsAgreementEndedIsIgnored(t *testing.T) {
 	started := `{"id":"s","type":"recurring-payment.started","date":"2026-07-01T00:00:00Z","subject":{"reference":"sub","initial_payment":` + firstPayment + `}}`
 	ended := `{"id":"e","type":"recurring-payment.ended","date":"2026-07-02T00:00:00Z","subject":{"reference":"sub","initial_payment":` + firstPayment + `}}`
