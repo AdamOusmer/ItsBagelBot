@@ -16,24 +16,29 @@ type purchaseSlot struct {
 }
 
 func (h paymentHistory) stack(counted func(*loggedPayment) bool) []purchaseSlot {
-	var slots []purchaseSlot
+	var purchases []*loggedPayment
 	for _, p := range h.payments {
 		if p.oneTime() && counted(p) {
-			slots = append(slots, purchaseSlot{payment: p})
+			purchases = append(purchases, p)
 		}
 	}
-	slices.SortFunc(slots, func(a, b purchaseSlot) int {
-		return cmp.Or(a.payment.boughtAt.Compare(b.payment.boughtAt), cmp.Compare(a.payment.transactionID, b.payment.transactionID))
+	slices.SortFunc(purchases, func(a, b *loggedPayment) int {
+		return cmp.Or(a.boughtAt.Compare(b.boughtAt), cmp.Compare(a.transactionID, b.transactionID))
 	})
-	for i := range slots {
-		bought := slots[i].payment
-		start := bought.boughtAt
-		if i > 0 && slots[i-1].end.After(start) {
-			start = slots[i-1].end
-		}
-		slots[i].end = start.Add(bought.coversUntil.Sub(bought.boughtAt))
+	slots := make([]purchaseSlot, 0, len(purchases))
+	var previousEnd time.Time
+	for _, p := range purchases {
+		previousEnd = p.endAfter(previousEnd)
+		slots = append(slots, purchaseSlot{payment: p, end: previousEnd})
 	}
 	return slots
+}
+
+func (p *loggedPayment) endAfter(previousEnd time.Time) time.Time {
+	if previousEnd.After(p.boughtAt) {
+		return previousEnd.Add(p.coversUntil.Sub(p.boughtAt))
+	}
+	return *p.coversUntil
 }
 
 func (p *loggedPayment) oneTime() bool {
