@@ -204,20 +204,25 @@ func (r *Transactions) RunningAgreements(ctx context.Context, since time.Time) (
 	if err != nil {
 		return nil, err
 	}
-	settled := map[string]bool{}
-	for _, row := range rows {
-		if row.EventType == EventRecurringEnded {
-			settled[row.RecurringReference] = true
-		}
-	}
+	skipped := endedReferences(rows)
 	var running []Agreement
 	for _, row := range rows {
-		if !settled[row.RecurringReference] {
-			settled[row.RecurringReference] = true
+		if !skipped[row.RecurringReference] {
+			skipped[row.RecurringReference] = true
 			running = append(running, Agreement{UserID: row.UserID, Reference: row.RecurringReference})
 		}
 	}
 	return running, nil
+}
+
+func endedReferences(rows []*ent.TebexWebhookEvents) map[string]bool {
+	ended := map[string]bool{}
+	for _, row := range rows {
+		if row.EventType == EventRecurringEnded {
+			ended[row.RecurringReference] = true
+		}
+	}
+	return ended
 }
 
 func webhookStatus(status WebhookStatus) (tebexwebhookevents.Status, error) {
