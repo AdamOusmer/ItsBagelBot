@@ -193,7 +193,7 @@ func (s *Server) tebexWebhook(w http.ResponseWriter, r *http.Request) {
 		s.trialLifecycle(ctx, w, event)
 		return
 	}
-	s.auditIgnored(ctx, w, event)
+	s.auditIgnored(ctx, w, eventAudit{event: event})
 }
 
 func billingWorkFor(event tebexEvent) (billingWork, bool) {
@@ -281,7 +281,7 @@ func (s *Server) settlePayment(ctx context.Context, w http.ResponseWriter, work 
 		return
 	}
 	if superseded {
-		s.auditIgnored(ctx, w, event)
+		s.auditIgnored(ctx, w, eventAudit{event: event, payment: payment})
 		return
 	}
 	if err := s.store.LogWebhookEvent(ctx, webhookRow(eventAudit{event: event, status: repository.WebhookFailed, payment: payment, message: "not applied yet"})); err != nil {
@@ -309,8 +309,9 @@ func (s *Server) handleValidation(ctx context.Context, w http.ResponseWriter, ev
 	sendJSON(w, http.StatusOK, map[string]string{"id": event.ID})
 }
 
-func (s *Server) auditIgnored(ctx context.Context, w http.ResponseWriter, event tebexEvent) {
-	if err := s.saveEvent(ctx, eventAudit{event: event, status: repository.WebhookIgnored, payment: recordablePayment{}}); err != nil {
+func (s *Server) auditIgnored(ctx context.Context, w http.ResponseWriter, audit eventAudit) {
+	audit.status = repository.WebhookIgnored
+	if err := s.saveEvent(ctx, audit); err != nil {
 		s.saveError(w)
 		return
 	}
@@ -325,7 +326,7 @@ func (s *Server) trialLifecycle(ctx context.Context, w http.ResponseWriter, even
 
 	action, ok := trialAction(event.Type)
 	if !ok {
-		s.auditIgnored(ctx, w, event)
+		s.auditIgnored(ctx, w, eventAudit{event: event})
 		return
 	}
 

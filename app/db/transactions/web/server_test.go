@@ -174,6 +174,10 @@ func processedEvent(txn string) []recordedEvent {
 	return []recordedEvent{{repository.WebhookProcessed, txn, 1001}}
 }
 
+func ignoredFor(txn string) []recordedEvent {
+	return []recordedEvent{{repository.WebhookIgnored, txn, 1001}}
+}
+
 var ignoredEvent = []recordedEvent{{Status: repository.WebhookIgnored}}
 
 func paymentWebhookCases() []webhookCase {
@@ -380,12 +384,12 @@ func attributionCases() []webhookCase {
 		{
 			name:       "does not reinstate an expired purchase after a dispute",
 			body:       webhookEvent("payment.dispute.won", `{"transaction_id":"old","created_at":"2026-01-01T00:00:00Z","custom":{"user_id":"1001"}}`),
-			wantStatus: http.StatusNoContent, wantEvents: ignoredEvent,
+			wantStatus: http.StatusNoContent, wantEvents: ignoredFor("old"),
 		},
 		{
 			name:       "keeps the plan when an earlier month of the agreement is refunded",
 			body:       webhookEvent("payment.refunded", `{"transaction_id":"old","recurring_payment_reference":"sub","created_at":"2026-05-01T00:00:00Z",`+subjectCustom+`}`),
-			wantStatus: http.StatusNoContent, wantEvents: ignoredEvent,
+			wantStatus: http.StatusNoContent, wantEvents: ignoredFor("old"),
 		},
 		{
 			name:       "cancellation uses latest payment expiry without a next payment",

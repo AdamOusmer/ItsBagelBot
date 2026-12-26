@@ -94,6 +94,7 @@ func TestUserPaymentEventsKeepWhatAPurchaseCovers(t *testing.T) {
 
 	require.NoError(t, repo.LogWebhookEvent(t.Context(), failed))
 	require.NoError(t, repo.SaveWebhookEvent(t.Context(), failed))
+	require.NoError(t, repo.SaveWebhookEvent(t.Context(), repository.WebhookEvent{ID: "evt-1", Type: "payment.completed", Status: repository.WebhookIgnored}))
 	events, err := repo.UserPaymentEvents(t.Context(), 1001)
 	require.NoError(t, err)
 	assert.Equal(t, []repository.WebhookEvent{processed}, events)

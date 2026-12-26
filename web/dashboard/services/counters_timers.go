@@ -6,6 +6,7 @@ package services
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -110,14 +111,21 @@ func ParseTimer(raw string) *TimerDef {
 	return &TimerDef{
 		ID:                id,
 		Message:           message,
-		IntervalSeconds:   ClampInt(obj["intervalSeconds"], timerIntervalMin, timerIntervalMax, timerIntervalDefault),
+		IntervalSeconds:   ClampInt(numberOf(obj, "intervalSeconds"), timerIntervalMin, timerIntervalMax, timerIntervalDefault),
 		Enabled:           !isFalse(obj["enabled"]),
-		MinChatLines:      ClampInt(obj["minChatLines"], 0, timerConditionMax, 0),
-		ChatWindowMinutes: ClampInt(obj["chatWindowMinutes"], timerWindowMin, timerWindowMax, timerWindowDefault),
+		MinChatLines:      ClampInt(numberOf(obj, "minChatLines"), 0, timerConditionMax, 0),
+		ChatWindowMinutes: ClampInt(numberOf(obj, "chatWindowMinutes"), timerWindowMin, timerWindowMax, timerWindowDefault),
 		AllowOffline:      offline,
-		MaxFiresPerStream: ClampInt(obj["maxFiresPerStream"], 0, timerConditionMax, 0),
+		MaxFiresPerStream: ClampInt(numberOf(obj, "maxFiresPerStream"), 0, timerConditionMax, 0),
 		EndsAt:            parseEndsAt(obj["endsAt"]),
 	}
+}
+
+func numberOf(obj map[string]any, key string) any {
+	if value, ok := obj[key]; ok {
+		return value
+	}
+	return math.NaN()
 }
 
 func isFalse(raw any) bool {
@@ -139,7 +147,36 @@ func (s *Services) ReadTimers(ctx context.Context, userID twitchID) (TimersView,
 	if err != nil {
 		return TimersView{}, err
 	}
-	return timersOf(blob), nil
+	view := timersOf(blob)
+	for i, stored := range view.Timers {
+		view.Timers[i] = completeTimer(stored)
+	}
+	return view, nil
+}
+
+func storedTimer(row json.RawMessage) *TimerDef {
+	def := ParseTimer(string(row))
+	if def == nil {
+		return nil
+	}
+	var running struct {
+		Enabled bool `json:"enabled"`
+	}
+	_ = json.Unmarshal(row, &running)
+	def.Enabled = running.Enabled
+	return def
+}
+
+func completeTimer(stored json.RawMessage) json.RawMessage {
+	def := storedTimer(stored)
+	if def == nil {
+		return stored
+	}
+	row, err := timerRow(*def)
+	if err != nil {
+		return stored
+	}
+	return row
 }
 
 func (s *Services) editTimers(ctx context.Context, userID twitchID, edit func(*TimersView) error) error {
@@ -202,7 +239,7 @@ type TimerEdit struct {
 }
 
 func (e TimerEdit) onto(stored json.RawMessage) (json.RawMessage, error) {
-	opened, current := ParseTimer(e.Opened), ParseTimer(string(stored))
+	opened, current := ParseTimer(e.Opened), storedTimer(stored)
 	if opened == nil || current == nil {
 		return timerRow(e.Draft)
 	}

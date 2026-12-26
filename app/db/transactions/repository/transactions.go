@@ -96,7 +96,7 @@ func (r *Transactions) createWebhookEvent(ctx context.Context, event WebhookEven
 
 func replaceableRow(event WebhookEvent) predicate.TebexWebhookEvents {
 	row := tebexwebhookevents.IDEQ(event.ID)
-	if event.Status != WebhookFailed {
+	if event.Status == WebhookProcessed {
 		return row
 	}
 	return tebexwebhookevents.And(row, tebexwebhookevents.StatusNEQ(tebexwebhookevents.StatusProcessed))

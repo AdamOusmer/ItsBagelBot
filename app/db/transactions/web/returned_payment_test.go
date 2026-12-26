@@ -40,7 +40,7 @@ func returnedPaymentCases() []webhookCase {
 			name:       "a purchase does not activate after " + kind,
 			earlier:    recordedForFirstPayment(kind),
 			body:       webhookEvent("payment.completed", firstPayment),
-			wantStatus: http.StatusNoContent, wantEvents: ignoredEvent,
+			wantStatus: http.StatusNoContent, wantEvents: ignoredFor("tbx-1234"),
 		})
 	}
 	return append(cases, []webhookCase{
@@ -48,19 +48,19 @@ func returnedPaymentCases() []webhookCase {
 			name:       "an agreement does not start on a refunded payment",
 			earlier:    recordedForFirstPayment("payment.refunded"),
 			body:       webhookEvent("recurring-payment.started", firstAgreement),
-			wantStatus: http.StatusNoContent, wantEvents: ignoredEvent,
+			wantStatus: http.StatusNoContent, wantEvents: ignoredFor("tbx-1234"),
 		},
 		{
 			name:       "a trial does not start on a refunded payment",
 			earlier:    recordedForFirstPayment("payment.refunded"),
 			body:       webhookEvent("recurring-payment.trial.started", firstAgreement),
-			wantStatus: http.StatusNoContent, wantEvents: ignoredEvent,
+			wantStatus: http.StatusNoContent, wantEvents: ignoredFor("tbx-1234"),
 		},
 		{
 			name:       "a won dispute does not restore a refunded purchase",
 			earlier:    recordedForFirstPayment("payment.dispute.opened", "payment.refunded"),
 			body:       webhookEvent("payment.dispute.won", firstPayment),
-			wantStatus: http.StatusNoContent, wantEvents: ignoredEvent,
+			wantStatus: http.StatusNoContent, wantEvents: ignoredFor("tbx-1234"),
 		},
 		{
 			name:       "a purchase with a won dispute activates",
@@ -99,7 +99,7 @@ func refundedRenewalCases() []webhookCase {
 			renewed, processedEvent("tbx-1234")},
 		{"a renewal does not activate after its own payment was refunded",
 			`{"reference":"sub","initial_payment":` + anotherPayment + `,"last_payment":` + firstPayment + `}`,
-			nil, ignoredEvent},
+			nil, ignoredFor("tbx-1234")},
 	} {
 		cases = append(cases, webhookCase{
 			name: tc.name, earlier: recordedForFirstPayment("payment.refunded"),
