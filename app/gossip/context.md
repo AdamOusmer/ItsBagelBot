@@ -73,7 +73,8 @@ frames for SSE replay. Only Gossip contacts the upstream API.
 
 While any overlay is watched, one replica reads the [global match feed](internal/providers/mcsr/feed.go)
 every five seconds, the upstream cache lifetime. One request covers every channel, so traffic does not grow with
-overlays. The feed carries all match types. Gossip folds new matches, oldest first,
+overlays. Each read asks from a slightly different match id, so a request stuck upstream does not hold up the next one.
+The feed carries all match types. Gossip folds new matches, oldest first,
 into the stored [player](internal/providers/mcsr/player.go) and sends a frame to
 each channel following that player.
 

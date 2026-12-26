@@ -44,6 +44,17 @@ type rankedUpstream struct {
 	calls   map[string]int
 	order   []string
 	onUser  func()
+	stall   bool
+	stalled string
+}
+
+func (u *rankedUpstream) stalls(r *http.Request) bool {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.stall && r.URL.Path == "/matches" {
+		u.stall, u.stalled = false, r.URL.RawQuery
+	}
+	return u.stalled != "" && r.URL.RawQuery == u.stalled
 }
 
 func (u *rankedUpstream) beforeUser(path string) func() {
@@ -59,6 +70,10 @@ func (u *rankedUpstream) beforeUser(path string) func() {
 
 func (u *rankedUpstream) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	u.beforeUser(r.URL.Path)()
+	if u.stalls(r) {
+		<-r.Context().Done()
+		return
+	}
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	u.calls[r.URL.Path]++
@@ -222,7 +237,7 @@ func (r *rankedRig) tracked() bool {
 
 func (r *rankedRig) await(id string, match func(feed.RankedFrame) bool) feed.RankedFrame {
 	r.Helper()
-	deadline := time.After(8 * time.Second)
+	deadline := time.After(12 * time.Second)
 	for {
 		select {
 		case f := <-r.frames[id]:
@@ -351,6 +366,17 @@ func TestRankedFeedGapDistrustsTrackedPlayers(t *testing.T) {
 	require.NoError(t, r.cache.DelJSON(t.Context(), core.Key("mcsr", "user", "feinberg")))
 	_ = providertest.Call[gossiprpc.McsrUserReply](t, r.provider, "user", r.request("80"))
 	require.Equal(t, before+1, r.upstream.hits("/users/Feinberg"))
+}
+
+func TestRankedFeedRecoversFromAStalledRequest(t *testing.T) {
+	r := newRankedRig(t, "85")
+	for range 100 {
+		r.upstream.play(strangers)
+	}
+	r.live("85")
+	r.upstream.set(func() { r.upstream.stall = true })
+	r.upstream.play(duel(`"u1"`, 1650, 12))
+	require.Equal(t, 12, r.await("85", eloIs(1662)).EloChange, "the next read must not wait on the stalled one")
 }
 
 func TestRankedFeedDropsProfileRacingAMatch(t *testing.T) {

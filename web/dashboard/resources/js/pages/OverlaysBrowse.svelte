@@ -11,6 +11,7 @@
   import Grid from '@bagel/ui/svelte/Grid.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
+  import PageNotice from '#lib/components/shared/PageNotice.svelte';
   import SpotifySetup from '#lib/components/spotify/SpotifySetup.svelte';
   import { spotifyFeedback } from '#lib/components/spotify/spotify-setup';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
@@ -29,7 +30,7 @@
   import DashboardAurora from '@bagel/ui/drawings/DashboardAurora.svelte';
   import type { SystemSettings } from '#lib/wire/overlays';
 
-  let { target, previewOrigin, isPremium, alpha, category, spotify, selectedStyle, displayName = '' }: {
+  let { target, previewOrigin, isPremium, alpha, unavailable, category, spotify, selectedStyle, displayName = '' }: {
     category: 'widgets' | 'spotify' | 'mcsr' | 'support';
     selectedStyle?: SongStyle;
     displayName?: string;
@@ -39,6 +40,7 @@
     previewOrigin: string;
     isPremium: boolean;
     alpha: boolean;
+    unavailable: boolean;
   } = $props();
   const { t } = getI18n();
   let busy = $state(false);
@@ -163,6 +165,9 @@
       {/if}
     </div>
   </div>
+  {#if unavailable}
+    <PageNotice tone="warning" gap="24px">{t('overlays.unavailable')}</PageNotice>
+  {/if}
   {#if category === 'widgets'}
     <Grid min="24.25rem" gap={6}>
       {#each categories.slice(1) as c}
