@@ -141,7 +141,7 @@ func (k cmdCall) edit(args cmdArgs) {
 	if !k.hasNameAndResponse(name, response) {
 		return
 	}
-	k.change(name, "cmd.modified", func(cc *projection.Command) { cc.Response = response })
+	k.changeWithinLevel(name, "cmd.modified", func(cc *projection.Command) { cc.Response = response })
 }
 
 func cmdSetActive(active bool, replyKey cmdReplyKey) func(cmdCall, cmdArgs) {
@@ -163,7 +163,7 @@ func (k cmdCall) perm(args cmdArgs) {
 		k.reply("cmd.err.perm_usage", "")
 		return
 	}
-	k.change(name, "cmd.perm_set", func(cc *projection.Command) { cc.Perm = perm })
+	k.changeWithinLevel(name, "cmd.perm_set", func(cc *projection.Command) { cc.Perm = perm })
 }
 
 func (k cmdCall) remove(args cmdArgs) {
@@ -173,8 +173,8 @@ func (k cmdCall) remove(args cmdArgs) {
 		return
 	}
 
-	cc, found := k.lookup(name)
-	if !found {
+	cc, allowed := k.lookupWithinLevel(name)
+	if !allowed {
 		return
 	}
 	k.write(cc, cmdWrite{send: k.d.Commands.Delete, done: "cmd.removed", refused: "cmd.err.updating"})
@@ -220,11 +220,33 @@ func (k cmdCall) lookup(name string) (projection.Command, bool) {
 	return cc, found
 }
 
+func (k cmdCall) lookupWithinLevel(name string) (projection.Command, bool) {
+	cc, found := k.lookup(name)
+	if !found {
+		return cc, false
+	}
+	if required, _ := module.ParsePerm(cc.Perm); !k.c.Chatter().Allows(required) {
+		k.reply("cmd.err.above_level", cc.Name)
+		return cc, false
+	}
+	return cc, true
+}
+
+func (k cmdCall) changeWithinLevel(name string, replyKey cmdReplyKey, apply func(*projection.Command)) {
+	if cc, allowed := k.lookupWithinLevel(name); allowed {
+		k.applyChange(cc, replyKey, apply)
+	}
+}
+
 func (k cmdCall) change(name string, replyKey cmdReplyKey, apply func(*projection.Command)) {
 	cc, found := k.lookup(name)
 	if !found {
 		return
 	}
+	k.applyChange(cc, replyKey, apply)
+}
+
+func (k cmdCall) applyChange(cc projection.Command, replyKey cmdReplyKey, apply func(*projection.Command)) {
 	apply(&cc)
 	k.write(cc, cmdWrite{send: k.d.Commands.Upsert, done: replyKey, refused: "cmd.err.updating"})
 }

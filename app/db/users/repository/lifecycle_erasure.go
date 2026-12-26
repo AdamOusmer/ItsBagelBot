@@ -5,6 +5,7 @@ import (
 	"ItsBagelBot/app/db/users/ent/lifecycleerasure"
 	"ItsBagelBot/internal/domain/lifecycle"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
+	"ItsBagelBot/pkg/db"
 	"context"
 	"errors"
 	"time"
@@ -25,6 +26,11 @@ func (r *Users) erasureDue(ctx context.Context, reply *usersrpc.LifecycleReply) 
 	}
 	return r.pruneLifecycleErasures(ctx, now)
 }
+
+func (r *Users) ErasedSince(ctx context.Context, id uint64, since time.Time) (bool, error) {
+	return db.WithQuery(ctx, r.client.LifecycleErasure.Query().Where(lifecycleerasure.UserIDEQ(id), lifecycleerasure.DeletedAtGTE(since)).Exist)
+}
+
 func (r *Users) lifecycleErase(ctx context.Context, req usersrpc.LifecycleRequest) (usersrpc.LifecycleReply, error) {
 	if req.AccountCreatedAt == 0 {
 		return usersrpc.LifecycleReply{}, errors.New("erasure requires incarnation")

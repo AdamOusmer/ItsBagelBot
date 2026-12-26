@@ -191,13 +191,26 @@ Users) running.
   When both the stored and event references are known, they must match. A gift
   event without a reference never applies to a stored subscription. Otherwise
   an event is skipped when stored coverage ends more than 24 hours after the
-  event's expiry. When a returned one-time purchase ends the plan and the event names
-  another one-time purchase that is still paid (`other_paid_until`), the plan keeps
-  running until that date. A returned one-time purchase that arrives after a newer event
-  still ends the plan when the stored expiry is the end of that purchase. A
-  one-time purchase that arrives after a newer event still starts a plan when the account
-  is free. A won dispute (`reinstates`) restores access only when the
-  account is not already paid, or when it runs on a one-time purchase that ends sooner.
+  event's expiry. When a returned payment or an ended agreement ends the plan and the
+  event names another payment that is still paid (`other_paid_until`), the plan keeps
+  running until that date. With `other_paid_known` the event is the whole truth about the
+  other payments: the plan ends then or at once, whatever reference or time is stored. A
+  one-time purchase with `other_paid_known` sets the exact end, also an earlier one, and so
+  does the action `settle`, which writes no receipt. `settle` also starts a `tebex` plan on a
+  free account, or on a staff plan that ends earlier. After a staff change it
+  does so only when something was bought since.
+  `staff_paid_until` keeps the end of a plan granted by staff, so it returns when a longer
+  purchase that replaced it is refunded or ends early.
+  A return that names no stored agreement leaves the cancellation and payment state of
+  that agreement alone. A returned one-time purchase that arrives after a newer event
+  still ends the plan when the stored expiry is the end of that purchase. A dated
+  purchase that arrives after a newer event still starts a plan when the account
+  is free, and it extends a running `tebex` plan that ends sooner.
+  The reference, pending cancellation and failed payment come from `agreement` when the
+  event has it, also when the event itself is skipped, unless the last stored event is
+  missing from `counted_events`. The two flags change only on a `tebex` plan. The reference
+  rules below apply to events without `agreement`. A won dispute (`reinstates`) restores access only when the
+  account is not already paid, or when the running `tebex` plan ends sooner.
   It never changes the stored reference, because the
   agreement may have ended during the dispute. A purchase ending before the running
   plan, whatever its source, is recorded and the plan keeps its expiry. When that plan is not
@@ -213,16 +226,15 @@ Users) running.
   names an agreement but has no product expiry carries a guessed one
   (`expiry_estimated`); on a running plan, unless it renews the stored agreement, only
   its receipt is kept, without its reference or event time, and the agreement's own
-  dated event decides. Only events of the stored
+  dated event decides. Apart from that and from revokes, only events of the stored
   `tebex` reference may move the expiry of a running plan earlier: a renewal, or a
   cancellation requested or aborted. An undated event with a reference counts as
   covering up to its event time. Transactions sends the event time as the expiry of
   ended agreements and declined renewals. A cancellation on a running plan without a
   stored reference changes only the pending flag. One reference and one
   expiry are stored, so time that a gift, a one-off or an older agreement paid for
-  beyond the stored agreement is not kept apart: an end, refund or dispute of the
-  stored agreement still ends it, and a cancellation requested or aborted moves the
-  expiry back to the next payment date of that agreement.
+  beyond the stored agreement is not kept apart here. Transactions knows it from its log
+  and sends it with every event.
   A staff status change, the expiry sweep ending any plan, and a refund or dispute
   (`agreement_continues`) keep the stored reference because Tebex may still retry or
   charge. So `subscription_ref` can sit beside source `admin`, `giveaway` or none, and
@@ -252,7 +264,8 @@ Users) running.
 - Login collisions after Twitch renames are possible: username index is not
   unique and lookup selects the most recently updated matching row.
 - Staff hierarchy is an Admin authorization boundary; Users must recheck the
-  persisted active role through Admin and never trust a client-supplied role. Delegation invites are single use.
+  persisted active role through Admin and never trust a client-supplied role. Delegation invites are single use. An invite used
+  by someone who already helps on that dashboard replaces the sections they had.
 - Subscription sweeps default to 5 minutes with 24-hour Tebex grace; Premium-grant
   sweeps run independently at 30 seconds. Each replica runs its own periodic sweeps.
 

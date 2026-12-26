@@ -456,6 +456,7 @@ var (
 		{Name: "subscription_ref", Type: field.TypeString, Nullable: true},
 		{Name: "subscription_cancel_pending", Type: field.TypeBool, Default: false},
 		{Name: "subscription_payment_failed", Type: field.TypeBool, Default: false},
+		{Name: "staff_paid_until", Type: field.TypeTime, Nullable: true},
 		{Name: "billing_event_at", Type: field.TypeTime, Nullable: true},
 		{Name: "billing_event_id", Type: field.TypeString, Nullable: true},
 		{Name: "gifts_sent", Type: field.TypeUint32, Default: 0},
@@ -513,7 +514,7 @@ var (
 			{
 				Name:    "user_marketing_status_id",
 				Unique:  false,
-				Columns: []*schema.Column{UsersColumns[31], UsersColumns[0]},
+				Columns: []*schema.Column{UsersColumns[32], UsersColumns[0]},
 			},
 		},
 	}

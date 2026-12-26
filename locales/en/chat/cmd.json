@@ -2,6 +2,7 @@
   "added": "@{user} the command {command} has been added",
   "disabled": "@{user} the command {command} is now disabled",
   "enabled": "@{user} the command {command} is now enabled",
+  "err.above_level": "@{user} the command {command} is for a higher role than yours, so you cannot change it",
   "err.exists": "@{user} the command {command} already exists, use !cmd edit",
   "err.missing_resp": "@{user} please provide a response for the command",
   "err.not_found": "@{user} the command {command} was not found, use !cmd add",

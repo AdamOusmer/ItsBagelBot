@@ -107,7 +107,7 @@ func TestLoginNoticesAndCallToActionFollowTheQuery(t *testing.T) {
 		{name: "known notice", query: "?e=banned", see: "bb-alert--danger"},
 		{name: "unknown notice is ignored", query: "?e=nope", see: `href="/auth/login"`, notSee: "bb-alert--danger"},
 		{name: "next is carried", query: "?next=%2Fbilling", see: `href="/auth/login?next=%2Fbilling"`},
-		{name: "a banned account is told where a subscription ends", query: "?e=banned", see: "until you cancel it on Tebex", notSee: "Manage subscription"},
+		{name: "a banned account is told what happens to a subscription", query: "?e=banned", see: "we cancel it for you", notSee: "Manage subscription"},
 		{name: "a banned account can open subscription management", query: "?e=banned", cancelURL: manageURL, see: `href="` + manageURL + `"`, notSee: "Back to itsbagelbot.com"},
 		{name: "other notices keep the way back", query: "?e=retry", cancelURL: manageURL, see: "Back to itsbagelbot.com", notSee: manageURL},
 	}

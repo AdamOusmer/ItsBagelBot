@@ -17,6 +17,8 @@ import (
 	"ItsBagelBot/pkg/env/conf"
 )
 
+var errEmptyCoverage = errors.New("users returned empty coverage")
+
 type UsersGiveawayClient struct {
 	nc                              *nats.Conn
 	pool, coverage, prepare, commit string
@@ -38,8 +40,24 @@ func (c *UsersGiveawayClient) Pool(ctx context.Context, before *time.Time) (user
 	return r, nil
 }
 
+func (c *UsersGiveawayClient) ClosedSince(ctx context.Context, id uint64, since time.Time) (bool, error) {
+	r, err := c.requestCoverage(ctx, usersrpc.GiveawayCoverageRequest{UserID: strconv.FormatUint(id, 10), ErasedSince: since})
+	if err != nil || r.Erased {
+		return r.Erased, err
+	}
+	if r.Coverage == nil {
+		return false, errEmptyCoverage
+	}
+	return r.Coverage.Banned, nil
+}
+
+func (c *UsersGiveawayClient) requestCoverage(ctx context.Context, req usersrpc.GiveawayCoverageRequest) (usersrpc.GiveawayCoverageReply, error) {
+	req.Now = time.Now().UTC()
+	return bus.RequestJSONTimeout[usersrpc.GiveawayCoverageReply](ctx, c.nc, c.coverage, req, 5*time.Second)
+}
+
 func (c *UsersGiveawayClient) Coverage(ctx context.Context, id uint64) (usersrpc.PremiumCoverage, error) {
-	r, err := bus.RequestJSONTimeout[usersrpc.GiveawayCoverageReply](ctx, c.nc, c.coverage, usersrpc.GiveawayCoverageRequest{UserID: strconv.FormatUint(id, 10), Now: time.Now().UTC()}, 5*time.Second)
+	r, err := c.requestCoverage(ctx, usersrpc.GiveawayCoverageRequest{UserID: strconv.FormatUint(id, 10)})
 	if err != nil {
 		return usersrpc.PremiumCoverage{}, err
 	}
@@ -47,7 +65,7 @@ func (c *UsersGiveawayClient) Coverage(ctx context.Context, id uint64) (usersrpc
 		return usersrpc.PremiumCoverage{}, errors.New(r.Error)
 	}
 	if r.Coverage == nil {
-		return usersrpc.PremiumCoverage{}, errors.New("users returned empty coverage")
+		return usersrpc.PremiumCoverage{}, errEmptyCoverage
 	}
 	return *r.Coverage, nil
 }

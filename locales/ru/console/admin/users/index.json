@@ -117,7 +117,7 @@
   "confirmClearTokenBody": "Потребуется повторная авторизация @{login}, прежде чем бот снова сможет действовать от имени этого аккаунта.",
   "confirmResetTitle": "Сбросить этот аккаунт",
   "confirmResetBody": "Сохранённые токены @{login} будут удалены, а аккаунт вернётся в исходное состояние.",
-  "confirmSubscriptionRunning": "У @{login} есть подписка Tebex ({reference}), по которой ещё могут списываться деньги. Отмените её и на Tebex.",
+  "confirmSubscriptionRunning": "У @{login} есть подписка Tebex ({reference}). Вскоре после этого она отменится автоматически.",
   "confirmImpersonateTitle": "Создать ссылку для просмотра",
   "confirmImpersonateBody": "Ссылка даёт вход в панель @{login} на 5 минут. Все изменения записываются за вами.",
   "grantTitle": "Предоставить платный тариф",

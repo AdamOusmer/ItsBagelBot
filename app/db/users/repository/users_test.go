@@ -292,23 +292,24 @@ func TestDelegateOptOutIgnoresPendingLinks(t *testing.T) {
 	require.Error(t, repo.OptOutDelegation(ctx, 1001, 2002), "pending invite should remain owner-managed")
 }
 
-func TestConsumeReclaimsInsteadOfDuplicatingForSameBoard(t *testing.T) {
+func TestConsumeReplacesTheGrantForTheSameBoard(t *testing.T) {
 	_, _, repo := setup(t)
 	ctx := context.Background()
 
 	require.NoError(t, repo.CreateDelegation(ctx, repository.DelegationLink{Token: "link-one", OwnerID: 1001, OwnerLogin: "owner", Sections: []string{"commands"}}))
 	require.NoError(t, repo.CreateDelegation(ctx, repository.DelegationLink{Token: "link-two", OwnerID: 1001, OwnerLogin: "owner", Sections: []string{"timers"}}))
 
-	first, err := repo.ConsumeDelegation(ctx, "link-one", 2002, "delegate")
+	_, err := repo.ConsumeDelegation(ctx, "link-one", 2002, "delegate")
 	require.NoError(t, err)
 
 	second, err := repo.ConsumeDelegation(ctx, "link-two", 2002, "delegate")
 	require.NoError(t, err)
-	assert.Equal(t, first.Sections, second.Sections, "reclaim returns the existing grant, not the new link")
+	assert.Equal(t, []string{"timers"}, second.Sections)
 
 	access, err := repo.ListAccessByDelegate(ctx, 2002)
 	require.NoError(t, err)
 	require.Len(t, access, 1, "no duplicate grant for the same board")
+	assert.Equal(t, []string{"timers"}, access[0].Sections)
 
 	_, err = repo.GetDelegation(ctx, "link-two")
 	require.Error(t, err, "the redundant link is discarded from the db")

@@ -70,6 +70,7 @@
   "signOutEverywhereTitle": "Auf jedem Gerät abmelden?",
   "signOutEverywhereBody": "Jede Sitzung wird abgemeldet, auch diese. Danach musst du dich erneut anmelden. Nutze dies, wenn du irgendwo angemeldet geblieben bist, wo du keine Kontrolle mehr hast.",
   "deleteBody": "Entfernt dein Konto, deine Befehle und alle von dir erstellten Links. Dies kann nicht rückgängig gemacht werden.",
+  "deleteSubscription": "Dein Tebex-Abo wird zusammen mit deinem Konto gekündigt.",
   "deleteAck": "Ich erkenne an, dass diese Aktion unumkehrbar ist und ich alle meine Konfigurationen verliere",
   "toastInviteCopied": "Einladungslink kopiert.",
   "toastClipboardBlocked": "Zwischenablage blockiert. Wähle den Link manuell aus.",

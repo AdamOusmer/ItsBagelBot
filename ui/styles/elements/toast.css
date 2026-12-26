@@ -123,4 +123,8 @@
       max-width: none;
     }
   }
+
+  body:has(.bb-sheet-shell .bb-editor-foot) .bb-toast-stack {
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+  }
 }

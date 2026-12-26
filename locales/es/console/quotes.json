@@ -52,6 +52,7 @@
   "toastDeleteFailed": "No se pudo eliminar la cita.",
   "toastDeleted": "Cita eliminada.",
   "toastEditFailed": "No se pudo actualizar la cita.",
+  "errChanged": "Esta cita cambió desde que la abriste. Tus cambios siguen aquí: revísalos y guarda de nuevo.",
   "toastEdited": "Cita actualizada.",
   "toastPermFailed": "No se pudo cambiar el permiso.",
   "toastToggleFailed": "No se pudo actualizar el módulo.",

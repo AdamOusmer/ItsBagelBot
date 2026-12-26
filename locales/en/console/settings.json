@@ -70,6 +70,7 @@
   "signOutEverywhereTitle": "Sign out of every device?",
   "signOutEverywhereBody": "Every session signs out, this one included, and you will need to sign in again. Use this if you left yourself signed in somewhere you no longer control.",
   "deleteBody": "This removes your account, commands, and any links you created. It cannot be undone.",
+  "deleteSubscription": "Your Tebex subscription is cancelled with your account.",
   "deleteAck": "I recognize that this action is irreversible and will lose all my configurations",
   "toastInviteCopied": "Invite link copied.",
   "toastClipboardBlocked": "Clipboard blocked. Select the link manually.",

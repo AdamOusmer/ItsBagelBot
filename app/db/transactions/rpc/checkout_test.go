@@ -57,6 +57,10 @@ func (f fakeAgreements) PauseRecurring(context.Context, string, time.Time) (tebe
 	return tebex.RecurringPayment{}, errors.New("checkout never pauses an agreement")
 }
 
+func (f fakeAgreements) CancelRecurring(context.Context, string) error {
+	return errors.New("checkout never cancels an agreement")
+}
+
 func storedAgreement(reference string) fakeCoverage {
 	return fakeCoverage{value: usersrpc.PremiumCoverage{Status: "free", RecurringReference: &reference}}
 }

@@ -77,13 +77,24 @@
   let overlayUrl = $state(untrack(() => form?.overlayUrl));
   let overlayError = $state(untrack(() => form?.overlayError));
 
+  const alertsRevision = $derived(data.alerts?.revision ?? 0);
+  const commandRevision = $derived((data.readOnly ? null : data.command)?.revision ?? 0);
+
+  function loadAlerts() {
+    values = loadedValues();
+    savedVoice = values.voice;
+  }
+
+  function loadCommand() {
+    commandValues = loadedCommand();
+  }
+
   const autosave = new Autosave({
-    revision: untrack(() => data.alerts?.revision ?? 0),
+    revision: untrack(() => alertsRevision),
     onConflict: async () => {
       await invalidateAll();
-      values = loadedValues();
-      savedVoice = values.voice;
-      autosave.reset(data.alerts?.revision ?? 0);
+      loadAlerts();
+      autosave.reset(alertsRevision);
     },
     text: { failed: () => t('voice.saveFailed'), conflict: () => t('voice.conflict') },
     detail: (reply) => reply.error
@@ -91,14 +102,22 @@
 
   const commandSave = new Autosave({
     action: 'saveCommand',
-    revision: untrack(() => (data.readOnly ? null : data.command)?.revision ?? 0),
+    revision: untrack(() => commandRevision),
     onConflict: async () => {
       await invalidateAll();
-      commandValues = loadedCommand();
-      commandSave.reset((data.readOnly ? null : data.command)?.revision ?? 0);
+      loadCommand();
+      commandSave.reset(commandRevision);
     },
     text: { failed: () => t('voice.saveFailed'), conflict: () => t('voice.conflict') },
     detail: (reply) => reply.error
+  });
+
+  $effect(() => {
+    const [alerts, command] = [alertsRevision, commandRevision];
+    untrack(() => {
+      autosave.adopt(alerts, loadAlerts);
+      commandSave.adopt(command, loadCommand);
+    });
   });
 
   async function changeCommand(key: string, value: string) {

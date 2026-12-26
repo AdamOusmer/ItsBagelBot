@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import { untrack } from 'svelte';
   import { namespaceReplyTemplate, type ActionOk } from '@bagel/kit';
   import { ALERT_VOICE_DEFAULTS, alertVoiceKeys } from '@bagel/kit/voice-plan';
   import { postAction, reseedOnChange } from '#lib/client-actions.svelte';
@@ -346,6 +347,9 @@
     doClose,
     setSaving: (key) => setStatus(key, 'saving'),
     clearStatus: (key) => setStatus(key, 'idle'),
+    clearRuleStatuses: () => {
+      for (const key of Object.keys(modStatus)) if (key.startsWith('rule:')) setStatus(key, 'idle');
+    },
     ackSaved,
     flagError,
     persist: async (serialized) => {
@@ -359,6 +363,11 @@
     }
   });
   const ruleRows: ModuleReply[] = $derived(rulesCtl.rows());
+
+  $effect(() => {
+    const saving = Object.values(modStatus).includes('saving');
+    if (!saving && (data.revision ?? 0) > opened.rev) untrack(() => resetFromData());
+  });
 
   let browserZone = $state('');
   let tzZones = $state<string[]>([]);

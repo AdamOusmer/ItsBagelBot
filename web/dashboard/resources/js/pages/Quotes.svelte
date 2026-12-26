@@ -42,6 +42,7 @@
   import QuoteEditor from '#lib/components/quotes/QuoteEditor.svelte';
   import ModuleCommandList from '#lib/components/modules/ModuleCommandList.svelte';
   import { createTriggerToggle, reseedOnChange } from '#lib/client-actions.svelte';
+  import { rebaseFields } from '#lib/changed-fields';
 
   let data = $props();
   const { t } = getI18n();
@@ -100,7 +101,7 @@
       .toSorted((a, b) => b.number - a.number)
   );
 
-  type QuoteActionOk = ActionOk & { quote?: QuoteView; number?: number };
+  type QuoteActionOk = ActionOk & { code?: string; quote?: QuoteView; number?: number };
   type QuoteDraft = { text: string; quoteDate: string };
   const failed = toastFailure(toast);
 
@@ -185,14 +186,23 @@
       void focusFirstInvalid(formEl);
       return;
     }
-    const requestId = inspector.beginSave()?.requestId;
+    const opened = inspector.state.committed;
+    const save = inspector.beginSave();
+    const requestId = save?.requestId;
     const wasCreating = creating;
     busy = true;
     return async ({ result }) => {
       busy = false;
       const payload = actionPayload<QuoteActionOk>(result);
       const ok = result.type === 'success' && payload?.ok === true;
-      const applied = requestId ? inspector.resolved(requestId, { type: ok ? 'success' : 'error' }) : false;
+      const saved = !wasCreating && payload?.quote ? quoteDraft(payload.quote) : undefined;
+      const applied = requestId ? inspector.resolved(requestId, ok ? { type: 'success', committed: saved } : { type: 'error' }) : false;
+      if (applied && saved && draft?.text === save?.snapshot.text && saved.text !== draft?.text) draft = { ...draft, text: saved.text } as QuoteDraft;
+      if (opened && payload?.code === 'conflict') {
+        toast('danger', t('quotes.errChanged'));
+        await keepEditsOnLatest(opened);
+        return;
+      }
       if (!ok) {
         failed(payload, t(wasCreating ? 'quotes.toastAddFailed' : 'quotes.toastEditFailed'));
         return;
@@ -207,6 +217,16 @@
       await invalidateAll();
     };
   };
+
+  async function keepEditsOnLatest(opened: QuoteDraft) {
+    const id = inspector.selectedId;
+    await invalidateAll();
+    const latest = (data.quotes as QuoteView[] | undefined)?.find((quote) => String(quote.number) === id);
+    if (!latest || !draft || inspector.selectedId !== id) return;
+    const next = rebaseFields(opened, $state.snapshot(draft), quoteDraft(latest));
+    present(String(latest.number), quoteDraft(latest));
+    draft = next;
+  }
 
   function settleCreated(created: QuoteView | undefined) {
     const latest = inspector.dirty ? draft : null;
@@ -366,6 +386,8 @@
         >
           {#if selectedQuote}
             <input type="hidden" name="number" value={selectedQuote.number} />
+            <input type="hidden" name="before_text" value={inspector.state.committed?.text ?? ''} />
+            <input type="hidden" name="before_date" value={inspector.state.committed?.quoteDate ?? ''} />
           {/if}
           <Scroller fill padding="16px" smooth>
             {#key editorSession}

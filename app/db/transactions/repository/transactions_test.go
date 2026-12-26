@@ -82,7 +82,7 @@ func TestUserPaymentEventsKeepWhatAPurchaseCovers(t *testing.T) {
 	until := time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC)
 	failed := repository.WebhookEvent{ID: "evt-1", Type: "payment.completed", Status: repository.WebhookFailed, TransactionID: "tbx-1", UserID: 1001}
 	processed := failed
-	processed.Status, processed.CoversUntil = repository.WebhookProcessed, &until
+	processed.Status, processed.CoversUntil, processed.RecurringReference = repository.WebhookProcessed, &until, "sub"
 
 	for _, event := range []repository.WebhookEvent{
 		failed, processed,
@@ -97,5 +97,36 @@ func TestUserPaymentEventsKeepWhatAPurchaseCovers(t *testing.T) {
 	require.NoError(t, repo.SaveWebhookEvent(t.Context(), repository.WebhookEvent{ID: "evt-1", Type: "payment.completed", Status: repository.WebhookIgnored}))
 	events, err := repo.UserPaymentEvents(t.Context(), 1001)
 	require.NoError(t, err)
+	require.Len(t, events, 1)
+	assert.WithinDuration(t, time.Now(), events[0].CreatedAt, time.Minute)
+	events[0].CreatedAt = time.Time{}
 	assert.Equal(t, []repository.WebhookEvent{processed}, events)
+}
+
+func TestRunningAgreementsLeaveOutEndedOnes(t *testing.T) {
+	client := enttest.Open(t, testdb.Driver, testdb.MemDSN("running-agreements"))
+	t.Cleanup(func() { _ = client.Close() })
+	repo := repository.NewTransactions(client)
+	started := time.Now().Add(-48 * time.Hour).UTC().Truncate(time.Second)
+	for _, event := range []repository.WebhookEvent{
+		{ID: "evt-1", Type: "recurring-payment.started", UserID: 1001, RecurringReference: "running", OccurredAt: &started},
+		{ID: "evt-2", Type: "recurring-payment.renewed", UserID: 1001, RecurringReference: "running"},
+		{ID: "evt-3", Type: "recurring-payment.started", UserID: 1002, RecurringReference: "over"},
+		{ID: "evt-4", Type: repository.EventRecurringEnded, UserID: 1002, RecurringReference: "over"},
+		{ID: "evt-5", Type: "payment.completed", UserID: 1003},
+	} {
+		event.Status = repository.WebhookFailed
+		require.NoError(t, repo.SaveWebhookEvent(t.Context(), event))
+	}
+
+	running, err := repo.RunningAgreements(t.Context(), time.Now().Add(-time.Hour))
+	require.NoError(t, err)
+	require.Len(t, running, 1)
+	assert.WithinDuration(t, started, running[0].Since, 0)
+	running[0].Since = time.Time{}
+	assert.Equal(t, repository.Agreement{UserID: 1001, Reference: "running"}, running[0])
+
+	later, err := repo.RunningAgreements(t.Context(), time.Now().Add(time.Hour))
+	require.NoError(t, err)
+	assert.Empty(t, later)
 }

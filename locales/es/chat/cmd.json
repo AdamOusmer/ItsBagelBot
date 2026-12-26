@@ -2,6 +2,7 @@
   "added": "@{user} se añadió el comando {command}",
   "disabled": "@{user} el comando {command} ahora está desactivado",
   "enabled": "@{user} el comando {command} ahora está activado",
+  "err.above_level": "@{user} el comando {command} es para un rol superior al tuyo, así que no puedes cambiarlo",
   "err.exists": "@{user} el comando {command} ya existe, usa !cmd edit",
   "err.missing_resp": "@{user} indica una respuesta para el comando",
   "err.not_found": "@{user} no se encontró el comando {command}, usa !cmd add",

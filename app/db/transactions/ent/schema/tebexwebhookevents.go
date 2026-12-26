@@ -32,6 +32,10 @@ func (TebexWebhookEvents) Fields() []ent.Field {
 
 		field.Time("covers_until").Optional().Nillable().SchemaType(map[string]string{dialect.MySQL: "datetime(6)"}),
 
+		field.String("recurring_reference").Optional(),
+
+		field.Time("occurred_at").Optional().Nillable(),
+
 		field.String("error").Optional().MaxLen(500),
 
 		field.Time("created_at").Default(time.Now).Immutable(),

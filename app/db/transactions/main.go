@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"time"
 
+	"ItsBagelBot/app/db/transactions/agreements"
 	"ItsBagelBot/app/db/transactions/ent"
 	// Without the ent runtime import every write fails.
 	_ "ItsBagelBot/app/db/transactions/ent/runtime"
@@ -84,6 +85,8 @@ func main() {
 		}
 	}()
 
+	startAgreementSweep(core.Ctx, agreements.Sweeper{Ledger: repo, Accounts: usersGiveaways, Provider: giveawayProvider, Log: log.Named("agreements")})
+
 	healthSet := store.NewHealthSet(nc, queueGroup)
 
 	handler := web.New(repo, web.Config{
@@ -119,6 +122,14 @@ func main() {
 	logReady(log, readiness{webhookConfigured: webhookSecret != "", listenAddr: core.ListenAddr, tls: tlsPair.Configured(), checkout: checkoutConfigured, checkoutAuth: checkoutAuth, giveaways: giveawayConfig})
 
 	serveHTTP(core.Ctx, listener{srv: httpServer}, log)
+}
+
+func startAgreementSweep(ctx context.Context, sweeper agreements.Sweeper) {
+	if sweeper.Provider == nil {
+		sweeper.Log.Warn("subscriptions of closed accounts are not cancelled: TEBEX_CHECKOUT_PROJECT_ID / TEBEX_CHECKOUT_PRIVATE_KEY not configured")
+		return
+	}
+	go sweeper.Run(ctx)
 }
 
 type readiness struct {

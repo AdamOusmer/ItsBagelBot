@@ -4,7 +4,6 @@
 package web
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -17,6 +16,7 @@ import (
 	"ItsBagelBot/app/db/transactions/kofi"
 	"ItsBagelBot/app/db/transactions/repository"
 	billingrpc "ItsBagelBot/internal/domain/rpc/billing"
+	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/health"
 	"ItsBagelBot/pkg/monitor"
@@ -231,32 +231,64 @@ func (s *Server) verifiedBody(w http.ResponseWriter, r *http.Request) ([]byte, b
 	return body, true
 }
 
-func settledAfterCoverage(event tebexEvent, payment recordablePayment) bool {
-	if event.Type != eventDisputeWon && event.Type != eventPaymentRefunded {
+func (st settlement) settledAfterCoverage() bool {
+	if st.event.Type != eventDisputeWon && st.event.Type != eventPaymentRefunded {
 		return false
 	}
-	if payment.ExpiresAt == nil {
+	if st.own.oneTime() {
+		return !paymentReturned(st.own.eventTypes) && st.event.Type == eventPaymentRefunded
+	}
+	if st.payment.ExpiresAt == nil {
 		return false
 	}
-	occurredAt, ok := parseTebexTime(event.Date)
-	return ok && !payment.ExpiresAt.After(occurredAt)
+	occurredAt, ok := parseTebexTime(st.event.Date)
+	return ok && !st.payment.ExpiresAt.After(occurredAt)
 }
 
-func (s *Server) superseded(ctx context.Context, work billingWork, payment recordablePayment) (bool, error) {
-	if settledAfterCoverage(work.event, payment) {
+func (st settlement) outdatedCancellation() bool {
+	agreement := st.history.agreements[st.payment.RecurringReference]
+	if agreement == nil || !changesCancellation(st.event.Type) {
+		return false
+	}
+	return agreement.ended() || agreement.cancelling() != (st.event.Type == eventCancelRequested)
+}
+
+func (s *Server) superseded(ctx context.Context, st settlement) (bool, error) {
+	if st.settledAfterCoverage() || st.outdatedCancellation() {
 		return true, nil
 	}
-	if !dependsOnEarlierEvents(work) || payment.unnamedRenewal {
+	if !dependsOnEarlierEvents(st.billingWork) || st.payment.unnamedRenewal {
 		return false, nil
 	}
-	recorded, err := s.store.EarlierEventTypes(ctx, webhookRow(eventAudit{event: work.event, payment: payment}))
+	recorded, err := s.store.EarlierEventTypes(ctx, webhookRow(eventAudit{event: st.event, payment: st.payment}))
 	if err != nil {
 		return false, err
 	}
-	if work.event.Type == eventDisputeOpened {
-		return slices.Contains(recorded, eventDisputeWon) && !slices.Contains(recorded, eventDisputeOpened), nil
+	return st.supersededBy(recorded), nil
+}
+
+func (st settlement) supersededBy(recorded []string) bool {
+	switch {
+	case st.event.Type == eventDisputeOpened:
+		return wonBeforeOpening(recorded)
+	case st.own.oneTime():
+		return paymentReturned(st.own.eventTypes)
+	case paymentReturned(append(recorded, st.event.Type)):
+		return true
 	}
-	return paymentReturned(append(recorded, work.event.Type)), nil
+	return st.history.agreementEndedOn(st.own)
+}
+
+func eventTime(event tebexEvent) *time.Time {
+	at, ok := parseTebexTime(event.Date)
+	if !ok {
+		return nil
+	}
+	return &at
+}
+
+func wonBeforeOpening(recorded []string) bool {
+	return slices.Contains(recorded, eventDisputeWon) && !slices.Contains(recorded, eventDisputeOpened)
 }
 
 func dependsOnEarlierEvents(work billingWork) bool {
@@ -275,21 +307,17 @@ func (s *Server) processBillingEvent(ctx context.Context, w http.ResponseWriter,
 func (s *Server) settlePayment(ctx context.Context, w http.ResponseWriter, work billingWork, payment recordablePayment) {
 	event, action, notify := work.event, work.action, work.notify
 
-	superseded, err := s.superseded(ctx, work, payment)
-	if err != nil {
+	if err := s.store.LogWebhookEvent(ctx, webhookRow(eventAudit{event: event, status: repository.WebhookFailed, payment: payment, message: "not applied yet"})); err != nil {
+		s.saveError(w)
+		return
+	}
+	superseded, err := s.settle(ctx, work, payment)
+	if err != nil && !endsPlanOfMissingAccount(action, err) {
 		s.failEvent(ctx, w, eventFailure{event: event, payment: payment, status: http.StatusInternalServerError, cause: err})
 		return
 	}
 	if superseded {
 		s.auditIgnored(ctx, w, eventAudit{event: event, payment: payment})
-		return
-	}
-	if err := s.store.LogWebhookEvent(ctx, webhookRow(eventAudit{event: event, status: repository.WebhookFailed, payment: payment, message: "not applied yet"})); err != nil {
-		s.saveError(w)
-		return
-	}
-	if err := s.applyBilling(ctx, event, payment, action); err != nil {
-		s.failEvent(ctx, w, eventFailure{event: event, payment: payment, status: http.StatusInternalServerError, cause: err})
 		return
 	}
 	if !s.finishApplied(ctx, w, appliedEvent{event: event, payment: payment, action: action}) {
@@ -299,6 +327,60 @@ func (s *Server) settlePayment(ctx context.Context, w http.ResponseWriter, work 
 		s.notifyGift(ctx, event, payment)
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) settle(ctx context.Context, work billingWork, payment recordablePayment) (superseded bool, err error) {
+	st, err := s.settlement(ctx, work, payment)
+	if err != nil {
+		return false, err
+	}
+	superseded, err = s.superseded(ctx, st)
+	if err != nil {
+		return false, err
+	}
+	if superseded {
+		return true, s.settleFromLog(ctx, work, payment)
+	}
+	if err := s.applyBilling(ctx, st); err != nil {
+		return false, err
+	}
+	return false, s.settleFromLog(ctx, work, payment)
+}
+
+// Two events handled at the same moment each miss the other one, so the log is read again until nothing was added.
+func (s *Server) settleFromLog(ctx context.Context, work billingWork, payment recordablePayment) error {
+	for counted := 0; ; {
+		st, err := s.settlement(ctx, work, payment)
+		if err != nil || len(st.history.events) == counted {
+			return err
+		}
+		if err := s.sendSettlement(ctx, st); err != nil {
+			return err
+		}
+		counted = len(st.history.events)
+	}
+}
+
+func (s *Server) sendSettlement(ctx context.Context, st settlement) error {
+	paid := st.history.paidBeside(nil)
+	err := s.cfg.ApplyBilling(ctx, billingrpc.ApplyRequest{
+		UserID:         st.payment.UserID,
+		EventID:        st.event.ID,
+		Action:         billingrpc.ActionSettle,
+		OccurredAt:     st.history.lastPaidAt(),
+		OtherPaidUntil: paid.otherPaidUntil,
+		OtherPaidKnown: paid.otherPaidKnown && st.history.endIsCertain(),
+		Agreement:      st.history.agreementState(),
+		CountedEvents:  st.history.events,
+	})
+	if bus.NotFoundReply(err) {
+		return nil
+	}
+	return err
+}
+
+func endsPlanOfMissingAccount(action billingrpc.Action, err error) bool {
+	return action != billingrpc.ActionActivate && bus.NotFoundReply(err)
 }
 
 func (s *Server) handleValidation(ctx context.Context, w http.ResponseWriter, event tebexEvent) {
@@ -377,6 +459,9 @@ func (s *Server) trialPayment(ctx context.Context, w http.ResponseWriter, event 
 }
 
 func (s *Server) logRejectedGift(ctx context.Context, event tebexEvent, payment recordablePayment) {
+	if payment.giftRejection == "" {
+		return
+	}
 	monitor.TxnLogger(ctx, s.log).Warn("discarded unverified gift attribution",
 		zap.String("webhook_id", event.ID),
 		zap.String("transaction_id", payment.TransactionID),
@@ -388,10 +473,9 @@ func (s *Server) logRejectedGift(ctx context.Context, event tebexEvent, payment 
 	}
 }
 
-func (s *Server) applyBilling(ctx context.Context, event tebexEvent, payment recordablePayment, action billingrpc.Action) error {
-	if payment.giftRejection != "" {
-		s.logRejectedGift(ctx, event, payment)
-	}
+func (s *Server) applyBilling(ctx context.Context, st settlement) error {
+	event, payment, action := st.event, st.payment, st.action
+	s.logRejectedGift(ctx, event, payment)
 	if s.cfg.ApplyBilling == nil {
 		return errors.New("billing entitlement handler not configured")
 	}
@@ -399,26 +483,26 @@ func (s *Server) applyBilling(ctx context.Context, event tebexEvent, payment rec
 	if err != nil {
 		return fmt.Errorf("invalid webhook date: %w", err)
 	}
-	expiresAt, err := requiredCoverageEnd(event, action, occurredAt, payment.ExpiresAt)
+	expiresAt, err := requiredCoverageEnd(event, action, occurredAt, st.paidEnd())
 	if err != nil {
 		return err
 	}
-	purchases, err := s.returnedPurchase(ctx, payment, action)
-	if err != nil {
-		return err
-	}
+	others := st.otherPayments()
 	return s.cfg.ApplyBilling(ctx, billingrpc.ApplyRequest{
 		UserID:             payment.UserID,
 		EventID:            event.ID,
 		Action:             action,
 		OccurredAt:         occurredAt,
-		ExpiresAt:          cmp.Or(purchases.coversUntil, expiresAt),
+		ExpiresAt:          expiresAt,
 		ExpiryEstimated:    event.Type == eventPaymentCompleted && payment.undatedAgreement,
 		RecurringReference: payment.RecurringReference,
 		GifterID:           payment.GiftedByID,
 		Reinstates:         event.Type == eventDisputeWon,
 		AgreementContinues: action == billingrpc.ActionRevoke && event.Type != eventRecurringEnded,
-		OtherPaidUntil:     purchases.otherPaidUntil,
+		OtherPaidUntil:     others.otherPaidUntil,
+		OtherPaidKnown:     others.otherPaidKnown,
+		Agreement:          st.history.agreementState(),
+		CountedEvents:      st.history.events,
 	})
 }
 
@@ -500,8 +584,11 @@ func webhookRow(audit eventAudit) repository.WebhookEvent {
 		Status:        audit.status,
 		TransactionID: audit.payment.TransactionID,
 		UserID:        audit.payment.UserID,
-		CoversUntil:   purchaseCoverage(audit),
+		CoversUntil:   paidPeriodEnd(audit),
 		Error:         audit.message,
+
+		RecurringReference: audit.payment.RecurringReference,
+		OccurredAt:         eventTime(audit.event),
 	}
 }
 

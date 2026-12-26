@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"ItsBagelBot/app/db/transactions/repository"
 	"ItsBagelBot/app/db/transactions/tebex"
 	billingrpc "ItsBagelBot/internal/domain/rpc/billing"
 	transactionsrpc "ItsBagelBot/internal/domain/rpc/transactions"
@@ -22,11 +23,14 @@ const trialEventPrefix = "recurring-payment.trial"
 
 const (
 	eventPaymentCompleted = "payment.completed"
+	eventPaymentDeclined  = "payment.declined"
 	eventPaymentRefunded  = "payment.refunded"
 	eventDisputeOpened    = "payment.dispute.opened"
 	eventDisputeLost      = "payment.dispute.lost"
 	eventDisputeWon       = "payment.dispute.won"
-	eventRecurringEnded   = "recurring-payment.ended"
+	eventRecurringEnded   = repository.EventRecurringEnded
+	eventCancelRequested  = "recurring-payment.cancellation.requested"
+	eventCancelAborted    = "recurring-payment.cancellation.aborted"
 )
 
 type eventKind string
@@ -96,16 +100,16 @@ var billingEventActions = map[string]struct {
 	action billingrpc.Action
 	notify bool
 }{
-	eventPaymentCompleted:                      {billingrpc.ActionActivate, true},
-	"recurring-payment.started":                {billingrpc.ActionActivate, true},
-	"recurring-payment.renewed":                {billingrpc.ActionActivate, true},
-	"recurring-payment.cancellation.requested": {billingrpc.ActionCancelRequested, false},
-	"recurring-payment.cancellation.aborted":   {billingrpc.ActionCancelAborted, false},
-	eventDisputeWon:                            {billingrpc.ActionCancelAborted, false},
-	eventRecurringEnded:                        {billingrpc.ActionRevoke, false},
-	eventPaymentRefunded:                       {billingrpc.ActionRevoke, false},
-	eventDisputeOpened:                         {billingrpc.ActionRevoke, false},
-	eventDisputeLost:                           {billingrpc.ActionRevoke, false},
+	eventPaymentCompleted:       {billingrpc.ActionActivate, true},
+	"recurring-payment.started": {billingrpc.ActionActivate, true},
+	"recurring-payment.renewed": {billingrpc.ActionActivate, true},
+	eventCancelRequested:        {billingrpc.ActionCancelRequested, false},
+	eventCancelAborted:          {billingrpc.ActionCancelAborted, false},
+	eventDisputeWon:             {billingrpc.ActionCancelAborted, false},
+	eventRecurringEnded:         {billingrpc.ActionRevoke, false},
+	eventPaymentRefunded:        {billingrpc.ActionRevoke, false},
+	eventDisputeOpened:          {billingrpc.ActionRevoke, false},
+	eventDisputeLost:            {billingrpc.ActionRevoke, false},
 }
 
 func paymentReturned(eventTypes []string) bool {
@@ -117,7 +121,7 @@ func paymentReturned(eventTypes []string) bool {
 }
 
 func declinedRenewal(event tebexEvent) bool {
-	if event.Type != "payment.declined" {
+	if event.Type != eventPaymentDeclined {
 		return false
 	}
 	var payment paymentSubject
@@ -181,6 +185,7 @@ func (s *Server) recordableFromRecurring(kind eventKind, subject codec.RawMessag
 	}
 	payment.RecurringReference = cmp.Or(recurring.Reference, payment.RecurringReference)
 	payment.ExpiresAt = recurring.expiry(kind, source)
+	payment.undatedAgreement = false
 	payment.unnamedRenewal = recurring.unnamedRenewal(kind, source)
 	return payment, nil
 }

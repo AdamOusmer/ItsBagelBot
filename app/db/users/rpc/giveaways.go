@@ -55,6 +55,10 @@ func (g giveawayRPC) coverage(ctx context.Context, req usersrpc.GiveawayCoverage
 	if err != nil {
 		return usersrpc.GiveawayCoverageReply{Refusal: refusal(err)}
 	}
+	erased, err := g.erasedSince(ctx, id, req.ErasedSince)
+	if err != nil || erased {
+		return usersrpc.GiveawayCoverageReply{Erased: erased, Refusal: refusal(err)}
+	}
 	now := req.Now
 	if now.IsZero() {
 		now = time.Now().UTC()
@@ -64,6 +68,13 @@ func (g giveawayRPC) coverage(ctx context.Context, req usersrpc.GiveawayCoverage
 		return usersrpc.GiveawayCoverageReply{Refusal: refusal(err)}
 	}
 	return usersrpc.GiveawayCoverageReply{Coverage: &view}
+}
+
+func (g giveawayRPC) erasedSince(ctx context.Context, id uint64, since time.Time) (bool, error) {
+	if since.IsZero() {
+		return false, nil
+	}
+	return g.w.Repo.ErasedSince(ctx, id, since)
 }
 
 func (g giveawayRPC) prepare(ctx context.Context, req usersrpc.PreparePremiumGrantRequest) usersrpc.PreparePremiumGrantReply {

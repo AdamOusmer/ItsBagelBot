@@ -40,6 +40,7 @@ type QuoteDraft struct {
 	Text      string
 	AddedBy   string
 	CreatedAt string
+	Opened    *modulesrpc.QuoteOpened
 }
 
 type quoteState struct {
@@ -119,7 +120,7 @@ func (s *Services) changeQuote(ctx context.Context, verb string, req modulesrpc.
 }
 
 func (s *Services) EditQuote(ctx context.Context, userID string, number uint64, draft QuoteDraft) (modulesrpc.Quote, error) {
-	return savedQuote(s.changeQuote(ctx, "edit", modulesrpc.QuoteRequest{UserID: userID, Number: number, Text: draft.Text, CreatedAt: draft.CreatedAt}))
+	return savedQuote(s.changeQuote(ctx, "edit", modulesrpc.QuoteRequest{UserID: userID, Number: number, Text: draft.Text, CreatedAt: draft.CreatedAt, Opened: draft.Opened}))
 }
 
 func (s *Services) RemoveQuote(ctx context.Context, userID string, number uint64, text string) error {

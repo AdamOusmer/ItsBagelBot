@@ -50,6 +50,7 @@ delivers emails through the app's mail adapter.
 | [giveaway/engine.go](giveaway/engine.go), [worker.go](giveaway/worker.go), [planning.go](giveaway/planning.go) | Dispatch/recovery, provider protection before grant commit and immutable interval plan. |
 | [giveaway/billing.go](giveaway/billing.go), [reconcile.go](giveaway/reconcile.go) | Billing intent and provider reconciliation evidence/alerts. |
 | [giveaway/engine_email.go](giveaway/engine_email.go), [mail/](mail/) | Durable award emails, prepared messages and provider delivery/templates. |
+| [agreements/](agreements/) | Periodic cancellation of agreements whose account is banned or deleted. |
 | [tebex/](tebex/) | Headless basket APIs and separate checkout/recurring provider adapters. |
 | [kofi/](kofi/), [web/kofi.go](web/kofi.go) | Ko-fi webhook parse/token check, ledger window summary and the `/kofi` handler. |
 | [repository/donations.go](repository/donations.go), [rpc/donations.go](rpc/donations.go) | Ko-fi ledger rows and admin-only `rpc.admin.premium.donations` summary. |
@@ -83,11 +84,43 @@ and [billing](../../../internal/domain/rpc/billing/). Other Ent files are genera
 - Every billing event is logged as `failed` before it is applied and becomes `processed`
   afterwards, so a return or purchase that is still being retried already counts.
   Logging never changes a row that already exists.
-- A one-time `payment.completed` stores the end of its period in `covers_until`.
-  When a one-time payment is returned, the latest `covers_until` of the user's other
-  one-time payments that were not returned goes to Users as `other_paid_until`. Payments
-  recorded before that column existed have none and are not counted.
-- HTTP POST `/kofi` or `/webhooks/kofi` takes Ko-fi's form `data` JSON, checks
+- A payment event that starts, renews or returns a period stores the end of it in
+  `covers_until` and its agreement in `recurring_reference`. When a payment is returned or
+  an agreement ends, the latest end among the user's other payments goes to Users as
+  `other_paid_until`. Returned payments and ended agreements do not count, except a payment
+  whose dispute was won after its agreement ended. `other_paid_known` is false while a payment of the last month
+  has no recorded period; Users then uses its own stored plan instead. It does the same
+  when its last event is missing from `counted_events`, the log rows that were read.
+- One-time purchases (gifts included) of one account stack: ordered by event date, each
+  starts when the previous one ends, or on its own date when nothing runs
+  (`web/stacking.go`). The end is recomputed from the log for every event, so retries and
+  delivery order do not matter, and returning one purchase takes only its own time away. A
+  refund dated after the purchase's own period changes nothing. A purchase does not stack
+  on an agreement, VIP or a giveaway.
+- An event of an agreement sends the later of its own end and the end of the one-time
+  purchases. A cancellation whose month was returned sends the end of the other payments. A
+  cancellation request or withdrawal is ignored when the log has a newer one or the end of
+  that agreement.
+- Every event carries `agreement` (`web/agreements.go`): the newest agreement in the log that
+  has not ended, whether its cancellation is pending and whether its last payment failed.
+  Users stores that state whatever payment the event is about, so delivery order does not
+  change it.
+- After every event, also an ignored one, Transactions reads the log again and sends the action
+  `settle`: the end of everything still paid, the date of the newest purchase still paid and
+  the state of the agreement. It repeats this while other events are being logged. Users must
+  know this action before Transactions sends it, so release Users first.
+- A purchase or renewal that arrives after its agreement ended is ignored.
+- `agreements.Sweeper` cancels the Tebex agreement of banned and deleted accounts at boot
+  and every 15 minutes, so a failed attempt is repeated. It reads agreements without an
+  ended event from the webhook log and asks Users for the account. An account counts as
+  deleted when Users has an erasure record newer than the agreement, also when the same
+  person has registered again. The running agreement of a missing account without such a
+  record is logged as an error. Users prunes those records 7 days after the
+  erasure completes. Cancelling needs the `TEBEX_CHECKOUT_*` credentials and is not gated
+  by `TEBEX_CHECKOUT_MUTATIONS_ENABLED`, which covers giveaway pauses. An unban does not
+  bring the agreement back.
+- When Users no longer knows the account, events other than a purchase or renewal are
+  recorded as `processed`, so Tebex stops retrying them. A charge stays `failed`.- HTTP POST `/kofi` or `/webhooks/kofi` takes Ko-fi's form `data` JSON, checks
   `KOFI_VERIFICATION_TOKEN` and stores one row per `kofi_transaction_id`; redeliveries
   are no-ops and Ko-fi's settings-page test id is acknowledged without a row. Tokens
   under 16 characters count as unconfigured. Events older than `kofi.MaxEventAge` or

@@ -6,6 +6,7 @@ package tebex
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -165,4 +166,29 @@ func TestCheckoutDoesNotExposeProviderErrorData(t *testing.T) {
 	require.ErrorIs(t, err, ErrCheckoutUnknown)
 	assert.NotContains(t, err.Error(), "customer@example.com")
 	assert.NotContains(t, err.Error(), "private-request-detail")
+}
+
+func TestCheckoutCancelNeedsTebexToConfirmIt(t *testing.T) {
+	const agreement = `{"reference":"99","status":{"active":1,"description":"%s"},"interval":"P1M","next_payment_date":null,"cancelled_at":null,"cancellation_requested_at":%s}`
+	for name, tc := range map[string]struct {
+		status int
+		body   string
+		want   error
+	}{
+		"requested":         {http.StatusOK, fmt.Sprintf(agreement, "Active", `"2026-12-26 10:00:00"`), nil},
+		"already expired":   {http.StatusOK, fmt.Sprintf(agreement, "Expired", "null"), nil},
+		"unknown agreement": {http.StatusNotFound, "{}", nil},
+		"left running":      {http.StatusOK, fmt.Sprintf(agreement, "Paused", "null"), ErrNotCancelled},
+	} {
+		t.Run(name, func(t *testing.T) {
+			client := checkoutFixture(t, func(r *http.Request) (*http.Response, error) {
+				assert.Equal(t, "DELETE /api/recurring-payments/tbx-r-99", r.Method+" "+r.URL.Path)
+				reply := response(tc.body)
+				reply.StatusCode = tc.status
+				return reply, nil
+			})
+			client.cfg.EnableMutations = false
+			require.ErrorIs(t, client.CancelRecurring(t.Context(), "tbx-r-99"), tc.want)
+		})
+	}
 }

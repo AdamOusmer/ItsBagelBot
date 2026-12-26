@@ -52,6 +52,7 @@
   "toastDeleteFailed": "Could not delete the quote.",
   "toastDeleted": "Quote deleted.",
   "toastEditFailed": "Could not update the quote.",
+  "errChanged": "This quote was changed since you opened it. Your edits are still here, so check them and save again.",
   "toastEdited": "Quote updated.",
   "toastPermFailed": "Could not change the permission.",
   "toastToggleFailed": "Could not update the module.",

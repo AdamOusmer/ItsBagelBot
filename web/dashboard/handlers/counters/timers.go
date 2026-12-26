@@ -42,6 +42,10 @@ func createTimer(c call) (outcome, error) {
 	return done(draft.Message), svc.CreateTimer(ctx, c.UserID, *draft, c.Form.Text("restore") == "1")
 }
 
+func changedElsewhere() outcome {
+	return outcome{Refusal: &commands.ModuleRefusal{Status: http.StatusConflict, Data: map[string]any{"ok": false, "code": "conflict"}}}
+}
+
 func updateTimer(c call) (outcome, error) {
 	draft := services.ParseTimer(c.Form.Text("timer"))
 	if draft == nil || draft.ID == "" {
@@ -50,7 +54,7 @@ func updateTimer(c call) (outcome, error) {
 	ctx, svc := environment(c)
 	err := svc.UpdateTimer(ctx, c.UserID, services.TimerEdit{Opened: c.Form.Text("before"), Draft: *draft})
 	if rpc.CodeOf(err) == rpc.CodeConflict {
-		return outcome{Refusal: &commands.ModuleRefusal{Status: http.StatusConflict, Data: map[string]any{"ok": false, "code": "conflict"}}}, nil
+		return changedElsewhere(), nil
 	}
 	return done(draft.Message), err
 }

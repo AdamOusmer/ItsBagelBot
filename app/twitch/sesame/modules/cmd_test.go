@@ -267,6 +267,30 @@ func TestCmdSubcommandRoles(t *testing.T) {
 	}
 }
 
+func TestCmdChangesOnlyCommandsWithinTheChattersLevel(t *testing.T) {
+	for _, tc := range []struct {
+		badge, text string
+		changes     bool
+	}{
+		{"moderator", "!cmd edit hello New", false},
+		{"moderator", "!cmd perm hello everyone", false},
+		{"moderator", "!cmd remove hello", false},
+		{"moderator", "!cmd disable hello", true},
+		{"lead_moderator", "!cmd edit hello New", true},
+		{"broadcaster", "!cmd perm hello everyone", true},
+	} {
+		t.Run(tc.badge+" "+tc.text, func(t *testing.T) {
+			stored := storedWith("hello", func(c *projection.Command) { c.Perm = "lead_mod" })
+			cmds := &fakeCommandManager{}
+			m := Cmd(cmdDeps(&fakeProj{commands: map[string]projection.Command{"hello": stored}}, cmds))
+			out := runChat(t, m, chatCtx("42", "alice", tc.badge), tc.text)
+			require.Len(t, out, 1)
+			assert.Equal(t, tc.changes, len(cmds.upserts) == 1)
+			assert.Equal(t, !tc.changes, strings.Contains(out[0].Text, "higher role"))
+		})
+	}
+}
+
 func TestCmdLink(t *testing.T) {
 	cases := []struct {
 		name        string

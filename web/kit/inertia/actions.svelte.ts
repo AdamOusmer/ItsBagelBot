@@ -3,6 +3,7 @@
 
 import { page, router } from '@inertiajs/svelte';
 import { tick } from 'svelte';
+import { isOutage, reportOutage } from './failure';
 import { listedFields } from './form-body';
 
 type Data = Record<string, unknown>;
@@ -103,8 +104,14 @@ async function post(action: URL, body: BodyInit, signal?: AbortSignal): Promise<
   return resultOf(response, action);
 }
 
-export function actionFetch(action: URL | string, body: FormData, signal?: AbortSignal): Promise<ActionResult> {
-  return post(new URL(action, location.href), listedFields(body), signal);
+let visits = 0;
+
+export async function actionFetch(action: URL | string, body: FormData, signal?: AbortSignal): Promise<ActionResult> {
+  const startedOn = visits;
+  const result = await post(new URL(action, location.href), listedFields(body), signal);
+  // The page opened meanwhile may hold the revision from before this save.
+  if (startedOn !== visits) void reloadPage();
+  return result;
 }
 
 function visit(url: string, options: { replace?: boolean } = {}): Promise<void> {
@@ -117,6 +124,7 @@ export function reloadPage(): Promise<void> {
 
 function showError(result: Extract<ActionResult, { type: 'error' }>): void {
   const error = { status: result.status ?? SERVER_ERROR, message: result.error.message };
+  if (isOutage(error.status)) return reportOutage(error.status);
   router.push({ component: 'Error', props: (props) => ({ ...props, error }) });
 }
 
@@ -219,6 +227,7 @@ export function resetActionFormOnNavigate(): void {
   router.on('navigate', () => {
     if (location.href === previous) return;
     previous = location.href;
+    visits += 1;
     actionForm.current = null;
     actionForm.status = null;
   });

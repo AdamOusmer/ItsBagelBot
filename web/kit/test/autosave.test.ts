@@ -38,6 +38,18 @@ test('a delayed save goes to the page it was made on', async () => {
   expect(posted).toEqual(['/voice']);
 });
 
+test('a newer revision is taken over only when nothing is being saved', async () => {
+  const autosave = voicePage();
+  const loaded: number[] = [];
+  const saving = autosave.save('speed', { speed: '1' });
+  autosave.adopt(9, () => loaded.push(9));
+  await saving;
+  autosave.adopt(1, () => loaded.push(1));
+  autosave.adopt(10, () => loaded.push(10));
+  expect(loaded).toEqual([10]);
+  expect(autosave.revision).toBe(10);
+});
+
 test('queued saves go to the page they were made on', async () => {
   const autosave = voicePage();
   const saves = [autosave.save('speed', { speed: '1' }), autosave.save('volume', { volume: '50' })];
