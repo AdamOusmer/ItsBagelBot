@@ -148,6 +148,16 @@ func (h paymentHistory) paidBeside(returned *loggedPayment) paidBeside {
 	return beside
 }
 
+func (h paymentHistory) lastPaidAt() time.Time {
+	last := time.Unix(0, 0).UTC()
+	for _, p := range h.payments {
+		if h.stillPaid(p) && p.boughtAt.After(last) {
+			last = p.boughtAt
+		}
+	}
+	return last
+}
+
 func (h paymentHistory) paidAside(p, returned *loggedPayment) bool {
 	return p != returned && h.stillPaid(p) && !h.hidesReturnedMonth(p, returned)
 }

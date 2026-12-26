@@ -161,7 +161,7 @@ func agreementStateCases(bought time.Time) []purchaseCase {
 		{"the log says the plan ends earlier", []billingrpc.ApplyRequest{agreement, purchase, settlement(&agreementEnd)}, troubledUntil(&agreementEnd)},
 		{"the log has nothing paid", []billingrpc.ApplyRequest{agreement, purchase, settlement(nil)},
 			paidPlan{Status: user.StatusFree, Reference: &reference}},
-		{"the log does not start a plan", []billingrpc.ApplyRequest{settlement(&agreementEnd)}, paidPlan{Status: user.StatusFree, Reference: &reference}},
+		{"the log has a purchase the refund missed", []billingrpc.ApplyRequest{agreement, refunded, settlement(&purchaseEnd)}, troubledUntil(&purchaseEnd)},
 		{"every agreement has ended", []billingrpc.ApplyRequest{agreement, purchase, knowing(staleRequest, billingrpc.AgreementState{})},
 			paidPlan{Status: user.StatusPaid, Until: &purchaseEnd}},
 		{"a free account keeps the reference only", []billingrpc.ApplyRequest{agreement, purchase, knowing(bothReturned, troubled)},

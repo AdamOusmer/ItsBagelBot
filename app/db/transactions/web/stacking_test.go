@@ -5,6 +5,7 @@ package web
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"testing"
 	"time"
@@ -118,12 +119,8 @@ func TestTheLogIsSettledAgain(t *testing.T) {
 	purchase := oneTimeEvent("payment.completed", "tbx-a", "2026-07-01", "2026-07-01")
 	refund := oneTimeEvent("payment.refunded", "tbx-a", "2026-07-01", "2026-07-05")
 	other := oneTimeEvent("payment.completed", "tbx-b", "2026-07-02", "2026-07-02")
-	settledUntil := func(store *fakeStore) []string {
-		var ends []string
-		for _, sent := range store.settlements {
-			ends = append(ends, sent.OtherPaidUntil.Format(time.DateOnly))
-		}
-		return ends
+	settledUntil := func(store *fakeStore) string {
+		return store.settlements[len(store.settlements)-1].OtherPaidUntil.Format(time.DateOnly)
 	}
 	t.Run("after an ignored event", func(t *testing.T) {
 		store := &fakeStore{}
@@ -131,7 +128,22 @@ func TestTheLogIsSettledAgain(t *testing.T) {
 		for _, body := range []string{refund, other, purchase} {
 			require.Equal(t, http.StatusNoContent, postWebhook(t, app, body))
 		}
-		assert.Equal(t, []string{"2026-08-02"}, settledUntil(store))
+		assert.Equal(t, "2026-08-02", settledUntil(store))
+	})
+	t.Run("when the first attempt failed", func(t *testing.T) {
+		store := &fakeStore{}
+		apply, failed := applyFor(store), false
+		app := New(store, Config{WebhookSecret: testSecret, ApplyBilling: func(ctx context.Context, req billingrpc.ApplyRequest) error {
+			if req.Action == billingrpc.ActionSettle && !failed {
+				failed = true
+				return errors.New("users unavailable")
+			}
+			return apply(ctx, req)
+		}}, nil)
+		for _, status := range []int{http.StatusInternalServerError, http.StatusNoContent} {
+			require.Equal(t, status, postWebhook(t, app, purchase))
+		}
+		assert.Equal(t, "2026-08-01", settledUntil(store))
 	})
 	t.Run("when another event arrives meanwhile", func(t *testing.T) {
 		store := &fakeStore{}
@@ -146,6 +158,6 @@ func TestTheLogIsSettledAgain(t *testing.T) {
 			return apply(ctx, req)
 		}}, nil)
 		require.Equal(t, http.StatusNoContent, postWebhook(t, app, purchase))
-		assert.Equal(t, []string{"2026-09-01"}, settledUntil(store))
+		assert.Equal(t, "2026-09-01", settledUntil(store))
 	})
 }

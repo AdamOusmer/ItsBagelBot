@@ -196,7 +196,9 @@ Users) running.
   running until that date. With `other_paid_known` the event is the whole truth about the
   other payments: the plan ends then or at once, whatever reference or time is stored. A
   one-time purchase with `other_paid_known` sets the exact end, also an earlier one, and so
-  does the action `settle`, which writes no receipt and never starts a plan.
+  does the action `settle`, which writes no receipt. `settle` also starts a `tebex` plan on a
+  free account, or on a staff plan that ends more than 24 hours earlier. After a staff change it
+  does so only when something was bought since.
   `staff_paid_until` keeps the end of a plan granted by staff, so it returns when a longer
   purchase that replaced it is refunded or ends early.
   A return that names no stored agreement leaves the cancellation and payment state of

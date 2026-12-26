@@ -16,7 +16,7 @@ const (
 	ActionRevoke          Action = "revoke"
 	ActionPaymentFailed   Action = "payment_failed"
 
-	// Changes no plan by itself: a running tebex plan takes the end and agreement read from the whole log.
+	// Sets the plan to what the whole log says. OccurredAt is the date of the newest purchase still paid.
 	ActionSettle Action = "settle"
 )
 

@@ -130,6 +130,40 @@ func TestApplyBillingDuringVIPStoresOnlyADatedAgreement(t *testing.T) {
 	}
 }
 
+func TestSettlingAfterAStaffChange(t *testing.T) {
+	now := time.Now().UTC().Truncate(time.Second)
+	staffUntil, paidUntil := now.AddDate(0, 0, 20), now.AddDate(0, 1, 0)
+	before, after := now.Add(-time.Hour), now.Add(time.Minute)
+	for _, tc := range []struct {
+		name       string
+		staffSet   user.Status
+		lastPaid   time.Time
+		wantStatus user.Status
+		wantUntil  *time.Time
+	}{
+		{"free, nothing bought since", user.StatusFree, before, user.StatusFree, nil},
+		{"free, bought since", user.StatusFree, after, user.StatusPaid, &paidUntil},
+		{"paid, nothing bought since", user.StatusPaid, before, user.StatusPaid, &staffUntil},
+		{"paid, bought longer since", user.StatusPaid, after, user.StatusPaid, &paidUntil},
+		{"vip, bought since", user.StatusVip, after, user.StatusVip, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, h := t.Context(), newCorrectnessHarness(t, "sqlite")
+			settle := billingEvent(billingrpc.ActionSettle, "", tc.lastPaid, nil)
+			settle.UserID, settle.EventID = h.registerGiftPair(t).UserID, "evt"
+			settle.OtherPaidUntil, settle.OtherPaidKnown = &paidUntil, true
+			require.NoError(t, h.repo.SetAdminStatus(ctx, settle.UserID, tc.staffSet, &staffUntil))
+
+			_, err := h.repo.ApplyBilling(ctx, settle)
+
+			require.NoError(t, err)
+			row := h.client.User.GetX(ctx, settle.UserID)
+			assert.Equal(t, tc.wantStatus, row.Status)
+			assert.Equal(t, tc.wantUntil, row.SubscriptionExpiresAt)
+		})
+	}
+}
+
 func TestStaffPlanReturnsAfterALongerPurchase(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	staffUntil, bought := now.AddDate(0, 0, 20), now.Add(time.Minute)

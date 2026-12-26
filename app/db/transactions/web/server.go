@@ -339,17 +339,17 @@ func (s *Server) settle(ctx context.Context, work billingWork, payment recordabl
 		return false, err
 	}
 	if superseded {
-		return true, s.settleFromLog(ctx, work, payment, 0)
+		return true, s.settleFromLog(ctx, work, payment)
 	}
 	if err := s.applyBilling(ctx, st); err != nil {
 		return false, err
 	}
-	return false, s.settleFromLog(ctx, work, payment, len(st.history.events))
+	return false, s.settleFromLog(ctx, work, payment)
 }
 
 // Two events handled at the same moment each miss the other one, so the log is read again until nothing was added.
-func (s *Server) settleFromLog(ctx context.Context, work billingWork, payment recordablePayment, counted int) error {
-	for {
+func (s *Server) settleFromLog(ctx context.Context, work billingWork, payment recordablePayment) error {
+	for counted := 0; ; {
 		st, err := s.settlement(ctx, work, payment)
 		if err != nil || len(st.history.events) == counted {
 			return err
@@ -367,7 +367,7 @@ func (s *Server) sendSettlement(ctx context.Context, st settlement) error {
 		UserID:         st.payment.UserID,
 		EventID:        st.event.ID,
 		Action:         billingrpc.ActionSettle,
-		OccurredAt:     time.Now().UTC(),
+		OccurredAt:     st.history.lastPaidAt(),
 		OtherPaidUntil: paid.otherPaidUntil,
 		OtherPaidKnown: paid.otherPaidKnown,
 		Agreement:      st.history.agreementState(),
