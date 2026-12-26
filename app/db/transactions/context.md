@@ -106,10 +106,7 @@ and [billing](../../../internal/domain/rpc/billing/). Other Ent files are genera
   by `TEBEX_CHECKOUT_MUTATIONS_ENABLED`, which covers giveaway pauses. An unban does not
   bring the agreement back.
 - When Users no longer knows the account, events other than a purchase or renewal are
-  recorded as `processed`, so Tebex stops retrying them. A charge stays `failed`.
-  After a restore of the Users database, resend the refunds and disputes received while
-  accounts were missing from Tebex.
-- HTTP POST `/kofi` or `/webhooks/kofi` takes Ko-fi's form `data` JSON, checks
+  recorded as `processed`, so Tebex stops retrying them. A charge stays `failed`.- HTTP POST `/kofi` or `/webhooks/kofi` takes Ko-fi's form `data` JSON, checks
   `KOFI_VERIFICATION_TOKEN` and stores one row per `kofi_transaction_id`; redeliveries
   are no-ops and Ko-fi's settings-page test id is acknowledged without a row. Tokens
   under 16 characters count as unconfigured. Events older than `kofi.MaxEventAge` or
