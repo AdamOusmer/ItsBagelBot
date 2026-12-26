@@ -70,6 +70,18 @@ func TestLibraryTellsThePageAboutAlpha(t *testing.T) {
 	}
 }
 
+func TestLibrarySaysWhenTheAccountCannotBeRead(t *testing.T) {
+	g := tests.NewRig(t, nil)
+	g.Client.Get("/overlays/browse/mcsr").AssertRedirect("/overlays/browse")
+	if !g.Client.Get("/overlays/browse").AssertOK().Prop[bool]("unavailable") {
+		t.Error("a failed account read must be reported")
+	}
+	g.AnswerState(t, `{"status":"free","active":true,"alpha":true}`)
+	if g.Client.Get("/overlays/browse/mcsr").AssertOK().Prop[bool]("unavailable") {
+		t.Error("a later read must recover")
+	}
+}
+
 func TestRootRedirectsToTheHubWithinDelegateScope(t *testing.T) {
 	free := tests.NewRig(t, nil)
 	free.AnswerState(t, freeState)

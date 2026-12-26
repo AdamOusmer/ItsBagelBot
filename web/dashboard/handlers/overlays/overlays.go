@@ -145,6 +145,13 @@ func browseCategory(path string, alpha bool) string {
 	}
 }
 
+func leaveCategory(accountErr error) *web.Response {
+	if accountErr != nil {
+		return web.Redirect(browsePath)
+	}
+	return web.Redirect(hubPath)
+}
+
 func showBrowse(r *web.Request) *web.Response {
 	cur := session.Current(r)
 	if !session.HasOwnerAccess(cur) {
@@ -154,9 +161,9 @@ func showBrowse(r *web.Request) *web.Response {
 	alpha := err == nil && state.Alpha
 	category := browseCategory(r.URL.Path, alpha)
 	if category == "" {
-		return web.Redirect(hubPath)
+		return leaveCategory(err)
 	}
-	props := inertia.Props{"category": category, "alpha": alpha, "previewOrigin": middleware.RequestOrigin(r), "target": nil}
+	props := inertia.Props{"category": category, "alpha": alpha, "unavailable": err != nil, "previewOrigin": middleware.RequestOrigin(r), "target": nil}
 	if r.URL.Query().Has("id") {
 		target := browseTarget(r, cur, props)
 		if target == nil {
