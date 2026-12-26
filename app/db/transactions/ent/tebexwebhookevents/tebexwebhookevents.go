@@ -24,6 +24,8 @@ const (
 	FieldUserID = "user_id"
 	// FieldCoversUntil holds the string denoting the covers_until field in the database.
 	FieldCoversUntil = "covers_until"
+	// FieldRecurringReference holds the string denoting the recurring_reference field in the database.
+	FieldRecurringReference = "recurring_reference"
 	// FieldError holds the string denoting the error field in the database.
 	FieldError = "error"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
@@ -42,6 +44,7 @@ var Columns = []string{
 	FieldTransactionID,
 	FieldUserID,
 	FieldCoversUntil,
+	FieldRecurringReference,
 	FieldError,
 	FieldCreatedAt,
 	FieldUpdatedAt,
@@ -131,6 +134,11 @@ func ByUserID(opts ...sql.OrderTermOption) OrderOption {
 // ByCoversUntil orders the results by the covers_until field.
 func ByCoversUntil(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCoversUntil, opts...).ToFunc()
+}
+
+// ByRecurringReference orders the results by the recurring_reference field.
+func ByRecurringReference(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRecurringReference, opts...).ToFunc()
 }
 
 // ByError orders the results by the error field.

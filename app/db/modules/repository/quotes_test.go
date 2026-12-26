@@ -110,6 +110,33 @@ func TestQuoteWritesAnnounceTheChange(t *testing.T) {
 	assert.Equal(t, []uint64{1001, 1001, 1001, 2002}, announcedUsers(t, pub), "only landed writes announce")
 }
 
+func TestQuoteUpdateRefusesAnOlderPage(t *testing.T) {
+	saved := time.Date(2026, 7, 1, 18, 30, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name   string
+		opened *modulesrpc.QuoteOpened
+		want   error
+	}{
+		{"the quote is as it was opened", &modulesrpc.QuoteOpened{Text: "stored", Date: "2026-07-01"}, nil},
+		{"the text changed since", &modulesrpc.QuoteOpened{Text: "older", Date: "2026-07-01"}, repository.ErrQuoteChanged},
+		{"the date changed since", &modulesrpc.QuoteOpened{Text: "stored", Date: "2026-06-30"}, repository.ErrQuoteChanged},
+		{"an edit from chat", nil, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := setupQuotes(t)
+			_, err := repo.Add(t.Context(), 1001, repository.QuoteDraft{Text: "stored", CreatedAt: saved})
+			require.NoError(t, err)
+
+			_, _, err = repo.Update(t.Context(), 1001, 1, repository.QuoteUpdate{Text: "edited", Opened: tc.opened})
+			require.ErrorIs(t, err, tc.want)
+
+			got, _, err := repo.Get(t.Context(), 1001, 1)
+			require.NoError(t, err)
+			assert.Equal(t, map[bool]string{true: "edited", false: "stored"}[tc.want == nil], got.Text)
+		})
+	}
+}
+
 func addQuotes(t *testing.T, repo *repository.Quotes, userID uint64, texts ...string) []*modulesrpc.Quote {
 	t.Helper()
 	saved := make([]*modulesrpc.Quote, 0, len(texts))

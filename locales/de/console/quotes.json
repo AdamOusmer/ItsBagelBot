@@ -52,6 +52,7 @@
   "toastDeleteFailed": "Das Zitat konnte nicht gelöscht werden.",
   "toastDeleted": "Zitat gelöscht.",
   "toastEditFailed": "Das Zitat konnte nicht aktualisiert werden.",
+  "errChanged": "Dieses Zitat wurde geändert, seit du es geöffnet hast. Deine Änderungen sind noch da: Prüfe sie und speichere erneut.",
   "toastEdited": "Zitat aktualisiert.",
   "toastPermFailed": "Die Berechtigung konnte nicht geändert werden.",
   "toastToggleFailed": "Das Modul konnte nicht aktualisiert werden.",

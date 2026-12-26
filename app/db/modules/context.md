@@ -108,7 +108,8 @@ Contracts: [modules RPC](../../../internal/domain/rpc/modules/),
 - Quote numbers use max+1 and retain holes after deletion; do not renumber an
   existing quote book. Maximum text length is 450; conflicting adds retry boundedly.
   The number of a deleted last quote is given out again, so a removal that also
-  carries the quote text deletes only the quote with that number and text.
+  carries the quote text deletes only the quote with that number and text. A dashboard
+  edit carries the text and date it was opened with and is refused when they changed.
 - Giveaway records are keyed by channel, round and slot. Modules stores only
   winners and their claim state and delivery time. Account deletion captures the
   channel's highest visible winner ID and deletes through that ID after checking

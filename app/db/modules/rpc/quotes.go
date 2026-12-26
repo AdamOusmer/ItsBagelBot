@@ -5,6 +5,7 @@ package rpc
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"go.uber.org/zap"
@@ -77,7 +78,10 @@ func (q *quotesRPC) handleEdit(ctx context.Context, req modulesrpc.QuoteRequest,
 	if !ok {
 		return modulesrpc.QuoteReply{Refusal: domainrpc.Refused(domainrpc.CodeInvalid, "invalid quote date")}, nil
 	}
-	view, found, err := q.repo.Update(ctx, id, req.Number, repository.QuoteUpdate{Text: req.Text, CreatedAt: createdAt})
+	view, found, err := q.repo.Update(ctx, id, req.Number, repository.QuoteUpdate{Text: req.Text, CreatedAt: createdAt, Opened: req.Opened})
+	if errors.Is(err, repository.ErrQuoteChanged) {
+		return modulesrpc.QuoteReply{Refusal: domainrpc.Refused(domainrpc.CodeConflict, "quote changed since it was opened")}, nil
+	}
 	return modulesrpc.QuoteReply{Quote: view, Found: found}, err
 }
 

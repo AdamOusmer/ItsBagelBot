@@ -6,7 +6,9 @@ package web
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -167,6 +169,10 @@ func TestReturnedPurchaseNamesTheOtherOneStillPaid(t *testing.T) {
 		{"the first payment of an agreement", []string{
 			event("1", "payment.completed", agreementPayment),
 			event("2", "recurring-payment.started", `{"reference":"sub","initial_payment":`+agreementPayment+`}`),
+		}, "2026-08-10"},
+		{"an agreement that ended", []string{
+			event("1", "recurring-payment.started", `{"reference":"sub","initial_payment":`+agreementPayment+`}`),
+			event("2", "recurring-payment.ended", `{"reference":"sub","initial_payment":`+agreementPayment+`}`),
 		}, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -242,4 +248,57 @@ func TestReturnedPurchaseEndsWhenItsPurchaseDid(t *testing.T) {
 		`{"id":"back","type":"payment.refunded","date":"2026-07-02T00:00:00Z","subject":`+firstPayment+`}`))
 
 	assert.Equal(t, &covers, store.changes[0].ExpiresAt)
+}
+
+func TestReturnedAgreementPaymentNamesOnlyOtherCover(t *testing.T) {
+	const renewal = `{"transaction_id":"tbx-r","recurring_payment_reference":"sub","created_at":"2026-07-01T06:00:00Z",` + subjectCustom + `}`
+	renewed := `{"id":"r","type":"recurring-payment.renewed","date":"2026-07-01T06:00:00Z","subject":{"reference":"sub","next_payment_at":"2026-08-01T06:00:00Z","initial_payment":` +
+		firstPayment + `,"last_payment":` + renewal + `}}`
+	purchase := `{"id":"p","type":"payment.completed","date":"2026-07-01T00:00:00Z","subject":` + anotherPayment + `}`
+	returns := map[string]string{
+		"refunded": `{"id":"x","type":"payment.refunded","date":"2026-07-02T00:00:00Z","subject":` + renewal + `}`,
+		"ended":    `{"id":"x","type":"recurring-payment.ended","date":"2026-07-02T00:00:00Z","subject":{"reference":"sub","initial_payment":` + firstPayment + `}}`,
+	}
+	for name, returned := range returns {
+		for _, beside := range [][]string{{renewed}, {renewed, purchase}} {
+			t.Run(fmt.Sprintf("%s beside %d purchases", name, len(beside)-1), func(t *testing.T) {
+				store := &fakeStore{}
+				app := newTestApp(store)
+				for _, body := range append(slices.Clone(beside), returned) {
+					require.Equal(t, http.StatusNoContent, postWebhook(t, app, body))
+				}
+				assert.Equal(t, len(beside) == 2, store.changes[len(store.changes)-1].OtherPaidUntil != nil)
+			})
+		}
+	}
+}
+
+func TestPaymentsLoggedWithoutAPeriodStillCount(t *testing.T) {
+	bought := time.Date(2026, 7, 1, 0, 0, 5, 0, time.UTC)
+	logged := func(id, kind, transaction string) repository.WebhookEvent {
+		return repository.WebhookEvent{ID: id, Type: kind, Status: repository.WebhookProcessed, TransactionID: transaction, UserID: 1001, CreatedAt: bought}
+	}
+	month := bought.AddDate(0, 1, 0)
+	for _, tc := range []struct {
+		name   string
+		events []repository.WebhookEvent
+		want   *time.Time
+	}{
+		{"another purchase", []repository.WebhookEvent{logged("1", "payment.completed", "tbx-5678")}, &month},
+		{"an agreement", []repository.WebhookEvent{logged("1", "recurring-payment.renewed", "tbx-5678")}, &month},
+		{"an agreement that ended", []repository.WebhookEvent{
+			logged("1", "recurring-payment.renewed", "tbx-5678"), logged("2", "recurring-payment.ended", "tbx-old"),
+		}, nil},
+		{"only its own purchase", nil, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &fakeStore{events: append(tc.events, logged("0", "payment.completed", "tbx-1234"))}
+			require.Equal(t, http.StatusNoContent, postWebhook(t, newTestApp(store),
+				`{"id":"back","type":"payment.refunded","date":"2026-07-02T00:00:00Z","subject":`+firstPayment+`}`))
+
+			sent := store.changes[0]
+			assert.Equal(t, tc.want, sent.OtherPaidUntil)
+			assert.Equal(t, "2026-08-01T00:00:00Z", sent.ExpiresAt.Format(time.RFC3339))
+		})
+	}
 }

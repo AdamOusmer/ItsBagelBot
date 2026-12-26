@@ -52,6 +52,7 @@
   "toastDeleteFailed": "Impossibile eliminare la citazione.",
   "toastDeleted": "Citazione eliminata.",
   "toastEditFailed": "Impossibile aggiornare la citazione.",
+  "errChanged": "Questa citazione è stata modificata da quando l'hai aperta. Le tue modifiche sono ancora qui: controllale e salva di nuovo.",
   "toastEdited": "Citazione aggiornata.",
   "toastPermFailed": "Impossibile modificare il permesso.",
   "toastToggleFailed": "Impossibile aggiornare il modulo.",

@@ -36,6 +36,7 @@ func (f *fakeStore) SaveWebhookEvent(_ context.Context, event repository.Webhook
 	for i, known := range f.events {
 		if known.ID == event.ID {
 			event.CoversUntil = cmp.Or(event.CoversUntil, known.CoversUntil)
+			event.RecurringReference = cmp.Or(event.RecurringReference, known.RecurringReference)
 			f.events[i] = event
 			return nil
 		}

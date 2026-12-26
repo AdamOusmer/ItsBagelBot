@@ -37,6 +37,9 @@ type WebhookEvent struct {
 	UserID        uint64
 	CoversUntil   *time.Time
 	Error         string
+	CreatedAt     time.Time
+
+	RecurringReference string
 }
 
 func NewTransactions(client *ent.Client) *Transactions {
@@ -78,7 +81,8 @@ func (r *Transactions) createWebhookEvent(ctx context.Context, event WebhookEven
 			SetID(event.ID).
 			SetEventType(event.Type).
 			SetStatus(status).
-			SetNillableCoversUntil(event.CoversUntil)
+			SetNillableCoversUntil(event.CoversUntil).
+			SetNillableRecurringReference(named(event.RecurringReference))
 
 		if event.TransactionID != "" {
 			create.SetTransactionID(event.TransactionID)
@@ -92,6 +96,13 @@ func (r *Transactions) createWebhookEvent(ctx context.Context, event WebhookEven
 
 		return create.Exec(ctx)
 	})
+}
+
+func named(reference string) *string {
+	if reference == "" {
+		return nil
+	}
+	return &reference
 }
 
 func replaceableRow(event WebhookEvent) predicate.TebexWebhookEvents {
@@ -112,7 +123,8 @@ func (r *Transactions) updateWebhookEvent(ctx context.Context, event WebhookEven
 		update := r.client.TebexWebhookEvents.Update().
 			Where(replaceableRow(event)).
 			SetStatus(status).
-			SetNillableCoversUntil(event.CoversUntil)
+			SetNillableCoversUntil(event.CoversUntil).
+			SetNillableRecurringReference(named(event.RecurringReference))
 
 		if event.TransactionID != "" {
 			update.SetTransactionID(event.TransactionID)
@@ -166,6 +178,7 @@ func (r *Transactions) UserPaymentEvents(ctx context.Context, userID uint64) ([]
 		events = append(events, WebhookEvent{
 			ID: row.ID, Type: row.EventType, Status: WebhookStatus(row.Status),
 			TransactionID: row.TransactionID, UserID: row.UserID, CoversUntil: row.CoversUntil, Error: row.Error,
+			CreatedAt: row.CreatedAt, RecurringReference: row.RecurringReference,
 		})
 	}
 	return events, nil

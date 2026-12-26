@@ -6346,6 +6346,7 @@ export type KnownMessageKey =
   | 'quotes.editQuote'
   | 'quotes.emptySub'
   | 'quotes.emptyTitle'
+  | 'quotes.errChanged'
   | 'quotes.errDay'
   | 'quotes.errText'
   | 'quotes.eyebrow'

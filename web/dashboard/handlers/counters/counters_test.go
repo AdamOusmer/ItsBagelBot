@@ -196,3 +196,14 @@ func TestTimerCreatePatch(t *testing.T) {
 		})
 	}
 }
+
+func TestQuoteEditFromAnOlderPageIsRefused(t *testing.T) {
+	g := newRig(t)
+	subject := g.Svc.Config.Subjects.Modules + ".quote.edit"
+	g.Answer(t, subject, `{"error":"quote changed since it was opened","code":"conflict"}`)
+
+	g.Client.PostJSON("/quotes?/edit", map[string]any{"number": "1", "text": "mine", "quote_date": "2026-07-01", "before_text": "older", "before_date": "2026-06-30"}).
+		AssertStatus(409).AssertJSONPath("code", "conflict")
+
+	require.Contains(t, g.Seen(subject)[0], `"opened":{"text":"older","date":"2026-06-30"}`)
+}

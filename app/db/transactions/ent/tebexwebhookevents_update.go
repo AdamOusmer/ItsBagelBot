@@ -109,6 +109,26 @@ func (_u *TebexWebhookEventsUpdate) ClearCoversUntil() *TebexWebhookEventsUpdate
 	return _u
 }
 
+// SetRecurringReference sets the "recurring_reference" field.
+func (_u *TebexWebhookEventsUpdate) SetRecurringReference(v string) *TebexWebhookEventsUpdate {
+	_u.mutation.SetRecurringReference(v)
+	return _u
+}
+
+// SetNillableRecurringReference sets the "recurring_reference" field if the given value is not nil.
+func (_u *TebexWebhookEventsUpdate) SetNillableRecurringReference(v *string) *TebexWebhookEventsUpdate {
+	if v != nil {
+		_u.SetRecurringReference(*v)
+	}
+	return _u
+}
+
+// ClearRecurringReference clears the value of the "recurring_reference" field.
+func (_u *TebexWebhookEventsUpdate) ClearRecurringReference() *TebexWebhookEventsUpdate {
+	_u.mutation.ClearRecurringReference()
+	return _u
+}
+
 // SetError sets the "error" field.
 func (_u *TebexWebhookEventsUpdate) SetError(v string) *TebexWebhookEventsUpdate {
 	_u.mutation.SetError(v)
@@ -227,6 +247,12 @@ func (_u *TebexWebhookEventsUpdate) sqlSave(ctx context.Context) (_node int, err
 	if _u.mutation.CoversUntilCleared() {
 		_spec.ClearField(tebexwebhookevents.FieldCoversUntil, field.TypeTime)
 	}
+	if value, ok := _u.mutation.RecurringReference(); ok {
+		_spec.SetField(tebexwebhookevents.FieldRecurringReference, field.TypeString, value)
+	}
+	if _u.mutation.RecurringReferenceCleared() {
+		_spec.ClearField(tebexwebhookevents.FieldRecurringReference, field.TypeString)
+	}
 	if value, ok := _u.mutation.Error(); ok {
 		_spec.SetField(tebexwebhookevents.FieldError, field.TypeString, value)
 	}
@@ -334,6 +360,26 @@ func (_u *TebexWebhookEventsUpdateOne) SetNillableCoversUntil(v *time.Time) *Teb
 // ClearCoversUntil clears the value of the "covers_until" field.
 func (_u *TebexWebhookEventsUpdateOne) ClearCoversUntil() *TebexWebhookEventsUpdateOne {
 	_u.mutation.ClearCoversUntil()
+	return _u
+}
+
+// SetRecurringReference sets the "recurring_reference" field.
+func (_u *TebexWebhookEventsUpdateOne) SetRecurringReference(v string) *TebexWebhookEventsUpdateOne {
+	_u.mutation.SetRecurringReference(v)
+	return _u
+}
+
+// SetNillableRecurringReference sets the "recurring_reference" field if the given value is not nil.
+func (_u *TebexWebhookEventsUpdateOne) SetNillableRecurringReference(v *string) *TebexWebhookEventsUpdateOne {
+	if v != nil {
+		_u.SetRecurringReference(*v)
+	}
+	return _u
+}
+
+// ClearRecurringReference clears the value of the "recurring_reference" field.
+func (_u *TebexWebhookEventsUpdateOne) ClearRecurringReference() *TebexWebhookEventsUpdateOne {
+	_u.mutation.ClearRecurringReference()
 	return _u
 }
 
@@ -484,6 +530,12 @@ func (_u *TebexWebhookEventsUpdateOne) sqlSave(ctx context.Context) (_node *Tebe
 	}
 	if _u.mutation.CoversUntilCleared() {
 		_spec.ClearField(tebexwebhookevents.FieldCoversUntil, field.TypeTime)
+	}
+	if value, ok := _u.mutation.RecurringReference(); ok {
+		_spec.SetField(tebexwebhookevents.FieldRecurringReference, field.TypeString, value)
+	}
+	if _u.mutation.RecurringReferenceCleared() {
+		_spec.ClearField(tebexwebhookevents.FieldRecurringReference, field.TypeString)
 	}
 	if value, ok := _u.mutation.Error(); ok {
 		_spec.SetField(tebexwebhookevents.FieldError, field.TypeString, value)

@@ -460,6 +460,7 @@ var (
 		{Name: "transaction_id", Type: field.TypeString, Nullable: true},
 		{Name: "user_id", Type: field.TypeUint64, Nullable: true},
 		{Name: "covers_until", Type: field.TypeTime, Nullable: true, SchemaType: map[string]string{"mysql": "datetime(6)"}},
+		{Name: "recurring_reference", Type: field.TypeString, Nullable: true},
 		{Name: "error", Type: field.TypeString, Nullable: true, Size: 500},
 		{Name: "created_at", Type: field.TypeTime},
 		{Name: "updated_at", Type: field.TypeTime},

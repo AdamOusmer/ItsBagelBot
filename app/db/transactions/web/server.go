@@ -500,8 +500,10 @@ func webhookRow(audit eventAudit) repository.WebhookEvent {
 		Status:        audit.status,
 		TransactionID: audit.payment.TransactionID,
 		UserID:        audit.payment.UserID,
-		CoversUntil:   purchaseCoverage(audit),
+		CoversUntil:   paidPeriodEnd(audit),
 		Error:         audit.message,
+
+		RecurringReference: audit.payment.RecurringReference,
 	}
 }
 

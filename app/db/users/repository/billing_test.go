@@ -448,7 +448,7 @@ func returnedPaymentCases(bought time.Time) []purchaseCase {
 
 func TestApplyBillingKeepsTheLongestPaidPlan(t *testing.T) {
 	bought := time.Now().UTC().Truncate(time.Second).AddDate(0, 0, -16)
-	for _, tc := range slices.Concat(secondAgreementCases(bought), lateAgreementCases(bought), storedAgreementCases(bought), returnedPaymentCases(bought), secondPurchaseCases(bought)) {
+	for _, tc := range slices.Concat(secondAgreementCases(bought), lateAgreementCases(bought), storedAgreementCases(bought), returnedPaymentCases(bought), secondPurchaseCases(bought), purchaseBesideAgreementCases(bought)) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := t.Context()
 			h := newCorrectnessHarness(t, "sqlite")
@@ -545,39 +545,5 @@ func TestApplyBillingPaymentFailedLifecycle(t *testing.T) {
 		require.NoError(t, err, step.name)
 		assert.Equal(t, step.wantFailed, view.SubscriptionPaymentFailed, step.name)
 		assert.Equal(t, step.wantStatus, view.Status, step.name)
-	}
-}
-
-func secondPurchaseCases(bought time.Time) []purchaseCase {
-	sameDay := bought.Add(9 * time.Hour)
-	firstEnd, secondEnd := bought.AddDate(0, 1, 0), sameDay.AddDate(0, 1, 0)
-	first := billingEvent(billingrpc.ActionActivate, "", bought, &firstEnd)
-	second := billingEvent(billingrpc.ActionActivate, "", sameDay, &secondEnd)
-	returned := func(end, otherEnd *time.Time) billingrpc.ApplyRequest {
-		refund := billingEvent(billingrpc.ActionRevoke, "", sameDay.Add(time.Hour), end)
-		refund.AgreementContinues, refund.OtherPaidUntil = true, otherEnd
-		return refund
-	}
-	won := billingEvent(billingrpc.ActionCancelAborted, "", sameDay.Add(2*time.Hour), &secondEnd)
-	won.Reinstates = true
-	past := bought.Add(-time.Hour)
-	paidUntil := func(end *time.Time) paidPlan { return paidPlan{Status: user.StatusPaid, Until: end} }
-
-	late := returned(&firstEnd, nil)
-	late.OccurredAt = sameDay.Add(30 * time.Minute)
-	lateBesideAnother := returned(&firstEnd, &secondEnd)
-	lateBesideAnother.OccurredAt = bought.Add(time.Hour)
-
-	return []purchaseCase{
-		{"both are returned and the older return arrives last", []billingrpc.ApplyRequest{first, second, returned(&secondEnd, &firstEnd), late},
-			paidPlan{Status: user.StatusFree}},
-		{"a purchase arrives after the other one was returned", []billingrpc.ApplyRequest{first, returned(&firstEnd, nil), second}, paidUntil(&secondEnd)},
-		{"an older return arrives after another purchase", []billingrpc.ApplyRequest{first, second, lateBesideAnother}, paidUntil(&secondEnd)},
-		{"the first of two purchases is returned", []billingrpc.ApplyRequest{first, second, returned(&firstEnd, &secondEnd)}, paidUntil(&secondEnd)},
-		{"the second of two purchases is returned", []billingrpc.ApplyRequest{first, second, returned(&secondEnd, &firstEnd)}, paidUntil(&firstEnd)},
-		{"both purchases are returned", []billingrpc.ApplyRequest{first, second, returned(&secondEnd, &firstEnd), returned(&firstEnd, nil)},
-			paidPlan{Status: user.StatusFree}},
-		{"the other purchase is over", []billingrpc.ApplyRequest{first, returned(&firstEnd, &past)}, paidPlan{Status: user.StatusFree}},
-		{"a won dispute gives back the longer purchase", []billingrpc.ApplyRequest{first, second, returned(&secondEnd, &firstEnd), won}, paidUntil(&secondEnd)},
 	}
 }

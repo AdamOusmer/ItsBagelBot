@@ -22,6 +22,7 @@ import (
 	"ItsBagelBot/pkg/importer"
 
 	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/rpc"
 	"ItsBagelBot/web/dashboard/handlers/commands"
 	"ItsBagelBot/web/dashboard/services"
 )
@@ -129,8 +130,19 @@ func editQuote(c call) (outcome, error) {
 		return bad, nil
 	}
 	ctx, svc := environment(c)
-	quote, err := svc.EditQuote(ctx, c.UserID, number, services.QuoteDraft{Text: draft.text, CreatedAt: draft.date})
+	quote, err := svc.EditQuote(ctx, c.UserID, number, services.QuoteDraft{Text: draft.text, CreatedAt: draft.date, Opened: openedQuote(c.Form)})
+	if rpc.CodeOf(err) == rpc.CodeConflict {
+		return changedElsewhere(), nil
+	}
 	return outcome{Detail: strconv.FormatUint(number, 10), Payload: map[string]any{"action": "edited", "quote": quote}}, err
+}
+
+func openedQuote(f forms.Form) *modulesrpc.QuoteOpened {
+	text := f.Text("before_text")
+	if text == "" {
+		return nil
+	}
+	return &modulesrpc.QuoteOpened{Text: text, Date: f.Text("before_date")}
 }
 
 func deleteQuote(c call) (outcome, error) {

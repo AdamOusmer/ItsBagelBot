@@ -30,6 +30,8 @@ var ErrQuoteTooLong = fmt.Errorf("quote text exceeds %d characters", QuoteTextMa
 
 var ErrQuoteEmpty = errors.New("quote text is empty")
 
+var ErrQuoteChanged = errors.New("quote changed since it was opened")
+
 const quoteAddAttempts = 3
 
 const (
@@ -204,6 +206,14 @@ func (q *Quotes) Search(ctx context.Context, userID uint64, term string) (*modul
 type QuoteUpdate struct {
 	Text      string
 	CreatedAt time.Time
+	Opened    *modulesrpc.QuoteOpened
+}
+
+func (upd QuoteUpdate) stale(stored *ent.Quote) bool {
+	if upd.Opened == nil {
+		return false
+	}
+	return upd.Opened.Text != stored.Text || upd.Opened.Date != stored.CreatedAt.UTC().Format(time.DateOnly)
 }
 
 func (q *Quotes) Update(ctx context.Context, userID, number uint64, upd QuoteUpdate) (*modulesrpc.Quote, bool, error) {
@@ -214,25 +224,35 @@ func (q *Quotes) Update(ctx context.Context, userID, number uint64, upd QuoteUpd
 	if len(upd.Text) > QuoteTextMaxLen {
 		return nil, false, ErrQuoteTooLong
 	}
-	row, err := db.WithRead(ctx, q.client.Quote.Query().
-		Where(quote.UserID(userID), quote.Number(number)).
-		Only)
+	row, err := db.WithTxResult(ctx, q.client, func(tx *ent.Tx) (*ent.Quote, error) {
+		return updateQuote(ctx, tx.Quote.Query().Where(quote.UserID(userID), quote.Number(number)), upd)
+	})
 	switch {
 	case ent.IsNotFound(err):
 		return nil, false, nil
 	case err != nil:
 		return nil, false, err
 	}
+	q.Announce(ctx, userID)
+	return quoteView(row), true, nil
+}
+
+func updateQuote(ctx context.Context, match *ent.QuoteQuery, upd QuoteUpdate) (*ent.Quote, error) {
+	row, err := match.Clone().ForUpdate().Only(ctx)
+	if db.RowLocksUnsupported(err) {
+		row, err = match.Only(ctx)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if upd.stale(row) {
+		return nil, ErrQuoteChanged
+	}
 	write := row.Update().SetText(upd.Text)
 	if !upd.CreatedAt.IsZero() {
 		write.SetCreatedAt(upd.CreatedAt.UTC())
 	}
-	row, err = db.WithQuery(ctx, write.Save)
-	if err != nil {
-		return nil, false, err
-	}
-	q.Announce(ctx, userID)
-	return quoteView(row), true, nil
+	return write.Save(ctx)
 }
 
 func (q *Quotes) List(ctx context.Context, userID uint64) ([]modulesrpc.Quote, error) {

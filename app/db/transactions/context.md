@@ -83,10 +83,12 @@ and [billing](../../../internal/domain/rpc/billing/). Other Ent files are genera
 - Every billing event is logged as `failed` before it is applied and becomes `processed`
   afterwards, so a return or purchase that is still being retried already counts.
   Logging never changes a row that already exists.
-- A one-time `payment.completed` stores the end of its period in `covers_until`.
-  When a one-time payment is returned, the latest `covers_until` of the user's other
-  one-time payments that were not returned goes to Users as `other_paid_until`. Payments
-  recorded before that column existed have none and are not counted.
+- A payment event that starts or renews a plan stores the end of its period in
+  `covers_until` and its agreement in `recurring_reference`. When a payment is returned or
+  an agreement ends, the latest end among the user's other payments goes to Users as
+  `other_paid_until`. Returned payments, ended agreements and other payments of the same
+  agreement do not count. Payments logged before these columns existed count for one
+  month from the time they were logged.
 - HTTP POST `/kofi` or `/webhooks/kofi` takes Ko-fi's form `data` JSON, checks
   `KOFI_VERIFICATION_TOKEN` and stores one row per `kofi_transaction_id`; redeliveries
   are no-ops and Ko-fi's settings-page test id is acknowledged without a row. Tokens

@@ -82,7 +82,7 @@ func TestUserPaymentEventsKeepWhatAPurchaseCovers(t *testing.T) {
 	until := time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC)
 	failed := repository.WebhookEvent{ID: "evt-1", Type: "payment.completed", Status: repository.WebhookFailed, TransactionID: "tbx-1", UserID: 1001}
 	processed := failed
-	processed.Status, processed.CoversUntil = repository.WebhookProcessed, &until
+	processed.Status, processed.CoversUntil, processed.RecurringReference = repository.WebhookProcessed, &until, "sub"
 
 	for _, event := range []repository.WebhookEvent{
 		failed, processed,
@@ -97,5 +97,8 @@ func TestUserPaymentEventsKeepWhatAPurchaseCovers(t *testing.T) {
 	require.NoError(t, repo.SaveWebhookEvent(t.Context(), repository.WebhookEvent{ID: "evt-1", Type: "payment.completed", Status: repository.WebhookIgnored}))
 	events, err := repo.UserPaymentEvents(t.Context(), 1001)
 	require.NoError(t, err)
+	require.Len(t, events, 1)
+	assert.WithinDuration(t, time.Now(), events[0].CreatedAt, time.Minute)
+	events[0].CreatedAt = time.Time{}
 	assert.Equal(t, []repository.WebhookEvent{processed}, events)
 }

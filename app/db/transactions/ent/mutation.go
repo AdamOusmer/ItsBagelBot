@@ -13363,22 +13363,23 @@ func (m *TebexAgreementMutation) ResetEdge(name string) error {
 // TebexWebhookEventsMutation represents an operation that mutates the TebexWebhookEvents nodes in the graph.
 type TebexWebhookEventsMutation struct {
 	config
-	op             Op
-	typ            string
-	id             *string
-	event_type     *string
-	status         *tebexwebhookevents.Status
-	transaction_id *string
-	user_id        *uint64
-	adduser_id     *int64
-	covers_until   *time.Time
-	error          *string
-	created_at     *time.Time
-	updated_at     *time.Time
-	clearedFields  map[string]struct{}
-	done           bool
-	oldValue       func(context.Context) (*TebexWebhookEvents, error)
-	predicates     []predicate.TebexWebhookEvents
+	op                  Op
+	typ                 string
+	id                  *string
+	event_type          *string
+	status              *tebexwebhookevents.Status
+	transaction_id      *string
+	user_id             *uint64
+	adduser_id          *int64
+	covers_until        *time.Time
+	recurring_reference *string
+	error               *string
+	created_at          *time.Time
+	updated_at          *time.Time
+	clearedFields       map[string]struct{}
+	done                bool
+	oldValue            func(context.Context) (*TebexWebhookEvents, error)
+	predicates          []predicate.TebexWebhookEvents
 }
 
 var _ ent.Mutation = (*TebexWebhookEventsMutation)(nil)
@@ -13725,6 +13726,55 @@ func (m *TebexWebhookEventsMutation) ResetCoversUntil() {
 	delete(m.clearedFields, tebexwebhookevents.FieldCoversUntil)
 }
 
+// SetRecurringReference sets the "recurring_reference" field.
+func (m *TebexWebhookEventsMutation) SetRecurringReference(s string) {
+	m.recurring_reference = &s
+}
+
+// RecurringReference returns the value of the "recurring_reference" field in the mutation.
+func (m *TebexWebhookEventsMutation) RecurringReference() (r string, exists bool) {
+	v := m.recurring_reference
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRecurringReference returns the old "recurring_reference" field's value of the TebexWebhookEvents entity.
+// If the TebexWebhookEvents object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TebexWebhookEventsMutation) OldRecurringReference(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRecurringReference is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRecurringReference requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRecurringReference: %w", err)
+	}
+	return oldValue.RecurringReference, nil
+}
+
+// ClearRecurringReference clears the value of the "recurring_reference" field.
+func (m *TebexWebhookEventsMutation) ClearRecurringReference() {
+	m.recurring_reference = nil
+	m.clearedFields[tebexwebhookevents.FieldRecurringReference] = struct{}{}
+}
+
+// RecurringReferenceCleared returns if the "recurring_reference" field was cleared in this mutation.
+func (m *TebexWebhookEventsMutation) RecurringReferenceCleared() bool {
+	_, ok := m.clearedFields[tebexwebhookevents.FieldRecurringReference]
+	return ok
+}
+
+// ResetRecurringReference resets all changes to the "recurring_reference" field.
+func (m *TebexWebhookEventsMutation) ResetRecurringReference() {
+	m.recurring_reference = nil
+	delete(m.clearedFields, tebexwebhookevents.FieldRecurringReference)
+}
+
 // SetError sets the "error" field.
 func (m *TebexWebhookEventsMutation) SetError(s string) {
 	m.error = &s
@@ -13880,7 +13930,7 @@ func (m *TebexWebhookEventsMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *TebexWebhookEventsMutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 9)
 	if m.event_type != nil {
 		fields = append(fields, tebexwebhookevents.FieldEventType)
 	}
@@ -13895,6 +13945,9 @@ func (m *TebexWebhookEventsMutation) Fields() []string {
 	}
 	if m.covers_until != nil {
 		fields = append(fields, tebexwebhookevents.FieldCoversUntil)
+	}
+	if m.recurring_reference != nil {
+		fields = append(fields, tebexwebhookevents.FieldRecurringReference)
 	}
 	if m.error != nil {
 		fields = append(fields, tebexwebhookevents.FieldError)
@@ -13923,6 +13976,8 @@ func (m *TebexWebhookEventsMutation) Field(name string) (ent.Value, bool) {
 		return m.UserID()
 	case tebexwebhookevents.FieldCoversUntil:
 		return m.CoversUntil()
+	case tebexwebhookevents.FieldRecurringReference:
+		return m.RecurringReference()
 	case tebexwebhookevents.FieldError:
 		return m.Error()
 	case tebexwebhookevents.FieldCreatedAt:
@@ -13948,6 +14003,8 @@ func (m *TebexWebhookEventsMutation) OldField(ctx context.Context, name string) 
 		return m.OldUserID(ctx)
 	case tebexwebhookevents.FieldCoversUntil:
 		return m.OldCoversUntil(ctx)
+	case tebexwebhookevents.FieldRecurringReference:
+		return m.OldRecurringReference(ctx)
 	case tebexwebhookevents.FieldError:
 		return m.OldError(ctx)
 	case tebexwebhookevents.FieldCreatedAt:
@@ -13997,6 +14054,13 @@ func (m *TebexWebhookEventsMutation) SetField(name string, value ent.Value) erro
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetCoversUntil(v)
+		return nil
+	case tebexwebhookevents.FieldRecurringReference:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRecurringReference(v)
 		return nil
 	case tebexwebhookevents.FieldError:
 		v, ok := value.(string)
@@ -14073,6 +14137,9 @@ func (m *TebexWebhookEventsMutation) ClearedFields() []string {
 	if m.FieldCleared(tebexwebhookevents.FieldCoversUntil) {
 		fields = append(fields, tebexwebhookevents.FieldCoversUntil)
 	}
+	if m.FieldCleared(tebexwebhookevents.FieldRecurringReference) {
+		fields = append(fields, tebexwebhookevents.FieldRecurringReference)
+	}
 	if m.FieldCleared(tebexwebhookevents.FieldError) {
 		fields = append(fields, tebexwebhookevents.FieldError)
 	}
@@ -14099,6 +14166,9 @@ func (m *TebexWebhookEventsMutation) ClearField(name string) error {
 	case tebexwebhookevents.FieldCoversUntil:
 		m.ClearCoversUntil()
 		return nil
+	case tebexwebhookevents.FieldRecurringReference:
+		m.ClearRecurringReference()
+		return nil
 	case tebexwebhookevents.FieldError:
 		m.ClearError()
 		return nil
@@ -14124,6 +14194,9 @@ func (m *TebexWebhookEventsMutation) ResetField(name string) error {
 		return nil
 	case tebexwebhookevents.FieldCoversUntil:
 		m.ResetCoversUntil()
+		return nil
+	case tebexwebhookevents.FieldRecurringReference:
+		m.ResetRecurringReference()
 		return nil
 	case tebexwebhookevents.FieldError:
 		m.ResetError()
