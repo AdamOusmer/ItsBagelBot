@@ -173,16 +173,19 @@ func (p *loggedPayment) holdsRenewal() bool {
 
 func (h paymentHistory) endIsCertain() bool {
 	for _, p := range h.payments {
-		if p.holdsRenewal() && h.stillPaid(p) && h.returnedOrEnded(p) {
+		if h.stillPaid(p) && h.mixesMonths(p) {
 			return false
 		}
 	}
 	return true
 }
 
-func (h paymentHistory) returnedOrEnded(p *loggedPayment) bool {
+func (h paymentHistory) mixesMonths(p *loggedPayment) bool {
 	agreement := h.agreements[p.agreement]
-	return h.agreementHasReturn(p) || agreement != nil && agreement.ended()
+	if agreement == nil || !p.holdsRenewal() {
+		return false
+	}
+	return agreement.ended() || h.agreementHasReturn(p)
 }
 
 func (h paymentHistory) agreementHasReturn(p *loggedPayment) bool {
