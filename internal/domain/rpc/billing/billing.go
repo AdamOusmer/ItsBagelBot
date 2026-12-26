@@ -29,6 +29,9 @@ type ApplyRequest struct {
 	Reinstates         bool       `json:"reinstates,omitempty"`
 	AgreementContinues bool       `json:"agreement_continues,omitempty"`
 	OtherPaidUntil     *time.Time `json:"other_paid_until,omitempty"`
+
+	// Set only when OtherPaidUntil covers every other payment: Users then ends the plan when it is empty.
+	OtherPaidKnown bool `json:"other_paid_known,omitempty"`
 }
 
 type ApplyReply struct {

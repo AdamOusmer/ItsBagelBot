@@ -273,32 +273,40 @@ func TestReturnedAgreementPaymentNamesOnlyOtherCover(t *testing.T) {
 	}
 }
 
-func TestPaymentsLoggedWithoutAPeriodStillCount(t *testing.T) {
-	bought := time.Date(2026, 7, 1, 0, 0, 5, 0, time.UTC)
-	logged := func(id, kind, transaction string) repository.WebhookEvent {
-		return repository.WebhookEvent{ID: id, Type: kind, Status: repository.WebhookProcessed, TransactionID: transaction, UserID: 1001, CreatedAt: bought}
+func TestReturnSaysWhetherEveryOtherPaymentIsKnown(t *testing.T) {
+	logged := func(kind string, at time.Time) repository.WebhookEvent {
+		return repository.WebhookEvent{ID: "1", Type: kind, Status: repository.WebhookProcessed, TransactionID: "tbx-5678", UserID: 1001, CreatedAt: at}
 	}
-	month := bought.AddDate(0, 1, 0)
+	recent := time.Now().AddDate(0, 0, -3)
 	for _, tc := range []struct {
 		name   string
 		events []repository.WebhookEvent
-		want   *time.Time
+		known  bool
 	}{
-		{"another purchase", []repository.WebhookEvent{logged("1", "payment.completed", "tbx-5678")}, &month},
-		{"an agreement", []repository.WebhookEvent{logged("1", "recurring-payment.renewed", "tbx-5678")}, &month},
-		{"an agreement that ended", []repository.WebhookEvent{
-			logged("1", "recurring-payment.renewed", "tbx-5678"), logged("2", "recurring-payment.ended", "tbx-old"),
-		}, nil},
-		{"only its own purchase", nil, nil},
+		{"no other payment", nil, true},
+		{"a recent purchase without a period", []repository.WebhookEvent{logged("payment.completed", recent)}, false},
+		{"a recent renewal without a period", []repository.WebhookEvent{logged("recurring-payment.renewed", recent)}, false},
+		{"an old purchase without a period", []repository.WebhookEvent{logged("payment.completed", recent.AddDate(0, -2, 0))}, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			store := &fakeStore{events: append(tc.events, logged("0", "payment.completed", "tbx-1234"))}
+			store := &fakeStore{events: tc.events}
 			require.Equal(t, http.StatusNoContent, postWebhook(t, newTestApp(store),
 				`{"id":"back","type":"payment.refunded","date":"2026-07-02T00:00:00Z","subject":`+firstPayment+`}`))
 
-			sent := store.changes[0]
-			assert.Equal(t, tc.want, sent.OtherPaidUntil)
-			assert.Equal(t, "2026-08-01T00:00:00Z", sent.ExpiresAt.Format(time.RFC3339))
+			assert.Equal(t, tc.known, store.changes[0].OtherPaidKnown)
+			assert.Nil(t, store.changes[0].OtherPaidUntil)
 		})
 	}
+}
+
+func TestPurchaseArrivingAfterItsAgreementEndedIsIgnored(t *testing.T) {
+	started := `{"id":"s","type":"recurring-payment.started","date":"2026-07-01T00:00:00Z","subject":{"reference":"sub","initial_payment":` + firstPayment + `}}`
+	ended := `{"id":"e","type":"recurring-payment.ended","date":"2026-07-02T00:00:00Z","subject":{"reference":"sub","initial_payment":` + firstPayment + `}}`
+	store := &fakeStore{}
+	app := newTestApp(store)
+	for _, body := range []string{ended, started} {
+		require.Equal(t, http.StatusNoContent, postWebhook(t, app, body))
+	}
+	require.Len(t, store.changes, 1)
+	assert.Equal(t, billingrpc.ActionRevoke, store.changes[0].Action)
 }

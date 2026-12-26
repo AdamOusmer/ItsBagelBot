@@ -6,6 +6,7 @@ package web
 import (
 	"cmp"
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -14,38 +15,49 @@ import (
 )
 
 func paidPeriodEnd(audit eventAudit) *time.Time {
-	if billingEventActions[audit.event.Type].action != billingrpc.ActionActivate {
-		return nil
-	}
-	if audit.payment.undatedAgreement || audit.payment.unnamedRenewal {
+	if !startsPaidPeriod(audit.event.Type) || audit.payment.undatedAgreement {
 		return nil
 	}
 	return audit.payment.ExpiresAt
 }
 
+func startsPaidPeriod(eventType string) bool {
+	if strings.HasPrefix(eventType, trialEventPrefix) {
+		action, ok := trialAction(eventType)
+		return ok && action == billingrpc.ActionActivate
+	}
+	return billingEventActions[eventType].action == billingrpc.ActionActivate
+}
+
 type returnedPurchase struct {
 	coversUntil    *time.Time
 	otherPaidUntil *time.Time
+	otherPaidKnown bool
 }
 
 func (s *Server) returnedPurchase(ctx context.Context, returned recordablePayment, action billingrpc.Action) (returnedPurchase, error) {
 	if action != billingrpc.ActionRevoke {
 		return returnedPurchase{}, nil
 	}
-	events, err := s.store.UserPaymentEvents(ctx, returned.UserID)
+	history, err := s.paymentHistory(ctx, returned.UserID)
 	if err != nil {
 		return returnedPurchase{}, err
 	}
-	history := paymentHistoryOf(events)
 	own := history.payment(returned.TransactionID)
-	if returned.RecurringReference != "" {
-		own.agreement = returned.RecurringReference
-	}
-	result := returnedPurchase{otherPaidUntil: history.latestEndBeside(own)}
-	if own.agreement == "" && !own.estimated {
+	own.agreement = cmp.Or(returned.RecurringReference, own.agreement)
+	result := history.paidBeside(own)
+	if own.agreement == "" {
 		result.coversUntil = own.coversUntil
 	}
 	return result, nil
+}
+
+func (s *Server) agreementEnded(ctx context.Context, payment recordablePayment) (bool, error) {
+	if payment.RecurringReference == "" {
+		return false, nil
+	}
+	history, err := s.paymentHistory(ctx, payment.UserID)
+	return history.endedAgreements[payment.RecurringReference], err
 }
 
 type paymentHistory struct {
@@ -53,15 +65,16 @@ type paymentHistory struct {
 	endedAgreements map[string]bool
 }
 
-func paymentHistoryOf(events []repository.WebhookEvent) paymentHistory {
+func (s *Server) paymentHistory(ctx context.Context, userID uint64) (paymentHistory, error) {
 	history := paymentHistory{payments: map[string]*loggedPayment{}, endedAgreements: map[string]bool{}}
+	events, err := s.store.UserPaymentEvents(ctx, userID)
 	for _, event := range events {
 		if event.Type == eventRecurringEnded {
-			history.endedAgreements[agreementOf(event)], history.endedAgreements[unnamedAgreement] = true, true
+			history.endedAgreements[event.RecurringReference] = true
 		}
 		history.payment(event.TransactionID).record(event)
 	}
-	return history
+	return history, err
 }
 
 func (h paymentHistory) payment(transactionID string) *loggedPayment {
@@ -71,49 +84,53 @@ func (h paymentHistory) payment(transactionID string) *loggedPayment {
 	return h.payments[transactionID]
 }
 
-func (h paymentHistory) latestEndBeside(returned *loggedPayment) *time.Time {
-	var latest *time.Time
+func (h paymentHistory) paidBeside(returned *loggedPayment) returnedPurchase {
+	beside := returnedPurchase{otherPaidKnown: true}
 	for _, p := range h.payments {
-		if p != returned && h.stillPaid(p, returned) {
-			latest = laterOf(latest, p.coversUntil)
+		if p == returned || !h.stillPaid(p, returned) {
+			continue
+		}
+		beside.otherPaidUntil = laterOf(beside.otherPaidUntil, p.coversUntil)
+		if p.undatedPeriod {
+			beside.otherPaidKnown = false
 		}
 	}
-	return latest
+	return beside
 }
 
 func (h paymentHistory) stillPaid(p, returned *loggedPayment) bool {
 	if paymentReturned(p.eventTypes) {
 		return false
 	}
-	if p.agreement == unnamedAgreement && returned.agreement != "" {
-		return false
+	if p.agreement == "" {
+		return true
 	}
-	return p.agreement == "" || h.anotherAgreement(p, returned)
+	return p.agreement != returned.agreement && !h.endedBeforeItsPeriod(p)
 }
 
-func (h paymentHistory) anotherAgreement(p, returned *loggedPayment) bool {
-	return p.agreement != returned.agreement && !h.endedAgreements[p.agreement]
+func (h paymentHistory) endedBeforeItsPeriod(p *loggedPayment) bool {
+	return h.endedAgreements[p.agreement] && !slices.Contains(p.eventTypes, eventDisputeWon)
 }
 
 type loggedPayment struct {
-	eventTypes  []string
-	coversUntil *time.Time
-	estimated   bool
-	agreement   string
+	eventTypes    []string
+	coversUntil   *time.Time
+	undatedPeriod bool
+	agreement     string
 }
 
 func (p *loggedPayment) record(event repository.WebhookEvent) {
 	p.eventTypes = append(p.eventTypes, event.Type)
-	if agreement := agreementOf(event); agreement != "" {
-		p.agreement = agreement
+	p.agreement = cmp.Or(event.RecurringReference, p.agreement)
+	p.coversUntil = laterOf(p.coversUntil, event.CoversUntil)
+	p.undatedPeriod = p.undatedPeriod || undatedPeriodRunning(event)
+}
+
+func undatedPeriodRunning(event repository.WebhookEvent) bool {
+	if event.CoversUntil != nil || !startsPaidPeriod(event.Type) {
+		return false
 	}
-	end := cmp.Or(event.CoversUntil, unrecordedPeriodEnd(event))
-	if end == nil {
-		return
-	}
-	if laterOf(p.coversUntil, end) == end {
-		p.coversUntil, p.estimated = end, event.CoversUntil == nil
-	}
+	return event.CreatedAt.AddDate(0, 1, 0).After(time.Now())
 }
 
 func laterOf(a, b *time.Time) *time.Time {
@@ -124,24 +141,4 @@ func laterOf(a, b *time.Time) *time.Time {
 		return b
 	}
 	return a
-}
-
-const unnamedAgreement = "unnamed"
-
-func agreementOf(event repository.WebhookEvent) string {
-	if event.RecurringReference == "" && strings.HasPrefix(event.Type, "recurring-payment.") {
-		return unnamedAgreement
-	}
-	return event.RecurringReference
-}
-
-func unrecordedPeriodEnd(event repository.WebhookEvent) *time.Time {
-	if event.RecurringReference != "" || event.Status != repository.WebhookProcessed {
-		return nil
-	}
-	if billingEventActions[event.Type].action != billingrpc.ActionActivate {
-		return nil
-	}
-	end := event.CreatedAt.AddDate(0, 1, 0)
-	return &end
 }

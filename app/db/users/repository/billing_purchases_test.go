@@ -61,6 +61,19 @@ func purchaseBesideAgreementCases(bought time.Time) []purchaseCase {
 	won := billingEvent(billingrpc.ActionCancelAborted, "", later.Add(2*time.Hour), &purchaseEnd)
 	won.Reinstates = true
 	reference := "sub"
+	settled := func(named string, hours int, otherEnd *time.Time) billingrpc.ApplyRequest {
+		refund := returned(named, &purchaseEnd, otherEnd)
+		refund.OccurredAt, refund.OtherPaidKnown = later.Add(time.Duration(hours)*time.Hour), true
+		return refund
+	}
+	endedOther := settled("sub-2", 1, &agreementEnd)
+	endedOther.AgreementContinues = false
+	longerEnd := purchaseEnd.AddDate(0, 0, 5)
+	longer := billingEvent(billingrpc.ActionActivate, "sub", later.Add(time.Minute), &longerEnd)
+	endedAfterDispute := settled("sub", 2, &purchaseEnd)
+	endedAfterDispute.AgreementContinues = false
+	wonAgreement := billingEvent(billingrpc.ActionCancelAborted, "sub", later.Add(3*time.Hour), &longerEnd)
+	wonAgreement.Reinstates = true
 
 	return []purchaseCase{
 		{"the purchase is returned while the agreement runs", []billingrpc.ApplyRequest{agreement, purchase, returned("", &purchaseEnd, &agreementEnd)},
@@ -71,6 +84,14 @@ func purchaseBesideAgreementCases(bought time.Time) []purchaseCase {
 			paidPlan{Status: user.StatusPaid, Until: &purchaseEnd}},
 		{"a returned purchase keeps the cancellation of the agreement", []billingrpc.ApplyRequest{agreement, purchase, cancelled, returned("", &purchaseEnd, &agreementEnd)},
 			paidPlan{Status: user.StatusPaid, Until: &agreementEnd, Reference: &reference, Pending: true}},
+		{"both are returned and the agreement payment goes first", []billingrpc.ApplyRequest{agreement, purchase, settled("sub", 1, &purchaseEnd), settled("", 2, nil)},
+			paidPlan{Status: user.StatusFree, Reference: &reference}},
+		{"both are returned and the older return arrives last", []billingrpc.ApplyRequest{agreement, purchase, settled("sub", 2, &purchaseEnd), settled("", 1, nil)},
+			paidPlan{Status: user.StatusFree, Reference: &reference}},
+		{"another agreement ends while the stored one runs", []billingrpc.ApplyRequest{agreement, endedOther},
+			paidPlan{Status: user.StatusPaid, Until: &agreementEnd, Reference: &reference}},
+		{"a won dispute gives back the longer period of an agreement that ended", []billingrpc.ApplyRequest{purchase, longer, settled("sub", 1, &purchaseEnd), endedAfterDispute, wonAgreement},
+			paidPlan{Status: user.StatusPaid, Until: &longerEnd}},
 		{"a won dispute gives back the longer purchase beside an agreement", []billingrpc.ApplyRequest{agreement, purchase, returned("", &purchaseEnd, &agreementEnd), won},
 			paidPlan{Status: user.StatusPaid, Until: &purchaseEnd, Reference: &reference}},
 	}

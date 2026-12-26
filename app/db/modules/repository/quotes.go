@@ -224,8 +224,10 @@ func (q *Quotes) Update(ctx context.Context, userID, number uint64, upd QuoteUpd
 	if len(upd.Text) > QuoteTextMaxLen {
 		return nil, false, ErrQuoteTooLong
 	}
-	row, err := db.WithTxResult(ctx, q.client, func(tx *ent.Tx) (*ent.Quote, error) {
-		return updateQuote(ctx, tx.Quote.Query().Where(quote.UserID(userID), quote.Number(number)), upd)
+	row, err := db.WithQuery(ctx, func(ctx context.Context) (*ent.Quote, error) {
+		return db.WithTxResult(ctx, q.client, func(tx *ent.Tx) (*ent.Quote, error) {
+			return updateQuote(ctx, tx.Quote.Query().Where(quote.UserID(userID), quote.Number(number)), upd)
+		})
 	})
 	switch {
 	case ent.IsNotFound(err):

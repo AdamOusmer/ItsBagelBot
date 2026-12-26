@@ -256,6 +256,9 @@ func (s *Server) superseded(ctx context.Context, work billingWork, payment recor
 	if work.event.Type == eventDisputeOpened {
 		return slices.Contains(recorded, eventDisputeWon) && !slices.Contains(recorded, eventDisputeOpened), nil
 	}
+	if work.event.Type != eventDisputeWon && !paymentReturned(recorded) {
+		return s.agreementEnded(ctx, payment)
+	}
 	return paymentReturned(append(recorded, work.event.Type)), nil
 }
 
@@ -419,6 +422,7 @@ func (s *Server) applyBilling(ctx context.Context, event tebexEvent, payment rec
 		Reinstates:         event.Type == eventDisputeWon,
 		AgreementContinues: action == billingrpc.ActionRevoke && event.Type != eventRecurringEnded,
 		OtherPaidUntil:     purchases.otherPaidUntil,
+		OtherPaidKnown:     purchases.otherPaidKnown,
 	})
 }
 

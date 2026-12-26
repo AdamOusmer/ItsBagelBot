@@ -173,8 +173,8 @@ func (k cmdCall) remove(args cmdArgs) {
 		return
 	}
 
-	cc, found := k.lookup(name)
-	if !found {
+	cc, allowed := k.lookupWithinLevel(name)
+	if !allowed {
 		return
 	}
 	k.write(cc, cmdWrite{send: k.d.Commands.Delete, done: "cmd.removed", refused: "cmd.err.updating"})
@@ -220,16 +220,22 @@ func (k cmdCall) lookup(name string) (projection.Command, bool) {
 	return cc, found
 }
 
-func (k cmdCall) changeWithinLevel(name string, replyKey cmdReplyKey, apply func(*projection.Command)) {
+func (k cmdCall) lookupWithinLevel(name string) (projection.Command, bool) {
 	cc, found := k.lookup(name)
 	if !found {
-		return
+		return cc, false
 	}
 	if required, _ := module.ParsePerm(cc.Perm); !k.c.Chatter().Allows(required) {
 		k.reply("cmd.err.above_level", cc.Name)
-		return
+		return cc, false
 	}
-	k.applyChange(cc, replyKey, apply)
+	return cc, true
+}
+
+func (k cmdCall) changeWithinLevel(name string, replyKey cmdReplyKey, apply func(*projection.Command)) {
+	if cc, allowed := k.lookupWithinLevel(name); allowed {
+		k.applyChange(cc, replyKey, apply)
+	}
 }
 
 func (k cmdCall) change(name string, replyKey cmdReplyKey, apply func(*projection.Command)) {

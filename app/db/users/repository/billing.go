@@ -89,6 +89,10 @@ func applyBillingReceipt(ctx context.Context, tx *ent.Tx, req billingrpc.ApplyRe
 
 func applyToUsers(ctx context.Context, tx *ent.Tx, users billingUsers, req billingrpc.ApplyRequest) (billingWrite, error) {
 	skip := billingWrite{outcome: billingSkip}
+	if settlesPlan(users.recipient, req) {
+		req.OccurredAt = lastEventAt(users.recipient, req)
+		return commitBillingEffect(ctx, tx, users, req)
+	}
 	if endedBeforeLastEvent(users.recipient, req) {
 		return clearEndedReference(ctx, tx, req.UserID)
 	}
@@ -105,6 +109,20 @@ func applyToUsers(ctx context.Context, tx *ent.Tx, users billingUsers, req billi
 		return skip, errBillingReplay
 	}
 	return commitBillingEffect(ctx, tx, users, req)
+}
+
+func settlesPlan(u *ent.User, req billingrpc.ApplyRequest) bool {
+	if req.Action != billingrpc.ActionRevoke || !req.OtherPaidKnown {
+		return false
+	}
+	return u.SubscriptionSource == string(account.SourceTebex) && u.Status != user.StatusVip
+}
+
+func lastEventAt(u *ent.User, req billingrpc.ApplyRequest) time.Time {
+	if u.BillingEventAt != nil && u.BillingEventAt.After(req.OccurredAt) {
+		return *u.BillingEventAt
+	}
+	return req.OccurredAt
 }
 
 func clearEndedReference(ctx context.Context, tx *ent.Tx, id uint64) (billingWrite, error) {
@@ -223,7 +241,7 @@ func returnedBeforeLastEvent(u *ent.User, req billingrpc.ApplyRequest) bool {
 }
 
 func missedPurchase(u *ent.User, req billingrpc.ApplyRequest) bool {
-	if req.Action != billingrpc.ActionActivate || req.RecurringReference != "" {
+	if req.Action != billingrpc.ActionActivate || req.ExpiryEstimated {
 		return false
 	}
 	return u.Status == user.StatusFree && isStaleBilling(u, req) && isFuture(req.ExpiresAt)
@@ -236,14 +254,11 @@ func returnsStoredPeriod(u *ent.User, req billingrpc.ApplyRequest) bool {
 	if namesStoredAgreement(u, req) {
 		return !coversLater(u.SubscriptionExpiresAt, req.ExpiresAt)
 	}
-	return restsOnReturnedPurchase(u, req) && endsTogether(*u.SubscriptionExpiresAt, *req.ExpiresAt)
+	return onOneTimePurchase(u) && req.RecurringReference == "" && endsTogether(*u.SubscriptionExpiresAt, *req.ExpiresAt)
 }
 
-func restsOnReturnedPurchase(u *ent.User, req billingrpc.ApplyRequest) bool {
-	if req.RecurringReference != "" || !hasRunningPlan(u) {
-		return false
-	}
-	return u.SubscriptionRef == nil || req.OtherPaidUntil != nil
+func onOneTimePurchase(u *ent.User) bool {
+	return hasRunningPlan(u) && u.SubscriptionRef == nil
 }
 
 func endsTogether(stored, event time.Time) bool {
@@ -312,7 +327,7 @@ var billingHandlers = map[billingrpc.Action]billingHandler{
 		if u.SubscriptionSource == string(account.SourceTebex) {
 			endPurchase(q, u, req)
 		}
-		if !req.AgreementContinues {
+		if !req.AgreementContinues && !namesAnotherAgreement(u, req) {
 			q.ClearSubscriptionRef()
 		}
 		q.SetBillingEventAt(req.OccurredAt).SetBillingEventID(req.EventID)
@@ -333,7 +348,11 @@ func endPurchase(q *ent.UserUpdate, u *ent.User, req billingrpc.ApplyRequest) {
 }
 
 func besideStoredAgreement(u *ent.User, req billingrpc.ApplyRequest) bool {
-	return u.SubscriptionRef != nil && req.RecurringReference == ""
+	return u.SubscriptionRef != nil && *u.SubscriptionRef != req.RecurringReference
+}
+
+func namesAnotherAgreement(u *ent.User, req billingrpc.ApplyRequest) bool {
+	return bothReferencesKnown(u, req) && *u.SubscriptionRef != req.RecurringReference
 }
 
 func clearPlan(q *ent.UserUpdate) {
@@ -374,15 +393,12 @@ func restoresLongerPurchase(u *ent.User, req billingrpc.ApplyRequest) bool {
 	if !hasRunningPlan(u) || u.SubscriptionSource != string(account.SourceTebex) {
 		return false
 	}
-	if req.RecurringReference != "" && !namesStoredAgreement(u, req) {
-		return false
-	}
 	return purchaseExpiry(req).After(*u.SubscriptionExpiresAt)
 }
 
 func forAnotherPurchase(u *ent.User, req billingrpc.ApplyRequest) bool {
 	if bothReferencesKnown(u, req) {
-		return *u.SubscriptionRef != req.RecurringReference
+		return namesAnotherAgreement(u, req)
 	}
 	return giftBesideSubscription(u, req) || coversLater(u.SubscriptionExpiresAt, eventCoverageEnd(req))
 }
@@ -399,7 +415,7 @@ func bothReferencesKnown(u *ent.User, req billingrpc.ApplyRequest) bool {
 }
 
 func giftBesideSubscription(u *ent.User, req billingrpc.ApplyRequest) bool {
-	return u.SubscriptionRef != nil && req.GifterID != 0 && req.OtherPaidUntil == nil
+	return u.SubscriptionRef != nil && req.GifterID != 0
 }
 
 func coversLater(stored, event *time.Time) bool {

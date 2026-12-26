@@ -187,14 +187,17 @@
       return;
     }
     const opened = inspector.state.committed;
-    const requestId = inspector.beginSave()?.requestId;
+    const save = inspector.beginSave();
+    const requestId = save?.requestId;
     const wasCreating = creating;
     busy = true;
     return async ({ result }) => {
       busy = false;
       const payload = actionPayload<QuoteActionOk>(result);
       const ok = result.type === 'success' && payload?.ok === true;
-      const applied = requestId ? inspector.resolved(requestId, { type: ok ? 'success' : 'error' }) : false;
+      const saved = payload?.quote ? quoteDraft(payload.quote) : undefined;
+      const applied = requestId ? inspector.resolved(requestId, ok ? { type: 'success', committed: saved } : { type: 'error' }) : false;
+      if (ok && saved && draft?.text === save?.snapshot.text && draft?.quoteDate === save?.snapshot.quoteDate) draft = saved;
       if (opened && payload?.code === 'conflict') {
         toast('danger', t('quotes.errChanged'));
         await keepEditsOnLatest(opened);

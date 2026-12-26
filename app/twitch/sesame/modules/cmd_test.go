@@ -274,6 +274,7 @@ func TestCmdChangesOnlyCommandsWithinTheChattersLevel(t *testing.T) {
 	}{
 		{"moderator", "!cmd edit hello New", false},
 		{"moderator", "!cmd perm hello everyone", false},
+		{"moderator", "!cmd remove hello", false},
 		{"moderator", "!cmd disable hello", true},
 		{"lead_moderator", "!cmd edit hello New", true},
 		{"broadcaster", "!cmd perm hello everyone", true},

@@ -130,20 +130,26 @@ func (r *Users) heldGrant(ctx context.Context, ownerID, delegateID uint64) (*ent
 }
 
 func (r *Users) replaceSections(ctx context.Context, held, link *ent.Delegation) (DelegationView, error) {
-	updated, err := db.WithTxResult(ctx, r.client, func(tx *ent.Tx) (*ent.Delegation, error) {
-		used, err := tx.Delegation.Delete().Where(delegation.TokenEQ(link.Token), delegation.ConsumedAtIsNil()).Exec(ctx)
-		if err != nil {
-			return nil, err
-		}
-		if used == 0 {
-			return nil, errors.New("link already used")
-		}
-		return tx.Delegation.UpdateOneID(held.ID).SetSections(link.Sections).Save(ctx)
+	updated, err := db.WithQuery(ctx, func(ctx context.Context) (*ent.Delegation, error) {
+		return db.WithTxResult(ctx, r.client, func(tx *ent.Tx) (*ent.Delegation, error) {
+			return moveSections(ctx, tx, held, link)
+		})
 	})
 	if err != nil {
 		return DelegationView{}, err
 	}
 	return toDelegationView(updated), nil
+}
+
+func moveSections(ctx context.Context, tx *ent.Tx, held, link *ent.Delegation) (*ent.Delegation, error) {
+	used, err := tx.Delegation.Delete().Where(delegation.TokenEQ(link.Token), delegation.ConsumedAtIsNil()).Exec(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if used == 0 {
+		return nil, errors.New("link already used")
+	}
+	return tx.Delegation.UpdateOneID(held.ID).SetSections(link.Sections).Save(ctx)
 }
 
 // Must stay gated on consumed_at IS NULL so concurrent racers cannot both win.
