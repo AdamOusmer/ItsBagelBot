@@ -137,6 +137,13 @@ export class Autosave {
     await this.#chain;
   }
 
+  adopt(revision: number, load: () => void): void {
+    const busy = this.#pending.size > 0 || Object.values(this.status).includes('saving');
+    if (busy || revision <= this.revision) return;
+    this.reset(revision);
+    load();
+  }
+
   reset(revision: number): void {
     this.#generation += 1;
     for (const { timer } of this.#pending.values()) clearTimeout(timer);

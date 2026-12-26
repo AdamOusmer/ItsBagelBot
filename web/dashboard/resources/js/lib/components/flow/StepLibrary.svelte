@@ -4,7 +4,6 @@
   import { tick } from 'svelte';
   import Icon from './FlowIcon.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import Chip from '@bagel/ui/svelte/Chip.svelte';
   import IconButton from '@bagel/ui/svelte/IconButton.svelte';
   import IconTile from '@bagel/ui/svelte/IconTile.svelte';
   import Scroller from '@bagel/ui/svelte/Scroller.svelte';
@@ -148,18 +147,16 @@
               <span class="copy">
                 <span class="name bb-fit-box"><bb-fit>{stepLabel(t, spec)}</bb-fit></span>
                 <span class="details">
-                  <span class="summary bb-fit-box"><bb-fit>{stepSummary(t, spec)}</bb-fit></span>
+                  <span class="summary bb-fit-box"><bb-fit mode="block">{stepSummary(t, spec)}</bb-fit></span>
                   {#if searching}
                     <span class="group-tag bb-fit-box"><bb-fit>{groupLabel(t, spec.group)}</bb-fit></span>
                   {/if}
                 </span>
+                {#if requirement}
+                  <span class="requirement bb-fit-box"><bb-fit mode="block">{requirementText(t, requirement)}</bb-fit></span>
+                {/if}
               </span>
               {#if spec.premium}<PremiumMark size={32} />{/if}
-              {#if requirement}
-                <span class="requirement">
-                  <Chip as="span" tone="muted" class="bb-fit-box" style="display: flex"><bb-fit>{requirementText(t, requirement)}</bb-fit></Chip>
-                </span>
-              {/if}
             </span>
           </Button>
         {/each}
@@ -235,9 +232,10 @@
     color: rgba(var(--bb-white-rgb), 0.92);
   }
   .group :global(.row) {
-    height: 60px;
+    height: 72px;
     cursor: grab;
   }
+  .group :global(.row:has(.requirement)) { height: 104px; }
   .row-inner {
     text-align: left;
     white-space: normal;
@@ -265,21 +263,28 @@
     color: var(--bb-white);
   }
   .summary {
+    flex: 1;
     min-width: 0;
+    height: 36px;
     font-size: 14px;
     color: rgba(var(--bb-white-rgb), 0.92);
   }
   .details {
     display: flex;
     gap: 6px;
-    height: 18px;
-    line-height: 18px;
+    height: 36px;
+    line-height: 1.25;
   }
   .group-tag {
     flex: 0 0 36%;
     font-size: 12px;
   }
-  .requirement { flex: 0 0 30%; }
+  .requirement {
+    height: 30px;
+    font-size: 12px;
+    line-height: 1.2;
+    color: var(--bb-muted);
+  }
   :global(.empty) {
     margin: 0;
     padding: 16px 8px;

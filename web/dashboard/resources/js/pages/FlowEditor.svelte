@@ -1007,9 +1007,12 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
+    width: 100%;
+    min-width: 0;
   }
   :global(.tool) {
     --btn-w: 100%;
+    --btn-pad: 0 4px;
     --btn-min-h: 60px;
     --btn-icon-size: 22px;
     flex: none;

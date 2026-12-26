@@ -68,7 +68,7 @@
     gap: 8px;
   }
 
-  .bb-btn__content:has(> bb-fit) {
+  .bb-btn__content:has(bb-fit) {
     flex: 1 1 0;
     justify-content: var(--btn-justify, safe center);
     min-width: 0;

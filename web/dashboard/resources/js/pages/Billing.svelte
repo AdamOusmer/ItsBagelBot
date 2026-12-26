@@ -262,7 +262,6 @@
     resuming = false;
     cancelling = false;
     cancelDialogOpen = false;
-    if (next.error) toast('danger', String(next.error));
     if (next.gift) {
       void openGift();
       if ('recipient' in next) giftRecipient = String(next.recipient);

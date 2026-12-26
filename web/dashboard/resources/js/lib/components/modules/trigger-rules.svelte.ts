@@ -33,6 +33,7 @@ export type RuleHost = {
   doClose(): void;
   setSaving(key: RuleKey): void;
   clearStatus(key: RuleKey): void;
+  clearRuleStatuses(): void;
   ackSaved(key: RuleKey): void;
   flagError(key: RuleKey): void;
   persist(serialized: RuleSource): Promise<RuleOutcome>;
@@ -252,6 +253,7 @@ export class TriggerRules {
       {
         busy: true,
         onSaved: () => {
+          host.clearRuleStatuses();
           if (host.expanded === `rule:${i}`) host.doClose();
           this.toastSaved();
         },
@@ -271,6 +273,7 @@ export class TriggerRules {
   ) {
     const host = this.host;
     const ticket = ++this.ticket;
+    const revision = this.revision;
     if (outcomeHandlers.busy) host.busy = true;
     host.setSaving(key);
     const outcome = await this.write(change);
@@ -281,7 +284,8 @@ export class TriggerRules {
       outcomeHandlers.onSaved();
       return;
     }
-    host.flagError(key);
+    if (revision === this.revision) host.flagError(key);
+    else host.clearRuleStatuses();
     if (outcome === 'failed') toast('danger', outcomeHandlers.failText());
   }
 
