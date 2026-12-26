@@ -62,7 +62,7 @@ func (g giveawayRPC) coverage(ctx context.Context, req usersrpc.GiveawayCoverage
 	}
 	view, err := g.w.Repo.PremiumCoverage(ctx, id, now)
 	if errors.Is(err, repository.ErrUserNotFound) {
-		return g.missingAccount(ctx, id)
+		return g.missingAccount(ctx, id, req.ErasedSince)
 	}
 	if err != nil {
 		return usersrpc.GiveawayCoverageReply{Refusal: refusal(err)}
@@ -70,8 +70,8 @@ func (g giveawayRPC) coverage(ctx context.Context, req usersrpc.GiveawayCoverage
 	return usersrpc.GiveawayCoverageReply{Coverage: &view}
 }
 
-func (g giveawayRPC) missingAccount(ctx context.Context, id uint64) usersrpc.GiveawayCoverageReply {
-	erased, err := g.w.Repo.WasErased(ctx, id)
+func (g giveawayRPC) missingAccount(ctx context.Context, id uint64, since time.Time) usersrpc.GiveawayCoverageReply {
+	erased, err := g.w.Repo.ErasedSince(ctx, id, since)
 	if err != nil {
 		return usersrpc.GiveawayCoverageReply{Refusal: refusal(err)}
 	}

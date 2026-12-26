@@ -26,7 +26,7 @@ type Ledger interface {
 }
 
 type Accounts interface {
-	Closed(ctx context.Context, userID uint64) (bool, error)
+	ClosedSince(ctx context.Context, userID uint64, since time.Time) (bool, error)
 }
 
 type Provider interface {
@@ -71,7 +71,7 @@ func (s Sweeper) Sweep(ctx context.Context, now time.Time) error {
 }
 
 func (s Sweeper) cancelIfClosed(ctx context.Context, agreement repository.Agreement) error {
-	closed, accountErr := s.Accounts.Closed(ctx, agreement.UserID)
+	closed, accountErr := s.Accounts.ClosedSince(ctx, agreement.UserID, agreement.Since)
 	missing := bus.NotFoundReply(accountErr)
 	if !closed && !missing {
 		return accountErr
@@ -80,7 +80,7 @@ func (s Sweeper) cancelIfClosed(ctx context.Context, agreement repository.Agreem
 	if err != nil || settled {
 		return err
 	}
-	// An account missing without an erasure record may be lost data, so its subscription is only reported.
+	// An account missing without a later erasure record may be lost data, so its subscription is only reported.
 	if missing {
 		return accountErr
 	}
@@ -94,6 +94,7 @@ func (s Sweeper) cancelIfClosed(ctx context.Context, agreement repository.Agreem
 func (s Sweeper) settled(ctx context.Context, reference string) (bool, error) {
 	payment, err := s.Provider.GetRecurring(ctx, reference)
 	if errors.Is(err, tebex.ErrAgreementNotFound) {
+		s.Log.Warn("tebex does not know the subscription of a closed account", zap.String("reference", reference))
 		return true, nil
 	}
 	return payment.Settled(), err

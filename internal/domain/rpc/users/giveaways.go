@@ -108,8 +108,9 @@ type GiveawayPoolCounts struct {
 }
 
 type GiveawayCoverageRequest struct {
-	UserID string    `json:"user_id"`
-	Now    time.Time `json:"now,omitempty"`
+	UserID      string    `json:"user_id"`
+	Now         time.Time `json:"now,omitempty"`
+	ErasedSince time.Time `json:"erased_since,omitzero"`
 }
 
 type GiveawayCoverageReply struct {

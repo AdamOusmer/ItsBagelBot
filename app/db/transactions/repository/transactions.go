@@ -192,6 +192,7 @@ func (r *Transactions) UserPaymentEvents(ctx context.Context, userID uint64) ([]
 type Agreement struct {
 	UserID    uint64
 	Reference string
+	Since     time.Time
 }
 
 func (r *Transactions) RunningAgreements(ctx context.Context, since time.Time) ([]Agreement, error) {
@@ -209,7 +210,7 @@ func (r *Transactions) RunningAgreements(ctx context.Context, since time.Time) (
 	for _, row := range rows {
 		if !skipped[row.RecurringReference] {
 			skipped[row.RecurringReference] = true
-			running = append(running, Agreement{UserID: row.UserID, Reference: row.RecurringReference})
+			running = append(running, Agreement{UserID: row.UserID, Reference: row.RecurringReference, Since: row.CreatedAt})
 		}
 	}
 	return running, nil

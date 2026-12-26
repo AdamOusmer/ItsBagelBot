@@ -405,10 +405,14 @@ func outsideCurrentPlan(u *ent.User, req billingrpc.ApplyRequest) bool {
 }
 
 func restoresLongerPurchase(u *ent.User, req billingrpc.ApplyRequest) bool {
-	if !hasRunningPlan(u) || u.SubscriptionSource != string(account.SourceTebex) {
+	if !onTebexPlan(u) || u.SubscriptionExpiresAt == nil {
 		return false
 	}
 	return purchaseExpiry(req).After(*u.SubscriptionExpiresAt)
+}
+
+func onTebexPlan(u *ent.User) bool {
+	return u.Status == user.StatusPaid && u.SubscriptionSource == string(account.SourceTebex)
 }
 
 func forAnotherPurchase(u *ent.User, req billingrpc.ApplyRequest) bool {

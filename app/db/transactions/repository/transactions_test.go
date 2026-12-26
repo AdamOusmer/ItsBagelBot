@@ -120,7 +120,10 @@ func TestRunningAgreementsLeaveOutEndedOnes(t *testing.T) {
 
 	running, err := repo.RunningAgreements(t.Context(), time.Now().Add(-time.Hour))
 	require.NoError(t, err)
-	assert.Equal(t, []repository.Agreement{{UserID: 1001, Reference: "running"}}, running)
+	require.Len(t, running, 1)
+	assert.WithinDuration(t, time.Now(), running[0].Since, time.Minute)
+	running[0].Since = time.Time{}
+	assert.Equal(t, repository.Agreement{UserID: 1001, Reference: "running"}, running[0])
 
 	later, err := repo.RunningAgreements(t.Context(), time.Now().Add(time.Hour))
 	require.NoError(t, err)

@@ -100,12 +100,15 @@ and [billing](../../../internal/domain/rpc/billing/). Other Ent files are genera
 - `agreements.Sweeper` cancels the Tebex agreement of banned and deleted accounts at boot
   and every 15 minutes, so a failed attempt is repeated. It reads agreements without an
   ended event from the webhook log and asks Users for the account. A missing account counts
-  as deleted only when Users has its erasure record; otherwise a running agreement is
-  logged as an error. Cancelling needs the `TEBEX_CHECKOUT_*` credentials and is not gated
+  as deleted only when Users has an erasure record newer than the agreement; otherwise a
+  running agreement is logged as an error. Users prunes those records 7 days after the
+  erasure completes. Cancelling needs the `TEBEX_CHECKOUT_*` credentials and is not gated
   by `TEBEX_CHECKOUT_MUTATIONS_ENABLED`, which covers giveaway pauses. An unban does not
   bring the agreement back.
 - When Users no longer knows the account, events other than a purchase or renewal are
   recorded as `processed`, so Tebex stops retrying them. A charge stays `failed`.
+  After a restore of the Users database, resend the refunds and disputes received while
+  accounts were missing from Tebex.
 - HTTP POST `/kofi` or `/webhooks/kofi` takes Ko-fi's form `data` JSON, checks
   `KOFI_VERIFICATION_TOKEN` and stores one row per `kofi_transaction_id`; redeliveries
   are no-ops and Ko-fi's settings-page test id is acknowledged without a row. Tokens
