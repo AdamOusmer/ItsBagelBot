@@ -4,6 +4,7 @@
 package web
 
 import (
+	"cmp"
 	"context"
 	"encoding/hex"
 	"errors"
@@ -32,6 +33,13 @@ type fakeStore struct {
 }
 
 func (f *fakeStore) SaveWebhookEvent(_ context.Context, event repository.WebhookEvent) error {
+	for i, known := range f.events {
+		if known.ID == event.ID {
+			event.CoversUntil = cmp.Or(event.CoversUntil, known.CoversUntil)
+			f.events[i] = event
+			return nil
+		}
+	}
 	f.events = append(f.events, event)
 	return nil
 }

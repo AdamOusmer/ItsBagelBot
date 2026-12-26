@@ -183,3 +183,38 @@ func TestReturnedPurchaseNamesTheOtherOneStillPaid(t *testing.T) {
 		})
 	}
 }
+
+func TestReturnsAndPurchasesCountBeforeTheyAreApplied(t *testing.T) {
+	event := func(id, kind, subject string) string {
+		return `{"id":"` + id + `","type":"` + kind + `","date":"2026-07-02T00:00:00Z","subject":` + subject + `}`
+	}
+	for _, tc := range []struct {
+		name    string
+		applied []string
+		unsent  string
+		want    bool
+	}{
+		{"a return still being retried", []string{event("1", "payment.completed", anotherPayment)}, event("2", "payment.refunded", anotherPayment), false},
+		{"a purchase still being retried", nil, event("1", "payment.completed", anotherPayment), true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &fakeStore{}
+			down := false
+			app := New(store, Config{WebhookSecret: testSecret, ApplyBilling: func(ctx context.Context, req billingrpc.ApplyRequest) error {
+				if down {
+					panic("the service stopped here")
+				}
+				return applyFor(store)(ctx, req)
+			}}, nil)
+			for _, body := range append([]string{event("0", "payment.completed", firstPayment)}, tc.applied...) {
+				require.Equal(t, http.StatusNoContent, postWebhook(t, app, body))
+			}
+			down = true
+			require.Panics(t, func() { postWebhook(t, app, tc.unsent) })
+			down = false
+			require.Equal(t, http.StatusNoContent, postWebhook(t, app, event("9", "payment.refunded", firstPayment)))
+
+			assert.Equal(t, tc.want, store.changes[len(store.changes)-1].OtherPaidUntil != nil)
+		})
+	}
+}

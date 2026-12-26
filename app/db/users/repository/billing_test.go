@@ -563,7 +563,15 @@ func secondPurchaseCases(bought time.Time) []purchaseCase {
 	past := bought.Add(-time.Hour)
 	paidUntil := func(end *time.Time) paidPlan { return paidPlan{Status: user.StatusPaid, Until: end} }
 
+	late := returned(&firstEnd, nil)
+	late.OccurredAt = sameDay.Add(30 * time.Minute)
+	lateBesideAnother := returned(&firstEnd, &secondEnd)
+	lateBesideAnother.OccurredAt = bought.Add(time.Hour)
+
 	return []purchaseCase{
+		{"both are returned and the older return arrives last", []billingrpc.ApplyRequest{first, second, returned(&secondEnd, &firstEnd), late},
+			paidPlan{Status: user.StatusFree}},
+		{"an older return arrives after another purchase", []billingrpc.ApplyRequest{first, second, lateBesideAnother}, paidUntil(&secondEnd)},
 		{"the first of two purchases is returned", []billingrpc.ApplyRequest{first, second, returned(&firstEnd, &secondEnd)}, paidUntil(&secondEnd)},
 		{"the second of two purchases is returned", []billingrpc.ApplyRequest{first, second, returned(&secondEnd, &firstEnd)}, paidUntil(&firstEnd)},
 		{"both purchases are returned", []billingrpc.ApplyRequest{first, second, returned(&secondEnd, &firstEnd), returned(&firstEnd, nil)},

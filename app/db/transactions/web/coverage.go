@@ -13,10 +13,7 @@ import (
 )
 
 func purchaseCoverage(audit eventAudit) *time.Time {
-	if audit.status != repository.WebhookProcessed || audit.event.Type != eventPaymentCompleted {
-		return nil
-	}
-	if audit.payment.RecurringReference != "" {
+	if audit.event.Type != eventPaymentCompleted || audit.payment.RecurringReference != "" {
 		return nil
 	}
 	return audit.payment.ExpiresAt

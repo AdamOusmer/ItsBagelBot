@@ -88,7 +88,7 @@ func applyBillingReceipt(ctx context.Context, tx *ent.Tx, req billingrpc.ApplyRe
 		return clearEndedReference(ctx, tx, req.UserID)
 	}
 	if returnedBeforeLastEvent(users.recipient, req) {
-		return clearReturnedPlan(ctx, tx, req.UserID)
+		return endReturnedPlan(ctx, tx, req)
 	}
 	switch billingOutcomeFor(users.recipient, req) {
 	case billingSkip:
@@ -104,9 +104,9 @@ func clearEndedReference(ctx context.Context, tx *ent.Tx, id uint64) (billingWri
 	return billingWrite{outcome: billingApplied}, err
 }
 
-func clearReturnedPlan(ctx context.Context, tx *ent.Tx, id uint64) (billingWrite, error) {
-	q := tx.User.Update().Where(user.IDEQ(id))
-	clearPlan(q)
+func endReturnedPlan(ctx context.Context, tx *ent.Tx, req billingrpc.ApplyRequest) (billingWrite, error) {
+	q := tx.User.Update().Where(user.IDEQ(req.UserID))
+	endPurchase(q, req)
 	return billingWrite{outcome: billingApplied}, q.Exec(ctx)
 }
 
@@ -218,7 +218,14 @@ func returnsStoredPeriod(u *ent.User, req billingrpc.ApplyRequest) bool {
 	if !req.AgreementContinues || req.ExpiresAt == nil {
 		return false
 	}
-	return namesStoredAgreement(u, req) && !coversLater(u.SubscriptionExpiresAt, req.ExpiresAt)
+	if namesStoredAgreement(u, req) {
+		return !coversLater(u.SubscriptionExpiresAt, req.ExpiresAt)
+	}
+	return req.RecurringReference == "" && onOneTimePurchase(u) && endsTogether(*u.SubscriptionExpiresAt, *req.ExpiresAt)
+}
+
+func endsTogether(stored, event time.Time) bool {
+	return stored.Sub(event).Abs() <= time.Second
 }
 
 func isStaleBilling(u *ent.User, req billingrpc.ApplyRequest) bool {

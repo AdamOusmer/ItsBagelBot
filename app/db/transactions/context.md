@@ -80,7 +80,9 @@ and [billing](../../../internal/domain/rpc/billing/). Other Ent files are genera
   never ends earlier than one month after the payment was created, whatever product
   expiry the event carries. An opened or lost dispute reaches Users whatever month it is
   for.
-- A processed one-time `payment.completed` stores the end of its period in `covers_until`.
+- Every billing event is logged as `failed` before it is applied and becomes `processed`
+  afterwards, so a return or purchase that is still being retried already counts.
+- A one-time `payment.completed` stores the end of its period in `covers_until`.
   When a one-time payment is returned, the latest `covers_until` of the user's other
   one-time payments that were not returned goes to Users as `other_paid_until`. Payments
   recorded before that column existed have none and are not counted.

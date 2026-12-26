@@ -277,6 +277,10 @@ func (s *Server) settlePayment(ctx context.Context, w http.ResponseWriter, work 
 		s.auditIgnored(ctx, w, event)
 		return
 	}
+	if err := s.saveEvent(ctx, eventAudit{event: event, status: repository.WebhookFailed, payment: payment, message: "not applied yet"}); err != nil {
+		s.saveError(w)
+		return
+	}
 	if err := s.applyBilling(ctx, event, payment, action); err != nil {
 		s.failEvent(ctx, w, eventFailure{event: event, payment: payment, status: http.StatusInternalServerError, cause: err})
 		return

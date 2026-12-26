@@ -18,6 +18,7 @@
   import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
   import { toast } from '@bagel/ui/svelte/toast';
   import {
+    type ActionOk,
     getI18n,
     blankTimer,
     type TimerDef,
@@ -66,7 +67,8 @@
   });
 
   const creating = $derived(inspector.selectedId === NEW);
-  const canSave = $derived(creating || inspector.dirty);
+  let toggling = $state<string[]>([]);
+  const canSave = $derived(creating || (inspector.dirty && !toggling.includes(inspector.selectedId ?? '')));
 
   const discard = createDiscardGuard(() => inspector.dirty, () => {
     inspector.reset();
@@ -136,7 +138,7 @@
     busy = true;
     return async ({ result }) => {
       busy = false;
-      const payload = actionPayload(result);
+      const payload = actionPayload<ActionOk & { code?: string }>(result);
       const ok = result.type === 'success' && payload?.ok === true;
       const applied = started ? inspector.resolved(started.requestId, { type: ok ? 'success' : 'error' }) : false;
       if (ok) {
@@ -165,7 +167,9 @@
         }
       };
       setEnabled(!was);
+      toggling = [...toggling, tmr.id];
       return async ({ result }) => {
+        toggling = toggling.filter((id) => id !== tmr.id);
         const payload = actionPayload(result);
         if (result.type === 'success' && payload?.ok) return;
         setEnabled(was);
