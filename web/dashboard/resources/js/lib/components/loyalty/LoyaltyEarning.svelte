@@ -21,7 +21,7 @@
   import { toast } from '@bagel/ui/svelte/toast';
   import { getI18n, LOYALTY_DEFAULTS, type LoyaltyConfig, type MessageKey } from '@bagel/kit';
   import { reseedOnChange } from '#lib/client-actions.svelte';
-  import { earningDraftFor, earningEdits, RATE_KEYS, rebaseEarning, TIER_KEYS, type RateKey, type TierKey } from './earning-draft';
+  import { earningBefore, earningDraftFor, earningEdits, RATE_KEYS, rebaseEarning, TIER_KEYS, type RateKey, type TierKey } from './earning-draft';
 
   let { initial }: { initial: LoyaltyConfig } = $props();
   const { t, locale } = getI18n();
@@ -95,8 +95,9 @@
         return;
       }
       markSave('error', 4000);
-      toast('danger', t('loyalty.toastSaveFailed'));
-      if (result.type === 'failure' && result.status === 409) await invalidateAll();
+      const changedElsewhere = result.type === 'failure' && result.status === 409;
+      toast('danger', t(changedElsewhere ? 'loyalty.errChanged' : 'loyalty.toastSaveFailed'));
+      if (changedElsewhere) await invalidateAll();
     };
   };
 
@@ -142,6 +143,7 @@
 
       <form method="POST" action="?/save" use:enhance={saveSubmit} class="rates" novalidate bind:this={formEl}>
         <input type="hidden" name="changes" value={JSON.stringify(edits)} />
+        <input type="hidden" name="before" value={JSON.stringify(earningBefore(stored, edits))} />
 
         <Grid min="21rem" gap={5}>
           <Field label={t('loyalty.fieldName')} tag={t('common.optional')}>

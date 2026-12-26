@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"entgo.io/ent"
+	"entgo.io/ent/dialect"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
 )
@@ -28,6 +29,8 @@ func (TebexWebhookEvents) Fields() []ent.Field {
 		field.String("transaction_id").Optional(),
 
 		field.Uint64("user_id").Optional(),
+
+		field.Time("covers_until").Optional().Nillable().SchemaType(map[string]string{dialect.MySQL: "datetime(6)"}),
 
 		field.String("error").Optional().MaxLen(500),
 

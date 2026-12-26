@@ -281,13 +281,23 @@ var billingHandlers = map[billingrpc.Action]billingHandler{
 	},
 	billingrpc.ActionRevoke: func(q *ent.UserUpdate, u *ent.User, req billingrpc.ApplyRequest) {
 		if u.SubscriptionSource == string(account.SourceTebex) {
-			clearPlan(q)
+			endPurchase(q, req)
 		}
 		if !req.AgreementContinues {
 			q.ClearSubscriptionRef()
 		}
 		q.SetBillingEventAt(req.OccurredAt).SetBillingEventID(req.EventID)
 	},
+}
+
+func endPurchase(q *ent.UserUpdate, req billingrpc.ApplyRequest) {
+	if !isFuture(req.OtherPaidUntil) {
+		clearPlan(q)
+		return
+	}
+	q.SetSubscriptionExpiresAt(*req.OtherPaidUntil).
+		SetSubscriptionCancelPending(false).
+		SetSubscriptionPaymentFailed(false)
 }
 
 func clearPlan(q *ent.UserUpdate) {
@@ -314,7 +324,7 @@ const (
 
 func outsideCurrentPlan(u *ent.User, req billingrpc.ApplyRequest) bool {
 	if req.Reinstates {
-		return u.Status == user.StatusPaid
+		return u.Status == user.StatusPaid && !restoresLongerPurchase(u, req)
 	}
 	switch req.Action {
 	case billingrpc.ActionRevoke, billingrpc.ActionPaymentFailed,
@@ -322,6 +332,17 @@ func outsideCurrentPlan(u *ent.User, req billingrpc.ApplyRequest) bool {
 		return u.SubscriptionSource != string(account.SourceTebex) || forAnotherPurchase(u, req)
 	}
 	return false
+}
+
+func restoresLongerPurchase(u *ent.User, req billingrpc.ApplyRequest) bool {
+	if !onOneTimePurchase(u) || req.RecurringReference != "" {
+		return false
+	}
+	return purchaseExpiry(req).After(*u.SubscriptionExpiresAt)
+}
+
+func onOneTimePurchase(u *ent.User) bool {
+	return hasRunningPlan(u) && u.SubscriptionSource == string(account.SourceTebex) && u.SubscriptionRef == nil
 }
 
 func forAnotherPurchase(u *ent.User, req billingrpc.ApplyRequest) bool {
@@ -422,8 +443,15 @@ func giftedByAnother(req billingrpc.ApplyRequest) bool {
 	return req.Action == billingrpc.ActionActivate && req.GifterID != 0 && req.GifterID != req.UserID
 }
 
+func keepsRunningPlan(u *ent.User, req billingrpc.ApplyRequest) bool {
+	if req.Reinstates {
+		return false
+	}
+	return hasRunningPlan(u) && u.SubscriptionRef == nil
+}
+
 func applyCancellation(q *ent.UserUpdate, u *ent.User, req billingrpc.ApplyRequest, pending bool) {
-	if hasRunningPlan(u) && u.SubscriptionRef == nil {
+	if keepsRunningPlan(u, req) {
 		q.SetSubscriptionCancelPending(pending).
 			SetBillingEventAt(req.OccurredAt).
 			SetBillingEventID(req.EventID)

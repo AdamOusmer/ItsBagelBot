@@ -33,6 +33,7 @@
   "saving": "Guardando…",
   "toastSaved": "Ajustes de fidelidad guardados.",
   "toastSaveFailed": "No se pudieron guardar los ajustes de fidelidad.",
+  "errChanged": "Estos ajustes cambiaron desde que los abriste. Tus cambios siguen aquí: revísalos y guarda de nuevo.",
   "toastToggleFailed": "No se pudo actualizar la fidelidad.",
   "topTitle": "Mejores espectadores",
   "topEmpty": "Aún no hay clasificación. Aparece cuando los espectadores empiezan a ganar puntos.",

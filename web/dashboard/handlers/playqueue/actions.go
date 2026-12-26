@@ -124,9 +124,9 @@ func missingReason(status int) string {
 }
 
 func editBlocked(ctx context.Context, userID string, edit func([]playqueue.BlockedViewer) []playqueue.BlockedViewer) (commands.ModuleOutcome, error) {
-	err := services.From(ctx).EditModuleConfig(ctx, userID, catalog.ModQueue, func(stored codec.RawMessage) map[string]any {
+	err := services.From(ctx).EditModuleConfig(ctx, userID, catalog.ModQueue, func(stored codec.RawMessage) (map[string]any, error) {
 		rules, _ := playqueue.ParseSettings(stored)
-		return map[string]any{"blocked": edit(append([]playqueue.BlockedViewer{}, rules.Blocked...))}
+		return map[string]any{"blocked": edit(append([]playqueue.BlockedViewer{}, rules.Blocked...))}, nil
 	})
 	switch rpc.CodeOf(err) {
 	case rpc.CodeConflict:

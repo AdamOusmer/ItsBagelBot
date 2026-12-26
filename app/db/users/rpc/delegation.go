@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"strconv"
 
 	"github.com/nats-io/nats.go"
@@ -184,6 +185,10 @@ type grantChangeResult struct {
 
 func (d *delegationRPC) respondGrantChange(msg *nats.Msg, result grantChangeResult) {
 	delegateID, err := result.delegateID, result.err
+	if errors.Is(err, repository.ErrDelegationNotFound) {
+		bus.Respond(msg, domainrpc.Refused(domainrpc.CodeNotFound, err.Error()))
+		return
+	}
 	if err != nil {
 		bus.Respond(msg, map[string]any{"ok": false, "error": err.Error()})
 		return

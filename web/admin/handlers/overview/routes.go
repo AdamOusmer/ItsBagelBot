@@ -4,7 +4,6 @@
 package overview
 
 import (
-	"context"
 	"net/http"
 	"time"
 
@@ -36,11 +35,12 @@ func updates(s *services.Services) func(*web.Request) *web.Response {
 		if access.RequireAdmin(r) == nil {
 			return refusal(http.StatusForbidden, "forbidden")
 		}
+		viewer := *session.Current(r)
 		return web.EventStream{
 			KeepAlive:       20 * time.Second,
 			WithoutEndEvent: true,
 			Stream: func(send func(web.Event) error) error {
-				ctx, cancel := context.WithTimeout(r.Context(), session.StreamLifetime)
+				ctx, cancel := s.Revocations.StreamContext(r.Context(), viewer)
 				defer cancel()
 				changes, stop := s.WatchUsers()
 				defer stop()

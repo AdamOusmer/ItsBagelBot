@@ -28,6 +28,7 @@ type ApplyRequest struct {
 	GifterID           uint64     `json:"gifter_id,omitempty"`
 	Reinstates         bool       `json:"reinstates,omitempty"`
 	AgreementContinues bool       `json:"agreement_continues,omitempty"`
+	OtherPaidUntil     *time.Time `json:"other_paid_until,omitempty"`
 }
 
 type ApplyReply struct {

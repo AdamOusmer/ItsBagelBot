@@ -80,6 +80,10 @@ and [billing](../../../internal/domain/rpc/billing/). Other Ent files are genera
   never ends earlier than one month after the payment was created, whatever product
   expiry the event carries. An opened or lost dispute reaches Users whatever month it is
   for.
+- A processed one-time `payment.completed` stores the end of its period in `covers_until`.
+  When a one-time payment is returned, the latest `covers_until` of the user's other
+  one-time payments that were not returned goes to Users as `other_paid_until`. Payments
+  recorded before that column existed have none and are not counted.
 - HTTP POST `/kofi` or `/webhooks/kofi` takes Ko-fi's form `data` JSON, checks
   `KOFI_VERIFICATION_TOKEN` and stores one row per `kofi_transaction_id`; redeliveries
   are no-ops and Ko-fi's settings-page test id is acknowledged without a row. Tokens

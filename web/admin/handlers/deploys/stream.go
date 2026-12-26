@@ -58,11 +58,12 @@ func stream(r *web.Request) *web.Response {
 	if err != nil {
 		return refusedStream(services.DeployStatus(err), err.Error())
 	}
+	viewer := *session.Current(r)
 	return web.EventStream{
 		KeepAlive:       keepAlive,
 		WithoutEndEvent: true,
 		Stream: func(send func(web.Event) error) error {
-			ctx, cancel := context.WithTimeout(r.Context(), session.StreamLifetime)
+			ctx, cancel := svc.Revocations.StreamContext(r.Context(), viewer)
 			defer cancel()
 			return relay(ctx, feed, snapshot, send)
 		},

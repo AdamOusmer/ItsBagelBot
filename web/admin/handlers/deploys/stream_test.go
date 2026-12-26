@@ -62,7 +62,7 @@ func answerRun(client *laraveltest.Client) {
 
 func ownerClient(t *testing.T, cfg services.Config) *laraveltest.Client {
 	t.Helper()
-	svc := &services.Services{Config: cfg, Fabric: fabric.New(8, "", nil, nil)}
+	svc := &services.Services{Config: cfg, Fabric: fabric.New(8, "", nil, nil), Revocations: consoletest.OfflineRevocations(t)}
 	client := laraveltest.New(t, laravel.Options{
 		Routes:   laravel.Routes{Web: func(r *routing.Router, _ *config.Config) { deploys.RegisterPlain(r.Timeout(0), svc) }},
 		Services: func(*config.Env, *laravel.App) any { return svc },

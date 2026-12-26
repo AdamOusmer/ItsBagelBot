@@ -52,6 +52,7 @@
   "toastSaved": "Timer salvo.",
   "toastDeleted": "Timer excluído.",
   "toastSaveFailed": "Não foi possível salvar o timer.",
+  "errChanged": "Este timer foi alterado desde que você o abriu. Suas edições continuam aqui: confira e salve de novo.",
   "toastDeleteFailed": "Não foi possível excluir o timer.",
   "toastToggleFailed": "Não foi possível atualizar o timer.",
   "undo": "Desfazer",

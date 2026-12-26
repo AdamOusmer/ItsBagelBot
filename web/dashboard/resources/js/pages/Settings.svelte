@@ -296,6 +296,9 @@
       };
     };
 
+  function refreshGoneGrant(status?: number) {
+    if (status === 404) void invalidateAll();
+  }
   let revokeTarget = $state<DelegationGrant | null>(null);
   let revokeForm = $state<HTMLFormElement | null>(null);
   let revoking = $state(false);
@@ -356,6 +359,7 @@
       return async ({ result, update }) => {
         await update();
         if (result.type === 'success') closeEdit();
+        else if (result.type === 'failure') refreshGoneGrant(result.status);
       };
     }}
   >
@@ -756,7 +760,10 @@
   <form
     method="POST"
     action="?/revoke"
-    use:enhance={busyEnhance((b) => (revoking = b), (type) => type === 'success' && (revokeTarget = null))}
+    use:enhance={busyEnhance((b) => (revoking = b), (type, status) => {
+      if (type !== 'error') revokeTarget = null;
+      refreshGoneGrant(status);
+    })}
     bind:this={revokeForm}
     hidden
   >

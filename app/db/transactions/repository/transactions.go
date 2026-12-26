@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"ItsBagelBot/app/db/transactions/ent"
 	"ItsBagelBot/app/db/transactions/ent/tebexwebhookevents"
@@ -33,6 +34,7 @@ type WebhookEvent struct {
 	Status        WebhookStatus
 	TransactionID string
 	UserID        uint64
+	CoversUntil   *time.Time
 	Error         string
 }
 
@@ -62,7 +64,8 @@ func (r *Transactions) SaveWebhookEvent(ctx context.Context, event WebhookEvent)
 		create := r.client.TebexWebhookEvents.Create().
 			SetID(event.ID).
 			SetEventType(event.Type).
-			SetStatus(status)
+			SetStatus(status).
+			SetNillableCoversUntil(event.CoversUntil)
 
 		if event.TransactionID != "" {
 			create.SetTransactionID(event.TransactionID)
@@ -86,7 +89,8 @@ func (r *Transactions) SaveWebhookEvent(ctx context.Context, event WebhookEvent)
 
 	return db.WithExec(ctx, func(ctx context.Context) error {
 		update := r.client.TebexWebhookEvents.UpdateOneID(event.ID).
-			SetStatus(status)
+			SetStatus(status).
+			SetNillableCoversUntil(event.CoversUntil)
 
 		if event.TransactionID != "" {
 			update.SetTransactionID(event.TransactionID)
@@ -124,6 +128,25 @@ func (r *Transactions) PaymentEventTypes(ctx context.Context, transactionID stri
 			Select(tebexwebhookevents.FieldEventType).
 			Strings(ctx)
 	})
+}
+
+func (r *Transactions) UserPaymentEvents(ctx context.Context, userID uint64) ([]WebhookEvent, error) {
+	rows, err := db.WithQuery(ctx, func(ctx context.Context) ([]*ent.TebexWebhookEvents, error) {
+		return r.client.TebexWebhookEvents.Query().
+			Where(tebexwebhookevents.UserIDEQ(userID), tebexwebhookevents.TransactionIDNEQ("")).
+			All(ctx)
+	})
+	if err != nil {
+		return nil, err
+	}
+	events := make([]WebhookEvent, 0, len(rows))
+	for _, row := range rows {
+		events = append(events, WebhookEvent{
+			ID: row.ID, Type: row.EventType, Status: WebhookStatus(row.Status),
+			TransactionID: row.TransactionID, UserID: row.UserID, CoversUntil: row.CoversUntil, Error: row.Error,
+		})
+	}
+	return events, nil
 }
 
 func webhookStatus(status WebhookStatus) (tebexwebhookevents.Status, error) {

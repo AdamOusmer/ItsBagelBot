@@ -35,6 +35,7 @@ const (
 type Store interface {
 	SaveWebhookEvent(ctx context.Context, event repository.WebhookEvent) error
 	PaymentEventTypes(ctx context.Context, transactionID string) ([]string, error)
+	UserPaymentEvents(ctx context.Context, userID uint64) ([]repository.WebhookEvent, error)
 }
 
 type GiftNotice struct {
@@ -386,9 +387,13 @@ func (s *Server) applyBilling(ctx context.Context, event tebexEvent, payment rec
 	if err != nil {
 		return fmt.Errorf("invalid webhook date: %w", err)
 	}
-	expiresAt := coverageEnd(event, action, occurredAt, payment.ExpiresAt)
-	if grantsPaid(action) && expiresAt == nil {
-		return errors.New("missing purchase expiry for billing adjustment")
+	expiresAt, err := requiredCoverageEnd(event, action, occurredAt, payment.ExpiresAt)
+	if err != nil {
+		return err
+	}
+	otherPaidUntil, err := s.otherPurchaseEnd(ctx, payment, action)
+	if err != nil {
+		return err
 	}
 	return s.cfg.ApplyBilling(ctx, billingrpc.ApplyRequest{
 		UserID:             payment.UserID,
@@ -401,7 +406,16 @@ func (s *Server) applyBilling(ctx context.Context, event tebexEvent, payment rec
 		GifterID:           payment.GiftedByID,
 		Reinstates:         event.Type == eventDisputeWon,
 		AgreementContinues: action == billingrpc.ActionRevoke && event.Type != eventRecurringEnded,
+		OtherPaidUntil:     otherPaidUntil,
 	})
+}
+
+func requiredCoverageEnd(event tebexEvent, action billingrpc.Action, occurredAt time.Time, paidUntil *time.Time) (*time.Time, error) {
+	expiresAt := coverageEnd(event, action, occurredAt, paidUntil)
+	if grantsPaid(action) && expiresAt == nil {
+		return nil, errors.New("missing purchase expiry for billing adjustment")
+	}
+	return expiresAt, nil
 }
 
 func coverageEnd(event tebexEvent, action billingrpc.Action, occurredAt time.Time, paidUntil *time.Time) *time.Time {
@@ -472,6 +486,7 @@ func (s *Server) saveEvent(ctx context.Context, audit eventAudit) error {
 		Status:        status,
 		TransactionID: payment.TransactionID,
 		UserID:        payment.UserID,
+		CoversUntil:   purchaseCoverage(audit),
 		Error:         message,
 	})
 }

@@ -41,9 +41,9 @@ func TestDelegatesCannotOpenTheLiveStreams(t *testing.T) {
 	g.Client.Get("/overview/stream").AssertRedirect("/commands")
 }
 
-func liveClient(t *testing.T) *laraveltest.Client {
+func liveClient(t *testing.T, revocations *session.Revocations, owner session.Session) *laraveltest.Client {
 	t.Helper()
-	svc := &services.Services{RPC: rpc.NewClient(nil), Fabric: fabric.New(8, "", nil, fabric.DashboardScopes()), Log: zap.NewNop()}
+	svc := &services.Services{RPC: rpc.NewClient(nil), Fabric: fabric.New(8, "", nil, fabric.DashboardScopes()), Log: zap.NewNop(), Revocations: revocations}
 	client := laraveltest.New(t, laravel.Options{
 		Routes: laravel.Routes{Web: func(r *routing.Router, _ *config.Config) {
 			untimed := r.Timeout(0)
@@ -52,21 +52,31 @@ func liveClient(t *testing.T) *laraveltest.Client {
 		}},
 		Services: func(*config.Env, *laravel.App) any { return svc },
 	}, laraveltest.Env(map[string]string{"SESSION_DRIVER": "memory", "CACHE_STORE": "memory"}))
-	owner := session.Session{UserID: consoletest.UniqueID(), ExpiresAt: time.Now().Add(session.TTL).Unix()}
 	return client.WithSession(map[string]any{session.Key: owner})
 }
 
-func requireStreamLength(t *testing.T, path string, want time.Duration) {
+type streamCase struct {
+	path     string
+	revokeAt time.Duration
+	want     time.Duration
+}
+
+func requireStreamLength(t *testing.T, c streamCase) {
 	t.Helper()
-	client := liveClient(t).WithContext(func(ctx context.Context) context.Context {
+	revocations := consoletest.OfflineRevocations(t)
+	owner := session.Session{UserID: consoletest.UniqueID(), ExpiresAt: time.Now().Add(session.TTL).Unix()}
+	if c.revokeAt > 0 {
+		time.AfterFunc(c.revokeAt, func() { revocations.RevokeAll(t.Context(), owner.UserID, session.TTL) })
+	}
+	client := liveClient(t, revocations, owner).WithContext(func(ctx context.Context) context.Context {
 		ctx, cancel := context.WithTimeout(ctx, time.Hour)
 		t.Cleanup(cancel)
 		return ctx
 	})
 	opened := time.Now()
-	body := client.Get(path).AssertOK().Body
-	if lasted := time.Since(opened); lasted != want {
-		t.Errorf("the stream lasted %s, want %s", lasted, want)
+	body := client.Get(c.path).AssertOK().Body
+	if lasted := time.Since(opened); lasted != c.want {
+		t.Errorf("the stream lasted %s, want %s", lasted, c.want)
 	}
 	if !strings.HasPrefix(body, "event: ready\n") {
 		t.Errorf("the stream did not start with ready: %q", body)
@@ -74,10 +84,15 @@ func requireStreamLength(t *testing.T, path string, want time.Duration) {
 	client.AssertNothingReported()
 }
 
-func TestLiveStreamsCloseAfterFiveMinutes(t *testing.T) {
-	for _, path := range []string{"/events", "/overview/stream"} {
-		t.Run(path, func(t *testing.T) {
-			synctest.Test(t, func(t *testing.T) { requireStreamLength(t, path, 5*time.Minute) })
+func TestLiveStreamsCloseAfterFiveMinutesOrWithTheirSession(t *testing.T) {
+	for name, c := range map[string]streamCase{
+		"events":                       {"/events", 0, 5 * time.Minute},
+		"overview":                     {"/overview/stream", 0, 5 * time.Minute},
+		"events of an ended session":   {"/events", 61 * time.Second, 65 * time.Second},
+		"overview of an ended session": {"/overview/stream", 61 * time.Second, 65 * time.Second},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) { requireStreamLength(t, c) })
 		})
 	}
 }

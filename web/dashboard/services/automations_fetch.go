@@ -107,7 +107,7 @@ func fetchStatusOf(raw gossiprpc.FetchStatus) string {
 func (s *Services) FetchRehearse(ctx context.Context, userID twitchID, def FetchDefInput) (FetchTestReply, error) {
 	body := gossiprpc.Request{
 		ChannelID: userID,
-		Def:       &gossiprpc.FetchDef{Name: def.Name, URL: def.URL, JSONPath: def.JSONPath, KeyLabel: def.KeyLabel},
+		Def:       &gossiprpc.FetchDef{Name: def.Name, URL: def.URL, JSONPath: def.JSONPath, KeyLabel: def.KeyLabel, IsActive: true},
 		DryRun:    true,
 		Fresh:     true,
 	}

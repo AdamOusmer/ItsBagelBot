@@ -37,6 +37,8 @@ type DelegationLink struct {
 	ExpiresAt  *time.Time
 }
 
+var ErrDelegationNotFound = errors.New("not found")
+
 type delegationIdentity struct {
 	id    uint64
 	login string
@@ -256,7 +258,7 @@ func (r *Users) changeDelegation(ctx context.Context, change delegationChange) (
 			Only(ctx)
 	})
 	if ent.IsNotFound(err) {
-		return 0, errors.New("not found")
+		return 0, ErrDelegationNotFound
 	}
 	if err != nil {
 		return 0, err

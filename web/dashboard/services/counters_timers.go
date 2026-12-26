@@ -196,8 +196,29 @@ func (s *Services) editTimer(ctx context.Context, userID twitchID, id string, ed
 	})
 }
 
-func (s *Services) UpdateTimer(ctx context.Context, userID string, draft TimerDef) error {
-	return s.editTimer(ctx, userID, draft.ID, func(json.RawMessage) (json.RawMessage, error) { return timerRow(draft) })
+type TimerEdit struct {
+	Opened string
+	Draft  TimerDef
+}
+
+func (e TimerEdit) stale(stored json.RawMessage) bool {
+	if e.Opened == "" {
+		return false
+	}
+	opened, current := ParseTimer(e.Opened), ParseTimer(string(stored))
+	if opened == nil || current == nil {
+		return opened != current
+	}
+	return *opened != *current
+}
+
+func (s *Services) UpdateTimer(ctx context.Context, userID string, edit TimerEdit) error {
+	return s.editTimer(ctx, userID, edit.Draft.ID, func(stored json.RawMessage) (json.RawMessage, error) {
+		if edit.stale(stored) {
+			return nil, rpc.Refusal("timer changed since it was opened", rpc.CodeConflict)
+		}
+		return timerRow(edit.Draft)
+	})
 }
 
 func (s *Services) SetTimerEnabled(ctx context.Context, userID twitchID, id string, enabled bool) error {

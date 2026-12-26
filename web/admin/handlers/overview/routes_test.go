@@ -26,7 +26,7 @@ import (
 
 func staffClient(t *testing.T) *laraveltest.Client {
 	t.Helper()
-	svc := &services.Services{Fabric: fabric.New(8, "", nil, nil)}
+	svc := &services.Services{Fabric: fabric.New(8, "", nil, nil), Revocations: consoletest.OfflineRevocations(t)}
 	client := laraveltest.New(t, laravel.Options{
 		Routes:   laravel.Routes{Web: func(r *routing.Router, _ *config.Config) { overview.RegisterAPI(r.Timeout(0), svc) }},
 		Services: func(*config.Env, *laravel.App) any { return svc },

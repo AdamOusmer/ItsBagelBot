@@ -32,6 +32,7 @@
   import { focusFirstInvalid } from '@bagel/ui/svelte/forms';
   import { firstTimerError } from '#lib/timer-validation';
   import { postAction, reseedOnChange } from '#lib/client-actions.svelte';
+  import { rebaseFields } from '#lib/changed-fields';
   import { warmOnIntent } from '#lib/warm-on-intent';
   const loadTimerEditor = () => import('#lib/components/timers/TimerEditor.svelte');
 
@@ -112,6 +113,15 @@
     });
   }
   const failed = toastFailure(toast);
+  async function keepEditsOnLatest(opened: TimerDef) {
+    await invalidateAll();
+    const latest = (data.timers as TimerDef[] | undefined)?.find((x) => x.id === opened.id);
+    if (!latest || !draft || inspector.selectedId !== opened.id) return;
+    const next = rebaseFields(opened, $state.snapshot(draft), latest);
+    inspector.open(latest.id, { ...latest });
+    draft = next;
+    editorSession++;
+  }
 
   const saveSubmit: SubmitFunction = (input) => {
     if (!draft || firstTimerError(draft)) {
@@ -120,6 +130,7 @@
       void focusFirstInvalid(formEl);
       return;
     }
+    const opened = inspector.state.committed;
     const started = inspector.beginSave();
     const wasCreating = creating;
     busy = true;
@@ -133,6 +144,9 @@
         const created = wasCreating && applied ? started : null;
         if (created) settleCreated(created.snapshot);
         await invalidateAll();
+      } else if (opened && payload?.code === 'conflict') {
+        toast('danger', t('timers.errChanged'));
+        await keepEditsOnLatest(opened);
       } else {
         failed(payload, t('timers.toastSaveFailed'));
       }
@@ -258,6 +272,7 @@
           bind:this={formEl}
         >
           <input type="hidden" name="timer" value={JSON.stringify(draft)} />
+          <input type="hidden" name="before" value={creating ? '' : JSON.stringify(inspector.state.committed)} />
           <Scroller fill padding="16px" smooth>
             {#key editorSession}
               {#await loadTimerEditor() then { default: TimerEditor }}

@@ -254,16 +254,17 @@ func (s *Services) editModule(ctx context.Context, userID twitchID, name string,
 }
 
 func (s *Services) PatchModuleConfig(ctx context.Context, userID, name string, partial map[string]any) error {
-	return s.EditModuleConfig(ctx, userID, name, func(codec.RawMessage) map[string]any { return partial })
+	return s.EditModuleConfig(ctx, userID, name, func(codec.RawMessage) (map[string]any, error) { return partial, nil })
 }
 
-func (s *Services) EditModuleConfig(ctx context.Context, userID, name string, edit func(stored codec.RawMessage) map[string]any) error {
+func (s *Services) EditModuleConfig(ctx context.Context, userID, name string, edit func(stored codec.RawMessage) (map[string]any, error)) error {
 	return s.editModule(ctx, userID, name, func(rows []contract.ModuleView) (ModulePatch, error) {
-		row := ModuleRow(rows, name)
-		if row == nil {
-			return ModulePatch{Partial: edit(nil), configOnly: true}, nil
+		var stored contract.ModuleView
+		if row := ModuleRow(rows, name); row != nil {
+			stored = *row
 		}
-		return ModulePatch{IsEnabled: row.IsEnabled, Partial: edit(row.Configs), configOnly: true}, nil
+		partial, err := edit(stored.Configs)
+		return ModulePatch{IsEnabled: stored.IsEnabled, Partial: partial, configOnly: true}, err
 	})
 }
 

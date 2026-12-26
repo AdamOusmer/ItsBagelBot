@@ -37,6 +37,9 @@ func (s *Services) DelegationGet(ctx context.Context, token string) (*Delegation
 			Sections    []string `json:"sections"`
 			Consumed    bool     `json:"consumed"`
 		}](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Delegation + ".get", Body: usersrpc.TokenRequest{Token: token}, Timeout: rpc.ReadTimeout})
+		if rpc.CodeOf(err) == rpc.CodeNotFound {
+			return nil, nil
+		}
 		if err != nil || reply.OwnerUserID == "" {
 			return nil, err
 		}

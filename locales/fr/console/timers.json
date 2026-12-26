@@ -52,6 +52,7 @@
   "toastSaved": "Minuterie enregistrée.",
   "toastDeleted": "Minuterie supprimée.",
   "toastSaveFailed": "Impossible d’enregistrer la minuterie.",
+  "errChanged": "Cette minuterie a été modifiée depuis que vous l’avez ouverte. Vos changements sont toujours là : vérifiez-les et enregistrez à nouveau.",
   "toastDeleteFailed": "Impossible de supprimer la minuterie.",
   "toastToggleFailed": "Impossible de mettre à jour la minuterie.",
   "undo": "Annuler",

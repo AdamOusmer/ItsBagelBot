@@ -76,6 +76,7 @@
   "toastCreated": "Link di condivisione creato. Copialo qui sotto.",
   "toastAccessUpdated": "Accesso aggiornato.",
   "toastRevoked": "Link revocato.",
+  "grantGone": "Questo link non è più in uso. L'elenco ora è aggiornato: controlla chi ha ancora accesso.",
   "toastOptedOut": "Dashboard rimossa.",
   "copyLinkAria": "Copia link di invito",
   "accountHint": "L'identità Twitch con cui vengono eseguiti tutti i comandi.",

@@ -142,3 +142,44 @@ func TestPurchaseWaitsForReadablePaymentHistory(t *testing.T) {
 	assert.Equal(t, http.StatusNoContent, postWebhook(t, app, purchase))
 	assert.Len(t, store.changes, 1)
 }
+
+func TestReturnedPurchaseNamesTheOtherOneStillPaid(t *testing.T) {
+	event := func(id, kind, subject string) string {
+		return `{"id":"` + id + `","type":"` + kind + `","date":"2026-07-02T00:00:00Z","subject":` + subject + `}`
+	}
+	agreementPayment := `{"transaction_id":"tbx-9","created_at":"2026-07-10T00:00:00Z",` + subjectCustom + `}`
+	for _, tc := range []struct {
+		name  string
+		posts []string
+		want  string
+	}{
+		{"another purchase", []string{event("1", "payment.completed", anotherPayment)}, "2026-08-01"},
+		{"no other purchase", nil, ""},
+		{"another purchase that was returned", []string{
+			event("1", "payment.completed", anotherPayment), event("2", "payment.refunded", anotherPayment),
+		}, ""},
+		{"another purchase with a won dispute", []string{
+			event("1", "payment.completed", anotherPayment), event("2", "payment.dispute.opened", anotherPayment),
+			event("3", "payment.dispute.won", anotherPayment),
+		}, "2026-08-01"},
+		{"the first payment of an agreement", []string{
+			event("1", "payment.completed", agreementPayment),
+			event("2", "recurring-payment.started", `{"reference":"sub","initial_payment":`+agreementPayment+`}`),
+		}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &fakeStore{}
+			app := newTestApp(store)
+			for _, body := range append([]string{event("0", "payment.completed", firstPayment)}, tc.posts...) {
+				require.Equal(t, http.StatusNoContent, postWebhook(t, app, body))
+			}
+			require.Equal(t, http.StatusNoContent, postWebhook(t, app, event("9", "payment.refunded", firstPayment)))
+
+			var got string
+			if until := store.changes[len(store.changes)-1].OtherPaidUntil; until != nil {
+				got = until.UTC().Format("2006-01-02")
+			}
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}

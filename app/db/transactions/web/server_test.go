@@ -46,6 +46,16 @@ func (f *fakeStore) PaymentEventTypes(_ context.Context, transactionID string) (
 	return types, f.readErr
 }
 
+func (f *fakeStore) UserPaymentEvents(_ context.Context, userID uint64) ([]repository.WebhookEvent, error) {
+	var events []repository.WebhookEvent
+	for _, event := range f.events {
+		if event.UserID == userID {
+			events = append(events, event)
+		}
+	}
+	return events, f.readErr
+}
+
 func newTestApp(store *fakeStore) http.Handler {
 	return New(store, Config{WebhookSecret: testSecret, ApplyBilling: applyFor(store)}, nil)
 }

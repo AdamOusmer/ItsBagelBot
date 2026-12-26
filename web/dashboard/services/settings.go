@@ -84,6 +84,9 @@ type grantChangeReply struct {
 
 func (s *Services) changeGrant(ctx context.Context, verb string, grant GrantRef, body any) error {
 	reply, err := rpc.Request[grantChangeReply](ctx, s.RPC, rpc.Call{Subject: s.delegationSubject(verb), Body: body, Timeout: rpc.WriteTimeout})
+	if rpc.CodeOf(err) == rpc.CodeNotFound {
+		s.Fabric.Invalidate(fabric.FamilyDelegations.Key(grant.OwnerID))
+	}
 	if err != nil {
 		return err
 	}

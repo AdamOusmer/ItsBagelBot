@@ -53,6 +53,10 @@ export function earningEdits(stored: LoyaltyConfig, draft: EarningDraft): Partia
   return changedFields(encode(earningDraftFor(stored)), encode(draft));
 }
 
+export function earningBefore(stored: LoyaltyConfig, edits: Partial<LoyaltyConfig>): Partial<LoyaltyConfig> {
+  return Object.fromEntries(Object.entries(stored).filter(([key]) => key in edits)) as Partial<LoyaltyConfig>;
+}
+
 export function rebaseEarning(stored: LoyaltyConfig, draft: EarningDraft, latest: LoyaltyConfig): EarningDraft {
   const edits = earningEdits(stored, draft);
   const next = earningDraftFor(latest);
