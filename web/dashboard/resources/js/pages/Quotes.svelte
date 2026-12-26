@@ -195,7 +195,7 @@
       busy = false;
       const payload = actionPayload<QuoteActionOk>(result);
       const ok = result.type === 'success' && payload?.ok === true;
-      const saved = payload?.quote ? quoteDraft(payload.quote) : undefined;
+      const saved = !wasCreating && payload?.quote ? quoteDraft(payload.quote) : undefined;
       const applied = requestId ? inspector.resolved(requestId, ok ? { type: 'success', committed: saved } : { type: 'error' }) : false;
       if (ok && saved && draft?.text === save?.snapshot.text && draft?.quoteDate === save?.snapshot.quoteDate) draft = saved;
       if (opened && payload?.code === 'conflict') {

@@ -253,13 +253,19 @@ func (s *Server) superseded(ctx context.Context, work billingWork, payment recor
 	if err != nil {
 		return false, err
 	}
-	if work.event.Type == eventDisputeOpened {
-		return slices.Contains(recorded, eventDisputeWon) && !slices.Contains(recorded, eventDisputeOpened), nil
-	}
-	if work.event.Type != eventDisputeWon && !paymentReturned(recorded) {
+	switch {
+	case work.event.Type == eventDisputeOpened:
+		return wonBeforeOpening(recorded), nil
+	case paymentReturned(append(recorded, work.event.Type)):
+		return true, nil
+	case work.action == billingrpc.ActionActivate:
 		return s.agreementEnded(ctx, payment)
 	}
-	return paymentReturned(append(recorded, work.event.Type)), nil
+	return false, nil
+}
+
+func wonBeforeOpening(recorded []string) bool {
+	return slices.Contains(recorded, eventDisputeWon) && !slices.Contains(recorded, eventDisputeOpened)
 }
 
 func dependsOnEarlierEvents(work billingWork) bool {
