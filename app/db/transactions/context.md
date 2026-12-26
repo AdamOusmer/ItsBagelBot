@@ -99,8 +99,12 @@ and [billing](../../../internal/domain/rpc/billing/). Other Ent files are genera
   on an agreement, VIP or a giveaway.
 - An event of an agreement sends the later of its own end and the end of the one-time
   purchases. A cancellation whose month was returned sends the end of the other payments. A
-  cancellation request or withdrawal older than the last one in the log is ignored, and a
-  purchase or renewal that arrives after the request carries `cancel_pending`.
+  cancellation request or withdrawal is ignored when the log has a newer one or the end of
+  that agreement.
+- Every event carries `agreement` (`web/agreements.go`): the newest agreement in the log that
+  has not ended, whether its cancellation is pending and whether its last payment failed.
+  Users stores that state whatever payment the event is about, so delivery order does not
+  change it.
 - A purchase or renewal that arrives after its agreement ended is ignored.
 - `agreements.Sweeper` cancels the Tebex agreement of banned and deleted accounts at boot
   and every 15 minutes, so a failed attempt is repeated. It reads agreements without an

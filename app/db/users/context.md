@@ -201,10 +201,11 @@ Users) running.
   that agreement alone. A returned one-time purchase that arrives after a newer event
   still ends the plan when the stored expiry is the end of that purchase. A dated
   purchase that arrives after a newer event still starts a plan when the account
-  is free, and it extends a running `tebex` plan that ends sooner, unless it names another
-  agreement than the stored one. A cancellation of the stored agreement also applies when it
-  is older than the last event, because Transactions drops outdated ones. A one-time
-  purchase leaves the cancellation and failed payment of the stored agreement alone. A won dispute (`reinstates`) restores access only when the
+  is free, and it extends a running `tebex` plan that ends sooner.
+  The reference, pending cancellation and failed payment come from `agreement` when the
+  event has it, also when the event itself is skipped, unless the last stored event is
+  missing from `counted_events`. The two flags change only on a `tebex` plan. The reference
+  rules below apply to events without `agreement`. A won dispute (`reinstates`) restores access only when the
   account is not already paid, or when the running `tebex` plan ends sooner.
   It never changes the stored reference, because the
   agreement may have ended during the dispute. A purchase ending before the running

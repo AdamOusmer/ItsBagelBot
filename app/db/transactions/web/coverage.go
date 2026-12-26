@@ -39,7 +39,6 @@ func startsPaidPeriod(eventType string) bool {
 type paidBeside struct {
 	otherPaidUntil *time.Time
 	otherPaidKnown bool
-	countedEvents  []string
 }
 
 type settlement struct {
@@ -75,15 +74,18 @@ func (st settlement) paidEnd() *time.Time {
 	if st.payment.ExpiresAt == nil {
 		return nil
 	}
-	others := st.history.paidBeside(st.own).otherPaidUntil
 	switch {
 	case st.own.oneTime():
 		purchases := st.history.stackEnd(func(p *loggedPayment) bool { return p == st.own || st.history.stillPaid(p) })
-		return laterOf(purchases, others)
-	case changesCancellation(st.event.Type) && st.periodReturned():
-		return cmp.Or(st.history.paidBeside(nil).otherPaidUntil, st.payment.ExpiresAt)
+		return laterOf(purchases, st.history.paidBeside(st.own).otherPaidUntil)
+	case !changesCancellation(st.event.Type):
+		return laterOf(st.payment.ExpiresAt, st.history.stackEnd(st.history.stillPaid))
 	}
-	return laterOf(st.payment.ExpiresAt, st.history.stackEnd(st.history.stillPaid))
+	allPaid := st.history.paidBeside(nil).otherPaidUntil
+	if st.periodReturned() {
+		return cmp.Or(allPaid, st.payment.ExpiresAt)
+	}
+	return laterOf(st.payment.ExpiresAt, allPaid)
 }
 
 func changesCancellation(eventType string) bool {
@@ -105,44 +107,27 @@ func (p *loggedPayment) returnedPeriod(end time.Time) bool {
 }
 
 func (st settlement) agreementEndedAfter(since time.Time) bool {
-	return st.payment.RecurringReference != "" && st.history.endedAgreements[st.payment.RecurringReference].After(since)
+	agreement := st.history.agreements[st.payment.RecurringReference]
+	return agreement != nil && agreement.endedAt.After(since)
 }
 
 type paymentHistory struct {
-	payments        map[string]*loggedPayment
-	endedAgreements map[string]time.Time
-	cancelRequests  map[string]time.Time
-	cancelAborts    map[string]time.Time
-	events          []string
+	payments   map[string]*loggedPayment
+	agreements map[string]*loggedAgreement
+	events     []string
 }
 
 func (s *Server) paymentHistory(ctx context.Context, userID uint64) (paymentHistory, error) {
-	history := paymentHistory{
-		payments: map[string]*loggedPayment{}, endedAgreements: map[string]time.Time{},
-		cancelRequests: map[string]time.Time{}, cancelAborts: map[string]time.Time{},
-	}
+	history := paymentHistory{payments: map[string]*loggedPayment{}, agreements: map[string]*loggedAgreement{}}
 	events, err := s.store.UserPaymentEvents(ctx, userID)
 	for _, event := range events {
-		history.recordCancellation(event)
+		if event.RecurringReference != "" {
+			history.agreement(event.RecurringReference).record(event)
+		}
 		history.events = append(history.events, event.ID)
 		history.payment(event.TransactionID).record(event)
 	}
 	return history, err
-}
-
-func (h paymentHistory) recordCancellation(event repository.WebhookEvent) {
-	switch event.Type {
-	case eventRecurringEnded:
-		h.endedAgreements[event.RecurringReference] = occurredAt(event)
-	case eventCancelRequested:
-		h.cancelRequests[event.RecurringReference] = laterTime(h.cancelRequests[event.RecurringReference], occurredAt(event))
-	case eventCancelAborted:
-		h.cancelAborts[event.RecurringReference] = laterTime(h.cancelAborts[event.RecurringReference], occurredAt(event))
-	}
-}
-
-func (h paymentHistory) cancelling(agreement string) bool {
-	return h.cancelRequests[agreement].After(h.cancelAborts[agreement])
 }
 
 func (h paymentHistory) payment(transactionID string) *loggedPayment {
@@ -153,7 +138,7 @@ func (h paymentHistory) payment(transactionID string) *loggedPayment {
 }
 
 func (h paymentHistory) paidBeside(returned *loggedPayment) paidBeside {
-	beside := paidBeside{otherPaidKnown: true, countedEvents: h.events}
+	beside := paidBeside{otherPaidKnown: true}
 	for _, p := range h.payments {
 		if !h.paidAside(p, returned) {
 			continue
@@ -198,11 +183,11 @@ func (h paymentHistory) stillPaid(p *loggedPayment) bool {
 }
 
 func (h paymentHistory) agreementEndedOn(p *loggedPayment) bool {
-	endedAt, ended := h.endedAgreements[p.agreement]
-	if !ended || p.agreement == "" {
+	agreement := h.agreements[p.agreement]
+	if agreement == nil || !agreement.ended() {
 		return false
 	}
-	return p.wonAt == nil || p.wonAt.Before(endedAt)
+	return p.wonAt == nil || p.wonAt.Before(agreement.endedAt)
 }
 
 type loggedPayment struct {
@@ -258,10 +243,6 @@ func undatedPeriodRunning(event repository.WebhookEvent) bool {
 		return false
 	}
 	return event.CreatedAt.AddDate(0, 1, 0).After(time.Now())
-}
-
-func laterTime(a, b time.Time) time.Time {
-	return *laterOf(&a, &b)
 }
 
 func laterOf(a, b *time.Time) *time.Time {

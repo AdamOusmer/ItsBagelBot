@@ -23,6 +23,7 @@ const trialEventPrefix = "recurring-payment.trial"
 
 const (
 	eventPaymentCompleted = "payment.completed"
+	eventPaymentDeclined  = "payment.declined"
 	eventPaymentRefunded  = "payment.refunded"
 	eventDisputeOpened    = "payment.dispute.opened"
 	eventDisputeLost      = "payment.dispute.lost"
@@ -120,7 +121,7 @@ func paymentReturned(eventTypes []string) bool {
 }
 
 func declinedRenewal(event tebexEvent) bool {
-	if event.Type != "payment.declined" {
+	if event.Type != eventPaymentDeclined {
 		return false
 	}
 	var payment paymentSubject

@@ -59,7 +59,7 @@ func TestPurchasesAtTheSameTimeStack(t *testing.T) {
 	}
 }
 
-func TestCancellationBesideAPurchase(t *testing.T) {
+func TestEventsTellTheStateOfTheAgreement(t *testing.T) {
 	payment := `{"transaction_id":"tbx-s","recurring_payment_reference":"sub","created_at":"2026-07-01T00:00:00Z","products":[{"expires_at":"2026-08-01T00:00:00Z"}],` + subjectCustom + `}`
 	event := func(kind, day, subject string) string {
 		return `{"id":"` + kind + `","type":"` + kind + `","date":"` + day + `T00:00:00Z","subject":` + subject + `}`
@@ -69,22 +69,36 @@ func TestCancellationBesideAPurchase(t *testing.T) {
 	requested := event("recurring-payment.cancellation.requested", "2026-07-21", agreement)
 	aborted := event("recurring-payment.cancellation.aborted", "2026-07-22", agreement)
 	refunded := event("payment.refunded", "2026-07-20", payment)
+	secondMonth := `{"transaction_id":"tbx-s2","recurring_payment_reference":"sub","created_at":"2026-08-01T00:00:00Z",` + subjectCustom + `}`
+	renewed := event("recurring-payment.renewed", "2026-08-01", `{"reference":"sub","next_payment_at":"2026-09-01T00:00:00Z","initial_payment":`+payment+`,"last_payment":`+secondMonth+`}`)
+	declined := event("payment.declined", "2026-07-31", secondMonth)
+	ended := event("recurring-payment.ended", "2026-07-20", agreement)
 	shorter := oneTimeEvent("payment.completed", "tbx-a", "2026-06-25", "2026-06-25")
 	longer := oneTimeEvent("payment.completed", "tbx-b", "2026-07-10", "2026-07-10")
 	sent := func(action billingrpc.Action, expires string) appliedChange {
 		return appliedChange{Action: action, UserID: 1001, Reference: "sub", Expires: expires}
 	}
+	gift := appliedChange{Action: billingrpc.ActionActivate, UserID: 1001, Expires: "2026-08-10"}
+	running := billingrpc.AgreementState{Reference: "sub"}
+	cancelling := billingrpc.AgreementState{Reference: "sub", CancelPending: true}
+	failing := billingrpc.AgreementState{Reference: "sub", PaymentFailed: true}
 	for _, tc := range []struct {
-		name    string
-		posts   []string
-		last    appliedChange
-		pending bool
+		name  string
+		posts []string
+		last  appliedChange
+		state billingrpc.AgreementState
 	}{
-		{"the cancelled agreement ends first", []string{started, longer, requested}, sent(billingrpc.ActionCancelRequested, "2026-08-10"), false},
-		{"the purchase ends first", []string{shorter, started, requested}, sent(billingrpc.ActionCancelRequested, "2026-08-01"), false},
-		{"the agreement payment was returned", []string{shorter, started, refunded, requested}, sent(billingrpc.ActionCancelRequested, "2026-07-25"), false},
-		{"the request arrives before the start", []string{requested, started}, sent(billingrpc.ActionActivate, "2026-08-01"), true},
-		{"the request arrives after its withdrawal", []string{started, aborted, requested}, sent(billingrpc.ActionCancelAborted, "2026-08-01"), false},
+		{"the cancelled agreement ends first", []string{started, longer, requested}, sent(billingrpc.ActionCancelRequested, "2026-08-10"), cancelling},
+		{"the purchase ends first", []string{shorter, started, requested}, sent(billingrpc.ActionCancelRequested, "2026-08-01"), cancelling},
+		{"the agreement payment was returned", []string{shorter, started, refunded, requested}, sent(billingrpc.ActionCancelRequested, "2026-07-25"), cancelling},
+		{"the request arrives before the start", []string{requested, started}, sent(billingrpc.ActionActivate, "2026-08-01"), cancelling},
+		{"the request arrives after its withdrawal", []string{started, aborted, requested}, sent(billingrpc.ActionCancelAborted, "2026-08-01"), running},
+		{"the request arrives after the renewal", []string{started, renewed, requested}, sent(billingrpc.ActionCancelRequested, "2026-09-01"), cancelling},
+		{"the purchase arrives after the request", []string{started, requested, longer}, gift, cancelling},
+		{"the purchase arrives after a declined renewal", []string{started, declined, longer}, gift, failing},
+		{"the declined renewal arrives after the paid one", []string{started, renewed, declined},
+			appliedChange{Action: billingrpc.ActionPaymentFailed, UserID: 1001, Reference: "sub", Expires: "2026-07-31"}, running},
+		{"the agreement has ended", []string{started, ended, longer, requested}, gift, billingrpc.AgreementState{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			store := &fakeStore{}
@@ -94,7 +108,7 @@ func TestCancellationBesideAPurchase(t *testing.T) {
 			}
 			last := len(store.changes) - 1
 			assert.Equal(t, tc.last, appliedChanges(store.changes)[last])
-			assert.Equal(t, tc.pending, store.changes[last].CancelPending)
+			assert.Equal(t, &tc.state, store.changes[last].Agreement)
 		})
 	}
 }

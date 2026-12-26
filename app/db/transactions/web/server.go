@@ -246,10 +246,11 @@ func (st settlement) settledAfterCoverage() bool {
 }
 
 func (st settlement) outdatedCancellation() bool {
-	if !changesCancellation(st.event.Type) {
+	agreement := st.history.agreements[st.payment.RecurringReference]
+	if agreement == nil || !changesCancellation(st.event.Type) {
 		return false
 	}
-	return st.history.cancelling(st.payment.RecurringReference) != (st.event.Type == eventCancelRequested)
+	return agreement.ended() || agreement.cancelling() != (st.event.Type == eventCancelRequested)
 }
 
 func (s *Server) superseded(ctx context.Context, st settlement) (bool, error) {
@@ -463,10 +464,10 @@ func (s *Server) applyBilling(ctx context.Context, st settlement) error {
 		GifterID:           payment.GiftedByID,
 		Reinstates:         event.Type == eventDisputeWon,
 		AgreementContinues: action == billingrpc.ActionRevoke && event.Type != eventRecurringEnded,
-		CancelPending:      action == billingrpc.ActionActivate && st.history.cancelling(payment.RecurringReference),
 		OtherPaidUntil:     others.otherPaidUntil,
 		OtherPaidKnown:     others.otherPaidKnown,
-		CountedEvents:      others.countedEvents,
+		Agreement:          st.history.agreementState(),
+		CountedEvents:      st.history.events,
 	})
 }
 
