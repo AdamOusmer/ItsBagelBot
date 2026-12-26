@@ -4,6 +4,7 @@
 package web
 
 import (
+	"cmp"
 	"context"
 	"encoding/hex"
 	"errors"
@@ -32,18 +33,42 @@ type fakeStore struct {
 }
 
 func (f *fakeStore) SaveWebhookEvent(_ context.Context, event repository.WebhookEvent) error {
+	for i, known := range f.events {
+		if known.ID == event.ID {
+			event.CoversUntil = cmp.Or(event.CoversUntil, known.CoversUntil)
+			f.events[i] = event
+			return nil
+		}
+	}
 	f.events = append(f.events, event)
 	return nil
 }
 
-func (f *fakeStore) PaymentEventTypes(_ context.Context, transactionID string) ([]string, error) {
+func (f *fakeStore) LogWebhookEvent(ctx context.Context, event repository.WebhookEvent) error {
+	if slices.ContainsFunc(f.events, func(known repository.WebhookEvent) bool { return known.ID == event.ID }) {
+		return nil
+	}
+	return f.SaveWebhookEvent(ctx, event)
+}
+
+func (f *fakeStore) EarlierEventTypes(_ context.Context, current repository.WebhookEvent) ([]string, error) {
 	var types []string
 	for _, event := range f.events {
-		if event.TransactionID == transactionID {
+		if event.TransactionID == current.TransactionID && event.ID != current.ID {
 			types = append(types, event.Type)
 		}
 	}
 	return types, f.readErr
+}
+
+func (f *fakeStore) UserPaymentEvents(_ context.Context, userID uint64) ([]repository.WebhookEvent, error) {
+	var events []repository.WebhookEvent
+	for _, event := range f.events {
+		if event.UserID == userID {
+			events = append(events, event)
+		}
+	}
+	return events, f.readErr
 }
 
 func newTestApp(store *fakeStore) http.Handler {
@@ -147,6 +172,10 @@ func webhookEvent(kind, subject string) string {
 
 func processedEvent(txn string) []recordedEvent {
 	return []recordedEvent{{repository.WebhookProcessed, txn, 1001}}
+}
+
+func ignoredFor(txn string) []recordedEvent {
+	return []recordedEvent{{repository.WebhookIgnored, txn, 1001}}
 }
 
 var ignoredEvent = []recordedEvent{{Status: repository.WebhookIgnored}}
@@ -355,12 +384,12 @@ func attributionCases() []webhookCase {
 		{
 			name:       "does not reinstate an expired purchase after a dispute",
 			body:       webhookEvent("payment.dispute.won", `{"transaction_id":"old","created_at":"2026-01-01T00:00:00Z","custom":{"user_id":"1001"}}`),
-			wantStatus: http.StatusNoContent, wantEvents: ignoredEvent,
+			wantStatus: http.StatusNoContent, wantEvents: ignoredFor("old"),
 		},
 		{
 			name:       "keeps the plan when an earlier month of the agreement is refunded",
 			body:       webhookEvent("payment.refunded", `{"transaction_id":"old","recurring_payment_reference":"sub","created_at":"2026-05-01T00:00:00Z",`+subjectCustom+`}`),
-			wantStatus: http.StatusNoContent, wantEvents: ignoredEvent,
+			wantStatus: http.StatusNoContent, wantEvents: ignoredFor("old"),
 		},
 		{
 			name:       "cancellation uses latest payment expiry without a next payment",

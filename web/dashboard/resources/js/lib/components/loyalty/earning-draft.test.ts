@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { blankLoyaltyConfig, type LoyaltyConfig } from '@bagel/kit/loyalty';
-import { earningDraftFor, earningEdits, rebaseEarning, type EarningDraft } from './earning-draft.ts';
+import { changedElsewhere, earningBefore, earningDraftFor, earningEdits, rebaseEarning, type EarningDraft } from './earning-draft.ts';
 
 const stored: LoyaltyConfig = { ...blankLoyaltyConfig(), pointsName: 'bagels', subPoints: 10, watchTier1Percent: 120 };
 
@@ -61,4 +61,15 @@ test('a number outside the limits stays as typed so it can be corrected', () => 
   const draft = typing(({ rates }) => { rates.subPoints = { on: true, amount: -5, touched: true }; });
   const shown = rebaseEarning(stored, draft, { ...stored, pointsName: 'crumbs' });
   assert.deepEqual(shown.rates.subPoints, { on: true, amount: -5, touched: true });
+});
+
+test('a rate typed over a newer save is reported, other saves are not', () => {
+  const edits = { subPoints: 70 };
+  const saved = (latest: Partial<LoyaltyConfig>) => changedElsewhere(stored, edits, { ...stored, ...latest });
+
+  assert.deepEqual(earningBefore(stored, edits), { subPoints: 10 });
+  assert.deepEqual(
+    [saved({ subPoints: 20 }), saved({ subPoints: 70 }), saved({ resubPoints: 30 }), saved({})],
+    [true, false, false, false]
+  );
 });

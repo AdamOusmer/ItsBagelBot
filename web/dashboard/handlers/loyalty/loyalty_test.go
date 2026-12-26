@@ -158,6 +158,29 @@ func TestLoyaltySaveRefusesAStaleRevision(t *testing.T) {
 	}
 }
 
+func TestLoyaltySaveKeepsANewerValueOfTheSameField(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		before string
+		status int
+	}{
+		{"the field is as it was opened", `{"subPoints":20}`, 200},
+		{"the field was saved since", `{"subPoints":10}`, 409},
+		{"a field that was never stored", `{"subPoints":20,"resubPoints":0}`, 200},
+		{"a page without the opened values", ``, 200},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			g := newRig(t)
+			g.modules(`[{"name":"loyalty","is_enabled":true,"revision":3,"configs":{"subPoints":"20","pointsName":"newer"}}]`)
+			subject := g.answer(g.Svc.Config.Subjects.Modules+".patch", `{}`)
+			g.Client.PostJSON("/loyalty?/save", map[string]any{"changes": `{"subPoints":70,"resubPoints":5}`, "before": c.before}).AssertStatus(c.status)
+			if sent := len(g.Seen(subject)); sent != map[int]int{200: 1, 409: 0}[c.status] {
+				t.Fatalf("patches sent = %d with status %d", sent, c.status)
+			}
+		})
+	}
+}
+
 func TestLoyaltyPageNormalizesRaffleMidCount(t *testing.T) {
 	g := newRig(t)
 	g.modules(`[{"name":"loyalty","is_enabled":true},{"name":"raffle","is_enabled":true,"revision":4,"configs":{"bareRaffle":"split","midCountEnabled":false}}]`)

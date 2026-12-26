@@ -22,6 +22,8 @@ const (
 	FieldTransactionID = "transaction_id"
 	// FieldUserID holds the string denoting the user_id field in the database.
 	FieldUserID = "user_id"
+	// FieldCoversUntil holds the string denoting the covers_until field in the database.
+	FieldCoversUntil = "covers_until"
 	// FieldError holds the string denoting the error field in the database.
 	FieldError = "error"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
@@ -39,6 +41,7 @@ var Columns = []string{
 	FieldStatus,
 	FieldTransactionID,
 	FieldUserID,
+	FieldCoversUntil,
 	FieldError,
 	FieldCreatedAt,
 	FieldUpdatedAt,
@@ -123,6 +126,11 @@ func ByTransactionID(opts ...sql.OrderTermOption) OrderOption {
 // ByUserID orders the results by the user_id field.
 func ByUserID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldUserID, opts...).ToFunc()
+}
+
+// ByCoversUntil orders the results by the covers_until field.
+func ByCoversUntil(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCoversUntil, opts...).ToFunc()
 }
 
 // ByError orders the results by the error field.

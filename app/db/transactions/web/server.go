@@ -4,11 +4,13 @@
 package web
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -34,7 +36,9 @@ const (
 
 type Store interface {
 	SaveWebhookEvent(ctx context.Context, event repository.WebhookEvent) error
-	PaymentEventTypes(ctx context.Context, transactionID string) ([]string, error)
+	LogWebhookEvent(ctx context.Context, event repository.WebhookEvent) error
+	EarlierEventTypes(ctx context.Context, event repository.WebhookEvent) ([]string, error)
+	UserPaymentEvents(ctx context.Context, userID uint64) ([]repository.WebhookEvent, error)
 }
 
 type GiftNotice struct {
@@ -189,7 +193,7 @@ func (s *Server) tebexWebhook(w http.ResponseWriter, r *http.Request) {
 		s.trialLifecycle(ctx, w, event)
 		return
 	}
-	s.auditIgnored(ctx, w, event)
+	s.auditIgnored(ctx, w, eventAudit{event: event})
 }
 
 func billingWorkFor(event tebexEvent) (billingWork, bool) {
@@ -242,17 +246,21 @@ func (s *Server) superseded(ctx context.Context, work billingWork, payment recor
 	if settledAfterCoverage(work.event, payment) {
 		return true, nil
 	}
-	if work.action != billingrpc.ActionActivate && work.event.Type != eventDisputeWon {
+	if !dependsOnEarlierEvents(work) || payment.unnamedRenewal {
 		return false, nil
 	}
-	if payment.unnamedRenewal {
-		return false, nil
-	}
-	recorded, err := s.store.PaymentEventTypes(ctx, payment.TransactionID)
+	recorded, err := s.store.EarlierEventTypes(ctx, webhookRow(eventAudit{event: work.event, payment: payment}))
 	if err != nil {
 		return false, err
 	}
+	if work.event.Type == eventDisputeOpened {
+		return slices.Contains(recorded, eventDisputeWon) && !slices.Contains(recorded, eventDisputeOpened), nil
+	}
 	return paymentReturned(append(recorded, work.event.Type)), nil
+}
+
+func dependsOnEarlierEvents(work billingWork) bool {
+	return work.action == billingrpc.ActionActivate || work.event.Type == eventDisputeWon || work.event.Type == eventDisputeOpened
 }
 
 func (s *Server) processBillingEvent(ctx context.Context, w http.ResponseWriter, work billingWork) {
@@ -273,7 +281,11 @@ func (s *Server) settlePayment(ctx context.Context, w http.ResponseWriter, work 
 		return
 	}
 	if superseded {
-		s.auditIgnored(ctx, w, event)
+		s.auditIgnored(ctx, w, eventAudit{event: event, payment: payment})
+		return
+	}
+	if err := s.store.LogWebhookEvent(ctx, webhookRow(eventAudit{event: event, status: repository.WebhookFailed, payment: payment, message: "not applied yet"})); err != nil {
+		s.saveError(w)
 		return
 	}
 	if err := s.applyBilling(ctx, event, payment, action); err != nil {
@@ -297,8 +309,9 @@ func (s *Server) handleValidation(ctx context.Context, w http.ResponseWriter, ev
 	sendJSON(w, http.StatusOK, map[string]string{"id": event.ID})
 }
 
-func (s *Server) auditIgnored(ctx context.Context, w http.ResponseWriter, event tebexEvent) {
-	if err := s.saveEvent(ctx, eventAudit{event: event, status: repository.WebhookIgnored, payment: recordablePayment{}}); err != nil {
+func (s *Server) auditIgnored(ctx context.Context, w http.ResponseWriter, audit eventAudit) {
+	audit.status = repository.WebhookIgnored
+	if err := s.saveEvent(ctx, audit); err != nil {
 		s.saveError(w)
 		return
 	}
@@ -313,7 +326,7 @@ func (s *Server) trialLifecycle(ctx context.Context, w http.ResponseWriter, even
 
 	action, ok := trialAction(event.Type)
 	if !ok {
-		s.auditIgnored(ctx, w, event)
+		s.auditIgnored(ctx, w, eventAudit{event: event})
 		return
 	}
 
@@ -386,22 +399,35 @@ func (s *Server) applyBilling(ctx context.Context, event tebexEvent, payment rec
 	if err != nil {
 		return fmt.Errorf("invalid webhook date: %w", err)
 	}
-	expiresAt := coverageEnd(event, action, occurredAt, payment.ExpiresAt)
-	if grantsPaid(action) && expiresAt == nil {
-		return errors.New("missing purchase expiry for billing adjustment")
+	expiresAt, err := requiredCoverageEnd(event, action, occurredAt, payment.ExpiresAt)
+	if err != nil {
+		return err
+	}
+	purchases, err := s.returnedPurchase(ctx, payment, action)
+	if err != nil {
+		return err
 	}
 	return s.cfg.ApplyBilling(ctx, billingrpc.ApplyRequest{
 		UserID:             payment.UserID,
 		EventID:            event.ID,
 		Action:             action,
 		OccurredAt:         occurredAt,
-		ExpiresAt:          expiresAt,
+		ExpiresAt:          cmp.Or(purchases.coversUntil, expiresAt),
 		ExpiryEstimated:    event.Type == eventPaymentCompleted && payment.undatedAgreement,
 		RecurringReference: payment.RecurringReference,
 		GifterID:           payment.GiftedByID,
 		Reinstates:         event.Type == eventDisputeWon,
 		AgreementContinues: action == billingrpc.ActionRevoke && event.Type != eventRecurringEnded,
+		OtherPaidUntil:     purchases.otherPaidUntil,
 	})
+}
+
+func requiredCoverageEnd(event tebexEvent, action billingrpc.Action, occurredAt time.Time, paidUntil *time.Time) (*time.Time, error) {
+	expiresAt := coverageEnd(event, action, occurredAt, paidUntil)
+	if grantsPaid(action) && expiresAt == nil {
+		return nil, errors.New("missing purchase expiry for billing adjustment")
+	}
+	return expiresAt, nil
 }
 
 func coverageEnd(event tebexEvent, action billingrpc.Action, occurredAt time.Time, paidUntil *time.Time) *time.Time {
@@ -464,16 +490,19 @@ func (s *Server) notifyGift(ctx context.Context, event tebexEvent, payment recor
 }
 
 func (s *Server) saveEvent(ctx context.Context, audit eventAudit) error {
-	event, status, payment, message := audit.event, audit.status, audit.payment, audit.message
+	return s.store.SaveWebhookEvent(ctx, webhookRow(audit))
+}
 
-	return s.store.SaveWebhookEvent(ctx, repository.WebhookEvent{
-		ID:            event.ID,
-		Type:          event.Type,
-		Status:        status,
-		TransactionID: payment.TransactionID,
-		UserID:        payment.UserID,
-		Error:         message,
-	})
+func webhookRow(audit eventAudit) repository.WebhookEvent {
+	return repository.WebhookEvent{
+		ID:            audit.event.ID,
+		Type:          audit.event.Type,
+		Status:        audit.status,
+		TransactionID: audit.payment.TransactionID,
+		UserID:        audit.payment.UserID,
+		CoversUntil:   purchaseCoverage(audit),
+		Error:         audit.message,
+	}
 }
 
 type errorBody struct {

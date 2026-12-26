@@ -33,6 +33,7 @@
   "saving": "Saving…",
   "toastSaved": "Loyalty settings saved.",
   "toastSaveFailed": "Could not save loyalty settings.",
+  "errChanged": "These settings were changed since you opened them. Your edits are still here, so check them and save again.",
   "toastToggleFailed": "Could not update loyalty.",
   "topTitle": "Top viewers",
   "topEmpty": "No standings yet. They appear once viewers start earning.",

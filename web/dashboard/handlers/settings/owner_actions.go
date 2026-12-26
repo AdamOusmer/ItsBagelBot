@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/rpc"
 	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
@@ -92,6 +93,14 @@ func createGrant(c *call) (*web.Response, error) {
 	return forms.Ok(c.r, map[string]any{"ok": true, "action": "created", "createdGrant": grant}), nil
 }
 
+func (c *call) grantFailed(err error) (*web.Response, error) {
+	if rpc.CodeOf(err) != rpc.CodeNotFound {
+		return nil, err
+	}
+	message := c.svc.Catalog.Translate(c.locale, "settings.grantGone", nil)
+	return forms.Fail(c.r, http.StatusNotFound, map[string]any{"ok": false, "error": message}), nil
+}
+
 func updateSections(c *call) (*web.Response, error) {
 	if c.form.Token == "" {
 		return c.fail(http.StatusBadRequest, "Missing grant."), nil
@@ -104,7 +113,7 @@ func updateSections(c *call) (*web.Response, error) {
 		return c.fail(http.StatusBadRequest, "Pick at least one section."), nil
 	}
 	if err := c.svc.DelegationUpdate(c.r.Context(), services.GrantRef{OwnerID: c.s.UserID, Token: c.form.Token}, sections); err != nil {
-		return nil, err
+		return c.grantFailed(err)
 	}
 	c.audit("delegation:update", tokenLabel(c.form.Token)+" sections="+strings.Join(sections, ","))
 	return forms.Ok(c.r, map[string]any{"ok": true, "action": "updated", "updatedToken": c.form.Token, "updatedSections": sections}), nil
@@ -115,7 +124,7 @@ func revokeGrant(c *call) (*web.Response, error) {
 		return c.fail(http.StatusBadRequest, "Missing token."), nil
 	}
 	if err := c.svc.DelegationRevoke(c.r.Context(), services.GrantRef{OwnerID: c.s.UserID, Token: c.form.Token}); err != nil {
-		return nil, err
+		return c.grantFailed(err)
 	}
 	c.audit("delegation:revoke", tokenLabel(c.form.Token))
 	return forms.Ok(c.r, map[string]any{"ok": true, "action": "revoked"}), nil

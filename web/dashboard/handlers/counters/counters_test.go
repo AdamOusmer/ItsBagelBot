@@ -136,6 +136,34 @@ func TestTimerEditsNeedAStoredTimer(t *testing.T) {
 	}
 }
 
+func TestTimerSaveKeepsANewerSave(t *testing.T) {
+	const opened = `{"id":"t-1","message":"hi","intervalSeconds":600,"enabled":true,"chatWindowMinutes":5}`
+	for _, c := range []struct {
+		name   string
+		stored string
+		before string
+		status int
+	}{
+		{"nothing changed since", opened, opened, 200},
+		{"an older record with fewer fields", `{"id":"t-1","message":"hi"}`, `{"message":"hi","id":"t-1","enabled":false}`, 200},
+		{"a new message since", `{"id":"t-1","message":"newer","intervalSeconds":600}`, opened, 409},
+		{"only switched off since", `{"id":"t-1","message":"hi","intervalSeconds":600,"enabled":false,"chatWindowMinutes":5}`, opened, 200},
+		{"a page without the opened timer", `{"id":"t-1","message":"newer"}`, "", 200},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			g := newRig(t)
+			modules := g.Svc.Config.Subjects.Modules
+			g.Answer(t, modules+".list", `{"modules":[{"name":"timers","is_enabled":true,"revision":4,"configs":{"timers":[`+c.stored+`]}}]}`)
+			g.Answer(t, modules+".patch", `{"modules":[]}`)
+
+			g.Client.PostJSON("/timers?/update", map[string]any{"timer": `{"id":"t-1","message":"mine"}`, "before": c.before}).
+				AssertStatus(c.status).AssertJSONPath("ok", c.status == 200)
+
+			require.Len(t, g.Seen(modules+".patch"), map[int]int{200: 1, 409: 0}[c.status])
+		})
+	}
+}
+
 func TestTimerCreatePatch(t *testing.T) {
 	cases := []struct {
 		name    string

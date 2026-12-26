@@ -6,6 +6,7 @@ package repository_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"ItsBagelBot/app/db/transactions/ent/enttest"
 	"ItsBagelBot/app/db/transactions/ent/tebexwebhookevents"
@@ -49,7 +50,7 @@ func TestSaveWebhookEventUpsertsState(t *testing.T) {
 	assert.Equal(t, []any{tebexwebhookevents.StatusProcessed, "", "tbx-1234", uint64(1001)}, []any{row.Status, row.Error, row.TransactionID, row.UserID})
 }
 
-func TestPaymentEventTypesListsOneTransaction(t *testing.T) {
+func TestEarlierEventTypesListOneTransaction(t *testing.T) {
 	client := enttest.Open(t, testdb.Driver, testdb.MemDSN("payment-event-types"))
 	t.Cleanup(func() { _ = client.Close() })
 	repo := repository.NewTransactions(client)
@@ -68,8 +69,33 @@ func TestPaymentEventTypesListsOneTransaction(t *testing.T) {
 		"tbx-5678": {"payment.dispute.opened"},
 		"tbx-9999": {},
 	} {
-		types, err := repo.PaymentEventTypes(t.Context(), transactionID)
+		types, err := repo.EarlierEventTypes(t.Context(), repository.WebhookEvent{ID: "wbh-current", TransactionID: transactionID})
 		require.NoError(t, err)
 		assert.ElementsMatch(t, want, types, transactionID)
 	}
+}
+
+func TestUserPaymentEventsKeepWhatAPurchaseCovers(t *testing.T) {
+	client := enttest.Open(t, testdb.Driver, testdb.MemDSN("user-payment-events"))
+	t.Cleanup(func() { _ = client.Close() })
+	repo := repository.NewTransactions(client)
+	until := time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC)
+	failed := repository.WebhookEvent{ID: "evt-1", Type: "payment.completed", Status: repository.WebhookFailed, TransactionID: "tbx-1", UserID: 1001}
+	processed := failed
+	processed.Status, processed.CoversUntil = repository.WebhookProcessed, &until
+
+	for _, event := range []repository.WebhookEvent{
+		failed, processed,
+		{ID: "evt-2", Type: "payment.completed", Status: repository.WebhookProcessed, TransactionID: "tbx-2", UserID: 1002},
+		{ID: "evt-3", Type: "validation.webhook", Status: repository.WebhookValidation},
+	} {
+		require.NoError(t, repo.SaveWebhookEvent(t.Context(), event))
+	}
+
+	require.NoError(t, repo.LogWebhookEvent(t.Context(), failed))
+	require.NoError(t, repo.SaveWebhookEvent(t.Context(), failed))
+	require.NoError(t, repo.SaveWebhookEvent(t.Context(), repository.WebhookEvent{ID: "evt-1", Type: "payment.completed", Status: repository.WebhookIgnored}))
+	events, err := repo.UserPaymentEvents(t.Context(), 1001)
+	require.NoError(t, err)
+	assert.Equal(t, []repository.WebhookEvent{processed}, events)
 }

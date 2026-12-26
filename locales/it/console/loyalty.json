@@ -33,6 +33,7 @@
   "saving": "Salvataggio…",
   "toastSaved": "Impostazioni fedeltà salvate.",
   "toastSaveFailed": "Impossibile salvare le impostazioni fedeltà.",
+  "errChanged": "Queste impostazioni sono state modificate da quando le hai aperte. Le tue modifiche sono ancora qui: controllale e salva di nuovo.",
   "toastToggleFailed": "Impossibile aggiornare la fedeltà.",
   "topTitle": "Migliori spettatori",
   "topEmpty": "Ancora nessuna classifica. Apparirà quando gli spettatori inizieranno a guadagnare.",

@@ -6,6 +6,7 @@ package services_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"testing"
@@ -183,6 +184,17 @@ func TestATimerListWithNoRowReadsAsDisabledAndEmpty(t *testing.T) {
 	view, err := svc.ReadTimers(context.Background(), "7")
 	if got := [3]any{err, view.Enabled, view.Timers != nil && len(view.Timers) == 0}; got != [3]any{nil, false, true} {
 		t.Fatalf("view %+v err %v", view, err)
+	}
+}
+
+func TestAnOlderTimerIsReadWithEveryField(t *testing.T) {
+	svc, respond := countersServices(t)
+	svc.Projection = testProjection(t)
+	respond("t.projector.modules.get", `{"modules":[{"name":"timers","is_enabled":true,"configs":{"timers":[{"id":"t-1","message":"hi"}]}}]}`)
+	view, err := svc.ReadTimers(context.Background(), "7")
+	const want = `{"id":"t-1","message":"hi","intervalSeconds":600,"enabled":false,"minChatLines":0,"chatWindowMinutes":5,"allowOffline":false,"maxFiresPerStream":0,"endsAt":""}`
+	if got := fmt.Sprintf("%s %v", view.Timers, err); got != "["+want+"] <nil>" {
+		t.Fatalf("timers %s", got)
 	}
 }
 

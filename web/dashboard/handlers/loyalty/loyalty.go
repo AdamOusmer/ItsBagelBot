@@ -20,6 +20,7 @@ import (
 	drawrpc "ItsBagelBot/internal/domain/rpc/draw"
 	contract "ItsBagelBot/internal/domain/rpc/projection"
 	"ItsBagelBot/pkg/catalog"
+	"ItsBagelBot/pkg/codec"
 
 	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/console/platform/rpc"
@@ -189,7 +190,13 @@ func save(call commands.ModuleCall) (commands.ModuleOutcome, error) {
 	if err != nil || !ok {
 		return commands.ModuleOutcome{Invalid: true}, err
 	}
-	err = svc.PatchModuleConfig(ctx, call.UserID, catalog.ModLoyalty, partial)
+	before, _, _ := parseConfig(cmp.Or(call.Form.Text("before"), "{}"))
+	err = svc.EditModuleConfig(ctx, call.UserID, catalog.ModLoyalty, func(stored codec.RawMessage) (map[string]any, error) {
+		if changedSince(before, partial, stored) {
+			return nil, rpc.Refusal("loyalty settings changed since they were opened", rpc.CodeConflict)
+		}
+		return partial, nil
+	})
 	if rpc.CodeOf(err) == rpc.CodeConflict {
 		stale := map[string]any{"ok": false, "conflict": true}
 		return commands.ModuleOutcome{Refusal: &commands.ModuleRefusal{Status: http.StatusConflict, Data: stale}}, nil

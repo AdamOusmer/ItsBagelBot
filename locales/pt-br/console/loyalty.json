@@ -33,6 +33,7 @@
   "saving": "Salvando…",
   "toastSaved": "Configurações de fidelidade salvas.",
   "toastSaveFailed": "Não foi possível salvar as configurações de fidelidade.",
+  "errChanged": "Estas configurações foram alteradas desde que você as abriu. Suas edições continuam aqui: confira e salve de novo.",
   "toastToggleFailed": "Não foi possível atualizar a fidelidade.",
   "topTitle": "Principais espectadores",
   "topEmpty": "Nenhuma classificação ainda. Ela aparece quando os espectadores começam a ganhar pontos.",

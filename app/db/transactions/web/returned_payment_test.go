@@ -7,7 +7,9 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
+	"time"
 
 	"ItsBagelBot/app/db/transactions/repository"
 	billingrpc "ItsBagelBot/internal/domain/rpc/billing"
@@ -38,7 +40,7 @@ func returnedPaymentCases() []webhookCase {
 			name:       "a purchase does not activate after " + kind,
 			earlier:    recordedForFirstPayment(kind),
 			body:       webhookEvent("payment.completed", firstPayment),
-			wantStatus: http.StatusNoContent, wantEvents: ignoredEvent,
+			wantStatus: http.StatusNoContent, wantEvents: ignoredFor("tbx-1234"),
 		})
 	}
 	return append(cases, []webhookCase{
@@ -46,19 +48,19 @@ func returnedPaymentCases() []webhookCase {
 			name:       "an agreement does not start on a refunded payment",
 			earlier:    recordedForFirstPayment("payment.refunded"),
 			body:       webhookEvent("recurring-payment.started", firstAgreement),
-			wantStatus: http.StatusNoContent, wantEvents: ignoredEvent,
+			wantStatus: http.StatusNoContent, wantEvents: ignoredFor("tbx-1234"),
 		},
 		{
 			name:       "a trial does not start on a refunded payment",
 			earlier:    recordedForFirstPayment("payment.refunded"),
 			body:       webhookEvent("recurring-payment.trial.started", firstAgreement),
-			wantStatus: http.StatusNoContent, wantEvents: ignoredEvent,
+			wantStatus: http.StatusNoContent, wantEvents: ignoredFor("tbx-1234"),
 		},
 		{
 			name:       "a won dispute does not restore a refunded purchase",
 			earlier:    recordedForFirstPayment("payment.dispute.opened", "payment.refunded"),
 			body:       webhookEvent("payment.dispute.won", firstPayment),
-			wantStatus: http.StatusNoContent, wantEvents: ignoredEvent,
+			wantStatus: http.StatusNoContent, wantEvents: ignoredFor("tbx-1234"),
 		},
 		{
 			name:       "a purchase with a won dispute activates",
@@ -97,7 +99,7 @@ func refundedRenewalCases() []webhookCase {
 			renewed, processedEvent("tbx-1234")},
 		{"a renewal does not activate after its own payment was refunded",
 			`{"reference":"sub","initial_payment":` + anotherPayment + `,"last_payment":` + firstPayment + `}`,
-			nil, ignoredEvent},
+			nil, ignoredFor("tbx-1234")},
 	} {
 		cases = append(cases, webhookCase{
 			name: tc.name, earlier: recordedForFirstPayment("payment.refunded"),
@@ -117,7 +119,7 @@ func TestRetriedPurchaseAfterRefundIsIgnored(t *testing.T) {
 		}
 		return applyFor(store)(ctx, req)
 	}}, nil)
-	purchase, refund := webhookEvent("payment.completed", firstPayment), webhookEvent("payment.refunded", firstPayment)
+	purchase, refund := webhookEvent("payment.completed", firstPayment), strings.Replace(webhookEvent("payment.refunded", firstPayment), "evt-1", "evt-2", 1)
 
 	for _, body := range []string{purchase, refund} {
 		require.Equal(t, http.StatusInternalServerError, postWebhook(t, app, body))
@@ -141,4 +143,103 @@ func TestPurchaseWaitsForReadablePaymentHistory(t *testing.T) {
 	store.readErr = nil
 	assert.Equal(t, http.StatusNoContent, postWebhook(t, app, purchase))
 	assert.Len(t, store.changes, 1)
+}
+
+func TestReturnedPurchaseNamesTheOtherOneStillPaid(t *testing.T) {
+	event := func(id, kind, subject string) string {
+		return `{"id":"` + id + `","type":"` + kind + `","date":"2026-07-02T00:00:00Z","subject":` + subject + `}`
+	}
+	agreementPayment := `{"transaction_id":"tbx-9","created_at":"2026-07-10T00:00:00Z",` + subjectCustom + `}`
+	for _, tc := range []struct {
+		name  string
+		posts []string
+		want  string
+	}{
+		{"another purchase", []string{event("1", "payment.completed", anotherPayment)}, "2026-08-01"},
+		{"no other purchase", nil, ""},
+		{"another purchase that was returned", []string{
+			event("1", "payment.completed", anotherPayment), event("2", "payment.refunded", anotherPayment),
+		}, ""},
+		{"another purchase with a won dispute", []string{
+			event("1", "payment.completed", anotherPayment), event("2", "payment.dispute.opened", anotherPayment),
+			event("3", "payment.dispute.won", anotherPayment),
+		}, "2026-08-01"},
+		{"the first payment of an agreement", []string{
+			event("1", "payment.completed", agreementPayment),
+			event("2", "recurring-payment.started", `{"reference":"sub","initial_payment":`+agreementPayment+`}`),
+		}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &fakeStore{}
+			app := newTestApp(store)
+			for _, body := range append([]string{event("0", "payment.completed", firstPayment)}, tc.posts...) {
+				require.Equal(t, http.StatusNoContent, postWebhook(t, app, body))
+			}
+			require.Equal(t, http.StatusNoContent, postWebhook(t, app, event("9", "payment.refunded", firstPayment)))
+
+			var got string
+			if until := store.changes[len(store.changes)-1].OtherPaidUntil; until != nil {
+				got = until.UTC().Format("2006-01-02")
+			}
+			assert.Equal(t, tc.want, got)
+		})
+	}
+}
+
+func TestReturnsAndPurchasesCountBeforeTheyAreApplied(t *testing.T) {
+	event := func(id, kind, subject string) string {
+		return `{"id":"` + id + `","type":"` + kind + `","date":"2026-07-02T00:00:00Z","subject":` + subject + `}`
+	}
+	for _, tc := range []struct {
+		name    string
+		applied []string
+		unsent  string
+		want    bool
+	}{
+		{"a return still being retried", []string{event("1", "payment.completed", anotherPayment)}, event("2", "payment.refunded", anotherPayment), false},
+		{"a purchase still being retried", nil, event("1", "payment.completed", anotherPayment), true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &fakeStore{}
+			down := false
+			app := New(store, Config{WebhookSecret: testSecret, ApplyBilling: func(ctx context.Context, req billingrpc.ApplyRequest) error {
+				if down {
+					panic("the service stopped here")
+				}
+				return applyFor(store)(ctx, req)
+			}}, nil)
+			for _, body := range append([]string{event("0", "payment.completed", firstPayment)}, tc.applied...) {
+				require.Equal(t, http.StatusNoContent, postWebhook(t, app, body))
+			}
+			down = true
+			require.Panics(t, func() { postWebhook(t, app, tc.unsent) })
+			down = false
+			require.Equal(t, http.StatusNoContent, postWebhook(t, app, event("9", "payment.refunded", firstPayment)))
+
+			assert.Equal(t, tc.want, store.changes[len(store.changes)-1].OtherPaidUntil != nil)
+		})
+	}
+}
+
+func TestLateDisputeAfterAWinIsIgnored(t *testing.T) {
+	refused := repository.WebhookEvent{ID: "late", Type: "payment.dispute.opened", Status: repository.WebhookFailed, TransactionID: "tbx-1234"}
+	store := &fakeStore{events: append(recordedForFirstPayment("payment.completed", "payment.dispute.won"), refused)}
+	app := newTestApp(store)
+
+	require.Equal(t, http.StatusNoContent, postWebhook(t, app,
+		`{"id":"late","type":"payment.dispute.opened","date":"2026-07-02T00:00:00Z","subject":`+firstPayment+`}`))
+
+	assert.Empty(t, store.changes)
+}
+
+func TestReturnedPurchaseEndsWhenItsPurchaseDid(t *testing.T) {
+	covers := time.Date(2026, 7, 31, 23, 59, 50, 0, time.UTC)
+	recorded := recordedForFirstPayment("payment.completed")
+	recorded[0].CoversUntil, recorded[0].UserID = &covers, 1001
+	store := &fakeStore{events: recorded}
+
+	require.Equal(t, http.StatusNoContent, postWebhook(t, newTestApp(store),
+		`{"id":"back","type":"payment.refunded","date":"2026-07-02T00:00:00Z","subject":`+firstPayment+`}`))
+
+	assert.Equal(t, &covers, store.changes[0].ExpiresAt)
 }

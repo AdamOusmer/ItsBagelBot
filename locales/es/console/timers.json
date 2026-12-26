@@ -52,6 +52,7 @@
   "toastSaved": "Temporizador guardado.",
   "toastDeleted": "Temporizador eliminado.",
   "toastSaveFailed": "No se pudo guardar el temporizador.",
+  "errChanged": "Este temporizador cambió desde que lo abriste. Tus cambios siguen aquí: revísalos y guarda de nuevo.",
   "toastDeleteFailed": "No se pudo eliminar el temporizador.",
   "toastToggleFailed": "No se pudo actualizar el temporizador.",
   "undo": "Deshacer",

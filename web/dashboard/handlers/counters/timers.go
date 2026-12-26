@@ -6,6 +6,7 @@ package counters
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"strconv"
 
 	"go.laravel.com/inertia"
@@ -13,6 +14,7 @@ import (
 
 	"ItsBagelBot/pkg/catalog"
 
+	"ItsBagelBot/web/console/platform/rpc"
 	"ItsBagelBot/web/dashboard/handlers/commands"
 	"ItsBagelBot/web/dashboard/services"
 )
@@ -46,7 +48,11 @@ func updateTimer(c call) (outcome, error) {
 		return invalid(), nil
 	}
 	ctx, svc := environment(c)
-	return done(draft.Message), svc.UpdateTimer(ctx, c.UserID, *draft)
+	err := svc.UpdateTimer(ctx, c.UserID, services.TimerEdit{Opened: c.Form.Text("before"), Draft: *draft})
+	if rpc.CodeOf(err) == rpc.CodeConflict {
+		return outcome{Refusal: &commands.ModuleRefusal{Status: http.StatusConflict, Data: map[string]any{"ok": false, "code": "conflict"}}}, nil
+	}
+	return done(draft.Message), err
 }
 
 func switchTimer(c call) (outcome, error) {

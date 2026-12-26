@@ -52,6 +52,7 @@
   "toastSaved": "Timer gespeichert.",
   "toastDeleted": "Timer gelöscht.",
   "toastSaveFailed": "Der Timer konnte nicht gespeichert werden.",
+  "errChanged": "Dieser Timer wurde geändert, seit du ihn geöffnet hast. Deine Änderungen sind noch da: Prüfe sie und speichere erneut.",
   "toastDeleteFailed": "Der Timer konnte nicht gelöscht werden.",
   "toastToggleFailed": "Der Timer konnte nicht aktualisiert werden.",
   "undo": "Rückgängig",

@@ -79,6 +79,11 @@ func UserID(v uint64) predicate.TebexWebhookEvents {
 	return predicate.TebexWebhookEvents(sql.FieldEQ(FieldUserID, v))
 }
 
+// CoversUntil applies equality check predicate on the "covers_until" field. It's identical to CoversUntilEQ.
+func CoversUntil(v time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldEQ(FieldCoversUntil, v))
+}
+
 // Error applies equality check predicate on the "error" field. It's identical to ErrorEQ.
 func Error(v string) predicate.TebexWebhookEvents {
 	return predicate.TebexWebhookEvents(sql.FieldEQ(FieldError, v))
@@ -302,6 +307,56 @@ func UserIDIsNil() predicate.TebexWebhookEvents {
 // UserIDNotNil applies the NotNil predicate on the "user_id" field.
 func UserIDNotNil() predicate.TebexWebhookEvents {
 	return predicate.TebexWebhookEvents(sql.FieldNotNull(FieldUserID))
+}
+
+// CoversUntilEQ applies the EQ predicate on the "covers_until" field.
+func CoversUntilEQ(v time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldEQ(FieldCoversUntil, v))
+}
+
+// CoversUntilNEQ applies the NEQ predicate on the "covers_until" field.
+func CoversUntilNEQ(v time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldNEQ(FieldCoversUntil, v))
+}
+
+// CoversUntilIn applies the In predicate on the "covers_until" field.
+func CoversUntilIn(vs ...time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldIn(FieldCoversUntil, vs...))
+}
+
+// CoversUntilNotIn applies the NotIn predicate on the "covers_until" field.
+func CoversUntilNotIn(vs ...time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldNotIn(FieldCoversUntil, vs...))
+}
+
+// CoversUntilGT applies the GT predicate on the "covers_until" field.
+func CoversUntilGT(v time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldGT(FieldCoversUntil, v))
+}
+
+// CoversUntilGTE applies the GTE predicate on the "covers_until" field.
+func CoversUntilGTE(v time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldGTE(FieldCoversUntil, v))
+}
+
+// CoversUntilLT applies the LT predicate on the "covers_until" field.
+func CoversUntilLT(v time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldLT(FieldCoversUntil, v))
+}
+
+// CoversUntilLTE applies the LTE predicate on the "covers_until" field.
+func CoversUntilLTE(v time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldLTE(FieldCoversUntil, v))
+}
+
+// CoversUntilIsNil applies the IsNil predicate on the "covers_until" field.
+func CoversUntilIsNil() predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldIsNull(FieldCoversUntil))
+}
+
+// CoversUntilNotNil applies the NotNil predicate on the "covers_until" field.
+func CoversUntilNotNil() predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldNotNull(FieldCoversUntil))
 }
 
 // ErrorEQ applies the EQ predicate on the "error" field.

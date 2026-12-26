@@ -40,8 +40,9 @@ func unauthorized() *web.Response {
 type attachFunc func(*live.Subscriber) (detach func())
 
 func serve(r *web.Request, keepAlive time.Duration, attach attachFunc) *web.Response {
+	revocations, viewer := services.From(r.Context()).Revocations, *session.Current(r)
 	stream := func(send func(web.Event) error) error {
-		ctx, cancel := context.WithTimeout(r.Context(), session.StreamLifetime)
+		ctx, cancel := revocations.StreamContext(r.Context(), viewer)
 		defer cancel()
 		sink := live.NewSubscriber()
 		defer attach(sink)()

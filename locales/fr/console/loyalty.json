@@ -33,6 +33,7 @@
   "saving": "Enregistrement…",
   "toastSaved": "Réglages de fidélité enregistrés.",
   "toastSaveFailed": "Impossible d’enregistrer les réglages.",
+  "errChanged": "Ces réglages ont été modifiés depuis que vous les avez ouverts. Vos changements sont toujours là : vérifiez-les et enregistrez à nouveau.",
   "toastToggleFailed": "Impossible de mettre à jour la fidélité.",
   "topTitle": "Meilleurs viewers",
   "topEmpty": "Aucun classement pour le moment. Il apparaît dès que les viewers gagnent des points.",

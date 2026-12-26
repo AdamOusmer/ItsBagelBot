@@ -7,8 +7,10 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"ItsBagelBot/app/db/transactions/ent"
+	"ItsBagelBot/app/db/transactions/ent/predicate"
 	"ItsBagelBot/app/db/transactions/ent/tebexwebhookevents"
 	"ItsBagelBot/internal/utils"
 	"ItsBagelBot/pkg/db"
@@ -33,6 +35,7 @@ type WebhookEvent struct {
 	Status        WebhookStatus
 	TransactionID string
 	UserID        uint64
+	CoversUntil   *time.Time
 	Error         string
 }
 
@@ -42,27 +45,40 @@ func NewTransactions(client *ent.Client) *Transactions {
 	}
 }
 
-func (r *Transactions) SaveWebhookEvent(ctx context.Context, event WebhookEvent) error {
+func (r *Transactions) LogWebhookEvent(ctx context.Context, event WebhookEvent) error {
+	err := r.createWebhookEvent(ctx, event)
+	if ent.IsConstraintError(err) {
+		return nil
+	}
+	return err
+}
 
+func (r *Transactions) SaveWebhookEvent(ctx context.Context, event WebhookEvent) error {
+	err := r.createWebhookEvent(ctx, event)
+	if !ent.IsConstraintError(err) {
+		return err
+	}
+	return r.updateWebhookEvent(ctx, event)
+}
+
+func (r *Transactions) createWebhookEvent(ctx context.Context, event WebhookEvent) error {
 	if event.ID == "" {
 		return errors.New("webhook id required")
 	}
 	if event.Type == "" {
 		return errors.New("webhook type required")
 	}
-
 	status, err := webhookStatus(event.Status)
 	if err != nil {
 		return err
 	}
 
-	event.Error = truncateWebhookError(event.Error)
-
-	err = db.WithExec(ctx, func(ctx context.Context) error {
+	return db.WithExec(ctx, func(ctx context.Context) error {
 		create := r.client.TebexWebhookEvents.Create().
 			SetID(event.ID).
 			SetEventType(event.Type).
-			SetStatus(status)
+			SetStatus(status).
+			SetNillableCoversUntil(event.CoversUntil)
 
 		if event.TransactionID != "" {
 			create.SetTransactionID(event.TransactionID)
@@ -71,22 +87,32 @@ func (r *Transactions) SaveWebhookEvent(ctx context.Context, event WebhookEvent)
 			create.SetUserID(event.UserID)
 		}
 		if event.Error != "" {
-			create.SetError(event.Error)
+			create.SetError(truncateWebhookError(event.Error))
 		}
 
 		return create.Exec(ctx)
 	})
+}
 
-	if err == nil {
-		return nil
+func replaceableRow(event WebhookEvent) predicate.TebexWebhookEvents {
+	row := tebexwebhookevents.IDEQ(event.ID)
+	if event.Status == WebhookProcessed {
+		return row
 	}
-	if !ent.IsConstraintError(err) {
+	return tebexwebhookevents.And(row, tebexwebhookevents.StatusNEQ(tebexwebhookevents.StatusProcessed))
+}
+
+func (r *Transactions) updateWebhookEvent(ctx context.Context, event WebhookEvent) error {
+	status, err := webhookStatus(event.Status)
+	if err != nil {
 		return err
 	}
 
 	return db.WithExec(ctx, func(ctx context.Context) error {
-		update := r.client.TebexWebhookEvents.UpdateOneID(event.ID).
-			SetStatus(status)
+		update := r.client.TebexWebhookEvents.Update().
+			Where(replaceableRow(event)).
+			SetStatus(status).
+			SetNillableCoversUntil(event.CoversUntil)
 
 		if event.TransactionID != "" {
 			update.SetTransactionID(event.TransactionID)
@@ -99,7 +125,7 @@ func (r *Transactions) SaveWebhookEvent(ctx context.Context, event WebhookEvent)
 			update.ClearUserID()
 		}
 		if event.Error != "" {
-			update.SetError(event.Error)
+			update.SetError(truncateWebhookError(event.Error))
 		} else {
 			update.ClearError()
 		}
@@ -117,13 +143,32 @@ func (r *Transactions) HasBillingHistory(ctx context.Context, userID uint64) (bo
 	})
 }
 
-func (r *Transactions) PaymentEventTypes(ctx context.Context, transactionID string) ([]string, error) {
+func (r *Transactions) EarlierEventTypes(ctx context.Context, event WebhookEvent) ([]string, error) {
 	return db.WithQuery(ctx, func(ctx context.Context) ([]string, error) {
 		return r.client.TebexWebhookEvents.Query().
-			Where(tebexwebhookevents.TransactionIDEQ(transactionID)).
+			Where(tebexwebhookevents.TransactionIDEQ(event.TransactionID), tebexwebhookevents.IDNEQ(event.ID)).
 			Select(tebexwebhookevents.FieldEventType).
 			Strings(ctx)
 	})
+}
+
+func (r *Transactions) UserPaymentEvents(ctx context.Context, userID uint64) ([]WebhookEvent, error) {
+	rows, err := db.WithQuery(ctx, func(ctx context.Context) ([]*ent.TebexWebhookEvents, error) {
+		return r.client.TebexWebhookEvents.Query().
+			Where(tebexwebhookevents.UserIDEQ(userID), tebexwebhookevents.TransactionIDNEQ("")).
+			All(ctx)
+	})
+	if err != nil {
+		return nil, err
+	}
+	events := make([]WebhookEvent, 0, len(rows))
+	for _, row := range rows {
+		events = append(events, WebhookEvent{
+			ID: row.ID, Type: row.EventType, Status: WebhookStatus(row.Status),
+			TransactionID: row.TransactionID, UserID: row.UserID, CoversUntil: row.CoversUntil, Error: row.Error,
+		})
+	}
+	return events, nil
 }
 
 func webhookStatus(status WebhookStatus) (tebexwebhookevents.Status, error) {

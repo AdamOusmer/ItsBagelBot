@@ -20,7 +20,6 @@ const (
 	DeletedCookie    = "bagel_account_deleted"
 	TTL              = 7 * 24 * time.Hour
 	ImpersonationTTL = time.Hour
-	StreamLifetime   = 5 * time.Minute
 )
 
 type Role string

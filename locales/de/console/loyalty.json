@@ -33,6 +33,7 @@
   "saving": "Wird gespeichert…",
   "toastSaved": "Treuepunkte-Einstellungen gespeichert.",
   "toastSaveFailed": "Treuepunkte-Einstellungen konnten nicht gespeichert werden.",
+  "errChanged": "Diese Einstellungen wurden geändert, seit du sie geöffnet hast. Deine Änderungen sind noch da: Prüfe sie und speichere erneut.",
   "toastToggleFailed": "Treuepunkte konnten nicht aktualisiert werden.",
   "topTitle": "Beste Zuschauer",
   "topEmpty": "Noch keine Rangliste. Sie erscheint, sobald Zuschauer Punkte sammeln.",

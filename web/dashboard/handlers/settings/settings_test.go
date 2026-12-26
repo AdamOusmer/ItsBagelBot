@@ -12,6 +12,7 @@ import (
 	notificationsrpc "ItsBagelBot/internal/domain/rpc/notifications"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 
+	"ItsBagelBot/web/console/kit"
 	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/dashboard/tests"
 )
@@ -94,6 +95,18 @@ func TestDelegateLinkSavesSendThePickedSections(t *testing.T) {
 			if !slices.Equal(sent.Sections, []string{"commands", "billing"}) {
 				t.Errorf("sent sections = %v, want [commands billing]", sent.Sections)
 			}
+		})
+	}
+}
+
+func TestAGrantThatIsGoneIsReportedAsGone(t *testing.T) {
+	for action, verb := range map[string]string{"revoke": ".revoke", "updateSections": ".update"} {
+		t.Run(action, func(t *testing.T) {
+			g := tests.NewRig(t, nil)
+			g.AnswerState(t, `{"status":"free","active":true}`)
+			g.Answer(t, g.Svc.Config.Subjects.Delegation+verb, `{"error":"not found","code":"not_found"}`)
+			g.Client.PostJSON("/settings?/"+action, map[string]any{"token": "tok", "commands": "on"}).AssertStatus(404).
+				AssertJSONPath("error", g.Svc.Catalog.Translate(kit.DefaultLocale, "settings.grantGone", nil))
 		})
 	}
 }

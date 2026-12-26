@@ -186,7 +186,7 @@ func removeGroup(id string) moduleEdit {
 
 func saveTimer(id string) moduleEdit {
 	return func(ctx context.Context, svc *services.Services) error {
-		return svc.UpdateTimer(ctx, editedAccount, services.TimerDef{ID: id, Message: "Fresh"})
+		return svc.UpdateTimer(ctx, editedAccount, services.TimerEdit{Draft: services.TimerDef{ID: id, Message: "Fresh"}})
 	}
 }
 

@@ -76,6 +76,7 @@
   "toastCreated": "Freigabelink erstellt. Kopiere ihn unten.",
   "toastAccessUpdated": "Zugriff aktualisiert.",
   "toastRevoked": "Link widerrufen.",
+  "grantGone": "Dieser Link wird nicht mehr verwendet. Die Liste ist jetzt aktuell: Prüfe, wer noch Zugriff hat.",
   "toastOptedOut": "Dashboard entfernt.",
   "copyLinkAria": "Einladungslink kopieren",
   "accountHint": "Die Twitch-Identität, unter der jeder Befehl ausgeführt wird.",

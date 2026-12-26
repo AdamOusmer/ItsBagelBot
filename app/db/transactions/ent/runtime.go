@@ -626,15 +626,15 @@ func init() {
 	// tebexwebhookevents.EventTypeValidator is a validator for the "event_type" field. It is called by the builders before save.
 	tebexwebhookevents.EventTypeValidator = tebexwebhookeventsDescEventType.Validators[0].(func(string) error)
 	// tebexwebhookeventsDescError is the schema descriptor for error field.
-	tebexwebhookeventsDescError := tebexwebhookeventsFields[5].Descriptor()
+	tebexwebhookeventsDescError := tebexwebhookeventsFields[6].Descriptor()
 	// tebexwebhookevents.ErrorValidator is a validator for the "error" field. It is called by the builders before save.
 	tebexwebhookevents.ErrorValidator = tebexwebhookeventsDescError.Validators[0].(func(string) error)
 	// tebexwebhookeventsDescCreatedAt is the schema descriptor for created_at field.
-	tebexwebhookeventsDescCreatedAt := tebexwebhookeventsFields[6].Descriptor()
+	tebexwebhookeventsDescCreatedAt := tebexwebhookeventsFields[7].Descriptor()
 	// tebexwebhookevents.DefaultCreatedAt holds the default value on creation for the created_at field.
 	tebexwebhookevents.DefaultCreatedAt = tebexwebhookeventsDescCreatedAt.Default.(func() time.Time)
 	// tebexwebhookeventsDescUpdatedAt is the schema descriptor for updated_at field.
-	tebexwebhookeventsDescUpdatedAt := tebexwebhookeventsFields[7].Descriptor()
+	tebexwebhookeventsDescUpdatedAt := tebexwebhookeventsFields[8].Descriptor()
 	// tebexwebhookevents.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	tebexwebhookevents.DefaultUpdatedAt = tebexwebhookeventsDescUpdatedAt.Default.(func() time.Time)
 	// tebexwebhookevents.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.

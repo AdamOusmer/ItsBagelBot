@@ -2,7 +2,7 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
   import Cluster from '@bagel/ui/svelte/Cluster.svelte';
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
   import Button from '@bagel/ui/svelte/Button.svelte';
@@ -21,7 +21,7 @@
   import { toast } from '@bagel/ui/svelte/toast';
   import { getI18n, LOYALTY_DEFAULTS, type LoyaltyConfig, type MessageKey } from '@bagel/kit';
   import { reseedOnChange } from '#lib/client-actions.svelte';
-  import { earningDraftFor, earningEdits, RATE_KEYS, rebaseEarning, TIER_KEYS, type RateKey, type TierKey } from './earning-draft';
+  import { changedElsewhere, earningBefore, earningDraftFor, earningEdits, RATE_KEYS, rebaseEarning, TIER_KEYS, type RateKey, type TierKey } from './earning-draft';
 
   let { initial }: { initial: LoyaltyConfig } = $props();
   const { t, locale } = getI18n();
@@ -35,7 +35,10 @@
   let formEl = $state<HTMLFormElement | null>(null);
   let busy = $state(false);
 
+  let refused = false;
+
   reseedOnChange(() => JSON.stringify(initial), () => {
+    if (!refused && changedElsewhere(stored, edits, initial)) toast('danger', t('loyalty.errChanged'));
     ({ config, rates, tiers } = rebaseEarning(stored, { config, rates, tiers }, initial));
     stored = initial;
   });
@@ -95,8 +98,12 @@
         return;
       }
       markSave('error', 4000);
-      toast('danger', t('loyalty.toastSaveFailed'));
-      if (result.type === 'failure' && result.status === 409) await invalidateAll();
+      refused = result.type === 'failure' && result.status === 409;
+      toast('danger', t(refused ? 'loyalty.errChanged' : 'loyalty.toastSaveFailed'));
+      if (!refused) return;
+      await invalidateAll();
+      await tick();
+      refused = false;
     };
   };
 
@@ -142,6 +149,7 @@
 
       <form method="POST" action="?/save" use:enhance={saveSubmit} class="rates" novalidate bind:this={formEl}>
         <input type="hidden" name="changes" value={JSON.stringify(edits)} />
+        <input type="hidden" name="before" value={JSON.stringify(earningBefore(stored, edits))} />
 
         <Grid min="21rem" gap={5}>
           <Field label={t('loyalty.fieldName')} tag={t('common.optional')}>

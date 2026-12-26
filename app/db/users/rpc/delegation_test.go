@@ -59,7 +59,7 @@ func TestDelegationRPCPreservesGrantReplies(t *testing.T) {
 		{verb: "access", req: usersrpc.AccessRequest{DelegateUserID: "2001"}, want: map[string]any{"grants": []any{map[string]any{"owner_user_id": "1001", "owner_login": "owner", "sections": []any{"commands"}}}}},
 		{verb: "update", req: usersrpc.UpdateDelegationRequest{OwnerUserID: "1001", Token: created.Token, Sections: []string{"modules"}}, want: map[string]any{"ok": true, "delegate_user_id": "2001"}},
 		{verb: "access", req: usersrpc.AccessRequest{DelegateUserID: "2001"}, want: map[string]any{"grants": []any{map[string]any{"owner_user_id": "1001", "owner_login": "owner", "sections": []any{"modules"}}}}},
-		{verb: "revoke", req: usersrpc.RevokeDelegationRequest{OwnerUserID: "9999", Token: created.Token}, want: map[string]any{"ok": false, "error": "not found"}},
+		{verb: "revoke", req: usersrpc.RevokeDelegationRequest{OwnerUserID: "9999", Token: created.Token}, want: map[string]any{"error": "not found", "code": "not_found"}},
 		{verb: "revoke", req: usersrpc.RevokeDelegationRequest{OwnerUserID: "1001", Token: created.Token}, want: map[string]any{"ok": true, "delegate_user_id": "2001"}},
 		{verb: "access", req: usersrpc.AccessRequest{DelegateUserID: "2001"}, want: map[string]any{"grants": []any{}}},
 	} {

@@ -102,6 +102,19 @@ func tierPercent(raw any) any {
 	return math.Min(maxTierRate, math.Max(minTierRate, n))
 }
 
+func changedSince(before map[string]any, partial map[string]any, stored codec.RawMessage) bool {
+	current := map[string]any{}
+	_ = codec.Unmarshal(stored, &current)
+	for key := range partial {
+		read := savedFields[key]
+		opened, sent := before[key]
+		if sent && read(opened) != read(current[key]) {
+			return true
+		}
+	}
+	return false
+}
+
 func parseConfig(raw string) (map[string]any, bool, error) {
 	var decoded any
 	if codec.UnmarshalFromString(raw, &decoded) != nil {

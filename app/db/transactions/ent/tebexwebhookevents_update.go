@@ -89,6 +89,26 @@ func (_u *TebexWebhookEventsUpdate) ClearUserID() *TebexWebhookEventsUpdate {
 	return _u
 }
 
+// SetCoversUntil sets the "covers_until" field.
+func (_u *TebexWebhookEventsUpdate) SetCoversUntil(v time.Time) *TebexWebhookEventsUpdate {
+	_u.mutation.SetCoversUntil(v)
+	return _u
+}
+
+// SetNillableCoversUntil sets the "covers_until" field if the given value is not nil.
+func (_u *TebexWebhookEventsUpdate) SetNillableCoversUntil(v *time.Time) *TebexWebhookEventsUpdate {
+	if v != nil {
+		_u.SetCoversUntil(*v)
+	}
+	return _u
+}
+
+// ClearCoversUntil clears the value of the "covers_until" field.
+func (_u *TebexWebhookEventsUpdate) ClearCoversUntil() *TebexWebhookEventsUpdate {
+	_u.mutation.ClearCoversUntil()
+	return _u
+}
+
 // SetError sets the "error" field.
 func (_u *TebexWebhookEventsUpdate) SetError(v string) *TebexWebhookEventsUpdate {
 	_u.mutation.SetError(v)
@@ -201,6 +221,12 @@ func (_u *TebexWebhookEventsUpdate) sqlSave(ctx context.Context) (_node int, err
 	if _u.mutation.UserIDCleared() {
 		_spec.ClearField(tebexwebhookevents.FieldUserID, field.TypeUint64)
 	}
+	if value, ok := _u.mutation.CoversUntil(); ok {
+		_spec.SetField(tebexwebhookevents.FieldCoversUntil, field.TypeTime, value)
+	}
+	if _u.mutation.CoversUntilCleared() {
+		_spec.ClearField(tebexwebhookevents.FieldCoversUntil, field.TypeTime)
+	}
 	if value, ok := _u.mutation.Error(); ok {
 		_spec.SetField(tebexwebhookevents.FieldError, field.TypeString, value)
 	}
@@ -288,6 +314,26 @@ func (_u *TebexWebhookEventsUpdateOne) AddUserID(v int64) *TebexWebhookEventsUpd
 // ClearUserID clears the value of the "user_id" field.
 func (_u *TebexWebhookEventsUpdateOne) ClearUserID() *TebexWebhookEventsUpdateOne {
 	_u.mutation.ClearUserID()
+	return _u
+}
+
+// SetCoversUntil sets the "covers_until" field.
+func (_u *TebexWebhookEventsUpdateOne) SetCoversUntil(v time.Time) *TebexWebhookEventsUpdateOne {
+	_u.mutation.SetCoversUntil(v)
+	return _u
+}
+
+// SetNillableCoversUntil sets the "covers_until" field if the given value is not nil.
+func (_u *TebexWebhookEventsUpdateOne) SetNillableCoversUntil(v *time.Time) *TebexWebhookEventsUpdateOne {
+	if v != nil {
+		_u.SetCoversUntil(*v)
+	}
+	return _u
+}
+
+// ClearCoversUntil clears the value of the "covers_until" field.
+func (_u *TebexWebhookEventsUpdateOne) ClearCoversUntil() *TebexWebhookEventsUpdateOne {
+	_u.mutation.ClearCoversUntil()
 	return _u
 }
 
@@ -432,6 +478,12 @@ func (_u *TebexWebhookEventsUpdateOne) sqlSave(ctx context.Context) (_node *Tebe
 	}
 	if _u.mutation.UserIDCleared() {
 		_spec.ClearField(tebexwebhookevents.FieldUserID, field.TypeUint64)
+	}
+	if value, ok := _u.mutation.CoversUntil(); ok {
+		_spec.SetField(tebexwebhookevents.FieldCoversUntil, field.TypeTime, value)
+	}
+	if _u.mutation.CoversUntilCleared() {
+		_spec.ClearField(tebexwebhookevents.FieldCoversUntil, field.TypeTime)
 	}
 	if value, ok := _u.mutation.Error(); ok {
 		_spec.SetField(tebexwebhookevents.FieldError, field.TypeString, value)

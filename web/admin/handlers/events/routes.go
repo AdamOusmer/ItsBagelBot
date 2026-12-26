@@ -4,7 +4,6 @@
 package events
 
 import (
-	"context"
 	"net/http"
 	"time"
 
@@ -35,9 +34,10 @@ func stream(s *services.Services) func(*web.Request) *web.Response {
 		if access.RequireAdmin(r) == nil {
 			return web.JSON(map[string]string{"message": "forbidden"}).WithStatus(http.StatusForbidden)
 		}
+		viewer := *session.Current(r)
 		return web.EventStream{
 			Stream: func(send func(web.Event) error) error {
-				ctx, cancel := context.WithTimeout(r.Context(), session.StreamLifetime)
+				ctx, cancel := s.Revocations.StreamContext(r.Context(), viewer)
 				defer cancel()
 				return s.StreamFeed(ctx, func(message services.FeedMessage) error {
 					return send(web.Event{Name: message.Name, ID: message.ID, Data: message.Data})
