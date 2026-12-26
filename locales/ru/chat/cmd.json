@@ -2,6 +2,7 @@
   "added": "@{user} команда {command} добавлена",
   "disabled": "@{user} команда {command} теперь выключена",
   "enabled": "@{user} команда {command} теперь включена",
+  "err.above_level": "@{user} команда {command} доступна только роли выше вашей, поэтому изменить её нельзя",
   "err.exists": "@{user} команда {command} уже существует, используйте !cmd edit",
   "err.missing_resp": "@{user} укажите ответ для команды",
   "err.not_found": "@{user} команда {command} не найдена, используйте !cmd add",

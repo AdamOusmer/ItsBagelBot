@@ -254,7 +254,8 @@ Users) running.
 - Login collisions after Twitch renames are possible: username index is not
   unique and lookup selects the most recently updated matching row.
 - Staff hierarchy is an Admin authorization boundary; Users must recheck the
-  persisted active role through Admin and never trust a client-supplied role. Delegation invites are single use.
+  persisted active role through Admin and never trust a client-supplied role. Delegation invites are single use. An invite used
+  by someone who already helps on that dashboard replaces the sections they had.
 - Subscription sweeps default to 5 minutes with 24-hour Tebex grace; Premium-grant
   sweeps run independently at 30 seconds. Each replica runs its own periodic sweeps.
 

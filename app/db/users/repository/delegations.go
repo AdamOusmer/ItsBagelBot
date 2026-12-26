@@ -103,29 +103,47 @@ func (r *Users) ConsumeDelegation(ctx context.Context, token string, delegateID 
 	}
 
 	delegate := delegationIdentity{delegateID, delegateLogin}
-	if grant := r.reclaimExisting(ctx, d, delegate); grant != nil {
-		return toDelegationView(grant), nil
+	held, err := r.heldGrant(ctx, d.OwnerID, delegateID)
+	if err != nil {
+		return DelegationView{}, err
 	}
-
+	if held != nil {
+		return r.replaceSections(ctx, held, d)
+	}
 	return r.bindDelegation(ctx, d, delegate, now)
 }
 
-func (r *Users) reclaimExisting(ctx context.Context, link *ent.Delegation, delegate delegationIdentity) *ent.Delegation {
+func (r *Users) heldGrant(ctx context.Context, ownerID, delegateID uint64) (*ent.Delegation, error) {
 	grant, err := db.WithQuery(ctx, func(ctx context.Context) (*ent.Delegation, error) {
 		return r.client.Delegation.Query().
 			Where(
-				delegation.OwnerIDEQ(link.OwnerID),
-				delegation.DelegateIDEQ(delegate.id),
+				delegation.OwnerIDEQ(ownerID),
+				delegation.DelegateIDEQ(delegateID),
 				delegation.ConsumedAtNotNil(),
 			).
 			First(ctx)
 	})
-	if err != nil || grant == nil {
-		return nil
+	if ent.IsNotFound(err) {
+		return nil, nil
 	}
+	return grant, err
+}
 
-	_, _ = db.WithQuery(ctx, r.client.Delegation.Delete().Where(delegation.TokenEQ(link.Token)).Exec)
-	return grant
+func (r *Users) replaceSections(ctx context.Context, held, link *ent.Delegation) (DelegationView, error) {
+	updated, err := db.WithTxResult(ctx, r.client, func(tx *ent.Tx) (*ent.Delegation, error) {
+		used, err := tx.Delegation.Delete().Where(delegation.TokenEQ(link.Token), delegation.ConsumedAtIsNil()).Exec(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if used == 0 {
+			return nil, errors.New("link already used")
+		}
+		return tx.Delegation.UpdateOneID(held.ID).SetSections(link.Sections).Save(ctx)
+	})
+	if err != nil {
+		return DelegationView{}, err
+	}
+	return toDelegationView(updated), nil
 }
 
 // Must stay gated on consumed_at IS NULL so concurrent racers cannot both win.

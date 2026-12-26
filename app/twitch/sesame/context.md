@@ -205,6 +205,8 @@ subscription succeed.
   until `tmpl.NormalizeName` leaves it unchanged, so the name looked up is the
   name the commands service stores. `!cmd add` uses the insert-only `restore`
   verb and answers `cmd.err.exists` when the name is taken.
+- `!cmd edit` and `!cmd perm` refuse a command whose level is above the chatter's own
+  (`cmd.err.above_level`).
 - `!cmd` edit, enable, disable, perm and remove send the command id and revision of
   the projected copy they read, so the commands service applies them to that version
   only. When the command changed, moved or was deleted since, chat gets
