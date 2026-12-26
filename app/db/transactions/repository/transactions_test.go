@@ -102,3 +102,27 @@ func TestUserPaymentEventsKeepWhatAPurchaseCovers(t *testing.T) {
 	events[0].CreatedAt = time.Time{}
 	assert.Equal(t, []repository.WebhookEvent{processed}, events)
 }
+
+func TestRunningAgreementsLeaveOutEndedOnes(t *testing.T) {
+	client := enttest.Open(t, testdb.Driver, testdb.MemDSN("running-agreements"))
+	t.Cleanup(func() { _ = client.Close() })
+	repo := repository.NewTransactions(client)
+	for _, event := range []repository.WebhookEvent{
+		{ID: "evt-1", Type: "recurring-payment.started", UserID: 1001, RecurringReference: "running"},
+		{ID: "evt-2", Type: "recurring-payment.renewed", UserID: 1001, RecurringReference: "running"},
+		{ID: "evt-3", Type: "recurring-payment.started", UserID: 1002, RecurringReference: "over"},
+		{ID: "evt-4", Type: repository.EventRecurringEnded, UserID: 1002, RecurringReference: "over"},
+		{ID: "evt-5", Type: "payment.completed", UserID: 1003},
+	} {
+		event.Status = repository.WebhookFailed
+		require.NoError(t, repo.SaveWebhookEvent(t.Context(), event))
+	}
+
+	running, err := repo.RunningAgreements(t.Context(), time.Now().Add(-time.Hour))
+	require.NoError(t, err)
+	assert.Equal(t, []repository.Agreement{{UserID: 1001, Reference: "running"}}, running)
+
+	later, err := repo.RunningAgreements(t.Context(), time.Now().Add(time.Hour))
+	require.NoError(t, err)
+	assert.Empty(t, later)
+}

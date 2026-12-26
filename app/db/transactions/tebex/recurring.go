@@ -91,6 +91,10 @@ func (p RecurringPayment) HasCancellation() bool {
 	return p.Cancelled || p.CancellationRequested || p.CancellationDate != nil
 }
 
+func (p RecurringPayment) Settled() bool {
+	return p.HasCancellation() || p.Status == "Expired"
+}
+
 func (p RecurringPayment) Renews() bool {
 	if p.HasCancellation() {
 		return false

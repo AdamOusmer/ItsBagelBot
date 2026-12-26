@@ -117,7 +117,7 @@
   "confirmClearTokenBody": "@{login} debe volver a autorizar el bot para que pueda actuar en su nombre.",
   "confirmResetTitle": "Restablecer esta cuenta",
   "confirmResetBody": "@{login} pierde sus tokens guardados y vuelve al estado inicial.",
-  "confirmSubscriptionRunning": "@{login} tiene una suscripción de Tebex ({reference}) que aún puede generar cobros. Cancélala también en Tebex.",
+  "confirmSubscriptionRunning": "@{login} tiene una suscripción de Tebex ({reference}). Se cancela automáticamente poco después.",
   "confirmImpersonateTitle": "Crear un enlace para ver como usuario",
   "confirmImpersonateBody": "El enlace te da acceso al panel de @{login} durante 5 minutos. Cada modificación se te atribuye a ti.",
   "grantTitle": "Conceder nivel de pago",

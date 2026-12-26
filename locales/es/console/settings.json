@@ -70,6 +70,7 @@
   "signOutEverywhereTitle": "¿Cerrar sesión en todos los dispositivos?",
   "signOutEverywhereBody": "Se cierran todas las sesiones, incluida esta, y tendrás que iniciar sesión de nuevo. Usa esta opción si dejaste una sesión abierta en un lugar que ya no controlas.",
   "deleteBody": "Se eliminan tu cuenta, tus comandos y todos los enlaces que creaste. No se puede deshacer.",
+  "deleteSubscription": "Tu suscripción de Tebex se cancela junto con tu cuenta.",
   "deleteAck": "Reconozco que esta acción es irreversible y que perderé todas mis configuraciones",
   "toastInviteCopied": "Enlace de invitación copiado.",
   "toastClipboardBlocked": "Portapapeles bloqueado. Selecciona el enlace manualmente.",

@@ -114,6 +114,7 @@ type GiveawayCoverageRequest struct {
 
 type GiveawayCoverageReply struct {
 	Coverage *PremiumCoverage `json:"coverage,omitempty"`
+	Erased   bool             `json:"erased,omitempty"`
 	rpc.Refusal
 }
 

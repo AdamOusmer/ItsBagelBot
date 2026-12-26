@@ -11,7 +11,7 @@
   "featSource": "Codice sorgente disponibile",
   "noticeSignedout": "Sei stato disconnesso. Quell'account non esiste più su ItsBagelBot.",
   "noticeRevoked": "Sei stato disconnesso da tutti i dispositivi. Accedi di nuovo per continuare.",
-  "noticeBanned": "Questo account non può più usare la console. Un eventuale abbonamento Tebex verrà ancora addebitato finché non lo annulli su Tebex.",
+  "noticeBanned": "Questo account non può più usare la console. Se ha un abbonamento Tebex, lo annulliamo per te.",
   "noticeLink": "Quel link di condivisione non è più valido. Chiedine uno nuovo al broadcaster.",
   "noticeRetry": "L'accesso non è stato completato sul server. Nulla è stato salvato. Riprova.",
   "noticeImpersonation": "Quel link di visualizzazione non è valido o è già stato usato. Generane uno nuovo dalla console di amministrazione.",

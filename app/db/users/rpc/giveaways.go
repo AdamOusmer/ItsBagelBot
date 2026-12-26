@@ -5,6 +5,7 @@ package rpc
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"ItsBagelBot/app/db/users/repository"
@@ -60,10 +61,24 @@ func (g giveawayRPC) coverage(ctx context.Context, req usersrpc.GiveawayCoverage
 		now = time.Now().UTC()
 	}
 	view, err := g.w.Repo.PremiumCoverage(ctx, id, now)
+	if errors.Is(err, repository.ErrUserNotFound) {
+		return g.missingAccount(ctx, id)
+	}
 	if err != nil {
 		return usersrpc.GiveawayCoverageReply{Refusal: refusal(err)}
 	}
 	return usersrpc.GiveawayCoverageReply{Coverage: &view}
+}
+
+func (g giveawayRPC) missingAccount(ctx context.Context, id uint64) usersrpc.GiveawayCoverageReply {
+	erased, err := g.w.Repo.WasErased(ctx, id)
+	if err != nil {
+		return usersrpc.GiveawayCoverageReply{Refusal: refusal(err)}
+	}
+	if !erased {
+		return usersrpc.GiveawayCoverageReply{Refusal: refusal(repository.ErrUserNotFound)}
+	}
+	return usersrpc.GiveawayCoverageReply{Erased: true}
 }
 
 func (g giveawayRPC) prepare(ctx context.Context, req usersrpc.PreparePremiumGrantRequest) usersrpc.PreparePremiumGrantReply {

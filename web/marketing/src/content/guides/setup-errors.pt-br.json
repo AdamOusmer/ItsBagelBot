@@ -46,7 +46,7 @@
   "signin.b0.rows.8.1": "Suas sessões foram encerradas em todos os dispositivos.",
   "signin.b0.rows.8.2": "Entre novamente com a Twitch.",
   "signin.b0.rows.8.3": "<a href=\"/pt-br/guides/getting-started#connect\">Primeiros passos: Conecte seu canal</a>",
-  "signin.b0.rows.9.0": "Esta conta não pode mais usar o console. Qualquer assinatura da Tebex continua sendo cobrada até você cancelá-la na Tebex.",
+  "signin.b0.rows.9.0": "Esta conta não pode mais usar o console. Se ela tiver uma assinatura da Tebex, nós a cancelamos para você.",
   "signin.b0.rows.9.1": "A conta está bloqueada no console.",
   "signin.b0.rows.9.2": "Entre em contato com o suporte pela página Contato.",
   "signin.b0.rows.9.3": "<a href=\"/pt-br/guides/getting-started#connect\">Primeiros passos: Conecte seu canal</a>",

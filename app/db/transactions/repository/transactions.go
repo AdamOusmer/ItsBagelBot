@@ -29,6 +29,8 @@ const (
 	WebhookValidation WebhookStatus = "validation"
 )
 
+const EventRecurringEnded = "recurring-payment.ended"
+
 type WebhookEvent struct {
 	ID            string
 	Type          string
@@ -185,6 +187,37 @@ func (r *Transactions) UserPaymentEvents(ctx context.Context, userID uint64) ([]
 		})
 	}
 	return events, nil
+}
+
+type Agreement struct {
+	UserID    uint64
+	Reference string
+}
+
+func (r *Transactions) RunningAgreements(ctx context.Context, since time.Time) ([]Agreement, error) {
+	rows, err := db.WithQuery(ctx, func(ctx context.Context) ([]*ent.TebexWebhookEvents, error) {
+		return r.client.TebexWebhookEvents.Query().
+			Where(tebexwebhookevents.CreatedAtGTE(since), tebexwebhookevents.RecurringReferenceNEQ(""), tebexwebhookevents.UserIDNEQ(0)).
+			Order(ent.Asc(tebexwebhookevents.FieldCreatedAt, tebexwebhookevents.FieldID)).
+			All(ctx)
+	})
+	if err != nil {
+		return nil, err
+	}
+	settled := map[string]bool{}
+	for _, row := range rows {
+		if row.EventType == EventRecurringEnded {
+			settled[row.RecurringReference] = true
+		}
+	}
+	var running []Agreement
+	for _, row := range rows {
+		if !settled[row.RecurringReference] {
+			settled[row.RecurringReference] = true
+			running = append(running, Agreement{UserID: row.UserID, Reference: row.RecurringReference})
+		}
+	}
+	return running, nil
 }
 
 func webhookStatus(status WebhookStatus) (tebexwebhookevents.Status, error) {

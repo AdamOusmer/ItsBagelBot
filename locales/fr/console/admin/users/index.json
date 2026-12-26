@@ -117,7 +117,7 @@
   "confirmClearTokenBody": "@{login} devra réautoriser le bot avant qu'il puisse agir en son nom.",
   "confirmResetTitle": "Réinitialiser ce compte",
   "confirmResetBody": "@{login} perd ses jetons enregistrés et revient à un état neuf.",
-  "confirmSubscriptionRunning": "@{login} a un abonnement Tebex ({reference}) qui peut encore être facturé. Annulez-le aussi sur Tebex.",
+  "confirmSubscriptionRunning": "@{login} a un abonnement Tebex ({reference}). Il est annulé automatiquement peu après.",
   "confirmImpersonateTitle": "Générer un lien « voir en tant que »",
   "confirmImpersonateBody": "Le lien vous connecte au tableau de bord de @{login} pendant 5 minutes. Chaque écriture vous est attribuée.",
   "grantTitle": "Accorder le palier payant",

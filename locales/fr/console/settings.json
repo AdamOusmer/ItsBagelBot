@@ -70,6 +70,7 @@
   "signOutEverywhereTitle": "Se déconnecter de tous les appareils ?",
   "signOutEverywhereBody": "Toutes les sessions sont fermées, y compris celle-ci, et vous devrez vous reconnecter. Utilisez ceci si vous êtes resté connecté quelque part que vous ne contrôlez plus.",
   "deleteBody": "Ceci supprime votre compte, vos commandes et tous les liens que vous avez créés. C'est irréversible.",
+  "deleteSubscription": "Votre abonnement Tebex est annulé en même temps que votre compte.",
   "deleteAck": "Je reconnais que cette action est irréversible et que je perdrai toutes mes configurations",
   "toastInviteCopied": "Lien d'invitation copié.",
   "toastClipboardBlocked": "Presse-papiers bloqué. Sélectionnez le lien manuellement.",

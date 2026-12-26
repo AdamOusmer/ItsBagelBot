@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"time"
 
+	"ItsBagelBot/app/db/transactions/agreements"
 	"ItsBagelBot/app/db/transactions/ent"
 	// Without the ent runtime import every write fails.
 	_ "ItsBagelBot/app/db/transactions/ent/runtime"
@@ -83,6 +84,13 @@ func main() {
 			log.Warn("giveaway engine stopped", zap.Error(err))
 		}
 	}()
+
+	if giveawayProvider != nil {
+		sweeper := agreements.Sweeper{Ledger: repo, Accounts: usersGiveaways, Provider: giveawayProvider, Log: log.Named("agreements")}
+		go sweeper.Run(core.Ctx)
+	} else {
+		log.Warn("subscriptions of closed accounts are not cancelled: TEBEX_CHECKOUT_PROJECT_ID / TEBEX_CHECKOUT_PRIVATE_KEY not configured")
+	}
 
 	healthSet := store.NewHealthSet(nc, queueGroup)
 

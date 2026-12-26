@@ -6980,6 +6980,7 @@ export type KnownMessageKey =
   | 'settings.deleteBody'
   | 'settings.deleteConfirmHint'
   | 'settings.deleteConfirmLabel'
+  | 'settings.deleteSubscription'
   | 'settings.deleteTitle'
   | 'settings.description'
   | 'settings.deviceCreated'

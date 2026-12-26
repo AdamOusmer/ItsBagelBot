@@ -50,6 +50,7 @@ delivers emails through the app's mail adapter.
 | [giveaway/engine.go](giveaway/engine.go), [worker.go](giveaway/worker.go), [planning.go](giveaway/planning.go) | Dispatch/recovery, provider protection before grant commit and immutable interval plan. |
 | [giveaway/billing.go](giveaway/billing.go), [reconcile.go](giveaway/reconcile.go) | Billing intent and provider reconciliation evidence/alerts. |
 | [giveaway/engine_email.go](giveaway/engine_email.go), [mail/](mail/) | Durable award emails, prepared messages and provider delivery/templates. |
+| [agreements/](agreements/) | Periodic cancellation of agreements whose account is banned or deleted. |
 | [tebex/](tebex/) | Headless basket APIs and separate checkout/recurring provider adapters. |
 | [kofi/](kofi/), [web/kofi.go](web/kofi.go) | Ko-fi webhook parse/token check, ledger window summary and the `/kofi` handler. |
 | [repository/donations.go](repository/donations.go), [rpc/donations.go](rpc/donations.go) | Ko-fi ledger rows and admin-only `rpc.admin.premium.donations` summary. |
@@ -90,7 +91,21 @@ and [billing](../../../internal/domain/rpc/billing/). Other Ent files are genera
   whose dispute was won after its agreement ended. `other_paid_known` is false while a payment of the last month
   has no recorded period; Users then uses its own stored plan instead. It does the same
   when its last event is missing from `counted_events`, the log rows that were read.
+- One-time purchases (gifts included) of one account stack: ordered by event date, each
+  starts when the previous one ends, or on its own date when nothing runs
+  (`web/stacking.go`). The end is recomputed from the log for every event, so retries and
+  delivery order do not matter, and returning one purchase takes only its own time away. A
+  purchase does not stack on an agreement, VIP or a giveaway.
 - A purchase or renewal that arrives after its agreement ended is ignored.
+- `agreements.Sweeper` cancels the Tebex agreement of banned and deleted accounts at boot
+  and every 15 minutes, so a failed attempt is repeated. It reads agreements without an
+  ended event from the webhook log and asks Users for the account. A missing account counts
+  as deleted only when Users has its erasure record; otherwise a running agreement is
+  logged as an error. Cancelling needs the `TEBEX_CHECKOUT_*` credentials and is not gated
+  by `TEBEX_CHECKOUT_MUTATIONS_ENABLED`, which covers giveaway pauses. An unban does not
+  bring the agreement back.
+- When Users no longer knows the account, events other than a purchase or renewal are
+  recorded as `processed`, so Tebex stops retrying them. A charge stays `failed`.
 - HTTP POST `/kofi` or `/webhooks/kofi` takes Ko-fi's form `data` JSON, checks
   `KOFI_VERIFICATION_TOKEN` and stores one row per `kofi_transaction_id`; redeliveries
   are no-ops and Ko-fi's settings-page test id is acknowledged without a row. Tokens
