@@ -93,7 +93,7 @@ spec:
       priorityClassName: bagel-service
       containers:
         - name: transactions
-          image: ghcr.io/adamousmer/itsbagelbot/transactions:main-1798258855-fa35807598fc@sha256:26e0be5eb60c9d2a9346d1415ccf2b831b8fe15d909834ab1525880708fefcb8
+          image: ghcr.io/adamousmer/itsbagelbot/transactions:main-1798296966-d918c7bae88b@sha256:bc6277df1ac6880381a5abffa07f96ab1b2820f6c6db921810259aec67aad3f9
           imagePullPolicy: IfNotPresent
           env:
             - name: NATS_HOST
