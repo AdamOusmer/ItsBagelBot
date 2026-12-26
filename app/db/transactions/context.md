@@ -84,7 +84,7 @@ and [billing](../../../internal/domain/rpc/billing/). Other Ent files are genera
 - Every billing event is logged as `failed` before it is applied and becomes `processed`
   afterwards, so a return or purchase that is still being retried already counts.
   Logging never changes a row that already exists.
-- A payment event that starts or renews a plan stores the end of its period in
+- A payment event that starts, renews or returns a period stores the end of it in
   `covers_until` and its agreement in `recurring_reference`. When a payment is returned or
   an agreement ends, the latest end among the user's other payments goes to Users as
   `other_paid_until`. Returned payments and ended agreements do not count, except a payment
@@ -95,13 +95,19 @@ and [billing](../../../internal/domain/rpc/billing/). Other Ent files are genera
   starts when the previous one ends, or on its own date when nothing runs
   (`web/stacking.go`). The end is recomputed from the log for every event, so retries and
   delivery order do not matter, and returning one purchase takes only its own time away. A
-  purchase does not stack on an agreement, VIP or a giveaway.
+  refund dated after the purchase's own period changes nothing. A purchase does not stack
+  on an agreement, VIP or a giveaway.
+- An event of an agreement sends the later of its own end and the end of the one-time
+  purchases. A cancellation whose month was returned sends the end of the other payments. A
+  cancellation request or withdrawal older than the last one in the log is ignored, and a
+  purchase or renewal that arrives after the request carries `cancel_pending`.
 - A purchase or renewal that arrives after its agreement ended is ignored.
 - `agreements.Sweeper` cancels the Tebex agreement of banned and deleted accounts at boot
   and every 15 minutes, so a failed attempt is repeated. It reads agreements without an
-  ended event from the webhook log and asks Users for the account. A missing account counts
-  as deleted only when Users has an erasure record newer than the agreement; otherwise a
-  running agreement is logged as an error. Users prunes those records 7 days after the
+  ended event from the webhook log and asks Users for the account. An account counts as
+  deleted when Users has an erasure record newer than the agreement, also when the same
+  person has registered again. The running agreement of a missing account without such a
+  record is logged as an error. Users prunes those records 7 days after the
   erasure completes. Cancelling needs the `TEBEX_CHECKOUT_*` credentials and is not gated
   by `TEBEX_CHECKOUT_MUTATIONS_ENABLED`, which covers giveaway pauses. An unban does not
   bring the agreement back.

@@ -31,7 +31,7 @@ const (
 func recordedForFirstPayment(kinds ...string) []repository.WebhookEvent {
 	var events []repository.WebhookEvent
 	for _, kind := range kinds {
-		events = append(events, repository.WebhookEvent{Type: kind, Status: repository.WebhookProcessed, TransactionID: "tbx-1234"})
+		events = append(events, repository.WebhookEvent{Type: kind, Status: repository.WebhookProcessed, TransactionID: "tbx-1234", UserID: 1001})
 	}
 	return events
 }

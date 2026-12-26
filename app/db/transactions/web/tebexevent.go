@@ -28,6 +28,8 @@ const (
 	eventDisputeLost      = "payment.dispute.lost"
 	eventDisputeWon       = "payment.dispute.won"
 	eventRecurringEnded   = repository.EventRecurringEnded
+	eventCancelRequested  = "recurring-payment.cancellation.requested"
+	eventCancelAborted    = "recurring-payment.cancellation.aborted"
 )
 
 type eventKind string
@@ -97,16 +99,16 @@ var billingEventActions = map[string]struct {
 	action billingrpc.Action
 	notify bool
 }{
-	eventPaymentCompleted:                      {billingrpc.ActionActivate, true},
-	"recurring-payment.started":                {billingrpc.ActionActivate, true},
-	"recurring-payment.renewed":                {billingrpc.ActionActivate, true},
-	"recurring-payment.cancellation.requested": {billingrpc.ActionCancelRequested, false},
-	"recurring-payment.cancellation.aborted":   {billingrpc.ActionCancelAborted, false},
-	eventDisputeWon:                            {billingrpc.ActionCancelAborted, false},
-	eventRecurringEnded:                        {billingrpc.ActionRevoke, false},
-	eventPaymentRefunded:                       {billingrpc.ActionRevoke, false},
-	eventDisputeOpened:                         {billingrpc.ActionRevoke, false},
-	eventDisputeLost:                           {billingrpc.ActionRevoke, false},
+	eventPaymentCompleted:       {billingrpc.ActionActivate, true},
+	"recurring-payment.started": {billingrpc.ActionActivate, true},
+	"recurring-payment.renewed": {billingrpc.ActionActivate, true},
+	eventCancelRequested:        {billingrpc.ActionCancelRequested, false},
+	eventCancelAborted:          {billingrpc.ActionCancelAborted, false},
+	eventDisputeWon:             {billingrpc.ActionCancelAborted, false},
+	eventRecurringEnded:         {billingrpc.ActionRevoke, false},
+	eventPaymentRefunded:        {billingrpc.ActionRevoke, false},
+	eventDisputeOpened:          {billingrpc.ActionRevoke, false},
+	eventDisputeLost:            {billingrpc.ActionRevoke, false},
 }
 
 func paymentReturned(eventTypes []string) bool {

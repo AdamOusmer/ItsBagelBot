@@ -28,9 +28,10 @@ type ApplyRequest struct {
 	GifterID           uint64     `json:"gifter_id,omitempty"`
 	Reinstates         bool       `json:"reinstates,omitempty"`
 	AgreementContinues bool       `json:"agreement_continues,omitempty"`
+	CancelPending      bool       `json:"cancel_pending,omitempty"`
 	OtherPaidUntil     *time.Time `json:"other_paid_until,omitempty"`
 
-	// Set only when OtherPaidUntil covers every other payment: Users then ends the plan when it is empty.
+	// Set only when every payment was read: a revoke then ends the plan at OtherPaidUntil, a purchase sets it to ExpiresAt.
 	OtherPaidKnown bool     `json:"other_paid_known,omitempty"`
 	CountedEvents  []string `json:"counted_events,omitempty"`
 }

@@ -107,8 +107,9 @@ func TestRunningAgreementsLeaveOutEndedOnes(t *testing.T) {
 	client := enttest.Open(t, testdb.Driver, testdb.MemDSN("running-agreements"))
 	t.Cleanup(func() { _ = client.Close() })
 	repo := repository.NewTransactions(client)
+	started := time.Now().Add(-48 * time.Hour).UTC().Truncate(time.Second)
 	for _, event := range []repository.WebhookEvent{
-		{ID: "evt-1", Type: "recurring-payment.started", UserID: 1001, RecurringReference: "running"},
+		{ID: "evt-1", Type: "recurring-payment.started", UserID: 1001, RecurringReference: "running", OccurredAt: &started},
 		{ID: "evt-2", Type: "recurring-payment.renewed", UserID: 1001, RecurringReference: "running"},
 		{ID: "evt-3", Type: "recurring-payment.started", UserID: 1002, RecurringReference: "over"},
 		{ID: "evt-4", Type: repository.EventRecurringEnded, UserID: 1002, RecurringReference: "over"},
@@ -121,7 +122,7 @@ func TestRunningAgreementsLeaveOutEndedOnes(t *testing.T) {
 	running, err := repo.RunningAgreements(t.Context(), time.Now().Add(-time.Hour))
 	require.NoError(t, err)
 	require.Len(t, running, 1)
-	assert.WithinDuration(t, time.Now(), running[0].Since, time.Minute)
+	assert.WithinDuration(t, started, running[0].Since, 0)
 	running[0].Since = time.Time{}
 	assert.Equal(t, repository.Agreement{UserID: 1001, Reference: "running"}, running[0])
 

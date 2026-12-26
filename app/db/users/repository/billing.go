@@ -90,7 +90,8 @@ func applyBillingReceipt(ctx context.Context, tx *ent.Tx, req billingrpc.ApplyRe
 
 func applyToUsers(ctx context.Context, tx *ent.Tx, users billingUsers, req billingrpc.ApplyRequest) (billingWrite, error) {
 	skip := billingWrite{outcome: billingSkip}
-	if settlesPlan(users.recipient, req) {
+	req.OtherPaidKnown = settlesPlan(users.recipient, req)
+	if req.OtherPaidKnown {
 		req.OccurredAt = lastEventAt(users.recipient, req)
 		return commitBillingEffect(ctx, tx, users, req)
 	}
@@ -100,7 +101,7 @@ func applyToUsers(ctx context.Context, tx *ent.Tx, users billingUsers, req billi
 	if returnedBeforeLastEvent(users.recipient, req) {
 		return endReturnedPlan(ctx, tx, users.recipient, req)
 	}
-	if missedPurchase(users.recipient, req) {
+	if missedPurchase(users.recipient, req) || missedCancellation(users.recipient, req) {
 		req.OccurredAt = *users.recipient.BillingEventAt
 	}
 	switch billingOutcomeFor(users.recipient, req) {
@@ -113,10 +114,10 @@ func applyToUsers(ctx context.Context, tx *ent.Tx, users billingUsers, req billi
 }
 
 func settlesPlan(u *ent.User, req billingrpc.ApplyRequest) bool {
-	if req.Action != billingrpc.ActionRevoke || !req.OtherPaidKnown {
+	if !req.OtherPaidKnown || !onTebexPlan(u) {
 		return false
 	}
-	if u.SubscriptionSource != string(account.SourceTebex) || u.Status == user.StatusVip {
+	if req.Action != billingrpc.ActionRevoke && u.SubscriptionRef != nil {
 		return false
 	}
 	return u.BillingEventID == nil || slices.Contains(req.CountedEvents, *u.BillingEventID)
@@ -258,8 +259,15 @@ func missedPurchase(u *ent.User, req billingrpc.ApplyRequest) bool {
 	return isStaleBilling(u, req) && isFuture(req.ExpiresAt) && lacksPurchase(u, req)
 }
 
+func missedCancellation(u *ent.User, req billingrpc.ApplyRequest) bool {
+	if req.Action != billingrpc.ActionCancelRequested && req.Action != billingrpc.ActionCancelAborted {
+		return false
+	}
+	return !req.Reinstates && isStaleBilling(u, req) && renewsStoredAgreement(u, req)
+}
+
 func lacksPurchase(u *ent.User, req billingrpc.ApplyRequest) bool {
-	return u.Status == user.StatusFree || req.RecurringReference == "" && restoresLongerPurchase(u, req)
+	return u.Status == user.StatusFree || !namesAnotherAgreement(u, req) && restoresLongerPurchase(u, req)
 }
 
 func returnsStoredPeriod(u *ent.User, req billingrpc.ApplyRequest) bool {
@@ -320,12 +328,13 @@ type billingHandler func(q *ent.UserUpdate, u *ent.User, req billingrpc.ApplyReq
 
 var billingHandlers = map[billingrpc.Action]billingHandler{
 	billingrpc.ActionActivate: func(q *ent.UserUpdate, u *ent.User, req billingrpc.ApplyRequest) {
-		if runningPlanOutlasts(u, req) {
+		if !req.OtherPaidKnown && runningPlanOutlasts(u, req) {
 			recordWithinRunningPlan(q, u, req)
 			return
 		}
-		applyPaidUpdate(q, u, req, false)
-		q.SetSubscriptionPaymentFailed(false)
+		beside := purchaseBesideAgreement(u, req)
+		applyPaidUpdate(q, u, req, req.CancelPending || beside && u.SubscriptionCancelPending)
+		q.SetSubscriptionPaymentFailed(beside && u.SubscriptionPaymentFailed)
 	},
 	billingrpc.ActionCancelAborted: func(q *ent.UserUpdate, u *ent.User, req billingrpc.ApplyRequest) {
 		applyCancellation(q, u, req, besideStoredAgreement(u, req) && u.SubscriptionCancelPending)
@@ -366,6 +375,10 @@ func besideStoredAgreement(u *ent.User, req billingrpc.ApplyRequest) bool {
 	return u.SubscriptionRef != nil && *u.SubscriptionRef != req.RecurringReference
 }
 
+func purchaseBesideAgreement(u *ent.User, req billingrpc.ApplyRequest) bool {
+	return onTebexPlan(u) && u.SubscriptionRef != nil && req.RecurringReference == ""
+}
+
 func namesAnotherAgreement(u *ent.User, req billingrpc.ApplyRequest) bool {
 	return bothReferencesKnown(u, req) && *u.SubscriptionRef != req.RecurringReference
 }
@@ -394,7 +407,7 @@ const (
 
 func outsideCurrentPlan(u *ent.User, req billingrpc.ApplyRequest) bool {
 	if req.Reinstates {
-		return u.Status == user.StatusPaid && !restoresLongerPurchase(u, req)
+		return !reinstatesPlan(u, req)
 	}
 	switch req.Action {
 	case billingrpc.ActionRevoke, billingrpc.ActionPaymentFailed,
@@ -402,6 +415,13 @@ func outsideCurrentPlan(u *ent.User, req billingrpc.ApplyRequest) bool {
 		return u.SubscriptionSource != string(account.SourceTebex) || forAnotherPurchase(u, req)
 	}
 	return false
+}
+
+func reinstatesPlan(u *ent.User, req billingrpc.ApplyRequest) bool {
+	if u.Status == user.StatusPaid {
+		return restoresLongerPurchase(u, req)
+	}
+	return purchaseExpiry(req).After(time.Now())
 }
 
 func restoresLongerPurchase(u *ent.User, req billingrpc.ApplyRequest) bool {

@@ -39,8 +39,11 @@ func secondPurchaseCases(bought time.Time) []purchaseCase {
 	stackedReturn.OtherPaidKnown, stackedReturn.CountedEvents = true, []string{"evt-0", "evt-1", "evt-2"}
 	overAlready := second
 	overAlready.ExpiresAt = &past
+	recounted := second
+	recounted.OtherPaidKnown, recounted.CountedEvents = true, []string{"evt-0", "evt-1"}
 
 	return []purchaseCase{
+		{"a purchase that counted every payment sets the end", []billingrpc.ApplyRequest{stacked(first), recounted}, paidUntil(&secondEnd)},
 		{"the older purchase arrives when the plan is just over", []billingrpc.ApplyRequest{overAlready, stacked(first)}, paidUntil(&stackedEnd)},
 		{"the second purchase adds its month", []billingrpc.ApplyRequest{first, stacked(second)}, paidUntil(&stackedEnd)},
 		{"the older of two stacked purchases arrives last", []billingrpc.ApplyRequest{second, stacked(first)}, paidUntil(&stackedEnd)},
@@ -91,8 +94,19 @@ func purchaseBesideAgreementCases(bought time.Time) []purchaseCase {
 	uncounted.OccurredAt, uncounted.CountedEvents = later.Add(time.Second), []string{"evt-0"}
 	wonAgreement := billingEvent(billingrpc.ActionCancelAborted, "sub", later.Add(3*time.Hour), &longerEnd)
 	wonAgreement.Reinstates = true
+	declined := billingEvent(billingrpc.ActionPaymentFailed, "sub", bought.Add(time.Hour), nil)
+	earlierPurchase := billingEvent(billingrpc.ActionActivate, "", bought.AddDate(0, 0, -5), &agreementEnd)
+	lateAgreement := billingEvent(billingrpc.ActionActivate, "sub", bought, &longerEnd)
+	lateAgreement.CancelPending = true
+	lateRequest := billingEvent(billingrpc.ActionCancelRequested, "sub", bought.Add(time.Hour), &purchaseEnd)
 
 	return []purchaseCase{
+		{"a purchase keeps the cancellation and failed payment of the agreement", []billingrpc.ApplyRequest{agreement, lateRequest, declined, purchase},
+			paidPlan{Status: user.StatusPaid, Until: &purchaseEnd, Reference: &reference, Pending: true, Failed: true}},
+		{"an agreement arrives after its cancellation, beside a purchase", []billingrpc.ApplyRequest{earlierPurchase, cancelled, lateAgreement},
+			paidPlan{Status: user.StatusPaid, Until: &longerEnd, Reference: &reference, Pending: true}},
+		{"a cancellation arrives after a newer purchase", []billingrpc.ApplyRequest{agreement, purchase, lateRequest},
+			paidPlan{Status: user.StatusPaid, Until: &purchaseEnd, Reference: &reference, Pending: true}},
 		{"the purchase is returned while the agreement runs", []billingrpc.ApplyRequest{agreement, purchase, returned("", &purchaseEnd, &agreementEnd)},
 			paidPlan{Status: user.StatusPaid, Until: &agreementEnd, Reference: &reference}},
 		{"the agreement payment is returned while the purchase runs", []billingrpc.ApplyRequest{agreement, purchase, returned("sub", &agreementEnd, &purchaseEnd)},

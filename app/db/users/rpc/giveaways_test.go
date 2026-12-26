@@ -22,16 +22,22 @@ func TestCoverageTellsErasedAccountsFromUnknownOnes(t *testing.T) {
 	h := newHarness(t)
 	h.users(1, time.Now())
 	deleted := time.Now()
-	h.client.LifecycleErasure.Create().SetUserID(8001).SetAccountCreatedAt(111).SetDeletedAt(deleted).SaveX(t.Context())
+	const erased, registeredAgain = "8001", "9000"
+	for _, id := range []uint64{8001, 9000} {
+		h.client.LifecycleErasure.Create().SetUserID(id).SetAccountCreatedAt(111).SetDeletedAt(deleted).SaveX(t.Context())
+	}
 	require.NoError(t, rpc.SubscribeGiveaways(rpc.Wiring{RPCWiring: bus.RPCWiring{NC: h.nc, Log: zap.NewNop()}, Repo: h.repo}))
 	coverage := func(id string, since time.Time) usersrpc.GiveawayCoverageReply {
 		return call[usersrpc.GiveawayCoverageReply](t, h, giveaways.UsersCoverageSubject, usersrpc.GiveawayCoverageRequest{UserID: id, ErasedSince: since})
 	}
-	before := deleted.Add(-time.Hour)
+	before, after := deleted.Add(-time.Hour), deleted.Add(time.Hour)
 
-	assert.NotNil(t, coverage("9000", before).Coverage)
-	assert.Equal(t, usersrpc.GiveawayCoverageReply{Erased: true}, coverage("8001", before))
-	for id, since := range map[string]time.Time{absentTarget: before, "8001": deleted.Add(time.Hour)} {
-		assert.Equal(t, domainrpc.CodeNotFound, coverage(id, since).Code, id)
+	for _, id := range []string{erased, registeredAgain} {
+		assert.Equal(t, usersrpc.GiveawayCoverageReply{Erased: true}, coverage(id, before), id)
 	}
+	for _, since := range []time.Time{after, {}} {
+		assert.NotNil(t, coverage(registeredAgain, since).Coverage, since)
+		assert.Equal(t, domainrpc.CodeNotFound, coverage(erased, since).Code, since)
+	}
+	assert.Equal(t, domainrpc.CodeNotFound, coverage(absentTarget, before).Code)
 }

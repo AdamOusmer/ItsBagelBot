@@ -210,10 +210,17 @@ func (r *Transactions) RunningAgreements(ctx context.Context, since time.Time) (
 	for _, row := range rows {
 		if !skipped[row.RecurringReference] {
 			skipped[row.RecurringReference] = true
-			running = append(running, Agreement{UserID: row.UserID, Reference: row.RecurringReference, Since: row.CreatedAt})
+			running = append(running, Agreement{UserID: row.UserID, Reference: row.RecurringReference, Since: happenedAt(row)})
 		}
 	}
 	return running, nil
+}
+
+func happenedAt(row *ent.TebexWebhookEvents) time.Time {
+	if row.OccurredAt == nil {
+		return row.CreatedAt
+	}
+	return *row.OccurredAt
 }
 
 func endedReferences(rows []*ent.TebexWebhookEvents) map[string]bool {

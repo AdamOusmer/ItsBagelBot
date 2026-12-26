@@ -5,7 +5,6 @@ package rpc
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"ItsBagelBot/app/db/users/repository"
@@ -56,29 +55,26 @@ func (g giveawayRPC) coverage(ctx context.Context, req usersrpc.GiveawayCoverage
 	if err != nil {
 		return usersrpc.GiveawayCoverageReply{Refusal: refusal(err)}
 	}
+	erased, err := g.erasedSince(ctx, id, req.ErasedSince)
+	if err != nil || erased {
+		return usersrpc.GiveawayCoverageReply{Erased: erased, Refusal: refusal(err)}
+	}
 	now := req.Now
 	if now.IsZero() {
 		now = time.Now().UTC()
 	}
 	view, err := g.w.Repo.PremiumCoverage(ctx, id, now)
-	if errors.Is(err, repository.ErrUserNotFound) {
-		return g.missingAccount(ctx, id, req.ErasedSince)
-	}
 	if err != nil {
 		return usersrpc.GiveawayCoverageReply{Refusal: refusal(err)}
 	}
 	return usersrpc.GiveawayCoverageReply{Coverage: &view}
 }
 
-func (g giveawayRPC) missingAccount(ctx context.Context, id uint64, since time.Time) usersrpc.GiveawayCoverageReply {
-	erased, err := g.w.Repo.ErasedSince(ctx, id, since)
-	if err != nil {
-		return usersrpc.GiveawayCoverageReply{Refusal: refusal(err)}
+func (g giveawayRPC) erasedSince(ctx context.Context, id uint64, since time.Time) (bool, error) {
+	if since.IsZero() {
+		return false, nil
 	}
-	if !erased {
-		return usersrpc.GiveawayCoverageReply{Refusal: refusal(repository.ErrUserNotFound)}
-	}
-	return usersrpc.GiveawayCoverageReply{Erased: true}
+	return g.w.Repo.ErasedSince(ctx, id, since)
 }
 
 func (g giveawayRPC) prepare(ctx context.Context, req usersrpc.PreparePremiumGrantRequest) usersrpc.PreparePremiumGrantReply {
