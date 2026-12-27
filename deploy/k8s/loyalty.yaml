@@ -94,7 +94,7 @@ spec:
       priorityClassName: bagel-service
       containers:
         - name: loyalty
-          image: ghcr.io/adamousmer/itsbagelbot/loyalty:main-1798175952-f6aef908dc40@sha256:4213db6e8cad96fe3985da0135775325046438c96577833440fcb9979b327189
+          image: ghcr.io/adamousmer/itsbagelbot/loyalty:v1.3.0@sha256:95e20afe833e737c1f716b3f9640e0ca539bb8c627d08b009a3d26338cc6e4c4
           imagePullPolicy: IfNotPresent
           env:
             - name: NATS_HOST
