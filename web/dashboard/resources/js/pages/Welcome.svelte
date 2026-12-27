@@ -60,13 +60,16 @@
   let done = $state<SetupFeature[]>([]);
   let skipped = $state<SetupFeature[]>([]);
   const selectedFeatures = $derived(SETUP_FEATURES.filter((feature) => picked.includes(feature)));
-  const completed = $derived(selectedFeatures.filter((feature) => done.includes(feature)));
+  const isReady = (feature: SetupFeature) => done.includes(feature) || (feature === 'songqueue' && data.spotify.connected);
+  const completed = $derived(selectedFeatures.filter(isReady));
   let stepId = $state(importRequested ? 'type' : 'hello');
   let dir = $state(1);
   let instant = $state(false);
   let consentSaved = $state(!askTerms);
   let chosenReplay = $state<ReplayConfig | null>(null);
   let leaving = $state(false);
+  let saving = $state(false);
+  let setupSaved = $state(false);
   let showCompletion = $state(false);
   let saveError = $state('');
   let destination = $state('/');
@@ -76,6 +79,7 @@
   const steps = $derived(flowSteps({ askTerms, askEmails, askReplay, setup, picked }));
   const index = $derived(Math.max(0, steps.findIndex((s) => s.id === stepId)));
   const current = $derived(steps[index]);
+  const isLastStep = $derived(index === steps.length - 1);
   const progressSteps = $derived(steps.map((s) => ({ label: tr(STEP_LABELS[s.id]), phase: tr(PHASE_LABELS[s.phase]) })));
   const skippedSteps = $derived(steps.flatMap((s, i) => (skipped.includes(featureOf(s.id) as SetupFeature) ? [i] : [])));
   const wantsImport = $derived(page.state.importing ?? importLink);
@@ -114,9 +118,20 @@
   const next = () => go(spotifyTarget(steps[Math.min(index + 1, steps.length - 1)].id));
   const back = () => go(steps[Math.max(index - 1, 0)].id);
 
+  const EXIT_MS = 640;
+  function leave(then: () => void) {
+    leaving = true;
+    setTimeout(then, prefersReducedMotion() ? 0 : EXIT_MS);
+  }
+  function complete() {
+    tour.remove();
+    showCompletion = true;
+  }
+
   function afterFeature(feature: SetupFeature) {
-    const last = steps.findLastIndex((s) => featureOf(s.id) === feature);
-    go(spotifyTarget(steps[last + 1].id));
+    const following = steps[steps.findLastIndex((s) => featureOf(s.id) === feature) + 1];
+    if (following) go(following.id);
+    else leave(complete);
   }
   function skipFeature(feature: SetupFeature) {
     if (!skipped.includes(feature)) skipped = [...skipped, feature];
@@ -130,7 +145,7 @@
   }
 
   function saveTour() {
-    tour.write(JSON.stringify({ step: stepId, setup, picked, done, skipped, locale }));
+    tour.write(JSON.stringify({ step: stepId, setup, picked, done, skipped, setupSaved, locale }));
   }
 
   function readTour() {
@@ -145,6 +160,7 @@
     if (!consentSaved) return 'hello';
     const pending = steps.findIndex((s) => UNANSWERED.has(s.id));
     if (pending >= 0 && steps.findIndex((s) => s.id === step) > pending) return steps[pending].id;
+    if (step.startsWith('spotify:') && !setupSaved) return 'finish';
     if (step === 'spotify:signin' && spotifySetup.invalidClient) return spotifyTarget('spotify:keys');
     return spotifyTarget(step);
   }
@@ -157,6 +173,7 @@
     picked = saved.picked;
     done = saved.done;
     skipped = saved.skipped;
+    setupSaved = saved.setupSaved;
     stepId = resumeStep(saved.step);
     if (saved.locale !== locale) void applyLocale(saved.locale);
     requestAnimationFrame(() => requestAnimationFrame(() => (instant = false)));
@@ -215,12 +232,13 @@
     stepId = 'type';
   }
 
-  const EXIT_MS = 640;
   function finish() {
-    if (leaving) return;
+    if (saving) return;
     saveError = '';
-    leaving = true;
-    setTimeout(() => finishForm?.requestSubmit(), prefersReducedMotion() ? 0 : EXIT_MS);
+    saving = true;
+    const submit = () => finishForm?.requestSubmit();
+    if (isLastStep) leave(submit);
+    else submit();
   }
 
   const bootLocale = getI18n().locale;
@@ -246,15 +264,23 @@
   });
 
   const finishSubmit: SubmitFunction = () => async ({ result }) => {
-    if (result.type === 'redirect') {
-      tour.remove();
-      destination = result.location;
-      showCompletion = true;
+    if (result.type !== 'redirect') {
+      saving = false;
+      leaving = false;
+      saveError = failureText(result, tr('onboarding.saveError'));
       return;
     }
-    leaving = false;
-    saveError = failureText(result, tr('onboarding.saveError'));
+    destination = result.location;
+    if (isLastStep) return complete();
+    saving = false;
+    setupSaved = true;
+    next();
   };
+
+  function summaryKey(feature: SetupFeature): string {
+    if (completed.includes(feature)) return 'onboarding.summaryReady';
+    return feature === 'songqueue' ? 'onboarding.summaryNext' : 'onboarding.summaryLater';
+  }
 
   let headingEl = $state<HTMLHeadingElement | null>(null);
   let settled = false;
@@ -356,7 +382,7 @@
             <li class="item" class:later={!completed.includes(feature)}>
               <Icon name={completed.includes(feature) ? 'check' : 'clock'} size={14} />
               <Text as="span" size="sm">{tr(FEATURE_KEYS[feature].title)}</Text>
-              <Text as="span" size="xs" tone="muted">{tr(completed.includes(feature) ? 'onboarding.summaryReady' : 'onboarding.summaryLater')}</Text>
+              <Text as="span" size="xs" tone="muted">{tr(summaryKey(feature))}</Text>
             </li>
           {/each}
         </ul>
@@ -365,8 +391,8 @@
           <CopySurface variant="well" text={MOD_COMMAND} hint={tr('common.copy')} copiedLabel={tr('common.copied')} legacyFallback />
         </div>
         <SetupActions>
-          <Button variant="ghost" onclick={back} disabled={leaving}>{tr('onboarding.back')}</Button>
-          <Button tone="success" onclick={finish} busy={leaving}>{tr('onboarding.finishCta')}</Button>
+          <Button variant="ghost" onclick={back} disabled={saving}>{tr('onboarding.back')}</Button>
+          <Button tone="success" onclick={finish} busy={saving}>{tr('onboarding.finishCta')}</Button>
         </SetupActions>
         {#snippet status()}{#if saveError}<AlertBanner tone="danger" flush>{saveError}</AlertBanner>{/if}{/snippet}
       </SetupStep>

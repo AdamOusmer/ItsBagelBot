@@ -27,6 +27,7 @@
   "connect": "Collega",
   "signInTitle": "Accedi a Spotify",
   "signInBody": "Accedi, poi premi Accetta.",
+  "signInHelp": "Se Spotify mostra un errore, incolla questo Redirect URI nei Settings della tua app, salva e accedi di nuovo.",
   "signInCta": "Accedi a Spotify",
   "handoffTitle": "Invia questo link allo streamer",
   "handoffLabel": "Link",

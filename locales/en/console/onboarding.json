@@ -57,6 +57,7 @@
   "finishTitle": "You're ready",
   "finishBody": "Press Finish and Bagel joins your chat with this setup.",
   "summaryReady": "Ready",
+  "summaryNext": "Set up next",
   "summaryLater": "Set up later on its page",
   "modHint": "Optional, for follower-only or slow mode chats:",
   "finishCta": "Finish setup",
