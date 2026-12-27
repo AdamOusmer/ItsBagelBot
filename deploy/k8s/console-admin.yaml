@@ -92,7 +92,7 @@ spec:
       priorityClassName: bagel-edge
       containers:
         - name: console-admin
-          image: ghcr.io/adamousmer/itsbagelbot/console-admin:main-1798296966-d918c7bae88b@sha256:f9c186c5300be134e8d8faf0f19f48d75c58e938ae4a7f88852d11136fa61145
+          image: ghcr.io/adamousmer/itsbagelbot/console-admin:v1.3.0@sha256:ce4b143447919cf1e3447dcf80a36f2265c82475cc8f9f7f5369f47b72417a06
           imagePullPolicy: IfNotPresent
           env:
             - name: APP_ENV
