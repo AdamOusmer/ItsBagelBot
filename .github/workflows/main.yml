@@ -166,7 +166,8 @@ jobs:
           set -euo pipefail
           go build -mod=mod -o "$RUNNER_TEMP/ent" entgo.io/ent/cmd/ent
           while read -r schema; do
-            "$RUNNER_TEMP/ent" generate --feature sql/upsert,sql/lock "./$schema"
+            # In parallel, ent resolves imports from files it is still writing and can pick another service's package.
+            GOMAXPROCS=1 "$RUNNER_TEMP/ent" generate --feature sql/upsert,sql/lock "./$schema"
           done < <(find app -type d -path '*/ent/schema' | sort)
           stale=$(git status --porcelain -- ':(glob)app/**/ent/**')
           if [[ -n "$stale" ]]; then
