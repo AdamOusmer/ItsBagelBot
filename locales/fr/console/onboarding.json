@@ -57,6 +57,7 @@
   "finishTitle": "Vous êtes prêt",
   "finishBody": "Appuyez sur Terminer et Bagel rejoint votre chat avec cette configuration.",
   "summaryReady": "Prêt",
+  "summaryNext": "À configurer ensuite",
   "summaryLater": "À configurer plus tard sur sa page",
   "modHint": "Facultatif, pour les chats réservés aux followers ou en mode lent :",
   "finishCta": "Terminer la configuration",

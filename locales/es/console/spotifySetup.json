@@ -27,6 +27,7 @@
   "connect": "Conectar",
   "signInTitle": "Inicia sesión en Spotify",
   "signInBody": "Inicia sesión y pulsa Aceptar.",
+  "signInHelp": "Si Spotify muestra un error, pega esta URI de redirección en Settings de tu app, guarda y vuelve a iniciar sesión.",
   "signInCta": "Iniciar sesión en Spotify",
   "handoffTitle": "Envía este enlace al streamer",
   "handoffLabel": "Enlace",

@@ -57,6 +57,7 @@
   "finishTitle": "Todo listo",
   "finishBody": "Pulsa Finalizar y Bagel se une a tu chat con esta configuración.",
   "summaryReady": "Listo",
+  "summaryNext": "Se configura a continuación",
   "summaryLater": "Configurar después en su página",
   "modHint": "Opcional, para chats solo para seguidores o en modo lento:",
   "finishCta": "Finalizar configuración",
