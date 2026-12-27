@@ -53,9 +53,11 @@ export function replayInit() {
     },
     session_trace: { enabled: true },
     ajax: { enabled: false, capture_payloads: 'none' },
-    generic_events: { enabled: false },
-    jserrors: { enabled: false },
-    user_actions: { enabled: false },
+    browser_consent_mode: { enabled: true },
+    feature_flags: ['no_spv'],
+    generic_events: { enabled: true },
+    jserrors: { enabled: true },
+    user_actions: { enabled: true, elementAttributes: ['id', 'className', 'tagName', 'type'] },
     soft_navigations: { enabled: false },
     distributed_tracing: { enabled: false },
     logging: { enabled: false },
@@ -82,16 +84,19 @@ let listener: BroadcastChannel | undefined;
 let started = false;
 let withdrawn = false;
 
-function pauseReplay(): void {
+type Agent = { consent?: (accepted: boolean) => void; pauseReplay?: () => void };
+const agent = () => (window as Window & { newrelic?: Agent }).newrelic;
+
+function stopCapture(): void {
   withdrawn = true;
   listener?.close();
   listener = undefined;
-  const agent = (window as Window & { newrelic?: { pauseReplay?: () => void } }).newrelic;
-  agent?.pauseReplay?.();
+  agent()?.consent?.(false);
+  agent()?.pauseReplay?.();
 }
 
 export function withdrawReplay(): void {
-  pauseReplay();
+  stopCapture();
   if (typeof BroadcastChannel === 'undefined') return;
   const channel = new BroadcastChannel(REPLAY_CHANNEL);
   channel.postMessage('withdrawn');
@@ -106,7 +111,7 @@ export function startReplay(config: ReplayConfig): void {
   if (typeof BroadcastChannel !== 'undefined') {
     listener = new BroadcastChannel(REPLAY_CHANNEL);
     listener.onmessage = ({ data }) => {
-      if (data === 'withdrawn') pauseReplay();
+      if (data === 'withdrawn') stopCapture();
     };
   }
   Object.assign(window, { NREUM: replayGlobals(config) });
@@ -116,6 +121,9 @@ export function startReplay(config: ReplayConfig): void {
   script.crossOrigin = 'anonymous';
   script.referrerPolicy = 'no-referrer';
   script.async = true;
-  script.onload = () => { if (withdrawn) pauseReplay(); };
+  script.onload = () => {
+    if (withdrawn) stopCapture();
+    else agent()?.consent?.(true);
+  };
   document.head.append(script);
 }
