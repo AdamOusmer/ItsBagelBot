@@ -36,7 +36,7 @@ const (
 	nowplayingTimeout = 8 * time.Second
 
 	rateWindowSeconds = 60.0
-	defaultRateLimit  = 30.0
+	defaultRateLimit  = 60.0
 
 	tokenPath      = "/api/token"
 	searchPath     = "/v1/search"

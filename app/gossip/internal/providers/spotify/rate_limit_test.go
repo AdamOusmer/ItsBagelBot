@@ -33,7 +33,7 @@ func spotifyReplicas(t *testing.T, server http.Handler) [2]spotifyReplica {
 	t.Helper()
 	client := valkeytest.Spawn(t)
 	mint, _ := newMintServer(t, "token")
-	cfg := Config{BaseURL: providertest.Upstream(t, server), AccountsURL: providertest.Upstream(t, mint)}
+	cfg := Config{BaseURL: providertest.Upstream(t, server), AccountsURL: providertest.Upstream(t, mint), RateLimit: 30}
 	var replicas [2]spotifyReplica
 	for i := range replicas {
 		deps := providertest.Deps(core.NewValkeyStore(client))
@@ -225,6 +225,20 @@ func TestSpotifySharedAdmissionKeepsViewerLimits(t *testing.T) {
 	snapshot, err := observer.Songs.Snapshot(ctx, 42, 10)
 	require.NoError(t, err)
 	require.Len(t, snapshot.UpNext, 2)
+}
+
+func TestSpotifySongRequestUsesReservedCalls(t *testing.T) {
+	upstream := &skipUpstream{}
+	replicas := spotifyReplicas(t, upstream)
+	ctx := t.Context()
+	for i := range 13 {
+		require.Empty(t, replicas[i%2].read(ctx, "42").Error)
+	}
+	overlay := replicas[0].queue(ctx, gossiprpc.Request{ChannelID: "42", Progress: true}).(gossiprpc.SpotifyQueueReply)
+	require.Positive(t, overlay.RetryAfterMS)
+	added := replicas[1].observer.Handle(ctx, songqueue.Command{Channel: 42, Action: "add", Entry: songqueue.SongEntry{RequestID: "one", TrackID: "one"}})
+	require.Equal(t, songqueue.Result{Position: 1}, added)
+	require.EqualValues(t, 14, upstream.reads.Load())
 }
 
 func TestSpotifySharedPartialRefill(t *testing.T) {

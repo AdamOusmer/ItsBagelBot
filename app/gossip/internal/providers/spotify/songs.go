@@ -6,6 +6,7 @@ package spotify
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"ItsBagelBot/app/gossip/internal/core"
@@ -42,7 +43,7 @@ func (p *api) sharedPlayback(ctx context.Context, req gossiprpc.Request, fetch s
 	if ctx.Value(skipRead{}) != nil || req.TrackID != "" {
 		return fetch(ctx, req)
 	}
-	result, shared, err := p.cache.Share(ctx, core.Key(providerName, "playback", req.ChannelID), func(work context.Context) (any, error) {
+	result, shared, err := p.cache.Share(ctx, core.Key(providerName, "playback", fmt.Sprintf("%s|%t", req.ChannelID, req.Progress)), func(work context.Context) (any, error) {
 		return fetch(work, req)
 	})
 	if err != nil {

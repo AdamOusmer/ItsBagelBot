@@ -132,7 +132,7 @@ func (o *SpotifyQueueObserver) admit(ctx context.Context, c Command, r *Result) 
 	if c.Entry.TrackID == "" || c.Entry.RequestID == "" {
 		return errors.New("invalid request")
 	}
-	reply, err := o.Refresh(ctx, gossiprpc.Request{ChannelID: strconv.FormatUint(c.Channel, 10), Progress: true})
+	reply, err := o.shared(ctx, gossiprpc.Request{ChannelID: strconv.FormatUint(c.Channel, 10)})
 	if err != nil {
 		return err
 	}
@@ -153,7 +153,14 @@ func (o *SpotifyQueueObserver) admit(ctx context.Context, c Command, r *Result) 
 }
 
 func (o *SpotifyQueueObserver) Refresh(ctx context.Context, req gossiprpc.Request) (gossiprpc.SpotifyQueueReply, error) {
-	if o.Share != nil && req.Progress {
+	if req.Progress {
+		return o.shared(ctx, req)
+	}
+	return o.refresh(ctx, req)
+}
+
+func (o *SpotifyQueueObserver) shared(ctx context.Context, req gossiprpc.Request) (gossiprpc.SpotifyQueueReply, error) {
+	if o.Share != nil {
 		return o.Share(ctx, req, o.refresh)
 	}
 	return o.refresh(ctx, req)
