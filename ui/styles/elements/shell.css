@@ -257,6 +257,7 @@
   }
 
   .bb-shell--split-rail .bb-rail > .bb-brand {
+    --brand-pad: 10px 6px 12px;
     margin-bottom: clamp(16px, 4vh, 48px);
   }
 
@@ -347,7 +348,7 @@
     --rail-fold-center: calc(var(--rail-collapsed-width) / 2 - var(--rail-pad));
     --rail-icon-pad: 12px;
     --rail-logo-pad: 6px;
-    --rail-avatar-pad: 8px;
+    --rail-toggle-inset: 2px;
     padding-top: var(--rail-top-inset, 12px);
     transition: width var(--rail-fold);
   }
@@ -356,7 +357,7 @@
     width: var(--rail-collapsed-width);
     --rail-icon-pad: calc(var(--rail-fold-center) - 8.5px);
     --rail-logo-pad: calc(var(--rail-fold-center) - 15px);
-    --rail-avatar-pad: calc(var(--rail-fold-center) - 17px);
+    --rail-toggle-inset: calc(var(--rail-fold-center) - 14px);
   }
 
   .bb-rail.bb-rail--collapsible > .bb-brand {
@@ -427,6 +428,8 @@
     display: flex;
     align-items: center;
     margin: -10px 0 4px;
+    padding-inline-end: var(--rail-toggle-inset);
+    transition: padding-inline-end var(--rail-fold);
   }
 
   .bb-rail__heading .bb-rail__label {
@@ -440,10 +443,10 @@
 
   .bb-rail__heading .bb-rail__toggle {
     flex: none;
-    margin-inline-end: calc(var(--rail-fold-center) - 14px);
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .bb-rail__heading,
     .bb-rail.bb-rail--collapsible,
     .bb-rail.bb-rail--collapsible > .bb-brand,
     .bb-rail.bb-rail--collapsible .bb-rail-item,

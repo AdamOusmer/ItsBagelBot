@@ -65,7 +65,7 @@
       </AlertBanner>
     {/snippet}
     {#snippet secondary()}
-      <SwitchRow type="submit" {busy} checked={enabled} {label} {hint} {hintId} switchLabel={ariaLabel ?? label} />
+      <SwitchRow control="end" type="submit" {busy} checked={enabled} {label} {hint} {hintId} switchLabel={ariaLabel ?? label} />
     {/snippet}
   </SwapStack>
 </form>

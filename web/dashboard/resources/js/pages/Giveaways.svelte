@@ -5,12 +5,11 @@
   import type { SubmitFunction } from '$app/forms';
   import { onMount, untrack } from 'svelte';
   import { livePoll } from '@bagel/ui/lib/live-poll';
-  import { DISABLED_TRIGGERS_KEY, getI18n, MOD, moduleDef, type ModuleField } from '@bagel/kit';
+  import { DISABLED_TRIGGERS_KEY, getI18n, MasterToggle, MOD, moduleDef, type ModuleField } from '@bagel/kit';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import DeckList from '@bagel/ui/svelte/DeckList.svelte';
   import Pager from '@bagel/ui/svelte/Pager.svelte';
   import ModulePageHead from '#lib/components/modules/ModulePageHead.svelte';
-  import SwitchRow from '@bagel/ui/svelte/SwitchRow.svelte';
   import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
   import { postAction } from '#lib/client-actions.svelte';
@@ -128,19 +127,19 @@
 
 <svelte:head><title>{t('nav.giveaways')}</title></svelte:head>
 
+{#snippet master()}
+  <MasterToggle enabled={data.enabled} onToggle={(on) => save('toggle', {}, on)}
+    busy={busy || !!setting} label={t('giveaways.enabled')} />
+{/snippet}
+
 <section class="screen active">
-  <ModulePageHead id={MOD.giveaway}>
+  <ModulePageHead id={MOD.giveaway} trailing={data.degraded ? undefined : master}>
     {t('nav.giveaways')}
-    {#snippet trailing()}
-      <SwitchRow control="end" fitCopy label={t('giveaways.enabled')} checked={data.enabled}
-        disabled={data.degraded || busy || !!setting} busy={setting === 'toggle'} onCheckedChange={(checked) => save('toggle', {}, checked)} />
-    {/snippet}
   </ModulePageHead>
 
+  <PageNotice tone="warning" visible={!!notice} gap="var(--bb-space-5)">{notice}</PageNotice>
+
   <div class="pageContent">
-
-    <PageNotice tone="warning" visible={!!notice} gap="var(--bb-space-5)">{notice}</PageNotice>
-
     {#each live.rounds as round (round.id)}
       <LivePanel {round} {now} busy={busy || !!setting || live.degraded} {submit} />
     {/each}

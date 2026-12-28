@@ -5,12 +5,13 @@
   import SegmentedControl from '@bagel/ui/svelte/SegmentedControl.svelte';
   import Select from '@bagel/ui/svelte/Select.svelte';
 
-  let { label, sections, section = $bindable(), head, notices, children }: {
+  let { label, sections, section = $bindable(), head, notices, link, children }: {
     label: string;
-    sections: { value: string; label: string; count?: number }[];
+    sections: { value: string; label: string; count?: number; attrs?: Record<string, string> }[];
     section: string;
     head: Snippet;
     notices?: Snippet;
+    link?: Snippet;
     children: Snippet;
   } = $props();
 </script>
@@ -20,11 +21,14 @@
   {@render notices?.()}
 
   <div class="body">
-    <div class="nav">
-      <SegmentedControl even plain {label} options={sections} bind:value={section} />
-    </div>
-    <div class="picker">
-      <Select fill label={label} options={sections} bind:value={section} />
+    <div class="bar">
+      <div class="nav">
+        <SegmentedControl even plain {label} options={sections} bind:value={section} />
+      </div>
+      <div class="picker">
+        <Select fill label={label} options={sections} bind:value={section} />
+      </div>
+      {@render link?.()}
     </div>
     {@render children()}
   </div>
@@ -37,6 +41,8 @@
     --shell-rule: 1px solid rgba(var(--bb-white-rgb), .12);
   }
   .body { padding-top: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .nav, .picker { flex: 1 1 12rem; min-width: 0; }
   .picker { display: none; }
   @container (max-width: 700px) {
     .nav { display: none; }

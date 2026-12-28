@@ -1,7 +1,6 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
   import type { SubmitFunction } from '$app/forms';
   import { afterNavigate, invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
@@ -9,8 +8,9 @@
   import { livePoll } from '@bagel/kit/live-poll';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
   import DeckList from '@bagel/ui/svelte/DeckList.svelte';
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
   import ModulePageHead from '#lib/components/modules/ModulePageHead.svelte';
-  import SegmentedControl from '@bagel/ui/svelte/SegmentedControl.svelte';
+  import ModuleSections from '#lib/components/modules/ModuleSections.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
   import ModuleCommandList from '#lib/components/modules/ModuleCommandList.svelte';
   import LoyaltyStatus from '#lib/components/loyalty/LoyaltyStatus.svelte';
@@ -44,7 +44,7 @@
   let tab = $state(untrack(() => page.url.hash === '#games' ? 'games' : 'status'));
   const pollStatus = $derived(tab === 'status' || tab === 'games');
   const statusInterval = 5000;
-  const options = $derived([
+  const sections = $derived([
     { value: 'status', label: t('loyalty.statusTitle'), attrs: { 'aria-controls': 'loyalty-status' } },
     { value: 'earning', label: t('loyalty.earningTab'), attrs: { 'aria-controls': 'loyalty-earning' } },
     { value: 'standings', label: t('loyalty.standingsTab'), attrs: { 'aria-controls': 'loyalty-standings' } },
@@ -78,29 +78,29 @@
   });
 </script>
 
-<section class="screen active loyalty" aria-label={t('loyalty.eyebrow')}>
-  <ModulePageHead id={MOD.loyalty} description={t('loyalty.description')}>
-    {t('loyalty.titlePre')}<em>{t('loyalty.titleEm')}</em>
-    {#snippet trailing()}
-      <MasterToggle
-        action="?/toggle"
-        bind:enabled
-        label={t('loyalty.botOn')}
-        hint={t('loyalty.botOnHint')}
-        failMessage={t('loyalty.toastToggleFailed')}
-        wrapSubmit={reloadGames}
-      />
-    {/snippet}
-  </ModulePageHead>
+<ModuleSections label={t('loyalty.tabsLabel')} {sections} bind:section={tab}>
+  {#snippet head()}
+    <ModulePageHead id={MOD.loyalty} description={t('loyalty.description')}>
+      {t('loyalty.titlePre')}<em>{t('loyalty.titleEm')}</em>
+      {#snippet trailing()}
+        <MasterToggle
+          action="?/toggle"
+          bind:enabled
+          label={t('loyalty.botOn')}
+          hint={t('loyalty.botOnHint')}
+          failMessage={t('loyalty.toastToggleFailed')}
+          wrapSubmit={reloadGames}
+        />
+      {/snippet}
+    </ModulePageHead>
+  {/snippet}
+  {#snippet notices()}
+    <PageNotice visible={!!data.degraded}>{t('loyalty.degraded')}</PageNotice>
+  {/snippet}
+  {#snippet link()}
+    <ButtonLink href="/counters" variant="ghost">{t('loyalty.countersLink')}<Icon name="arrowUpRight" size={14} /></ButtonLink>
+  {/snippet}
 
-  <PageNotice visible={!!data.degraded} gap="var(--bb-space-4)">{t('loyalty.degraded')}</PageNotice>
-
-  <Cluster gap={2} justify="between">
-    <div class="tabs">
-      <SegmentedControl plain {options} bind:value={tab} label={t('loyalty.tabsLabel')} even />
-    </div>
-    <ButtonLink href="/counters" variant="ghost">{t('loyalty.countersLink')}</ButtonLink>
-  </Cluster>
   <div class="panels">
     <div id="loyalty-status" class="panel" class:inactive={tab !== 'status'} inert={tab !== 'status'}>
       <LoyaltyStatus freeze={data.freeze} health={raffle?.accrual_health} {enabled} />
@@ -127,12 +127,10 @@
       <LoyaltyGames games={data.games} unpaid={raffle?.unpaid} {enabled} />
     </div>
   </div>
-</section>
+</ModuleSections>
 
 <style>
-  .loyalty { container-type: inline-size; --section-gap: clamp(28px, 4cqw, 52px); }
-  .tabs { width: min(100%, 30rem); }
-  .panels { position: relative; isolation: isolate; margin-top: var(--section-gap); }
+  .panels { --section-gap: clamp(28px, 4cqw, 52px); position: relative; isolation: isolate; min-inline-size: 0; }
   .panel { min-inline-size: 0; transition: opacity 160ms ease; }
   .inactive { position: absolute; inset: 0; overflow: clip; opacity: 0; pointer-events: none; }
 

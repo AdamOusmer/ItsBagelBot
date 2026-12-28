@@ -302,7 +302,7 @@
       onpointerenter={hover(true)}
       onpointerleave={hover(false)}
     >
-      <span class="bb-profile-rail__avatar">{@render avatar({ name, size: 34, active: hovered || open, item: false })}</span>
+      <span class="bb-profile-rail__avatar">{@render avatar({ name, size: 30, active: hovered || open, item: false })}</span>
       <span class="bb-profile-rail__who"><b>{name}</b><span>{caption}</span></span>
       <span class="bb-profile-rail__chev" class:bb-profile-rail__open={open} aria-hidden="true"
         ><Icon name="chevron" size={14} /></span

@@ -1,0 +1,24 @@
+{
+  "tag": "release",
+  "version": "v1.4.0",
+  "date": "2026-12-27",
+  "title": {
+    "en": "A tidier dashboard",
+    "fr": "Un tableau de bord mieux rangé"
+  },
+  "highlights": {
+    "en": [
+      "Module pages now share one layout: the title, the main switch and the tabs stay in the same place when you move between them.",
+      "On your phone, each command takes less room, with its switch and delete button in the top corner.",
+      "On your phone, the Loyalty tabs are now a menu that fits the screen.",
+      "Icons, names and buttons in the sidebar now line up, open or collapsed."
+    ],
+    "fr": [
+      "Les pages des modules partagent maintenant la même disposition : le titre, l’interrupteur principal et les onglets restent au même endroit quand vous passez de l’une à l’autre.",
+      "Sur votre téléphone, chaque commande prend moins de place, avec son interrupteur et son bouton de suppression dans le coin supérieur.",
+      "Sur votre téléphone, les onglets de Fidélité deviennent un menu adapté à l’écran.",
+      "Les icônes, les noms et les boutons de la barre latérale sont maintenant alignés, qu’elle soit ouverte ou réduite."
+    ]
+  },
+  "github": "https://github.com/AdamOusmer/ItsBagelBot/releases/tag/v1.4.0"
+}

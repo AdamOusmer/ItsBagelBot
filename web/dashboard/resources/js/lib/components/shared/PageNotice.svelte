@@ -14,11 +14,13 @@
   } = $props();
 </script>
 
-<div class="notice bb-collapse" class:is-open={visible} inert={!visible} aria-hidden={!visible} style:--bb-collapse-gap={gap}>
+<div class="notice bb-collapse" class:is-open={visible} inert={!visible} aria-hidden={!visible}>
   <div>
-    <AlertBanner {tone} {role} flush>
-      <span class="copy"><bb-fit mode="block">{@render children()}</bb-fit></span>
-    </AlertBanner>
+    <div style:padding-block-end={gap}>
+      <AlertBanner {tone} {role} flush>
+        <span class="copy"><bb-fit mode="block">{@render children()}</bb-fit></span>
+      </AlertBanner>
+    </div>
   </div>
 </div>
 
