@@ -152,7 +152,7 @@ spec:
       enabled: true
       fluentBit:
         logLevel: warn
-        path: "/var/log/containers/*_app_*.log,/var/log/containers/*_db_*.log,/var/log/containers/*_cache_*.log,/var/log/containers/*_messaging_nats-*.log"
+        path: "/var/log/containers/*_app_*.log,/var/log/containers/*_db_*.log,/var/log/containers/*_cache_*.log,/var/log/containers/*_messaging_nats-*.log,/var/log/containers/*_observability_falco-*.log"
         k8sBufferSize: "256k"
         fluentBitMetrics: none
         config:
@@ -186,6 +186,11 @@ spec:
                 Alias        infra-alert-lines
                 Match_Regex  ^kube\..*_(cache|messaging)_
                 Regex        log (?i)(internal subscription.*took too long|lost quorum|no quorum|quorum lost|\+[so]down |\+switch-master |asynchronous aof fsync is taking too long)
+            [FILTER]
+                Name         grep
+                Alias        falco-alert-lines
+                Match_Regex  ^kube\..*_observability_falco-
+                Regex        log "priority":"(Emergency|Alert|Critical|Error)"
             [FILTER]
                 Name         grep
                 Alias        app-log-lines

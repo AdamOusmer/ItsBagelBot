@@ -217,7 +217,7 @@ func newRelicLogFilters(t *testing.T) []logFilter {
 			filters = append(filters, parseLogFilter(block))
 		}
 	}
-	require.Len(t, filters, 2)
+	require.Len(t, filters, 3)
 	return filters
 }
 
@@ -273,6 +273,8 @@ func TestNewRelicShipsAppLogsAndAlertLines(t *testing.T) {
 		{"nats client noise", podLine{"messaging", "nats-0", "nats", "[ERR] 10.42.0.1:52490 - cid:84738 - authentication error"}, false},
 		{"valkey fsync alert", podLine{"cache", "valkey-node-0", "valkey", "* Asynchronous AOF fsync is taking too long (disk is busy?)."}, true},
 		{"sentinel alert", podLine{"cache", "valkey-node-0", "sentinel", "# +sdown master primary 10.42.0.1 6379"}, true},
+		{"falco alert", podLine{"observability", "falco-1", "falco", `{"output":"x","priority":"Critical","rule":"Drop and execute new binary in container"}`}, true},
+		{"falco notice", podLine{"observability", "falco-1", "falco", `{"output":"x","priority":"Notice","rule":"Redirect STDOUT/STDIN to Network Connection in Container"}`}, false},
 		{"valkey housekeeping", podLine{"cache", "valkey-node-0", "valkey", "* Background AOF rewrite finished successfully"}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
