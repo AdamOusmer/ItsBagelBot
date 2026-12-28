@@ -160,7 +160,7 @@ func Load() (*Config, error) {
 		SpotifyBaseURL:          env.Get("SPOTIFY_BASE_URL", "https://api.spotify.com"),
 		SpotifyAccountsURL:      env.Get("SPOTIFY_ACCOUNTS_URL", "https://accounts.spotify.com"),
 		SongQueueBridge:         env.GetBool("SONG_QUEUE_BRIDGE", true),
-		SpotifyRateLimit:        env.GetFloat("SPOTIFY_RATE_LIMIT", 30.0),
+		SpotifyRateLimit:        env.GetFloat("SPOTIFY_RATE_LIMIT", 60.0),
 		SpotifyKeySubjectPrefix: conf.SpotifyKeyPrefix.Get(),
 
 		ClashRoyaleBaseURL:   env.Get("CLASHROYALE_BASE_URL", "https://proxy.royaleapi.dev/v1"),

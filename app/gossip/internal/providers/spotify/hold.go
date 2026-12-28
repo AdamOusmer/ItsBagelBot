@@ -42,6 +42,7 @@ func (e unsentWrite) Unwrap() error { return e.cause }
 // Every Web API call goes through do: a call that skips the hold extends Spotify's account lockout.
 func (p *api) do(ctx context.Context, tok accessToken, r core.Request, out any) error {
 	if err := p.admit(ctx, tok.broadcaster); err != nil {
+		p.logRefusal("spotify call not sent", err)
 		if r.Method == http.MethodPost {
 			return unsentWrite{err}
 		}
@@ -49,9 +50,17 @@ func (p *api) do(ctx context.Context, tok accessToken, r core.Request, out any) 
 	}
 	r.Headers = bearerHeader(tok)
 	err := p.http.Do(ctx, r, out)
+	p.logRefusal("spotify call refused", err)
 	p.holdOnThrottle(ctx, tok.broadcaster, err)
 	p.countDenial(ctx, tok.broadcaster, r.Method == http.MethodPost, err)
 	return err
+}
+
+func (p *api) logRefusal(what string, err error) {
+	var ue *core.UpstreamError
+	if errors.As(err, &ue) {
+		p.log.Info(what, zap.Int("status", ue.Status), zap.Duration("retry_after", ue.RetryAfter))
+	}
 }
 
 type backgroundRead struct{}
