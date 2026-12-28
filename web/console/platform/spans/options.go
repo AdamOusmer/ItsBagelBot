@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"log/slog"
+	"slices"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
@@ -50,7 +51,7 @@ func (p *traceProvider) start(cfg *config.Config, log *slog.Logger) error {
 	p.TracerProvider = sdktrace.NewTracerProvider(
 		sdktrace.WithBatcher(privateExporter{SpanExporter: exporter, log: log}),
 		sdktrace.WithResource(serviceResource(cfg)),
-		sdktrace.WithSampler(sampler(cfg.Tracing)),
+		sdktrace.WithSampler(skipProbes{sampler(cfg.Tracing)}),
 	)
 	return nil
 }
@@ -67,6 +68,15 @@ func serviceResource(cfg *config.Config) *resource.Resource {
 		return service
 	}
 	return merged
+}
+
+type skipProbes struct{ sdktrace.Sampler }
+
+func (s skipProbes) ShouldSample(p sdktrace.SamplingParameters) sdktrace.SamplingResult {
+	if slices.Contains(p.Attributes, attribute.String("url.path", "/readyz")) {
+		return sdktrace.NeverSample().ShouldSample(p)
+	}
+	return s.Sampler.ShouldSample(p)
 }
 
 func sampler(cfg config.Tracing) sdktrace.Sampler {

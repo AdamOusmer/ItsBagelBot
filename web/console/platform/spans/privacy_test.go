@@ -36,6 +36,12 @@ func failure(r *web.Request) *web.Response {
 	return web.Fail(errors.New(privateValue))
 }
 
+func probe(r *web.Request) *web.Response {
+	_, child := tracing.Start(r.Context(), "probe.dependency")
+	child.End()
+	return web.NoContent()
+}
+
 func requestOptions(endpoint string, logs io.Writer) laravel.Options {
 	cfg := laraveltest.Config()
 	cfg.Tracing = config.Tracing{
@@ -45,7 +51,10 @@ func requestOptions(endpoint string, logs io.Writer) laravel.Options {
 	return spans.Protect(laravel.Options{
 		Config: cfg, Env: config.NewEnv(nil), Logger: slog.New(slog.NewJSONHandler(logs, nil)),
 		Middleware: func(m *laravel.Middleware, _ *config.Config) { m.Web.Append(spans.Middleware()) },
-		Routes:     laravel.Routes{Web: func(r *routing.Router, _ *config.Config) { r.Get("/u/{token}", failure) }},
+		Routes: laravel.Routes{Web: func(r *routing.Router, _ *config.Config) {
+			r.Get("/u/{token}", failure)
+			r.Get("/readyz", probe)
+		}},
 	})
 }
 
@@ -67,6 +76,7 @@ func TestLogsAndTracesKeepRoutesWithoutRequestsOrErrors(t *testing.T) {
 	opts := requestOptions(collector.URL, &logs)
 	t.Run("requests", func(t *testing.T) {
 		client := laraveltest.New(t, opts)
+		client.WithHeader("traceparent", "00-5bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01").Get("/readyz").AssertStatus(http.StatusNoContent)
 		path := "/u/" + privateValue
 		client.Get(path).AssertStatus(500)
 		client.WithHeader("traceparent", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01").WithHeader("tracestate", "test="+privateValue).Get(path).AssertStatus(500)
@@ -93,6 +103,9 @@ func assertNoContent(t *testing.T, logs, traces *bytes.Buffer) {
 	}
 	if bytes.Contains(traces.Bytes(), []byte(privateValue)) || !bytes.Contains(traces.Bytes(), []byte("console-test")) {
 		t.Fatal("exported spans must carry the service name without user data")
+	}
+	if bytes.Contains(traces.Bytes(), []byte("/readyz")) {
+		t.Fatal("readiness probes must not be traced")
 	}
 	if n := bytes.Count(traces.Bytes(), []byte("GET /u/{token}")); n != 1 {
 		t.Fatalf("expected exactly one sampled route, got %d", n)

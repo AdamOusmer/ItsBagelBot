@@ -48,6 +48,14 @@ spec:
     newrelic-infra-operator:
       enabled: false
     newrelic-infrastructure:
+      common:
+        config:
+          interval: 40s
+          namespaceSelector:
+            matchExpressions:
+            - key: kubernetes.io/metadata.name
+              operator: NotIn
+              values: [observability, staging, dashboard-test, admin2-tmp, admin3-tmp]
       controlPlane:
         controlplane:
           resources:
@@ -144,6 +152,7 @@ spec:
       enabled: true
       fluentBit:
         logLevel: warn
+        path: "/var/log/containers/*_app_*.log,/var/log/containers/*_db_*.log,/var/log/containers/*_cache_*.log,/var/log/containers/*_messaging_nats-*.log"
         k8sBufferSize: "256k"
         fluentBitMetrics: none
         config:
@@ -165,15 +174,6 @@ spec:
                 Refresh_Interval  10
                 Mem_Buf_Limit     1MB
                 Skip_Long_Lines   On
-            [INPUT]
-                Name              tail
-                Alias             kube-audit-tailer
-                Tag               kube-audit
-                Path              /var/log/kube-audit/audit.log
-                DB                /var/log/flb_kube_audit.db
-                Mem_Buf_Limit     5MB
-                Skip_Long_Lines   On
-                Refresh_Interval  10
           extraFilters: |
             [FILTER]
                 Name          parser
@@ -182,25 +182,18 @@ spec:
                 Parser        worker-health-json
                 Reserve_Data  On
             [FILTER]
-                Name         modify
-                Alias        kube-audit-logtype
-                Match        kube-audit
-                Add          logtype kube-audit
+                Name         grep
+                Alias        infra-alert-lines
+                Match_Regex  ^kube\..*_(cache|messaging)_
+                Regex        log (?i)(internal subscription.*took too long|lost quorum|no quorum|quorum lost|\+[so]down |\+switch-master |asynchronous aof fsync is taking too long)
             [FILTER]
                 Name         grep
-                Alias        cilium-info-filter
-                Match        kube.*_kube-system_cilium-*
-                Exclude      log ^time=\S+ level=(debug|info)\s
-            [FILTER]
-                Name         grep
-                Alias        warp-level-filter
-                Match        kube.*_app_warp-*
-                Regex        log (WARN|ERROR)\x1b
-            [FILTER]
-                Name         grep
-                Alias        warp-noise-filter
-                Match        kube.*_app_warp-*
-                Exclude      log WARN.*(dbus connection failed|Socks greeting failed|Failed to synchronize time with NTP server|upload_stats|Failed to send a shutdown command|quiche.*idle)
+                Alias        app-log-lines
+                Match_Regex  ^kube\..*_(app|db)_
+                Exclude      pod_name ^automod-
+                Exclude      container_name ^(warp|dump|encrypt|fetch|snapshot|upload)$
+                Exclude      log "message":"(runtime profile|stage profile|cache occupancy)"
+                Exclude      log "level":"(info|notice)","message":"runtime diagnostic
       lowDataMode: true
       resources:
         limits:
@@ -224,12 +217,38 @@ spec:
       enabled: false
     newrelic-prometheus-agent:
       config:
+        common:
+          scrape_interval: 60s
         newrelic_remote_write:
           extra_write_relabel_configs:
-          - action: drop
-            regex: coredns_.*_bucket|traefik_.*_bucket
+          - action: keep
+            regex: "up\
+              |prometheus_remote_storage_samples_(dropped|failed)_total\
+              |jetstream_consumer_num_(pending|ack_pending|redelivered)\
+              |jetstream_stream_total_(messages|bytes)\
+              |gnatsd_varz_(connections|subscriptions|slow_consumers|stalled_clients|cpu|mem|(in|out)_(msgs|bytes))\
+              |gnatsd_varz_jetstream_(config_max_memory|stats_(memory|reserved_memory|storage|api_total|api_errors))\
+              |traefik_service_requests_total\
+              |traefik_entrypoint_request_duration_seconds_(sum|count)\
+              |traefik_config_last_reload_success\
+              |traefik_tls_certs_not_after\
+              |coredns_dns_(requests|responses)_total\
+              |coredns_dns_request_duration_seconds_(sum|count)\
+              |coredns_cache_(hits|misses)_total\
+              |coredns_forward_healthcheck_broken_total\
+              |coredns_panics_total"
             source_labels:
             - __name__
+          - action: drop
+            regex: jetstream_consumer_.+;false
+            source_labels:
+            - __name__
+            - is_consumer_leader
+          - action: drop
+            regex: jetstream_stream_.+;false
+            source_labels:
+            - __name__
+            - is_stream_leader
       enabled: true
       lowDataMode: true
       nodeSelector:
