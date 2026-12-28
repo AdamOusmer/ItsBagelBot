@@ -19,7 +19,7 @@ Check whether the service has monitoring configured, then inspect its logs and a
 
 `pkg/monitor` attaches entity metadata to logs and trace/span IDs when a transaction exists. It disables agent log forwarding, excludes request/response attributes and HTTP URLs, and disables datastore raw query and parameter capture. `ScrubError` keeps only an error class, such as `timeout`, `canceled` or the Go type, and drops the message text. `pkg/logger` applies a field allowlist, so an unlisted field does not reach the output and an error is recorded as its class. These controls reduce captured data; they are not a reason to put tokens or message bodies into log fields.
 
-Services started through `pkg/svcboot` also log periodic runtime and stage profiles, including latency percentiles per stage. `PROFILE_HOTSPOTS=true` adds sampled CPU and heap captures that name the busiest application call sites.
+Services started through `pkg/svcboot` also log periodic runtime and stage profiles, including latency percentiles per stage. `PROFILE_HOTSPOTS=true` adds sampled CPU and heap captures that name the busiest application call sites. Both stay in the pod output; stage profiles also reach New Relic as `StageProfile` events.
 
 `pkg/bus/telemetry.go` carries tracing across bus boundaries. Preserve the handler context when calling dependencies so the next segment can belong to the same request.
 
