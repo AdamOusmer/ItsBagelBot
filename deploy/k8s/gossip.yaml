@@ -92,7 +92,7 @@ spec:
       priorityClassName: bagel-service
       initContainers:
         - name: warp
-          image: ghcr.io/adamousmer/itsbagelbot/warp:v1.3.0@sha256:6389739c9faf8a8f538c48ad6b6320cd510b22cd0a3d5643a640a626798f4b8b
+          image: ghcr.io/adamousmer/itsbagelbot/warp:v1.4.0@sha256:c1610c449d4fa00240aca88aa8050dc65b84b282435d2507205d4c388b384b3b
           imagePullPolicy: IfNotPresent
           restartPolicy: Always
           env:
@@ -174,7 +174,7 @@ spec:
               memory: 512Mi
       containers:
         - name: gossip
-          image: ghcr.io/adamousmer/itsbagelbot/core/gossip:v1.3.0@sha256:2b144b59f26f41b0474d5dec1af723a98d97bdefb86edc249b68bf376ad15a81
+          image: ghcr.io/adamousmer/itsbagelbot/core/gossip:v1.4.0@sha256:fa422aca681cf2f0f3156599cb54c3bac58320b8cb016fa45775bc7ca91e2db5
           imagePullPolicy: IfNotPresent
           env:
             - name: SONG_QUEUE_BRIDGE
