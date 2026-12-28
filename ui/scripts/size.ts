@@ -245,7 +245,7 @@ const CSS_ENTRIES: { name: string; budget: number }[] = [
   { name: "elements/tag", budget: 1000 }, // 760 B: split from tags.css (2026-09-29)
   { name: "elements/mark", budget: 890 }, // 652 B: mark, sweep, drawline, split from tags.css (2026-09-29)
   { name: "elements/tabs", budget: 1440 }, // 1169 B: split from tags.css (2026-09-29)
-  { name: "elements/page", budget: 830 }, // 604 B: page head, toolbar, scroller, split from shell.css (2026-09-29)
+  { name: "elements/page", budget: 850 }, // 837 B: page head alignment hook for module headers, 13 B room (2026-12-27)
   { name: "reveal", budget: 520 },
   { name: "orbs", budget: 1400 }, // 1130 B: filter-free halo, baked gaussian stops for green and tan (2026-10-31), room ~10% over variance
   { name: "a11y", budget: 560 },
@@ -279,7 +279,7 @@ const CSS_ENTRIES: { name: string; budget: number }[] = [
   { name: "elements/deck-list", budget: 340 }, // 157 B: list reset (2026-09-29)
   { name: "elements/editor-footer", budget: 640 },
   { name: "elements/error-scene", budget: 1910 },
-  { name: "elements/management-row", budget: 1040 }, // 788 B: link, static, title/meta, wrap and stacked actions (2026-09-29)
+  { name: "elements/management-row", budget: 1080 }, // 1054 B: corner actions for narrow rows, 26 B room (2026-12-27)
   { name: "elements/modal", budget: 1690 }, // 1380 B: viewer variant and static preview
   { name: "elements/overview-grid", budget: 420 },
   { name: "elements/page-hero", budget: 1240 }, // 1121 B: title line-rise layer, lines and keyframe (2026-10-28)

@@ -4753,7 +4753,6 @@ export type KnownMessageKey =
   | 'loyalty.errChanged'
   | 'loyalty.errMultiplier'
   | 'loyalty.errRate'
-  | 'loyalty.eyebrow'
   | 'loyalty.fieldCheer'
   | 'loyalty.fieldGift'
   | 'loyalty.fieldName'

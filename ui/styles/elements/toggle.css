@@ -92,6 +92,7 @@
 
     .bb-switch-row--end {
         display: flex;
+        justify-content: flex-end;
     }
 
     .bb-switch-row__text {
@@ -102,7 +103,7 @@
     }
 
     .bb-switch-row--end .bb-switch-row__text {
-        flex: 1;
+        flex: var(--switch-row-text-flex, 1);
     }
 
     .bb-switch-row:has(> .bb-switch-row__note) {

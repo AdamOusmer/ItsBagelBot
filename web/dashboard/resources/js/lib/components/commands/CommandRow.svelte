@@ -75,14 +75,14 @@
 
 <div class="row-wrap" class:flash-save={status === 'saved'} bind:this={rowEl}>
   <ManagementRow
-    stackActions
+    cornerActions
     selected={selecting ? checked : expanded}
     {expanded}
     disabled={!c.is_active}
     onSelect={onExpand}
   >
     {#snippet primary()}
-      <span class="prow bb-row-body" class:selecting>
+      <span class="prow bb-row-body" class:selecting class:switch-only={c.builtin && !c.premium}>
         {#if selecting}
           <span class="idx">
             <span class="pick" class:on={checked} aria-hidden="true">{#if checked}<Icon name="check" size={11} />{/if}</span>
@@ -258,7 +258,10 @@
     }
     .idx { grid-area: idx; }
     .copy { grid-area: copy; }
-    .cmd { flex-wrap: wrap; }
+    .copy { gap: 8px; }
+    .cmd { flex-wrap: wrap; min-height: 20px; padding-inline-end: 124px; }
+    .switch-only .cmd { padding-inline-end: 74px; }
+    .cmd-name { flex-wrap: wrap; white-space: normal; overflow-wrap: anywhere; }
     .aliases { flex-wrap: wrap; overflow: visible; }
     .aliases .extra { display: inline-flex; }
     .aliases .more { display: none; }
@@ -266,6 +269,8 @@
     .m-perm { grid-area: perm; }
     .m-uses { grid-area: uses; }
     .u-track { display: none; }
+    .premium-lock:empty, .mini-spacer { display: none; }
+    .state-compact { order: -1; }
   }
 
   @media (max-width: 760px), (pointer: coarse) {

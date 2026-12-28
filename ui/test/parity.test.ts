@@ -713,6 +713,16 @@ const REMAINING: {
       '</div>',
   },
   {
+    name: 'ManagementRow: corner actions',
+    svelte: SvelteManagementRow,
+    astro: AstroManagementRow,
+    props: { cornerActions: true },
+    html:
+      '<div class="bb-row row-shell bb-row--corner-actions">' +
+      '<button class="bb-row__primary" type="button" aria-expanded="false"></button>' +
+      '</div>',
+  },
+  {
     name: 'EditorFooter: idle',
     svelte: SvelteEditorFooter,
     astro: AstroEditorFooter,
