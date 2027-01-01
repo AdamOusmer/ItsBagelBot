@@ -328,6 +328,14 @@ type SpotifyQueueReply struct {
 	Unchanged    bool           `json:"unchanged,omitempty"`
 	RetryAfterMS int64          `json:"retry_after_ms,omitempty"`
 	Error        string         `json:"error,omitempty"`
+
+	Source *SpotifyPlayerSource `json:"-"`
+}
+
+type SpotifyPlayerSource struct {
+	Device  string
+	Context string
+	Shuffle bool
 }
 
 type SpotifyApp struct {

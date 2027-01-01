@@ -45,6 +45,7 @@ const (
 	albumPath      = "/v1/albums/"
 	mePath         = "/v1/me"
 	nowPlayingPath = "/v1/me/player/currently-playing"
+	playerPath     = "/v1/me/player"
 	queuePath      = "/v1/me/player/queue"
 	nextPath       = "/v1/me/player/next"
 
@@ -562,6 +563,24 @@ type nowPlayingResponse struct {
 	Item       trackItem `json:"item"`
 }
 
+type playerResponse struct {
+	nowPlayingResponse
+	Shuffle bool `json:"shuffle_state"`
+	Device  struct {
+		ID   string `json:"id"`
+		Type string `json:"type"`
+	} `json:"device"`
+	Context struct {
+		URI string `json:"uri"`
+	} `json:"context"`
+}
+
+func (r playerResponse) source() *gossiprpc.SpotifyPlayerSource {
+	return &gossiprpc.SpotifyPlayerSource{
+		Device: r.Device.Type + " " + r.Device.ID[:min(len(r.Device.ID), 8)], Context: r.Context.URI, Shuffle: r.Shuffle,
+	}
+}
+
 func (p *api) nowPlaying(ctx context.Context, req gossiprpc.Request) any {
 	broadcaster := strings.TrimSpace(req.ChannelID)
 	if broadcaster == "" {
@@ -682,9 +701,11 @@ func (q queueResponse) reply() gossiprpc.SpotifyQueueReply {
 
 // Progress is decoration: a failed read leaves the queue reply intact.
 func (p *api) attachProgress(ctx context.Context, tok accessToken, reply *gossiprpc.SpotifyQueueReply) {
-	now, err := p.readNowPlaying(ctx, tok)
+	var now playerResponse
+	err := p.do(ctx, tok, core.Request{Method: http.MethodGet, Path: playerPath}, &now)
 	if err == nil {
 		now.applyTo(reply)
+		reply.Source = now.source()
 		return
 	}
 	var ue *core.UpstreamError

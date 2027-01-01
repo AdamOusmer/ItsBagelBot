@@ -232,7 +232,7 @@ func TestPlayerQueueAttachesProgressOnlyForTheCurrentTrack(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := newPlayerProvider(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path == "/v1/me/player/currently-playing" {
+				if r.URL.Path == playerPath {
 					_, _ = fmt.Fprintf(w, `{"is_playing":true,"progress_ms":42000,"item":{"id":%q}}`, tc.playingID)
 					return
 				}
