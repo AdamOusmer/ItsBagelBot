@@ -47,8 +47,16 @@ func TestReconcileSongQueueKeepsFreshAndBeyondVisibleWindow(t *testing.T) {
 		visible[i] = "other"
 	}
 	doc = songQueueDoc{Up: []SongEntry{{TrackID: "beyond", EnqueuedAt: now.Add(-time.Minute).UnixMilli()}}}
-	assert.False(t, reconcileSongQueue(&doc, PlayerQueueIDs{CurrentID: "external", UpcomingIDs: visible}, now))
-	assert.Len(t, doc.Up, 1)
+	player := PlayerQueueIDs{CurrentID: "external", UpcomingIDs: visible}
+	found := PlayerQueueIDs{CurrentID: "external", UpcomingIDs: append(visible[:19:19], "beyond")}
+	for _, step := range []struct {
+		after  time.Duration
+		player PlayerQueueIDs
+		kept   int
+	}{{0, player, 1}, {10 * time.Second, found, 1}, {20 * time.Second, player, 1}, {30 * time.Second, player, 1}, {36 * time.Second, player, 0}} {
+		reconcileSongQueue(&doc, step.player, now.Add(step.after))
+		require.Len(t, doc.Up, step.kept, step.after)
+	}
 }
 
 func TestReconcileSongQueuePromotesActualCurrentAcrossMissedTracks(t *testing.T) {
@@ -121,9 +129,8 @@ func TestSongQueueSubmittedRetention(t *testing.T) {
 		unknown bool
 		keep    bool
 	}{
-		{"full window, still due", PlayerQueueIDs{CurrentID: "other", UpcomingIDs: make([]string, 20)}, 6 * time.Minute, false, true},
-		{"full window, past due", PlayerQueueIDs{CurrentID: "other", UpcomingIDs: make([]string, 20)}, 3 * time.Minute, false, false},
-		{"full window, past due and upcoming", PlayerQueueIDs{CurrentID: "other", UpcomingIDs: append(make([]string, 19), "one")}, 3 * time.Minute, false, true},
+		{"full window, newly missing", PlayerQueueIDs{CurrentID: "other", UpcomingIDs: make([]string, 20)}, 6 * time.Minute, false, true},
+		{"full window, upcoming", PlayerQueueIDs{CurrentID: "other", UpcomingIDs: append(make([]string, 19), "one")}, 3 * time.Minute, false, true},
 		{"verified and idle", PlayerQueueIDs{}, 0, false, false},
 		{"unknown and idle", PlayerQueueIDs{}, 0, true, true},
 		{"stale response", PlayerQueueIDs{CurrentID: "one", ObservedAt: now.Add(-time.Hour).UnixNano()}, 0, false, true},

@@ -49,6 +49,7 @@ func stalePlayback(current SongEntry, observed int64) bool {
 }
 
 const idleRetireSlack = 5 * time.Minute
+const absenceGrace = 15 * time.Second
 
 // A private session also reads as an empty player, so an empty snapshot may
 // only retire entries that have finished even if nothing was ever paused:
@@ -199,7 +200,6 @@ type songRetention struct {
 	lastMatch  int
 	shortQueue bool
 	cutoff     int64
-	idleCutoff int64
 }
 
 func (r songRetention) keep(entry SongEntry, index int) bool {
@@ -207,18 +207,32 @@ func (r songRetention) keep(entry SongEntry, index int) bool {
 		return true
 	}
 	if entry.Unverified {
-		return !r.shortQueue || !entry.NeedsReview(r.observedMS)
+		return r.recentlyMissing(entry) || !entry.NeedsReview(r.observedMS)
 	}
 	if index < r.lastMatch {
 		return false
 	}
 	if !r.shortQueue {
-		return !playedThrough(entry, entry.DurationMS, r.idleCutoff)
+		return r.recentlyMissing(entry)
 	}
 	if entry.SentAt > 0 {
 		return entry.SentAt >= r.cutoff
 	}
 	return entry.EnqueuedAt <= 0 || entry.EnqueuedAt >= r.cutoff
+}
+
+func (r songRetention) recentlyMissing(entry SongEntry) bool {
+	return !r.shortQueue && entry.MissingAt > r.cutoff
+}
+
+func missingSince(entry SongEntry, matched bool, now time.Time) int64 {
+	if matched {
+		return 0
+	}
+	if entry.MissingAt > 0 {
+		return entry.MissingAt
+	}
+	return now.UnixMilli()
 }
 
 func reconcileUpcomingSongs(d *songQueueDoc, player PlayerQueueIDs, now time.Time) bool {
@@ -231,8 +245,7 @@ func reconcileUpcomingSongs(d *songQueueDoc, player PlayerQueueIDs, now time.Tim
 		matched:    matched,
 		lastMatch:  lastMatch,
 		shortQueue: len(upcomingIDs) < 20,
-		cutoff:     now.Add(-15 * time.Second).UnixMilli(),
-		idleCutoff: now.Add(-idleRetireSlack).UnixMilli(),
+		cutoff:     now.Add(-absenceGrace).UnixMilli(),
 	}
 	if player.CurrentID != "" {
 		retention.observedMS = player.ObservedAt / 1_000_000
@@ -240,8 +253,7 @@ func reconcileUpcomingSongs(d *songQueueDoc, player PlayerQueueIDs, now time.Tim
 	kept := d.Up[:0]
 	changed := false
 	for i, entry := range d.Up {
-		// A full Spotify window may hide later requests. A shorter window
-		// is sufficient evidence that an older, absent request is gone.
+		entry.MissingAt = missingSince(entry, matched[i], now)
 		if !retention.keep(entry, i) {
 			d.Settle(&entry, false)
 			changed = true
