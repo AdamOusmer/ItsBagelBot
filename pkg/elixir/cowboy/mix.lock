@@ -1,5 +1,5 @@
 %{
-  "cowboy": {:git, "https://github.com/ninenines/cowboy.git", "bfcf7aa1c12c0b1d0dc3ed1d3bfde73124fcee97", [ref: "bfcf7aa1c12c0b1d0dc3ed1d3bfde73124fcee97"]},
+  "cowboy": {:git, "https://github.com/ninenines/cowboy.git", "53853ad806477d49a55157fff870deffb011aa3e", [ref: "53853ad806477d49a55157fff870deffb011aa3e"]},
   "cowboy_telemetry": {:hex, :cowboy_telemetry, "0.4.0", "f239f68b588efa7707abce16a84d0d2acf3a0f50571f8bb7f56a15865aae820c", [:rebar3], [{:cowboy, "~> 2.7", [hex: :cowboy, repo: "hexpm", optional: false]}, {:telemetry, "~> 1.0", [hex: :telemetry, repo: "hexpm", optional: false]}], "hexpm", "7d98bac1ee4565d31b62d59f8823dfd8356a169e7fcbb83831b8a5397404c9de"},
   "cowlib": {:git, "https://github.com/ninenines/cowlib.git", "6df0a44b9d8d9f56ea6d5299f6764797b4a92edf", [ref: "6df0a44b9d8d9f56ea6d5299f6764797b4a92edf"]},
   "hpax": {:hex, :hpax, "1.1.1", "0bc15ce09488186761fc6c54d080f80e6b6c11238757c6c668f245581fa0c86e", [:mix], [], "hexpm", "0eef23a72942a8959cd77f61ba681cf1f0a5c55082414d501a89cda411a86c78"},
