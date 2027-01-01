@@ -34,10 +34,12 @@ func PlayerQueueIDsOf(reply gossiprpc.SpotifyQueueReply) PlayerQueueIDs {
 	for _, entry := range reply.UpNext {
 		if entry.ID != "" {
 			ids.UpcomingIDs = append(ids.UpcomingIDs, entry.ID)
+			ids.Songs = append(ids.Songs, songName(entry.Name, entry.Artists))
 		}
 	}
 	if reply.Current != nil {
 		ids.CurrentID = reply.Current.ID
+		ids.Songs = append(ids.Songs, songName(reply.Current.Name, reply.Current.Artists))
 	}
 	return ids
 }

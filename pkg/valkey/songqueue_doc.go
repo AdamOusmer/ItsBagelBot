@@ -38,6 +38,8 @@ type SongQueueEntry struct {
 	SentAt        int64           `json:"sent_at,omitempty"`
 	Unverified    bool            `json:"unverified,omitempty"`
 	MissingAt     int64           `json:"missing_at,omitempty"`
+	Listed        bool            `json:"listed,omitempty"`
+	Resent        bool            `json:"resent,omitempty"`
 	RequestID     string          `json:"request_id,omitempty"`
 	TrackID       string          `json:"tid"`
 	Title         string          `json:"title"`
@@ -320,7 +322,7 @@ func (d *SongQueueDoc) CancelWaiting() {
 		d.Settle(&d.Waiting[i], false)
 	}
 	d.Waiting = nil
-	if len(d.Up) > 0 && d.Up[0].InFlight {
+	if len(d.Up) > 0 {
 		d.Up[0].CancelRetry = true
 	}
 }
