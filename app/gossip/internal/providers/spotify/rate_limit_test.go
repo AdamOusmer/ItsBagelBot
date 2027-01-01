@@ -180,7 +180,7 @@ func TestSpotifySharedDashboardReserve(t *testing.T) {
 func TestSpotifySharedProgressHold(t *testing.T) {
 	upstream := &skipUpstream{}
 	replicas := spotifyReplicas(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == nowPlayingPath {
+		if r.URL.Path == playerPath {
 			w.Header().Set("Retry-After", "90")
 			w.WriteHeader(429)
 			return

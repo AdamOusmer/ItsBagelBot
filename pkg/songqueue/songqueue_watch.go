@@ -16,6 +16,7 @@ import (
 	pkg_valkey "ItsBagelBot/pkg/valkey"
 
 	valkey_go "github.com/valkey-io/valkey-go"
+	"go.uber.org/zap"
 )
 
 const (
@@ -71,6 +72,7 @@ type SpotifyQueueObserver struct {
 	Pages  SongPages
 	Valkey valkey_go.Client
 	Now    func() time.Time
+	Log    *zap.Logger
 }
 
 type playbackSample struct {
@@ -93,6 +95,7 @@ func (o *SpotifyQueueObserver) Observe(ctx context.Context, channel uint64, over
 	if err != nil || obs.Hold > 0 {
 		return obs, err
 	}
+	o.traceSent(channel, sample)
 	err = o.applyPlayback(ctx, channel, sample, &obs)
 	return obs, err
 }
