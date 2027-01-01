@@ -4,35 +4,61 @@
 package songqueue_test
 
 import (
+	"context"
+	"errors"
+	"strconv"
 	"testing"
 
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
+	"ItsBagelBot/pkg/codec"
+	"ItsBagelBot/pkg/valkey"
 
 	"github.com/stretchr/testify/require"
+	vk "github.com/valkey-io/valkey-go"
 	"go.uber.org/zap"
-	"go.uber.org/zap/zaptest/observer"
 )
 
-func TestSentSongCheckIsLoggedWithWhatIsPlaying(t *testing.T) {
+func TestSentSongChecksAreKeptWithWhatIsPlaying(t *testing.T) {
 	r := newHandoff(t)
-	core, logs := observer.New(zap.InfoLevel)
-	r.observer.Log = zap.New(core)
-	observe := func() {
-		_, err := r.observer.Observe(t.Context(), r.channel, false)
-		require.NoError(t, err)
-	}
-	observe()
-	require.Zero(t, logs.Len())
-
+	r.observe(t)
 	r.player.state.UpNext = []gossiprpc.SpotifyTrack{{ID: "other"}, {ID: "one"}}
-	observe()
-	r.player.state = gossiprpc.SpotifyQueueReply{Current: &gossiprpc.SpotifyTrack{ID: "skipped-to"}, Playing: true, DurationMS: 180000}
-	observe()
-
-	var got [][2]any
-	for _, entry := range logs.FilterMessage("sent song check").All() {
-		fields := entry.ContextMap()
-		got = append(got, [2]any{fields["playing"], fields["songs_ahead"]})
+	r.observe(t)
+	r.player.state = gossiprpc.SpotifyQueueReply{
+		Current: &gossiprpc.SpotifyTrack{ID: "skipped-to"}, Playing: true, DurationMS: 180000,
+		Source: &gossiprpc.SpotifyPlayerSource{Device: "Computer"},
 	}
-	require.Equal(t, [][2]any{{"playlist", int64(1)}, {"skipped-to", int64(-1)}}, got)
+	r.observe(t)
+
+	raw, err := valkey.ListAll(t.Context(), r.observer.Valkey, "songwatch:trace:"+strconv.FormatUint(r.channel, 10))
+	require.NoError(t, err)
+	type check struct {
+		Track   string                         `json:"tid"`
+		Ahead   int                            `json:"ahead"`
+		Current gossiprpc.SpotifyTrack         `json:"current"`
+		Source  *gossiprpc.SpotifyPlayerSource `json:"source"`
+	}
+	got := make([]check, len(raw))
+	for i := range raw {
+		require.NoError(t, codec.UnmarshalFromString(raw[i], &got[i]))
+	}
+	require.Equal(t, []check{
+		{"one", -1, gossiprpc.SpotifyTrack{ID: "skipped-to"}, &gossiprpc.SpotifyPlayerSource{Device: "Computer"}},
+		{"one", 1, gossiprpc.SpotifyTrack{ID: "playlist"}, nil},
+	}, got)
+}
+
+type brokenTrace struct{ vk.Client }
+
+func (brokenTrace) DoMulti(_ context.Context, cmds ...vk.Completed) []vk.ValkeyResult {
+	return []vk.ValkeyResult{vk.NewErrorResult(errors.New("trace down"))}
+}
+
+func TestFailedTraceDoesNotStopRequests(t *testing.T) {
+	r := newHandoff(t)
+	r.observe(t)
+	r.observer.Log = zap.NewNop()
+	r.observer.Valkey = brokenTrace{r.observer.Valkey}
+	r.player.state.Current = &gossiprpc.SpotifyTrack{ID: "one"}
+	r.observe(t)
+	require.Equal(t, []string{"one", "two"}, r.player.writes)
 }

@@ -95,8 +95,10 @@ func (o *SpotifyQueueObserver) Observe(ctx context.Context, channel uint64, over
 	if err != nil || obs.Hold > 0 {
 		return obs, err
 	}
-	o.traceSent(channel, sample)
 	err = o.applyPlayback(ctx, channel, sample, &obs)
+	if traceErr := o.traceSent(ctx, channel, sample); traceErr != nil {
+		o.Log.Warn("song trace write failed", zap.Error(traceErr))
+	}
 	return obs, err
 }
 
