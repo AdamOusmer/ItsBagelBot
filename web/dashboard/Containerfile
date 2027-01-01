@@ -4,7 +4,7 @@
 # Build context is the repository root; build with this image's ignorefile, as CI does:
 #   podman build -f web/dashboard/Containerfile \
 #     --ignorefile web/dashboard/Containerfile.ignore -t cl-test .
-FROM docker.io/library/node:26.13.0-bookworm-slim@sha256:add5c17c14752c54d2f3d519ec46a3815684d41c33f198bcb09fb998f7dcbf68 AS assets
+FROM docker.io/library/node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS assets
 WORKDIR /src
 COPY ui ui
 COPY web/kit web/kit
@@ -17,7 +17,7 @@ COPY web/dashboard web/dashboard
 ARG BUILD_VERSION=dev
 ENV BUILD_VERSION=$BUILD_VERSION
 RUN cd web/dashboard && npm run build
-FROM docker.io/library/golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS build
+FROM docker.io/library/golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 COPY pkg/policy/go.mod pkg/policy/go.mod

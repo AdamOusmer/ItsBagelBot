@@ -149,7 +149,7 @@ spec:
               hostPath: {path: /etc/rancher/k3s/config.yaml, type: File}
           initContainers:
             - name: snapshot
-              image: alpine/sqlite:3.53.4@sha256:45f075642d636d81f92d03068b4ca74d1b64e912f95189043f1d94e22c46bfd8
+              image: alpine/sqlite:3.54.1@sha256:a028a4d9291630550585943578fa396ce7b9afc24294d25a78a1452f02ff4b36
               imagePullPolicy: IfNotPresent
               command: ["/bin/sh", "/scripts/snapshot.sh"]
               volumeMounts:
@@ -169,7 +169,7 @@ spec:
                 requests: {cpu: 50m, memory: 128Mi}
                 limits: {memory: 512Mi}
             - name: encrypt
-              image: alpine/openssl:3.5.9@sha256:b5d60ce9b9a318fa4efda9b0cd2111fa1e536342072885e8e2ce37c40f653ed9
+              image: alpine/openssl:3.5.10@sha256:f401ae0371b85a817461243aed367f9381e71189c284c8939d6f0addd97ab002
               imagePullPolicy: IfNotPresent
               command: ["/bin/sh", "/scripts/encrypt.sh"]
               envFrom:
