@@ -19,7 +19,7 @@ defmodule PlatformCowboy.MixProject do
        override: true},
       {:ranch,
        git: "https://github.com/ninenines/ranch.git",
-       ref: "b39d299bcaf41a76369acae04adcee2d5c332ecf",
+       ref: "c7fe1cc92b2d05cdba70edc6df2e5aa5f5c47634",
        override: true},
       {:websock_adapter, "~> 0.5"},
       {:platform_websocket, path: "../websocket", only: :test}
