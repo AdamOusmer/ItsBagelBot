@@ -4,46 +4,62 @@
 package songqueue
 
 import (
+	"context"
 	"slices"
+	"strconv"
+	"time"
 
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
-
-	"go.uber.org/zap"
+	"ItsBagelBot/pkg/codec"
+	pkg_valkey "ItsBagelBot/pkg/valkey"
 )
 
-const tracedUpNext = 5
+const (
+	tracePrefix  = "songwatch:trace:"
+	traceTimeout = 500 * time.Millisecond
+	traceUpNext  = 5
+)
 
-func (o *SpotifyQueueObserver) traceSent(channel uint64, sample playbackSample) {
-	if o.Log == nil || sample.queue.Sent == 0 {
-		return
+var traceLimit = pkg_valkey.ListCap{Keep: 1000, TTL: 24 * time.Hour}
+
+type sentCheck struct {
+	At         int64                          `json:"at"`
+	TrackID    string                         `json:"tid"`
+	Title      string                         `json:"title"`
+	Ahead      int                            `json:"ahead"`
+	Current    *gossiprpc.SpotifyTrack        `json:"current"`
+	Playing    bool                           `json:"playing"`
+	ProgressMS int64                          `json:"progress_ms"`
+	DurationMS int64                          `json:"duration_ms"`
+	Source     *gossiprpc.SpotifyPlayerSource `json:"source"`
+	Listed     int                            `json:"listed"`
+	UpNext     []string                       `json:"up_next"`
+}
+
+func (s playbackSample) check() sentCheck {
+	song, reply := s.queue.UpNext[0], s.reply
+	out := sentCheck{
+		At: s.observedAt / int64(time.Millisecond), TrackID: song.TrackID, Title: song.Title,
+		Ahead:   slices.IndexFunc(reply.UpNext, func(t gossiprpc.SpotifyTrack) bool { return t.ID == song.TrackID }),
+		Current: reply.Current, Playing: reply.Playing, ProgressMS: reply.ProgressMS, DurationMS: reply.DurationMS,
+		Source: reply.Source, Listed: len(reply.UpNext),
 	}
-	song, reply := sample.queue.UpNext[0], sample.reply
-	upcoming := make([]string, 0, tracedUpNext)
-	for _, track := range reply.UpNext[:min(len(reply.UpNext), tracedUpNext)] {
-		upcoming = append(upcoming, track.ID+" "+track.Name)
+	for _, track := range reply.UpNext[:min(len(reply.UpNext), traceUpNext)] {
+		out.UpNext = append(out.UpNext, track.ID+" "+track.Name)
 	}
-	var current gossiprpc.SpotifyTrack
-	if reply.Current != nil {
-		current = *reply.Current
+	return out
+}
+
+func (o *SpotifyQueueObserver) traceSent(ctx context.Context, channel uint64, sample playbackSample) error {
+	if sample.queue.Sent == 0 {
+		return nil
 	}
-	var source gossiprpc.SpotifyPlayerSource
-	if reply.Source != nil {
-		source = *reply.Source
+	entry, err := codec.MarshalToString(sample.check())
+	if err != nil {
+		return err
 	}
-	o.Log.Info("sent song check",
-		zap.Uint64("channel", channel),
-		zap.String("song", song.TrackID),
-		zap.String("song_title", song.Title),
-		zap.Int("songs_ahead", slices.IndexFunc(reply.UpNext, func(t gossiprpc.SpotifyTrack) bool { return t.ID == song.TrackID })),
-		zap.String("playing", current.ID),
-		zap.String("playing_title", current.Name),
-		zap.Bool("is_playing", reply.Playing),
-		zap.Int64("progress_ms", reply.ProgressMS),
-		zap.Int64("duration_ms", reply.DurationMS),
-		zap.String("device", source.Device),
-		zap.String("context", source.Context),
-		zap.Bool("shuffle", source.Shuffle),
-		zap.Int("listed", len(reply.UpNext)),
-		zap.Strings("up_next", upcoming),
-	)
+	ctx, cancel := context.WithTimeout(ctx, traceTimeout)
+	defer cancel()
+	key := tracePrefix + strconv.FormatUint(channel, 10)
+	return pkg_valkey.PushCapped(ctx, o.Valkey, []pkg_valkey.ListPush{{Key: key, Element: entry}}, traceLimit)
 }
