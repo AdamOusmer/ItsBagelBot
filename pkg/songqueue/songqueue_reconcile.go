@@ -254,8 +254,9 @@ func reconcileUpcomingSongs(d *songQueueDoc, player PlayerQueueIDs, now time.Tim
 	changed := false
 	for i, entry := range d.Up {
 		entry.MissingAt = missingSince(entry, matched[i], now)
+		entry.Listed = entry.Listed || player.shows(entry)
 		if !retention.keep(entry, i) {
-			d.Settle(&entry, false)
+			retireSubmission(d, entry)
 			changed = true
 			continue
 		}
