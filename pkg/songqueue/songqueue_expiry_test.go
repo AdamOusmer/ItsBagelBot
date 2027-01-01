@@ -85,19 +85,37 @@ func fullPlayerWindow() []gossiprpc.SpotifyTrack {
 	return window
 }
 
-func TestNextRequestFollowsSongThatMustHavePlayed(t *testing.T) {
-	now := time.Now()
+func TestNextRequestFollowsSongMissingFromFullWindow(t *testing.T) {
+	for _, unverified := range []bool{false, true} {
+		t.Run(strconv.FormatBool(unverified), func(t *testing.T) {
+			now := time.Now()
+			r := storeSubmissions(t, valkey.SongQueueDoc{
+				Up:      []songqueue.SongEntry{{TrackID: "lost", RequestID: "lost", DurationMS: 170000, SentAt: now.Add(-40 * time.Second).UnixMilli(), MissingAt: now.Add(-16 * time.Second).UnixMilli(), Unverified: unverified}},
+				Waiting: []songqueue.SongEntry{{TrackID: "next", RequestID: "next", EnqueuedAt: now.UnixMilli()}},
+			}, false)
+			r.player.state = gossiprpc.SpotifyQueueReply{
+				Current: &gossiprpc.SpotifyTrack{ID: "playlist"}, UpNext: fullPlayerWindow(),
+				Playing: true, DurationMS: 180000, ProgressMS: 170000,
+			}
+			_, err := r.observer.Observe(t.Context(), r.channel, false)
+			require.NoError(t, err)
+			require.Equal(t, []string{"next"}, r.player.writes)
+		})
+	}
+}
+
+func TestMissingSongIsCheckedAgainWithNothingWaiting(t *testing.T) {
+	sent := time.Now().Add(-20 * time.Second).UnixMilli()
 	r := storeSubmissions(t, valkey.SongQueueDoc{
-		Up:      []songqueue.SongEntry{{TrackID: "short", RequestID: "short", DurationMS: 2000, SentAt: now.Add(-6 * time.Minute).UnixMilli()}},
-		Waiting: []songqueue.SongEntry{{TrackID: "next", RequestID: "next", EnqueuedAt: now.UnixMilli()}},
+		Up: []songqueue.SongEntry{{TrackID: "lost", RequestID: "lost", DurationMS: 170000, SentAt: sent}},
 	}, false)
 	r.player.state = gossiprpc.SpotifyQueueReply{
 		Current: &gossiprpc.SpotifyTrack{ID: "playlist"}, UpNext: fullPlayerWindow(),
-		Playing: true, DurationMS: 180000, ProgressMS: 170000,
+		Playing: true, DurationMS: 180000, ProgressMS: 5000,
 	}
-	_, err := r.observer.Observe(t.Context(), r.channel, false)
+	timing, err := r.observer.Observe(t.Context(), r.channel, false)
 	require.NoError(t, err)
-	require.Equal(t, []string{"next"}, r.player.writes)
+	require.Equal(t, 10*time.Second, timing.HandoffIn)
 }
 
 func TestWatcherExpiresSubmissionsWithFullPlayerWindow(t *testing.T) {

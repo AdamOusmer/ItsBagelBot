@@ -37,6 +37,7 @@ type SongQueueEntry struct {
 	RepeatAfterMS int64           `json:"repeat_after_ms,omitempty"`
 	SentAt        int64           `json:"sent_at,omitempty"`
 	Unverified    bool            `json:"unverified,omitempty"`
+	MissingAt     int64           `json:"missing_at,omitempty"`
 	RequestID     string          `json:"request_id,omitempty"`
 	TrackID       string          `json:"tid"`
 	Title         string          `json:"title"`

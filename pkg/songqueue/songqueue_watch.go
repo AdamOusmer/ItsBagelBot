@@ -243,7 +243,7 @@ func trackRemaining(reply gossiprpc.SpotifyQueueReply) time.Duration {
 	return time.Duration(reply.DurationMS-reply.ProgressMS) * time.Millisecond
 }
 
-func needsConfirmation(h SongEntry) bool { return h.Repeat || h.Unverified }
+func needsConfirmation(h SongEntry) bool { return h.Repeat || h.Unverified || h.MissingAt > 0 }
 
 func (q SongQueueSnapshot) scheduleCheck(obs *songwatch.Observation) {
 	if q.Sent == 0 {
