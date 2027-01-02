@@ -52,6 +52,13 @@ and the tests here and in the dashboard compare with.
   with a beak leaves `mouth` out, hangs its lower half from a bone called `jaw` and gives `beak`.
 - `static bow` is how it reaches a snack on the floor, `gait` or `swim` how it travels, `mood`
   how it rests and `tempo` how quick it is.
+- `static sit` and `static hi` are how a four-legged animal sits back and where its paw goes when
+  it waves. Arms, flippers and fins wave by the channels `hail` (up) and `swish` (side to side).
+- Front and hind paws must not melt together in `body(clay)`, or a raised paw pulls the skin of
+  the hind one along.
+- `beans(clay, FEET, color)` paints the pads under the front paws. Paint them last.
+- `nibble` lets an animal pick a snack up and eat it between its front paws. `grip` in
+  `src/world/snacks.js` is how far the paws are from the middle of that snack.
 - `*trick()` is its one joke, 1.5 to 4 seconds long, and ends with `this.relax()`.
 
 Acts wish for a pose with `set` or `hold` and springs carry the body there. A species adds its

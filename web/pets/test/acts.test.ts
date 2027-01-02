@@ -12,6 +12,10 @@ const TICK = 1 / 30;
 const LONGEST = 40;
 const EDGE = 3;
 const TIME_LIMIT_MS = 30_000;
+const EATS_WITH_PAWS = ['bunny', 'cat', 'redpanda'];
+const IN_PAWS = 0.34;
+const SHORTEST_MEAL = 30;
+const SLACK = 3;
 const menu = await Bun.file(new URL('../../../overlays/pet-menu.json', import.meta.url)).json();
 const snacks = menu.snacks.map(({ id }) => ({ act: 'snack', snack: id, by: 'Moonbeam' }));
 const acts = [{ ...menu.touch.act, count: 12 }, ...menu.acts.map(({ act }) => act), ...snacks];
@@ -44,4 +48,28 @@ test.each(Object.keys(SPECIES))('%s finishes every act', async (animal) => {
   });
   expect(played).toEqual(acts.map(() => 'over'));
   expect(watch(world, pet, () => !world.things.length)).toBe('over');
+}, TIME_LIMIT_MS);
+
+function held(pet, snack) {
+  return pet.feet.filter(({ front }) => front).every(({ bone }) => bone.position.distanceTo(snack.node.position) < IN_PAWS);
+}
+
+test.each(EATS_WITH_PAWS)('%s keeps both paws on its snack', async (animal) => {
+  const model = modelOf(SPECIES[animal], (await pack(animal)).get(animal));
+  const world = new World(props);
+  const pet = world.add(new SPECIES[animal](world, model));
+  let over = false;
+  pet.free = () => { over = true; };
+  for (const { snack: kind } of snacks.filter(({ snack }) => snack !== 'feast')) {
+    const snack = world.snack(kind, { x: 1.5 });
+    const seen = [];
+    over = false;
+    pet.run(pet.eat(snack, ''));
+    watch(world, pet, () => {
+      if (snack.held && snack.want > 0) seen.push(held(pet, snack));
+      return over;
+    });
+    expect(seen.length).toBeGreaterThan(SHORTEST_MEAL);
+    expect(seen.filter((both) => !both).length).toBeLessThan(SLACK);
+  }
 }, TIME_LIMIT_MS);
