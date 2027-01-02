@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Adam Ousmer. All rights reserved.
 # Proprietary. No license granted. See LICENSE.md.
 
-FROM docker.io/library/elixir:1.20-otp-28@sha256:617cf341e71fe0b4211e225cb56e5dca2a486866cc2659dda71c51c1d73c1f4d AS build
+FROM docker.io/library/elixir:1.20-otp-29@sha256:d1bb8fde23a55a659c2059417ce4ad099e3efc95e8b444315f5874877fccd02e AS build
 
 ENV MIX_ENV=prod
 # Torque picks its NIF by the build host's CPU; pin the AVX2 build the EPYC nodes run.
