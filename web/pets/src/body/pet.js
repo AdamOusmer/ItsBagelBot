@@ -113,18 +113,18 @@ export class Pet extends Eater {
   }
 
   *wave() {
-    this.raise(1);
-    yield this.hold(0.24, { headRoll: 0.16, smile: 0.9 });
-    for (let i = 0; i < 6; i++) {
-      this.raise(i % 2 ? 1.15 : 0.75);
-      yield 0.15;
-    }
-    this.raise(0);
+    yield this.hold(0.13, { crouch: 0.35, stretch: -0.06 });
+    this.set({ crouch: 0, stretch: 0, headRoll: -0.14, swish: -0.5 });
+    this.raise(true);
+    yield 0.3;
+    for (let i = 0; i < 6; i++) yield this.hold(0.17, { swish: i % 2 ? -1 : 1, headRoll: i % 2 ? -0.16 : -0.1 });
+    yield this.hold(0.12, { swish: 0 });
+    this.raise(false);
     this.relax('headRoll');
   }
 
-  raise(by) {
-    this.set({ armR: by, tilt: by ? -0.05 : 0 });
+  raise(up) {
+    this.set({ hail: up ? 1 : 0, tilt: up ? 0.05 : 0 });
   }
 
   *pat(count = 1) {

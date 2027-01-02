@@ -25,6 +25,14 @@ export function fourFeet([frontX, frontZ], [backX, backZ], high = 0.08) {
 
 export const standing = (feet) => feet.map(({ name, at }) => [name, null, at]);
 
+const TOES = [[-0.062, 0.1], [0, 0.125], [0.062, 0.1]];
+
+export function beans(clay, [{ x, z }], color, on) {
+  const look = { both: true, on };
+  clay.paint(color, [x, -0.005, z + 0.025], [0.052, 0.035, 0.04], look);
+  for (const [by, ahead] of TOES) clay.paint(color, [x + by, 0, z + ahead], [0.023, 0.04, 0.027], look);
+}
+
 export function claws(clay, feet, { wide, ahead, r }) {
   clay.layer('claw', '#fff1d6', { line: 0.6, keep: true });
   for (const { name, x, z } of feet) {
