@@ -23,6 +23,9 @@ const (
 	songFramePrefix = "songwatch:frame:"
 	songFrameTTL    = time.Hour
 	songFrameUpNext = 5
+
+	songEndPrefix  = "songwatch:end:"
+	sentCheckEvery = 10 * time.Second
 )
 
 type Playback interface {
@@ -78,6 +81,7 @@ type SpotifyQueueObserver struct {
 type playbackSample struct {
 	observedAt int64
 	overlay    bool
+	endsAt     int64
 	last       feed.SongFrame
 	reply      gossiprpc.SpotifyQueueReply
 	queue      SongQueueSnapshot
@@ -90,8 +94,11 @@ func (o *SpotifyQueueObserver) Observe(ctx context.Context, channel uint64, over
 		return songwatch.Observation{Drained: !active}, err
 	}
 	sample.observedAt = time.Now().UnixNano()
-	sample.reply, err = o.read(ctx, channel, sample.knownTrack())
-	obs := playbackTiming(sample.reply)
+	if sample.steady() {
+		sample.endsAt, _ = pkg_valkey.GetJSON[int64](ctx, pkg_valkey.NewKV(o.Valkey), songEndKey(channel))
+	}
+	sample.reply, err = o.read(ctx, channel, sample)
+	obs := sample.timing()
 	if err != nil || obs.Hold > 0 {
 		return obs, err
 	}
@@ -100,6 +107,37 @@ func (o *SpotifyQueueObserver) Observe(ctx context.Context, channel uint64, over
 		o.Log.Warn("song trace write failed", zap.Error(traceErr))
 	}
 	return obs, err
+}
+
+func (s playbackSample) steady() bool {
+	return !s.overlay && s.queue.Sent > 0 && !needsConfirmation(s.queue.UpNext[0])
+}
+
+func (s playbackSample) pendingTrack() string {
+	if s.endsAt == 0 {
+		return ""
+	}
+	return s.queue.UpNext[0].TrackID
+}
+
+func (s playbackSample) untimed() bool {
+	return s.endsAt > 0 && s.reply.DurationMS == 0 && s.reply.StillNext(s.pendingTrack())
+}
+
+func (s playbackSample) timing() songwatch.Observation {
+	obs := songwatch.Observation{Remaining: trackRemaining(s.reply), Hold: time.Duration(s.reply.RetryAfterMS) * time.Millisecond}
+	if s.untimed() {
+		obs.Remaining = max(0, time.Until(time.UnixMilli(s.endsAt)))
+	}
+	return obs
+}
+
+func (o *SpotifyQueueObserver) rememberEnd(ctx context.Context, channel uint64, sample playbackSample) error {
+	left := trackRemaining(sample.reply)
+	if left <= sentCheckEvery || !sample.steady() {
+		return nil
+	}
+	return pkg_valkey.SetJSON(ctx, pkg_valkey.NewKV(o.Valkey), pkg_valkey.Key{Name: songEndKey(channel), TTL: left}, time.Now().Add(left).UnixMilli())
 }
 
 func (s playbackSample) knownTrack() string {
@@ -128,7 +166,7 @@ func (o *SpotifyQueueObserver) applyPlayback(ctx context.Context, channel uint64
 	}
 	obs.Drained = !sample.overlay && sample.queue.empty()
 	sample.queue.scheduleCheck(obs)
-	err := o.plan(ctx, channel, sample, obs)
+	err := errors.Join(o.rememberEnd(ctx, channel, sample), o.plan(ctx, channel, sample, obs))
 	if sample.overlay {
 		return errors.Join(err, o.show(ctx, channel, o.frame(ctx, channel, sample)))
 	}
@@ -171,14 +209,12 @@ func (q SongQueueSnapshot) empty() bool {
 	return q.Current == nil && len(q.UpNext) == 0
 }
 
-func playbackTiming(reply gossiprpc.SpotifyQueueReply) songwatch.Observation {
-	return songwatch.Observation{Remaining: trackRemaining(reply), Hold: time.Duration(reply.RetryAfterMS) * time.Millisecond}
-}
-
 func songFrameKey(channel uint64) string { return songFramePrefix + strconv.FormatUint(channel, 10) }
 
-func (o *SpotifyQueueObserver) read(ctx context.Context, channel uint64, known string) (gossiprpc.SpotifyQueueReply, error) {
-	req := gossiprpc.Request{ChannelID: strconv.FormatUint(channel, 10), Progress: true, TrackID: known}
+func songEndKey(channel uint64) string { return songEndPrefix + strconv.FormatUint(channel, 10) }
+
+func (o *SpotifyQueueObserver) read(ctx context.Context, channel uint64, sample playbackSample) (gossiprpc.SpotifyQueueReply, error) {
+	req := gossiprpc.Request{ChannelID: strconv.FormatUint(channel, 10), Progress: true, TrackID: sample.knownTrack(), Pending: sample.pendingTrack()}
 	reply, err := o.Gossip.ReadQueue(ctx, req)
 	if err != nil {
 		return reply, err
@@ -252,23 +288,24 @@ func trackRemaining(reply gossiprpc.SpotifyQueueReply) time.Duration {
 
 func needsConfirmation(h SongEntry) bool { return h.Repeat || h.Unverified || h.MissingAt > 0 }
 
+func (q SongQueueSnapshot) urgent() bool {
+	return q.WaitingSince > 0 || needsConfirmation(q.UpNext[0])
+}
+
 func (q SongQueueSnapshot) scheduleCheck(obs *songwatch.Observation) {
 	if q.Sent == 0 {
 		return
 	}
-	h := q.UpNext[0]
-	if q.WaitingSince > 0 || needsConfirmation(h) {
-		obs.HandoffIn = 10 * time.Second
-		if obs.Remaining > 0 {
-			obs.HandoffIn = min(obs.HandoffIn, obs.Remaining+time.Second)
-		}
-	}
-	elapsed := time.Since(time.UnixMilli(h.SentAt))
-	if h.SentAt == 0 || elapsed >= handoffLead {
+	next := sentCheckEvery
+	settling := handoffLead - time.Since(time.UnixMilli(q.UpNext[0].SentAt))
+	switch {
+	case settling > 0:
+		next = min(settling, 5*time.Second)
+	case obs.Remaining <= 0 && !q.urgent():
 		return
 	}
-	obs.HandoffIn = min(handoffLead-elapsed, 5*time.Second)
 	if obs.Remaining > 0 {
-		obs.HandoffIn = min(obs.HandoffIn, obs.Remaining+time.Second)
+		next = min(next, obs.Remaining+time.Second)
 	}
+	obs.HandoffIn = next
 }

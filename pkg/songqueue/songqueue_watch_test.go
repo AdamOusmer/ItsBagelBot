@@ -211,7 +211,7 @@ func TestRequestWatchWithoutOverlay(t *testing.T) {
 		{Current: &track, Playing: true, DurationMS: 60000},
 		{Current: &other},
 	}}
-	observer := songqueue.SpotifyQueueObserver{Songs: store, Gossip: player}
+	observer := songqueue.SpotifyQueueObserver{Songs: store, Gossip: player, Valkey: client}
 	_, err := store.Add(ctx, channel, songqueue.SongEntry{TrackID: track.ID, RequestID: "one"}, songqueue.SongQueueLimits{})
 	require.NoError(t, err)
 	doc := valkey.SongQueueDocument(id)
@@ -225,7 +225,7 @@ func TestRequestWatchWithoutOverlay(t *testing.T) {
 		current bool
 		waiting int
 	}{
-		{"waiting", songwatch.Observation{Remaining: 170 * time.Second}, false, false, 1},
+		{"waiting", songwatch.Observation{Remaining: 170 * time.Second, HandoffIn: 10 * time.Second}, false, false, 1},
 		{"rate limited", songwatch.Observation{Hold: 90 * time.Second}, false, false, 1},
 		{"failed", songwatch.Observation{}, true, false, 1},
 		{"playing", songwatch.Observation{Remaining: time.Minute}, false, true, 0},
@@ -246,7 +246,57 @@ func TestRequestWatchWithoutOverlay(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, raw)
 	assert.Len(t, player.requests, 5)
-	for _, req := range player.requests {
-		assert.Equal(t, gossiprpc.Request{ChannelID: id, Progress: true}, req)
+	for i, req := range player.requests {
+		want := gossiprpc.Request{ChannelID: id, Progress: true}
+		if i > 0 && i < 4 {
+			want.Pending = track.ID
+		}
+		assert.Equal(t, want, req)
+	}
+}
+
+func TestLoneRequestIsCheckedEveryTenSeconds(t *testing.T) {
+	sent := gossiprpc.SpotifyTrack{ID: "request"}
+	other := gossiprpc.SpotifyTrack{ID: "playlist"}
+	timed := gossiprpc.SpotifyQueueReply{Current: &other, UpNext: []gossiprpc.SpotifyTrack{sent}, Playing: true, DurationMS: 180000, ProgressMS: 10000}
+	ending, paused := timed, timed
+	ending.ProgressMS = 177000
+	paused.Playing = false
+	listed := gossiprpc.SpotifyQueueReply{Current: &other, UpNext: timed.UpNext}
+	type look struct {
+		pending   string
+		remaining time.Duration
+		next      time.Duration
+	}
+	for _, tc := range []struct {
+		name    string
+		overlay bool
+		missing int64
+		replies []gossiprpc.SpotifyQueueReply
+		want    []look
+	}{
+		{"keeps the known end while the request is next", false, 0, []gossiprpc.SpotifyQueueReply{timed, listed, listed},
+			[]look{{"", 170 * time.Second, 10 * time.Second}, {"request", 170 * time.Second, 10 * time.Second}, {"request", 170 * time.Second, 10 * time.Second}}},
+		{"looks again right after the song ends", false, 0, []gossiprpc.SpotifyQueueReply{ending, ending},
+			[]look{{"", 3 * time.Second, 4 * time.Second}, {"", 3 * time.Second, 4 * time.Second}}},
+		{"rests while paused", false, 0, []gossiprpc.SpotifyQueueReply{paused, paused}, []look{{}, {}}},
+		{"times every read for a missing request", false, 1, []gossiprpc.SpotifyQueueReply{timed, timed},
+			[]look{{"", 170 * time.Second, 10 * time.Second}, {"", 170 * time.Second, 10 * time.Second}}},
+		{"times every read for an overlay", true, 0, []gossiprpc.SpotifyQueueReply{timed, timed},
+			[]look{{"", 170 * time.Second, 10 * time.Second}, {"", 170 * time.Second, 10 * time.Second}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			player := &playerScript{replies: tc.replies}
+			requests := songqueue.SongQueueSnapshot{Sent: 1, UpNext: []songqueue.SongEntry{{TrackID: sent.ID, SentAt: time.Now().Add(-time.Minute).UnixMilli(), MissingAt: tc.missing}}}
+			observer := songqueue.SpotifyQueueObserver{Policy: (&requestSettings{}).policy, Songs: &syncedSongs{requests: requests}, Gossip: player, Pages: &shownPages{}, Valkey: valkeytest.Client(t), Now: time.Now}
+			channel := uint64(time.Now().UnixNano())
+			got := make([]look, len(tc.replies))
+			for i := range got {
+				obs, err := observer.Observe(t.Context(), channel, tc.overlay)
+				require.NoError(t, err)
+				got[i] = look{player.requests[i].Pending, obs.Remaining.Round(time.Second), obs.HandoffIn.Round(time.Second)}
+			}
+			require.Equal(t, tc.want, got)
+		})
 	}
 }
