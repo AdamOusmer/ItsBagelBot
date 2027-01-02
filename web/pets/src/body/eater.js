@@ -72,9 +72,9 @@ export class Eater extends Body {
     this.set({ squint: 0.5, heed: 0, cheekL: FULL, cheekR: FULL, pupil: 1, ears: -0.2 });
     this.kick('stretch', -1.6);
     this.stand *= 0.45;
-    yield 0.05;
+    yield 0.14;
     this.crumbs(snack, 9);
-    yield 0.16;
+    yield 0.07;
   }
 
   *pick(snack, { size = 0.66, ahead = 0.1, down = 0.12 } = {}) {

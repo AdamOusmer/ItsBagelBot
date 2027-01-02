@@ -13,6 +13,7 @@ const FAR = 18.8;
 const MARGIN = 1.15;
 const WIDEST = 2560;
 const LONGEST_FRAME = 0.05;
+const SHORTEST_FRAME_MS = 14;
 
 export class Stage {
   constructor(frame, world) {
@@ -57,6 +58,7 @@ export class Stage {
 
   frameAt = (now) => {
     this.request = requestAnimationFrame(this.frameAt);
+    if (now - this.last < SHORTEST_FRAME_MS) return;
     this.world.tick(clamp((now - this.last) / 1000, 0, LONGEST_FRAME));
     this.last = now;
     this.draw();

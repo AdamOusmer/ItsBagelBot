@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
+import { nibble } from '../body/nibble.js';
 import { Walker } from '../body/walker.js';
 import { sign } from '../math.js';
-import { fourFeet, standing } from './parts.js';
+import { beans, fourFeet, standing } from './parts.js';
 
 const WHITE = '#fff6ea';
 const DARK = '#dd7a35';
@@ -58,6 +59,7 @@ export class Cat extends Walker {
     for (const z of [-0.12, -0.32, -0.52]) clay.paint(DARK, [0, 0.86, z], [0.26, 0.16, 0.035]);
     clay.paint(DARK, [0.56, 0.98, 0.3], [0.1, 0.03, 0.16], { both: true });
     clay.paint(DARK, [0.54, 0.86, 0.3], [0.1, 0.028, 0.14], { both: true });
+    beans(clay, FEET, '#ffa3a8');
   }
 
   *trick() {
@@ -81,35 +83,28 @@ export class Cat extends Walker {
 
   *take(snack) {
     const way = sign(this.stand) || 1;
-    const spot = this.toBody(snack);
     const paw = this.foot(way > 0 ? 'footFR' : 'footFL');
     this.set({ lean: 0.08, crouch: 0.3, headPitch: 0.1, headRoll: 0.22 * way });
-    yield this.hold(0.34, { open: 0, smile: 0.2, pupil: 1.24, heed: 0.8, ears: 0.9 });
-    yield* this.prod(snack, { paw, spot, way });
-    yield* this.toss(snack, paw, spot);
+    yield this.hold(0.3, { open: 0, smile: 0.2, pupil: 1.24, heed: 0.8, ears: 0.9 });
+    yield* this.prod(snack, paw, way);
+    paw.release();
+    this.set({ headRoll: 0 });
+    yield* nibble(this, snack, { times: 3, time: 0.07 });
   }
 
-  *prod(snack, { paw, spot: [x, y, z], way }) {
+  *prod(snack, paw, way) {
+    const top = snack.y + 0.15;
+    const over = (up) => () => {
+      const [x, , z] = this.toBody(snack);
+      return [x + paw.side * 0.04, top + up, z - 0.2];
+    };
     for (const mood of [{ headRoll: -0.22 * way, ears: -0.2 }, { headRoll: 0.22 * way, ears: 0.9 }]) {
-      paw.hold([x + paw.side * 0.05, y + 0.42, z - 0.12], -0.5);
+      paw.hold(over(0.24), -0.5);
       yield 0.2;
-      paw.hold([x, y + 0.17, z - 0.06], 0.3);
+      paw.hold(over(0), 0.3);
       yield 0.1;
       snack.tap();
       yield this.hold(0.09, mood);
     }
-  }
-
-  *toss(snack, paw, [x, y, z]) {
-    paw.hold([x, y - 0.02, z - 0.2], 0.6);
-    yield this.hold(0.16, { crouch: 0.6, headRoll: 0 });
-    paw.hold([x * 0.8, y + 0.75, z - 0.1], -0.9);
-    this.set({ crouch: 0, lean: -0.06 });
-    this.kick('stretch', 1.2);
-    yield 0.04;
-    const catching = this.lob(snack, 1.05);
-    yield catching.next().value;
-    paw.release();
-    yield* catching;
   }
 }

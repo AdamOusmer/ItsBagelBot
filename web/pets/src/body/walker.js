@@ -2,7 +2,7 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import { Quaternion, Vector3 } from 'three';
-import { TAU, abs, clamp, cos, ease, fract, hypot, lerp, max, min, sin, smooth, sqrt } from '../math.js';
+import { TAU, clamp, cos, ease, fract, hypot, lerp, max, min, sin, smooth, sqrt } from '../math.js';
 import { Foot } from './foot.js';
 import { Pet } from './pet.js';
 
@@ -11,6 +11,16 @@ const FOUR_FEET = { start: 0.12, roll: 0.5, side: 0.4, twist: 0.55, nod: 0.03 };
 const STOP = { near: 0.05, slow: 0.35, most: 0.45 };
 const ARMS = [['armL', 1], ['armR', -1]];
 
+const joint = new Vector3();
+const high = new Vector3();
+const lifted = new Quaternion();
+const SHRUG = new Vector3(-0.08, 0.06, 0.05);
+
+function reachOf(feelers) {
+  const far = feelers.reduce((best, { at }) => (at.lengthSq() > best.lengthSq() ? at : best), new Vector3());
+  return far.clone().normalize();
+}
+
 export class Walker extends Pet {
   static gait = {
     walk: { speed: 1.05, stride: 0.72, lift: 0.12, duty: 0.6, bob: 0.03, roll: 0.075, twist: 0.1, lean: 0.03 },
@@ -18,6 +28,8 @@ export class Walker extends Pet {
     push: 7,
     turn: 7
   };
+  static sit = { lean: -0.5, crouch: 0.45, headPitch: 0.34 };
+  static hi = { elbow: [0.4, 0.12, 0.36], arm: 0.27, out: 0.42, wide: 0.5 };
 
   constructor(world, model) {
     super(world, model);
@@ -25,6 +37,7 @@ export class Walker extends Pet {
     this.fast = 0;
     this.speed = 0;
     this.four = !!this.bone.footFL;
+    if (this.bone.armR) this.hand = reachOf(this.feelers.armR);
     this.feet = Object.keys(this.bone).filter((name) => name.startsWith('foot')).map((name) => new Foot(this, name));
   }
 
@@ -69,16 +82,24 @@ export class Walker extends Pet {
     for (const foot of this.feet) foot.land();
   }
 
-  raise(by) {
-    if (!this.four) return super.raise(by);
+  raise(up) {
+    if (!this.four) return super.raise(up);
     const paw = this.foot('footFR');
-    const { half, front } = this.skull;
-    const [x, z] = paw.rest;
-    const wide = max(abs(x) * 1.7, half[0] * 0.95) + 0.05;
-    const high = this.clay.at('chest')[1] * (0.25 + by);
-    if (by) paw.hold([paw.side * wide, high, z + 0.3 + 0.35 * max(0, front - z - 0.3)]);
-    else paw.release();
-    this.set(by ? { side: 0.045, tilt: 0.05 } : { side: 0, tilt: 0 });
+    if (!up) {
+      paw.release();
+      this.relax('lean', 'crouch', 'headPitch', 'side', 'tilt');
+      return;
+    }
+    const { sit, hi } = this.constructor;
+    const bent = () => hi.out + hi.wide * this.now.swish;
+    paw.hold(() => this.beside(paw.side, bent()), -1.45, () => -paw.side * bent() * 1.25);
+    this.set({ ...sit, side: 0.05, tilt: 0.05 });
+  }
+
+  beside(side, angle) {
+    const { elbow: [x, y, z], arm } = this.constructor.hi;
+    const [cx, cy, cz] = this.toBody(joint.setFromMatrixPosition(this.bone.chest.matrixWorld));
+    return [cx + side * (x + arm * sin(angle)), cy + y + arm * cos(angle), cz + z];
   }
 
   move(dt) {
@@ -160,6 +181,16 @@ export class Walker extends Pet {
       const out = side * (now[name] * 2.1 + 0.05 * sin(this.time * 2.1));
       bone[name].rotation.set(side * reach - now.armFront, side * now[name] * 0.5, out, 'ZXY');
     }
+    if (now.hail > 0.001) this.hailing(bone.armR);
+  }
+
+  hailing(arm) {
+    const { hail, swish } = this.now;
+    const angle = 0.8 + 0.5 * swish;
+    high.set(-sin(angle), cos(angle), 0.35).normalize();
+    arm.quaternion.slerp(lifted.setFromUnitVectors(this.hand, high), clamp(hail));
+    arm.position.copy(arm.rest).addScaledVector(SHRUG, hail);
+    arm.scale.setScalar(1 + 0.3 * hail);
   }
 
   settle() {

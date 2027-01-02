@@ -4,13 +4,12 @@
 import { nibble } from '../body/nibble.js';
 import { Walker } from '../body/walker.js';
 import { sign } from '../math.js';
-import { fourFeet, standing } from './parts.js';
+import { beans, fourFeet, standing } from './parts.js';
 
 const DARK = '#4b2925';
 const CREAM = '#fff0d8';
 const RUST = '#8f3d2a';
 const FEET = fourFeet([0.21, 0.18], [0.22, -0.36]);
-const SIT = { lean: -0.7, crouch: 0.45, headPitch: 0.42, tail: 0.6 };
 const RINGS = [
   [0.63, -0.86, 0],
   [0.76, -1.19, 0.5],
@@ -19,6 +18,7 @@ const RINGS = [
 
 export class RedPanda extends Walker {
   static gait = { ...Walker.gait, walk: { ...Walker.gait.walk, speed: 0.95, stride: 0.6, lift: 0.13, roll: 0.085 } };
+  static sit = { lean: -0.7, crouch: 0.45, headPitch: 0.42, tail: 0.6 };
   static bow = { ...Walker.bow, ahead: 1.07 };
   static shadow = 0.64;
   static bones = [
@@ -70,6 +70,7 @@ export class RedPanda extends Walker {
     clay.paint(RUST, [0.42, 1.52, 0.31], [0.08, 0.12, 0.14], { both: true, turn: [0, 0, -0.6] });
     for (const [y, z, tip] of RINGS) clay.paint(CREAM, [0, y, z], [0.34, 0.34, 0.062], { turn: [tip, 0, 0] });
     clay.paint(RUST, [0, 1.12, -1.46], [0.18, 0.13, 0.18]);
+    beans(clay, FEET, '#b0705f', 'leg');
   }
 
   *trick() {
@@ -105,6 +106,6 @@ export class RedPanda extends Walker {
   }
 
   *take(snack) {
-    yield* nibble(this, snack, SIT);
+    yield* nibble(this, snack, { times: 2, time: 0.1 });
   }
 }

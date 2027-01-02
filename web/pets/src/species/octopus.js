@@ -7,6 +7,8 @@ import { PI, TAU, clamp, cos, hypot, sin } from '../math.js';
 
 const HANDS = ['leg0', 'leg7'];
 const GRAB = [1.25, 0.2, 0.25];
+const WAVER = 'leg6';
+const HAIL = [1.35, 0.1, -0.1];
 const PULSE = 0.075;
 const CUPS = [
   { far: 0.33, high: 0.195, size: 1 },
@@ -82,10 +84,12 @@ export class Octopus extends Swimmer {
     const { now, beat, effort, time } = this;
     const { x, z, shift } = this.hinges.get(name);
     const grab = HANDS.includes(name) ? now.grab : 0;
+    const hail = name === WAVER ? now.hail : 0;
     return (i) => {
       const squeeze = sin(beat - 0.9 - i * 0.7) * (0.1 + 0.2 * effort);
       const wave = sin(time * 1.3 + shift - i * 0.8) * 0.09;
-      return [x, 0, z, squeeze + wave - now.tail * 0.2 - now.crouch * 0.22 - grab * GRAB[i]];
+      const up = hail * (HAIL[i] + 0.3 * now.swish);
+      return [x, 0, z, squeeze + wave - now.tail * 0.2 - now.crouch * 0.22 - grab * GRAB[i] - up];
     };
   }
 

@@ -69,6 +69,9 @@ export class Swimmer extends Pet {
   paddling(side) {
     const { now, effort, paddle } = this;
     const up = side > 0 ? now.armL : now.armR;
-    return (i) => [0, 0, side * (0.12 + up * 1.35 + sin(paddle - i * 0.6) * (0.2 + 0.1 * effort))];
+    const hail = side > 0 ? 0 : now.hail;
+    const lift = 0.12 + up * 1.35 + hail * (0.42 + 0.3 * now.swish);
+    const stroke = (1 - hail) * (0.2 + 0.1 * effort);
+    return (i) => [0, -side * 0.45 * hail, side * (lift + sin(paddle - i * 0.6) * stroke)];
   }
 }
