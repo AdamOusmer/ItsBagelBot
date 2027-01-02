@@ -55,11 +55,11 @@ func (w *Watch) tracked(ctx context.Context, account string) (player, bool) {
 		return player{}, false
 	}
 	var state feedState
-	if _, err := w.cache.GetJSON(ctx, feedKey, &state); err != nil {
+	if ok, _ := w.cache.GetJSON(ctx, feedKey, &state); !ok {
 		return player{}, false
 	}
 	var p player
-	if ok, _ := w.cache.GetJSON(ctx, id.profile(), &p); !ok || !state.covers(p) {
+	if ok, _ := w.cache.GetJSON(ctx, id.profile(), &p); !ok || p.Cursor < state.Floor {
 		return player{}, false
 	}
 	return p, true
