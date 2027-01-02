@@ -15,11 +15,11 @@ defmodule PlatformCowboy.MixProject do
        override: true},
       {:cowlib,
        git: "https://github.com/ninenines/cowlib.git",
-       ref: "6df0a44b9d8d9f56ea6d5299f6764797b4a92edf",
+       ref: "c3c0ebbfa7cdff18f8bedcf2150bdb45d0c3d24d",
        override: true},
       {:ranch,
        git: "https://github.com/ninenines/ranch.git",
-       ref: "b39d299bcaf41a76369acae04adcee2d5c332ecf",
+       ref: "c7fe1cc92b2d05cdba70edc6df2e5aa5f5c47634",
        override: true},
       {:websock_adapter, "~> 0.5"},
       {:platform_websocket, path: "../websocket", only: :test}
