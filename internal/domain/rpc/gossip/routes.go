@@ -7,7 +7,6 @@ import "time"
 
 const (
 	ProviderClashRoyale = "clashroyale"
-	ProviderCODM        = "codm"
 	ProviderCustom      = "custom"
 	ProviderFortnite    = "fortnite"
 	ProviderGovee       = "govee"
@@ -37,7 +36,6 @@ const (
 	EndpointPersonalBest = "personal_best"
 	EndpointPlayerQueue  = "playerqueue"
 	EndpointPost         = "post"
-	EndpointProfile      = "profile"
 	EndpointQueue        = "queue"
 	EndpointRank         = "rank"
 	EndpointRecord       = "record"

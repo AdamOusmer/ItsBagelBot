@@ -26,7 +26,6 @@ func All(d engine.Deps) []module.Module {
 		Urchin(d),
 		Mcsr(d),
 		Fortnite(d),
-		CODM(d),
 		ClashRoyale(d),
 		Valorant(d),
 		Draw(d),

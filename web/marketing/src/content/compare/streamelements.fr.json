@@ -11,7 +11,7 @@
   "reviewed": "2026-10-13",
   "suits": [
     "Vous voulez que les demandes du chat contrôlent votre véritable file Spotify et vous avez Spotify Premium.",
-    "Vous souhaitez des commandes intégrées pour consulter les statistiques de Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale ou CODM.",
+    "Vous souhaitez des commandes intégrées pour consulter les statistiques de Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked ou Clash Royale.",
     "Vous voulez des actions en points de chaîne Twitch pour les demandes Spotify ou des lampes Govee compatibles.",
     "Vous souhaitez vérifier les commandes, messages programmés et déclencheurs par mot-clé importés avant de les enregistrer."
   ],
@@ -48,7 +48,7 @@
     },
     {
       "feature": "Statistiques de jeu",
-      "us": "Les modules intégrés couvrent Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale et CODM, avec l'identifiant de joueur adapté.",
+      "us": "Les modules intégrés couvrent Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked et Clash Royale, avec l'identifiant de joueur adapté.",
       "them": "La référence des variables liste des fonctions intégrées pour League of Legends, Teamfight Tactics et PUBG. Customapi peut appeler un service externe pour les données d'autres jeux.",
       "source": "https://docs.streamelements.com/chatbot/variables"
     },

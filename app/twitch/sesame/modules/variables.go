@@ -39,8 +39,6 @@ func moduleVariableReaders(d engine.Deps, name string) map[string]variableRead {
 		return clashVariableReaders(d)
 	case catalog.ModFortnite:
 		return fortniteVariableReaders(d)
-	case catalog.ModCodm:
-		return codmVariableReaders(d)
 	case catalog.ModMcsr:
 		return mcsrVariableReaders(d)
 	case catalog.ModUrchin:

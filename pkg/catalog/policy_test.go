@@ -198,7 +198,6 @@ var shippedContract = map[string]shippedModule{
 		sc("fn", everyone, stats), sc("fnstats", everyone, stats, "fortnitestats"), sc("fnseason", everyone, stats),
 		sc("fnsession", everyone, stats), sc("fnstore", everyone, stats, "itemshop", "fnshop"),
 	).protectReplay(),
-	"codm": mod(optIn, sc("codm", everyone, stats, "codmprofile", "codmrank")),
 	"clashroyale": mod(optIn,
 		sc("cr", everyone, stats), sc("crstats", everyone, stats, "clashroyale"), sc("crdecks", everyone, stats, "crdeck"),
 		sc("crranked", everyone, stats, "crpol"), sc("crroad", everyone, stats, "crtrophy"),
