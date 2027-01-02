@@ -4,6 +4,7 @@
 package gossiprpc
 
 import (
+	"slices"
 	"time"
 
 	"ItsBagelBot/pkg/codec"
@@ -41,6 +42,7 @@ type Request struct {
 	ArtistID string `json:"artist_id,omitempty"`
 	Limit    int    `json:"limit,omitempty"`
 	Progress bool   `json:"progress,omitempty"`
+	Pending  string `json:"-"`
 
 	AccountType string `json:"account_type,omitempty"`
 	TimeWindow  string `json:"time_window,omitempty"`
@@ -330,6 +332,13 @@ type SpotifyQueueReply struct {
 	Error        string         `json:"error,omitempty"`
 
 	Source *SpotifyPlayerSource `json:"-"`
+}
+
+func (r SpotifyQueueReply) StillNext(track string) bool {
+	if r.Current == nil || r.Current.ID == track {
+		return false
+	}
+	return slices.ContainsFunc(r.UpNext, func(t SpotifyTrack) bool { return t.ID == track })
 }
 
 type SpotifyPlayerSource struct {

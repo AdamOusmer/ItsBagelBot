@@ -32,6 +32,7 @@ type sentCheck struct {
 	ProgressMS int64                          `json:"progress_ms"`
 	DurationMS int64                          `json:"duration_ms"`
 	Source     *gossiprpc.SpotifyPlayerSource `json:"source"`
+	Untimed    bool                           `json:"untimed,omitempty"`
 	Listed     int                            `json:"listed"`
 	UpNext     []string                       `json:"up_next"`
 }
@@ -42,7 +43,7 @@ func (s playbackSample) check() sentCheck {
 		At: s.observedAt / int64(time.Millisecond), TrackID: song.TrackID, Title: song.Title,
 		Ahead:   slices.IndexFunc(reply.UpNext, func(t gossiprpc.SpotifyTrack) bool { return t.ID == song.TrackID }),
 		Current: reply.Current, Playing: reply.Playing, ProgressMS: reply.ProgressMS, DurationMS: reply.DurationMS,
-		Source: reply.Source, Listed: len(reply.UpNext),
+		Source: reply.Source, Untimed: s.untimed(), Listed: len(reply.UpNext),
 	}
 	for _, track := range reply.UpNext[:min(len(reply.UpNext), traceUpNext)] {
 		out.UpNext = append(out.UpNext, track.ID+" "+track.Name)
