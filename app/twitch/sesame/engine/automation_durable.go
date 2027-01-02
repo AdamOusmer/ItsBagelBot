@@ -266,7 +266,7 @@ func (d *durableRuns) takeFrom(replica string) {
 func (d *durableRuns) resume(claim DurableClaim) {
 	var rec durableRecord
 	if err := codec.Unmarshal(claim.Body, &rec); err != nil {
-		d.p.log.Warn("automations: dropping unreadable paused run", zap.String("id", claim.Ref.ID), zap.Error(err))
+		d.p.log.Warn("automations: dropping unreadable paused run", zap.String("run_id", claim.Ref.ID), zap.Error(err))
 		d.discard(claim.Ref)
 		return
 	}

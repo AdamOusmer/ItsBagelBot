@@ -85,20 +85,21 @@ func TestReplyOutcomeHonorsCancellationAndParallelFailures(t *testing.T) {
 	assert.Equal(t, "not_found", ReplyOutcome(ctx, []byte(`{"error":"player not found"}`)), "sibling cancellation must not hide the actual rejection")
 }
 
-func TestCacheFailureLogsAreUsefulWithoutKeysOrSecrets(t *testing.T) {
+func TestCacheFailureLogsNameTheOperationAndTheCause(t *testing.T) {
 	observed, logs := observer.New(zap.WarnLevel)
 	restore := zap.ReplaceGlobals(zap.New(observed))
 	t.Cleanup(restore)
 	ctx := WithRequestTelemetry(context.Background(), "fortnite", "stats")
-	RecordCacheError(ctx, "write", errors.New("gossip:token:private-channel secret-access-token"))
+	RecordCacheError(ctx, "write", &UpstreamError{Status: 503, Message: "maintenance"})
 	RecordCacheError(context.Background(), "untrusted-key", context.DeadlineExceeded)
 	RecordCacheError(ctx, "read", nil)
 	RecordCacheError(ctx, "refresh", &UpstreamError{Status: 404, Message: "player not found"})
 	require.Len(t, logs.All(), 2)
 	assert.Equal(t, map[string]any{
-		"operation": "write", "error_class": "upstream_error", "provider": "fortnite", "endpoint": "stats",
+		"operation": "write", "outcome": "upstream_error", "gossip.provider": "fortnite", "gossip.endpoint": "stats",
+		"error": "upstream 503: maintenance", "status": int64(503), "local_deny": false,
 	}, logs.All()[0].ContextMap())
-	assert.Equal(t, map[string]any{"operation": "other", "error_class": "timeout"}, logs.All()[1].ContextMap())
+	assert.Equal(t, map[string]any{"operation": "other", "outcome": "timeout", "error": "context deadline exceeded"}, logs.All()[1].ContextMap())
 	for _, outcome := range []string{"hit", "stale", "miss", "refresh", "fresh", "untrusted-key"} {
 		assert.NotPanics(t, func() { RecordCacheOutcome(context.Background(), outcome) })
 	}

@@ -15,6 +15,7 @@
 - No fixed global or per-channel internal capacity caps. Rate limits toward Twitch and outside APIs stay, and outgress and gossip own their buckets. Never change their rates without a stated number.
 - Staff view-as sessions have full owner access on the dashboard. Gate owner actions with `session.HasOwnerAccess` (`web/dashboard/platform/session`); use `session.IsSelfSignIn` only for the account holder's own Twitch grant, terms consent or device sign-in, and never check `impersonator_id` directly.
 - Viewer identity is the Twitch user id. Chat commands use ids from event data only. Dashboard search may match names and reconcile a stored login on a miss. Add no other login resolution.
+- Log what was asked and why it failed: provider, endpoint, query, song, upstream message. Put anything that says who it was for under a person key such as `user_id`, `login` or `account`; `pkg/logger` drops those. Never log chat text or credentials.
 - Recipe tokens use a colon (`{cooldown:left}`, `{var:points}`). Variable names are one lowercase word, with no `_`, `:` or `-`.
 - Comments are limited to license headers, tool directives, type-bearing JSDoc, and one-line warnings where a wrong edit causes an outage, a security hole, data loss or a cross-service break. Removing comments can expose CodeScene duplication.
 

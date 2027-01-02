@@ -207,6 +207,17 @@ func TestSongRequestWithoutMatchLogsTheQuery(t *testing.T) {
 	assert.Equal(t, uint64(100), misses[0].ContextMap()["broadcaster_id"])
 }
 
+func TestAddedSongIsLoggedWithItsTitle(t *testing.T) {
+	core, logs := observer.New(zap.InfoLevel)
+	deps := songDeps(&fakeSongQueue{}, srSearchGossip(srTrack("t1", "Human", "The Killers")))
+	deps.Log = zap.New(core)
+	runChat(t, SongQueue(deps), chatCtx("42", "alice"), "!sr human")
+	added := logs.FilterMessage("songqueue: song add finished").All()
+	require.Len(t, added, 1)
+	fields := added[0].ContextMap()
+	assert.Equal(t, []any{"t1", "Human", "The Killers"}, []any{fields["track"], fields["title"], fields["artist"]})
+}
+
 func failureBase(tc songQueueFailureCase) *fakeGossip {
 	g := srSearchGossip(srTrack("t1", "Human", "The Killers"))
 	if tc.endpoint == "next" {

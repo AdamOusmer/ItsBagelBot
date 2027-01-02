@@ -73,14 +73,16 @@ frames for SSE replay. Only Gossip contacts the upstream API.
 
 While any overlay is watched, one replica reads the [global match feed](internal/providers/mcsr/feed.go)
 every five seconds, the upstream cache lifetime. One request covers every channel, so traffic does not grow with
-overlays. Each read asks from a slightly different match id, so a request stuck upstream does not hold up the next one.
+overlays. Each read asks for a slightly different number of matches, so a request stuck upstream does not hold up the next one.
+The position lasts one minute. A feed that cannot read for longer, or that finds more new matches than one page holds,
+starts over from the newest match instead of paging through the backlog.
 The feed carries all match types. Gossip folds new matches, oldest first,
 into the stored [player](internal/providers/mcsr/player.go) and sends a frame to
 each channel following that player.
 
 A player's profile loads once, when tracking starts. A session already in progress
 also loads up to 12 ranked games. The profile loads again when the pre-match Elo
-does not match, on placements and decay, or after a feed gap longer than five pages.
+does not match, on placements and decay, or after the feed starts over.
 If the feed is unavailable, each channel falls back to a profile check every minute.
 The provider allows 3000 requests per ten minutes with `MCSR_API_KEY` and 500
 without it. `MCSR_RATE_LIMIT` overrides both. The feed owns 150 of those, so chat and

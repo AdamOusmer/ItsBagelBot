@@ -16,22 +16,16 @@ const (
 	feedKey      = "gossip:mcsr:feed:state"
 	feedClaim    = "gossip:mcsr:feed:claim"
 	feedInterval = 5 * time.Second
-	feedMaxAge   = 3 * time.Minute
-	feedResume   = 15 * time.Minute
+	feedMaxAge   = time.Minute
 	feedPage     = 100
-	feedPages    = 5
 	feedOverlap  = 60
 	feedURLs     = 10
+	feedBurst    = 10.0
 )
 
 type feedState struct {
 	Cursor int64 `json:"cursor"`
 	Floor  int64 `json:"floor"`
-	At     int64 `json:"at"`
-}
-
-func (s feedState) covers(p player) bool {
-	return p.Cursor >= s.Floor && time.Since(time.Unix(s.At, 0)) < feedMaxAge
 }
 
 func (w *Watch) feedStep(ctx context.Context) (time.Duration, error) {
@@ -59,21 +53,24 @@ func (w *Watch) readFeed(ctx context.Context) error {
 	if _, err := w.cache.GetJSON(ctx, feedKey, &state); err != nil {
 		return err
 	}
-	matches, whole, err := w.matchesAfter(ctx, state.Cursor)
+	count := distinctCount(time.Now())
+	matches, err := w.matchesAfter(ctx, state.Cursor, count)
 	if err != nil {
 		w.backoff(ctx, err)
 		return err
 	}
-	if !whole {
-		return w.saveFeed(ctx, feedState{Cursor: matches[0].ID, Floor: matches[0].ID})
+	if len(matches) == 0 {
+		return w.saveFeed(ctx, state)
+	}
+	newest := matches[0].ID
+	if state.Cursor == 0 || len(matches) == count {
+		return w.saveFeed(ctx, feedState{Cursor: newest, Floor: newest})
 	}
 	changed, err := w.fold(ctx, state, matches)
 	if err != nil {
 		return err
 	}
-	if len(matches) > 0 {
-		state.Cursor = matches[0].ID
-	}
+	state.Cursor = newest
 	if err := w.saveFeed(ctx, state); err != nil {
 		return err
 	}
@@ -81,35 +78,24 @@ func (w *Watch) readFeed(ctx context.Context) error {
 }
 
 func (w *Watch) saveFeed(ctx context.Context, state feedState) error {
-	state.At = time.Now().Unix()
-	return w.cache.SetJSON(ctx, feedKey, state, feedResume)
+	return w.cache.SetJSON(ctx, feedKey, state, feedMaxAge)
 }
 
-func distinctURL(at time.Time) int64 {
-	return at.Unix() / int64(feedInterval/time.Second) % feedURLs
+func distinctCount(at time.Time) int {
+	return feedPage - int(at.Unix()/int64(feedInterval/time.Second)%feedURLs)
 }
 
-func (w *Watch) matchesAfter(ctx context.Context, cursor int64) (matches []matchInfo, whole bool, err error) {
-	query := url.Values{"count": {strconv.Itoa(feedPage)}, "includedecay": {"true"}}
+func (w *Watch) matchesAfter(ctx context.Context, cursor int64, count int) ([]matchInfo, error) {
+	if err := w.systemBudget.Enforce(ctx, w.limiter, true); err != nil {
+		return nil, err
+	}
+	query := url.Values{"count": {strconv.Itoa(count)}, "includedecay": {"true"}}
 	if cursor > 0 {
-		query.Set("after", strconv.FormatInt(max(0, cursor-feedOverlap-distinctURL(time.Now())), 10))
+		query.Set("after", strconv.FormatInt(max(0, cursor-feedOverlap), 10))
 	}
-	var all []matchInfo
-	for range feedPages {
-		if err := w.systemBudget.Enforce(ctx, w.limiter, true); err != nil {
-			return nil, false, err
-		}
-		var page matchesResponse
-		if err := w.http.GetJSON(ctx, "/matches", query, &page); err != nil {
-			return nil, false, err
-		}
-		all = append(all, page.Data...)
-		if cursor == 0 || len(page.Data) < feedPage {
-			return all, cursor > 0 || len(all) == 0, nil
-		}
-		query.Set("before", strconv.FormatInt(page.Data[len(page.Data)-1].ID, 10))
-	}
-	return all, false, nil
+	var page matchesResponse
+	err := w.http.GetJSON(ctx, "/matches", query, &page)
+	return page.Data, err
 }
 
 func (w *Watch) fold(ctx context.Context, state feedState, matches []matchInfo) (map[playerID]bool, error) {
@@ -132,7 +118,7 @@ func (w *Watch) foldPlayer(ctx context.Context, state feedState, id playerID, m 
 	if m.ID <= state.Cursor {
 		return false, w.refreshRank(ctx, id, m)
 	}
-	if err := w.cache.SetJSON(ctx, id.seen(), m.ID, feedResume); err != nil {
+	if err := w.cache.SetJSON(ctx, id.seen(), m.ID, feedMaxAge); err != nil {
 		return false, err
 	}
 	var p player

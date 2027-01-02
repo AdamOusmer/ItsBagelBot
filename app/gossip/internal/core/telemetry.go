@@ -4,6 +4,7 @@
 package core
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net"
@@ -117,7 +118,6 @@ func RecordCacheOutcome(ctx context.Context, outcome string) {
 	newrelic.FromContext(ctx).AddAttribute("gossip.cache."+outcome, true)
 }
 
-// RecordCacheError also logs detached refresh failures; neither keys nor raw errors escape.
 func RecordCacheError(ctx context.Context, operation string, err error) {
 	if err == nil {
 		return
@@ -132,11 +132,48 @@ func RecordCacheError(ctx context.Context, operation string, err error) {
 	}
 	outcome := fetchErrorOutcome(err)
 	newrelic.FromContext(ctx).AddAttribute("gossip.cache.error", operation)
-	fields := []zap.Field{zap.String("operation", operation), zap.String("error_class", outcome)}
+	fields := append(ErrorFields(err), zap.String("operation", operation), zap.String("outcome", outcome))
 	if t, ok := ctx.Value(telemetryKey{}).(*requestTelemetry); ok {
-		fields = append(fields, zap.String("provider", t.provider), zap.String("endpoint", t.endpoint))
+		fields = append(fields, RouteFields(t.provider, t.endpoint)...)
 	}
 	zap.L().Warn("gossip cache operation failed", fields...)
+}
+
+func RouteFields(provider, endpoint string) []zap.Field {
+	return []zap.Field{zap.String("gossip.provider", provider), zap.String("gossip.endpoint", endpoint)}
+}
+
+func ErrorFields(err error) []zap.Field {
+	fields := []zap.Field{zap.Error(err)}
+	var upstream *UpstreamError
+	if errors.As(err, &upstream) {
+		fields = append(fields, zap.Int("status", upstream.Status), zap.Bool("local_deny", upstream.LocalDeny))
+	}
+	return fields
+}
+
+// The log filter drops both account names, and needs them to strip the same names from the other fields.
+func RequestFields(req gossiprpc.Request) []zap.Field {
+	fields := []zap.Field{zap.String("account", req.Account), zap.String("opponent", req.AccountB)}
+	for _, field := range []zap.Field{
+		zap.String("query", req.Query), zap.String("track", req.TrackID), zap.String("artist", req.ArtistID),
+		zap.String("account_type", req.AccountType), zap.String("time_window", req.TimeWindow), zap.String("board", req.Board),
+		zap.String("country", req.Country), zap.String("region", req.Region), zap.String("platform", req.Platform),
+		zap.String("sku", req.SKU), zap.String("voice", req.Voice), zap.String("model", string(req.Model)),
+	} {
+		if field.String != "" {
+			fields = append(fields, field)
+		}
+	}
+	return fields
+}
+
+func ReplyReason(body []byte) string {
+	var reply replyStatus
+	if err := codec.Unmarshal(body, &reply); err != nil {
+		return "unreadable reply"
+	}
+	return cmp.Or(reply.Error, string(reply.Status))
 }
 
 func expectedRefreshResult(operation string, err error) bool {
