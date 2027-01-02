@@ -8,6 +8,12 @@ defmodule Ingress.Nats.Publisher.Wire.Single do
   alias Ingress.Nats.Publisher.{AckPath, Pending, Wire}
 
   @impl Wire
+  def send_cohort([entry], %Wire{} = wire) do
+    {token, subject, json, opts} = stage(entry, wire)
+    result = Wire.safe_pub(wire.conn, {subject, json, opts}, wire.call_timeout_ms)
+    finish_send({token, result}, wire)
+  end
+
   def send_cohort(entries, %Wire{} = wire) do
     requests = Enum.map(entries, &stage(&1, wire))
 
