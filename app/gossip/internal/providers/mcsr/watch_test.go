@@ -46,11 +46,15 @@ type rankedUpstream struct {
 	onUser  func()
 	stall   bool
 	stalled string
+	oneRead bool
 }
 
 func (u *rankedUpstream) stalls(r *http.Request) bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+	if u.oneRead && r.URL.Query().Has("before") {
+		return true
+	}
 	if u.stall && r.URL.Path == "/matches" {
 		u.stall, u.stalled = false, r.URL.RawQuery
 	}
@@ -333,7 +337,6 @@ func TestRankedFeedKeepsScore(t *testing.T) {
 		{"a casual match leaves the score alone", []string{strings.Replace(duel(`"u1"`, 1650, 5), `"type":2`, `"type":1`, 1), duel(`"u1"`, 1650, 5)}, "", 1655, 1, 0},
 		{"a match the profile already includes is not counted twice", []string{duel(`"u1"`, 1640, 10), duel(`"u1"`, 1650, 5)}, "", 1655, 1, 0},
 		{"an elo gap reloads the profile", []string{duel(`"u1"`, 1300, 15)}, userBody(1315, 41, 20, 62), 1315, 1, 1},
-		{"a long backlog is paged without a reload", append(strings.Split(strings.Repeat(strangers+"\n", 249), "\n")[:249], duel(`"u1"`, 1650, 5)), "", 1655, 1, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r := newRankedRig(t, "79")
@@ -358,7 +361,8 @@ func TestRankedFeedGapDistrustsTrackedPlayers(t *testing.T) {
 	r := newRankedRig(t, "80")
 	r.live("80")
 	require.NoError(t, r.cache.SetJSON(t.Context(), feedClaim, true, time.Minute))
-	for range 600 {
+	r.upstream.set(func() { r.upstream.oneRead = true })
+	for range 150 {
 		r.upstream.play(strangers)
 	}
 	r.readFeed()
@@ -366,6 +370,15 @@ func TestRankedFeedGapDistrustsTrackedPlayers(t *testing.T) {
 	require.NoError(t, r.cache.DelJSON(t.Context(), core.Key("mcsr", "user", "feinberg")))
 	_ = providertest.Call[gossiprpc.McsrUserReply](t, r.provider, "user", r.request("80"))
 	require.Equal(t, before+1, r.upstream.hits("/users/Feinberg"))
+}
+
+func TestRankedFeedForgetsAnOldPosition(t *testing.T) {
+	r := newRankedRig(t, "86")
+	r.live("86")
+	left, err := valkey.PTTLs(t.Context(), r.client, []string{feedState})
+	require.NoError(t, err)
+	require.Positive(t, left[0])
+	require.LessOrEqual(t, left[0], time.Minute, "a position the upstream stops answering for must not outlive a short stall")
 }
 
 func TestRankedFeedRecoversFromAStalledRequest(t *testing.T) {

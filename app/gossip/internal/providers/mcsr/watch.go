@@ -269,7 +269,7 @@ func (w *Watch) loop(ctx context.Context, step func(context.Context) (time.Durat
 		case <-timer.C:
 			wait, err := step(ctx)
 			if err != nil && ctx.Err() == nil {
-				w.log.Warn("ranked observation failed", zap.Error(err))
+				w.log.Warn("ranked observation failed", core.ErrorFields(err)...)
 			}
 			timer.Reset(wait)
 		}

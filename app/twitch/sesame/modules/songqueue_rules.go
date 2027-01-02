@@ -14,9 +14,14 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
+
+	"go.uber.org/zap"
 )
 
-const songBlockedOutcome = "blocked"
+const (
+	songBlockedOutcome  = "blocked"
+	songNotFoundOutcome = "not_found"
+)
 
 type songRefusal struct {
 	outcome string
@@ -78,12 +83,20 @@ func (qc songQueueCmd) exemptFromLimits() bool {
 func (qc songQueueCmd) requestableTrack(ctx context.Context, query string) (*gossiprpc.SpotifyTrack, songRefusal) {
 	track, failure := qc.resolveTrack(ctx, query)
 	if failure != "" {
-		return nil, songRefusal{outcome: "not_found", text: failure}
+		qc.log.Info("songqueue: request refused", qc.c.BID(), zap.String("query", query), zap.String("outcome", songNotFoundOutcome))
+		return nil, songRefusal{outcome: songNotFoundOutcome, text: failure}
 	}
 	if text := qc.trackRefusal(*track); text != "" {
+		qc.logTrack("songqueue: request refused", *track, zap.String("query", query), zap.String("outcome", songBlockedOutcome))
 		return nil, songRefusal{outcome: songBlockedOutcome, text: text}
 	}
 	return track, songRefusal{}
+}
+
+func (qc songQueueCmd) logTrack(what string, track gossiprpc.SpotifyTrack, fields ...zap.Field) {
+	qc.log.Info(what, append(fields, qc.c.BID(), zap.String("track", track.ID), zap.String("title", track.Name),
+		zap.String("artist", strings.Join(track.Artists, ", ")), zap.Bool("explicit", track.Explicit),
+		zap.Int64("duration_ms", track.DurationMS))...)
 }
 
 func (qc songQueueCmd) trackRefusal(track gossiprpc.SpotifyTrack) string {
