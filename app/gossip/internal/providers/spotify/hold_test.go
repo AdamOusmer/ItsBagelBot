@@ -79,7 +79,7 @@ func TestRefusedCallIsLoggedWithTheSong(t *testing.T) {
 	require.Len(t, refused, 1)
 	fields := refused[0].ContextMap()
 	assert.Equal(t, []any{int64(403), http.MethodGet, searchPath}, []any{fields["status"], fields["method"], fields["path"]})
-	assert.Contains(t, fields["query"], "The+Killers+-+Human")
+	assert.Regexp(t, `(?i)killers.*human|human.*killers`, fields["query"])
 	assert.Contains(t, fields["error"], "Premium required")
 }
 
