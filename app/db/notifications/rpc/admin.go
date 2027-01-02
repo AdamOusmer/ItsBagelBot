@@ -120,10 +120,10 @@ func (a *adminRPC) send(ctx context.Context, req notificationsrpc.SendRequest) n
 	if created {
 		a.invalidate(params.TargetUserID)
 		log.Info("admin notification sent",
-			zap.String("scope", req.Scope), zap.Int("id", row.ID), zap.Uint64("actor", params.CreatedBy))
+			zap.String("scope", req.Scope), zap.Int("notification_id", row.ID), zap.Uint64("actor", params.CreatedBy))
 	} else {
 		log.Warn("duplicate admin notification suppressed",
-			zap.String("scope", req.Scope), zap.Int("id", row.ID), zap.Uint64("actor", params.CreatedBy))
+			zap.String("scope", req.Scope), zap.Int("notification_id", row.ID), zap.Uint64("actor", params.CreatedBy))
 	}
 
 	view := viewOf(row, false)

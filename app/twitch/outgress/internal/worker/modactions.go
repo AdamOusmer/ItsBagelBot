@@ -181,13 +181,13 @@ func (w *Worker) resolveShoutoutTarget(ctx context.Context, payload *outgress.Me
 	if err != nil {
 		w.log.Warn("shoutout target resolve failed, will retry",
 			zap.String("broadcaster_id", payload.BroadcasterID),
-			zap.String("to", payload.To), zap.Error(err))
+			zap.String("recipient", payload.To), zap.Error(err))
 		return "", err
 	}
 	if toID == "" {
 		w.log.Warn("dropping shoutout: no such target user",
 			zap.String("broadcaster_id", payload.BroadcasterID),
-			zap.String("to", payload.To))
+			zap.String("recipient", payload.To))
 	}
 	return toID, nil
 }

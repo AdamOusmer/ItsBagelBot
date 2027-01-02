@@ -390,6 +390,7 @@ func (qc songQueueCmd) refuse(emit module.Emit, refusal songRefusal) error {
 
 func (qc songQueueCmd) addRequest(ctx context.Context, track gossiprpc.SpotifyTrack) (int, songRefusal, error) {
 	pos, err := qc.store.Add(ctx, qc.c.BroadcasterID, qc.entry(track), qc.queueLimits())
+	qc.logTrack("songqueue: song add finished", track, zap.Int("position", pos), zap.Error(err))
 	if text := qc.queueRefusal(track, err); text != "" {
 		return 0, songRefusal{outcome: songBlockedOutcome, text: text}, nil
 	}

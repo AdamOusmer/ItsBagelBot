@@ -93,7 +93,7 @@ func (w *Worker) clipCreated(ctx context.Context, broadcasterID string, res *htt
 		w.log.Error("dropping clip: twitch rejected create",
 			zap.Int("status", res.StatusCode),
 			zap.String("broadcaster_id", broadcasterID),
-			zap.String("body", body))
+			zap.String("upstream_message", body))
 		noticeError(ctx, fmt.Errorf("twitch rejected clip create: %d %s", res.StatusCode, body))
 		return false, nil
 	}

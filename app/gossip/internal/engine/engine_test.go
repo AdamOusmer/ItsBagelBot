@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
+	"go.uber.org/zap/zaptest/observer"
 )
 
 func TestEndpointHandlerUsesRegisteredIdentityAndLeavesReplyTime(t *testing.T) {
@@ -48,6 +49,28 @@ func TestEndpointHandlerUsesRegisteredIdentityAndLeavesReplyTime(t *testing.T) {
 	endpoint := serverEndpoint{provider: "fortnite", subject: "custom-prefix.fortnite.stats", spec: ep, log: zap.NewNop()}
 	endpoint.handle(ctx, &nats.Msg{Data: []byte(`{"account":"private-player"}`)})
 	assert.True(t, called)
+}
+
+func TestFailedRequestsAreLoggedWithWhatWasAsked(t *testing.T) {
+	observed, logs := observer.New(zap.InfoLevel)
+	reply := gossiprpc.SpotifySearchReply{}
+	endpoint := serverEndpoint{provider: "spotify", subject: "gossip.spotify.search", log: zap.New(observed),
+		spec: provider.Endpoint{Name: "search", Handle: func(context.Context, gossiprpc.Request) any { return reply }}}
+	request := &nats.Msg{Data: []byte(`{"channel_id":"123456789","query":"never gonna give you up"}`)}
+
+	endpoint.handle(context.Background(), request)
+	assert.Empty(t, logs.FilterMessage("gossip request failed").All())
+
+	reply.Error = gossiprpc.RefusalSpotifyRateLimited
+	endpoint.handle(context.Background(), request)
+	failed := logs.FilterMessage("gossip request failed").All()
+	require.Len(t, failed, 1)
+	fields := failed[0].ContextMap()
+	delete(fields, "elapsed")
+	assert.Equal(t, map[string]any{
+		"gossip.provider": "spotify", "gossip.endpoint": "search", "query": "never gonna give you up",
+		"outcome": "upstream_limited", "reason": gossiprpc.RefusalSpotifyRateLimited, "account": "", "opponent": "",
+	}, fields)
 }
 
 func TestEndpointHandlerRejectsInvalidRequestsBeforeFetching(t *testing.T) {

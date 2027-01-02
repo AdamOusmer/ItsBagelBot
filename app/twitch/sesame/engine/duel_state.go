@@ -56,7 +56,7 @@ func validateChallenged(spec DuelOpenSpec) error {
 		return fmt.Errorf("duel: challenge without a challenged party")
 	}
 	if spec.Opener.ID == spec.Challenged.ID {
-		return fmt.Errorf("duel: self-challenge (%q)", spec.Opener.Login)
+		return fmt.Errorf("duel: self-challenge")
 	}
 	return nil
 }
