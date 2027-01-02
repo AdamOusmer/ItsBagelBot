@@ -54,9 +54,9 @@ describe('module index matching', () => {
     expect(moduleMatchesQuery(moduleDef('fortnite')!, '!sr spotify')).toBe(false);
   });
 
-  test('localized extra haystack finds CODM by copy that is not in the English catalog', () => {
-    const def = moduleDef('codm')!;
-    expect(moduleMatchesQuery(def, 'consultation', 'Consultation de profil Call of Duty: Mobile')).toBe(true);
+  test('localized extra haystack finds Clash Royale by copy that is not in the English catalog', () => {
+    const def = moduleDef('clashroyale')!;
+    expect(moduleMatchesQuery(def, 'consultation', 'Consultation de profil Clash Royale')).toBe(true);
     expect(moduleMatchesQuery(def, 'consultation')).toBe(false);
   });
 });

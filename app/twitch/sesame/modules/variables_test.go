@@ -107,13 +107,13 @@ func TestCustomModuleFactsRequireEnabledOptInModule(t *testing.T) {
 
 func TestCustomModuleFactsSelectExplicitViewsAndMixModules(t *testing.T) {
 	gossip := &fakeGossip{replies: map[string]any{
-		"valorant.rank":    valRankReply(),
-		"valorant.account": gossiprpc.ValorantAccountReply{Player: "Frosty#EUW1", AccountLevel: 201},
-		"codm.profile":     gossiprpc.CODMProfileReply{Player: "Toast", Level: 77},
+		"valorant.rank":     valRankReply(),
+		"valorant.account":  gossiprpc.ValorantAccountReply{Player: "Frosty#EUW1", AccountLevel: 201},
+		"clashroyale.stats": gossiprpc.ClashRoyaleStatsReply{Player: "Toast"},
 	}}
-	views := []projection.ModuleView{enabledVariables("valorant", `{"account":"Frosty#EUW1"}`), enabledVariables("codm", `{"account":"Toast"}`)}
-	response := "{valorant:tier}, level {valorant:account:level}; {codm:player} level {codm:level}"
-	assert.Equal(t, "Immortal 2, level 201; Toast level 77", runVariableCommand(t, response, views, gossip))
+	views := []projection.ModuleView{enabledVariables("valorant", `{"account":"Frosty#EUW1"}`), enabledVariables("clashroyale", `{"account":"#ABC"}`)}
+	response := "{valorant:tier}, level {valorant:account:level}; {clashroyale:player}"
+	assert.Equal(t, "Immortal 2, level 201; Toast", runVariableCommand(t, response, views, gossip))
 	assert.Len(t, gossip.calls, 3)
 }
 
@@ -238,8 +238,8 @@ func variableGameReplyFixtures() map[string]any {
 	// Session replies without has_snapshot read as the empty state.
 	replies := make(map[string]any)
 	endpoints := map[string][]string{
-		"valorant": {"rank", "record", "matches", "account", "leaderboard", "shop"},
-		"codm":     {"profile"}, "fortnite": {"stats", "session", "shop"},
+		"valorant":    {"rank", "record", "matches", "account", "leaderboard", "shop"},
+		"fortnite":    {"stats", "session", "shop"},
 		"clashroyale": {"stats", "decks", "ranked", "trophy_road"},
 		"urchin":      {"daily", "weekly", "monthly", "sniper", "tags"}, "hypixel": {"stats"},
 		"mcsr":    {"user", "session", "last_match", "versus", "leaderboard", "weekly_race"},
@@ -254,7 +254,7 @@ func variableGameReplyFixtures() map[string]any {
 }
 
 func variableGameCatalogue() []modulevars.Module {
-	games := map[string]bool{"valorant": true, "codm": true, "fortnite": true, "clashroyale": true, "urchin": true, "mcsr": true}
+	games := map[string]bool{"valorant": true, "fortnite": true, "clashroyale": true, "urchin": true, "mcsr": true}
 	var specs []modulevars.Module
 	for _, spec := range modulevars.Catalog() {
 		if games[spec.ID] {
