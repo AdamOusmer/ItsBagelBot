@@ -1,0 +1,52 @@
+{
+  "label": "Statistiche Bedwars",
+  "tagline": "Statistiche Hypixel Bedwars, punteggio urchin e tag blacklist in chat.",
+  "description": "Comandi per gli spettatori alimentati da urchin.gg: sessioni Bedwars giornaliere, settimanali e mensili, statistiche totali, punteggio sniper Urchin e tag blacklist attivi. I comandi usano di default il tuo account Minecraft collegato; gli spettatori possono anche indicare qualsiasi giocatore, es. \"!daily Technoblade\".",
+  "settings": {
+    "account": {
+      "label": "Account Minecraft collegato",
+      "help": "Giocatore predefinito per ogni comando. Lascia vuoto per usare il tuo nome utente Twitch. Il bot salva l'UUID dell'account quando Mojang lo consente, così i comandi continuano a funzionare dopo un cambio nome.",
+      "placeholder": "Il tuo nome utente Minecraft"
+    }
+  },
+  "replies": {
+    "daily": {
+      "tagline": "Sessione Bedwars dal reset giornaliero.",
+      "defaultMessage": "{player} oggi: {wins}V {losses}S · {finals} finali · {beds} letti · {fkdr} FKDR"
+    },
+    "weekly": {
+      "tagline": "Sessione Bedwars dal reset settimanale.",
+      "defaultMessage": "{player} questa settimana: {wins}V {losses}S · {finals} finali · {beds} letti · {fkdr} FKDR"
+    },
+    "monthly": {
+      "tagline": "Sessione Bedwars dal reset mensile.",
+      "defaultMessage": "{player} questo mese: {wins}V {losses}S · {finals} finali · {beds} letti · {fkdr} FKDR"
+    },
+    "stats": {
+      "tagline": "Statistiche Bedwars totali.",
+      "defaultMessage": "{player}: {stars} stelle · {wins} vittorie · {finals} finali · {fkdr} FKDR · {beds} letti distrutti"
+    },
+    "sniper": {
+      "tagline": "Punteggio Urchin (overlay Cubelify).",
+      "defaultMessage": "{player} punteggio urchin: {score}"
+    },
+    "tags": {
+      "tagline": "Tag blacklist Urchin attivi (anche !bwtags, !bw tag o !bedwars tag).",
+      "defaultMessage": "{player}: {tags}"
+    },
+    "tagdescription": {
+      "tagline": "Tag blacklist con i relativi motivi.",
+      "defaultMessage": "{player}: {tags}"
+    }
+  },
+  "commands": {
+    "bw": "Cerca statistiche Hypixel Bedwars o tag blacklist.",
+    "daily": "Mostra le statistiche Bedwars dal reset giornaliero.",
+    "weekly": "Mostra le statistiche Bedwars dal reset settimanale.",
+    "monthly": "Mostra le statistiche Bedwars dal reset mensile.",
+    "bwstats": "Mostra le statistiche totali Hypixel Bedwars.",
+    "sniper": "Mostra il punteggio sniper Urchin per un giocatore.",
+    "bwtag": "Mostra i tag blacklist Urchin attivi.",
+    "tagdescription": "Mostra i tag blacklist Urchin con i relativi motivi."
+  }
+}

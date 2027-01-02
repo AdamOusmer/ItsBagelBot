@@ -17,15 +17,13 @@
   import StatusDot from '@bagel/ui/svelte/StatusDot.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
+  import { localDates } from '#lib/local-dates';
+  import { auditActionLabel } from '../audit/audit-kinds';
 
   let { pending, onRetry }: { pending?: Promise<StaffHistoryResult>; onRetry: () => void } = $props();
 
   const { t, locale } = getI18n();
-  const dateFormat = new Intl.DateTimeFormat(locale, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: 'UTC'
-  });
+  const { moment } = localDates(locale);
 
   function retry() {
     document.getElementById('staff-history')?.focus();
@@ -40,7 +38,7 @@
 {/snippet}
 
 <Stack as="section" gap={2} aria-labelledby="staff-history-title">
-  <Heading id="staff-history-title" level={3} variant="label">{t('admin.staff.historyTitle')}</Heading>
+  <Heading id="staff-history-title" level={6} as="h3" variant="title">{t('admin.staff.historyTitle')}</Heading>
   <div id="staff-history" class="staff-history" tabindex="-1">
     {#if pending}
       {#await pending}
@@ -61,12 +59,12 @@
                   <StatusDot tone={entry.ok ? 'success' : 'warning'} flat />
                 </span>
                 <div class="entry-content">
-                  <Text size="xs" mono>{entry.action}{entry.target ? ` → ${entry.target}` : ''}</Text>
-                  {#if entry.detail}<Text size="xs" mono tone="muted">{entry.detail}</Text>{/if}
-                  {#if !entry.ok && entry.error}<Text size="xs" mono tone="danger">{entry.error}</Text>{/if}
+                  <Text size="sm">{auditActionLabel(entry.action, t)}</Text>
                   <Text as="div" size="xs" tone="muted">
-                    <time datetime={entry.created_at}>{dateFormat.format(new Date(entry.created_at))}</time>
+                    <time datetime={entry.created_at}>{moment(entry.created_at)}</time>
                   </Text>
+                  <Text size="xs" mono tone="muted">{[entry.target, entry.detail].filter(Boolean).join(' · ')}</Text>
+                  {#if !entry.ok && entry.error}<Text size="xs" mono tone="danger">{entry.error}</Text>{/if}
                 </div>
               </li>
             {/each}
@@ -101,7 +99,8 @@
   }
 
   .dot {
-    line-height: 1;
+    display: inline-flex;
+    padding-block-start: 7px;
   }
 
   .entry-content {

@@ -3,10 +3,12 @@
   // Proprietary. No license granted. See LICENSE.md.
   import { invalidate } from '$app/navigation';
   import { getAbortSignal } from 'svelte';
-  import { SvelteSet } from 'svelte/reactivity';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { livePoll } from '@bagel/kit/live-poll';
+  import Button from '@bagel/ui/svelte/Button.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
+  import StatRow, { type Stat } from '@bagel/ui/svelte/StatRow.svelte';
+  import Tag from '@bagel/ui/svelte/Tag.svelte';
   import { allows, type AdminRole } from '#lib/access';
   import { deferred } from '@bagel/kit/inertia';
   import LaneToolbar from '#lib/components/lanes/LaneToolbar.svelte';
@@ -21,7 +23,8 @@
 
   let data: { lanes?: LanesResult; role: AdminRole } = $props();
 
-  const { t } = getI18n();
+  const { t, locale } = getI18n();
+  const nf = new Intl.NumberFormat(locale);
   const POLL_MS = 5_000;
   const HIDDEN_POLL_MS = 60_000;
   const canMutate = $derived(allows(data.role, 'lanes.mutate'));
@@ -31,8 +34,21 @@
   let search = $state('');
   let stage = $state<PipelineStageFilter>('all');
   let traffic = $state<PipelineTrafficFilter>('all');
-  const categories = new SvelteSet<LaneCategory>();
-  const filtered = $derived(filterLanes(result?.lanes ?? [], { query: search, categories, stage, traffic }));
+  let category = $state<LaneCategory | 'all'>('all');
+  const filtered = $derived(filterLanes(result?.lanes ?? [], { query: search, category, stage, traffic }));
+
+  const ready = $derived(result !== null && (!result.degraded || result.lanes.length > 0));
+  const stats = $derived<Stat[]>([
+    { label: t('admin.lanes.statLanes'), value: ready ? nf.format(result?.lanes.length ?? 0) : undefined },
+    {
+      label: t('admin.lanes.statOrphans'),
+      value: ready ? nf.format((result?.lanes ?? []).filter((lane) => lane.orphan).length) : undefined
+    },
+    {
+      label: t('admin.lanes.statPending'),
+      value: ready ? nf.format((result?.lanes ?? []).reduce((sum, lane) => sum + lane.pending, 0)) : undefined
+    }
+  ]);
 
   const initialRead = $derived(deferred(data.lanes));
   $effect(() => {
@@ -76,14 +92,6 @@
     return false;
   }
 
-  function toggleCategory(category: LaneCategory | 'all') {
-    if (category === 'all') {
-      categories.clear();
-      return;
-    }
-    if (!categories.delete(category)) categories.add(category);
-  }
-
   function onRename(key: string, alias: string) {
     if (!result) return;
     const lanes = result.lanes.map((lane) => laneKey(lane) === key ? renameLane(lane, alias) : lane);
@@ -100,23 +108,34 @@
     <bb-fit><span data-fit>{t('admin.lanes.titlePre')}<em>{t('admin.lanes.titleEm')}</em></span></bb-fit>
   </PageHead>
 
-  <LaneToolbar
-    {result}
-    {delayed}
-    {filtered}
-    {categories}
-    {toggleCategory}
-    onRefresh={refresh}
-    bind:search
-    bind:stage
-    bind:traffic
-  />
+  <StatRow even {stats}>
+    {#snippet trailing()}
+      <div class="lane-live" class:visible={result !== null} aria-hidden={result === null}>
+        <Tag tone={delayed ? 'warning' : 'live'} bare status style="display: flex;">
+          <bb-fit><span data-fit>{t(delayed ? 'admin.lanes.delayed' : 'admin.lanes.live')}</span></bb-fit>
+        </Tag>
+        <Button variant="ghost" onclick={refresh} disabled={result === null} --btn-w="7rem">
+          <bb-fit><span data-fit>{t('admin.lanes.refresh')}</span></bb-fit>
+        </Button>
+      </div>
+    {/snippet}
+  </StatRow>
 
-  <LaneWorkspace
-    {result}
-    rows={filtered.rows}
-    {canMutate}
-    {onRename}
-    onRefresh={refresh}
-  />
+  <LaneToolbar {filtered} {ready} bind:search bind:stage bind:traffic bind:category />
+
+  <LaneWorkspace {result} rows={filtered.rows} {canMutate} {onRename} onRefresh={refresh} />
 </section>
+
+<style>
+  .lane-live {
+    display: flex;
+    align-items: center;
+    gap: var(--bb-space-3);
+    opacity: 0;
+    transition: opacity var(--bb-dur-base) var(--bb-ease-out-expo);
+  }
+
+  .lane-live.visible {
+    opacity: 1;
+  }
+</style>

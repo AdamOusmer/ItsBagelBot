@@ -3,9 +3,7 @@
   // Proprietary. No license granted. See LICENSE.md.
   import { goto, invalidate } from '$app/navigation';
   import { page } from '$app/state';
-  import ScenicHeading from '#lib/components/ScenicHeading.svelte';
-  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
-  import Icon from '@bagel/ui/svelte/Icon.svelte';
+  import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import SectionNav from '@bagel/ui/svelte/SectionNav.svelte';
   import Select from '@bagel/ui/svelte/Select.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
@@ -40,7 +38,7 @@
   let data: Props = $props();
   const { locale, t } = getI18n();
   const formatDate = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format;
-  const sections = ['overview', 'growth', 'engagement', 'retention', 'revenue', 'features', 'overlays', 'community', 'recipes', 'reliability', 'commands', 'audience'] as const;
+  const sections = ['growth', 'engagement', 'retention', 'revenue', 'features', 'overlays', 'community', 'recipes', 'reliability', 'commands', 'audience'] as const;
 
   type Snapshot<T> = { days: number; value: T };
   let analytics = $state.raw<Snapshot<{ view: AnalyticsView; degraded: boolean }>>();
@@ -58,7 +56,8 @@
     label: days === 1 ? t('admin.analytics.daily') : t('admin.analytics.window', { days })
   })));
   const sectionOptions = $derived(sections.map((value) => ({ value, label: t(`admin.analytics.nav.${value}`) })));
-  const navItems = $derived(sectionOptions.map(({ value, label }) => ({ href: `#${value}`, label })));
+  const section = $derived(sections.find((value) => page.url.hash === `#${value}`) ?? sections[0]);
+  const navItems = $derived(sectionOptions.map(({ value, label }) => ({ href: `#${value}`, label, current: value === section })));
 
   $effect(() => {
     const days = data.days;
@@ -89,7 +88,6 @@
   function pick(days: string) {
     if (days === String(data.days)) return;
     const url = new URL(page.url.href);
-    url.hash = '';
     if (days === String(data.defaultDays)) url.searchParams.delete('days');
     else url.searchParams.set('days', days);
     void goto(url, { reset: false })
@@ -100,88 +98,91 @@
     document.getElementById('analytics-window')?.focus({ preventScroll: true });
   }
 
-  function jump(section: string) {
+  function open(next: string) {
     const url = new URL(page.url.href);
-    url.hash = section;
+    url.hash = next;
     void goto(url);
   }
 </script>
 
 <section class="screen active">
-  <Stack gap={6}>
-    <div>
-      <ScenicHeading scene="alpine" description={t('admin.analytics.description')}>
-        {t('admin.analytics.titlePre')}<em>{t('admin.analytics.titleEm')}</em>
-      </ScenicHeading>
-      <Cluster justify="between" gap={3}>
-        <div class="window-picker">
-          <Select
-            fill
-            id="analytics-window"
-            aria-label={t('admin.analytics.windowLabel')}
-            options={windowOptions}
-            value={String(data.days)}
-            onchange={(event) => pick(event.currentTarget.value)}
-          />
-        </div>
-        <div class="period" aria-live="polite">
-          <Icon name="clock" />
-          <Text as="p" size="sm" mono>
-            <bb-fit><span data-fit>{t('admin.analytics.period', period)}</span></bb-fit>
-          </Text>
-        </div>
-      </Cluster>
-      <div class="section-links">
-        <SectionNav plain label={t('admin.analytics.nav.label')} items={navItems} orientation="horizontal" />
+  <PageHead compact description={`${t('admin.analytics.description')} ${t('admin.analytics.exactNote')}`}>
+    {t('admin.analytics.titlePre')}<em>{t('admin.analytics.titleEm')}</em>
+    {#snippet trailing()}
+      <div class="period" aria-live="polite">
+        <Text as="p" size="sm" tone="muted">
+          <bb-fit><span data-fit>{t('admin.analytics.period', period)}</span></bb-fit>
+        </Text>
       </div>
-      <div class="section-picker">
+      <div class="window-picker">
         <Select
-          label={t('admin.analytics.nav.label')}
-          placeholder={t('admin.analytics.jumpToSection')}
-          options={sectionOptions}
-          value={page.url.hash.slice(1)}
-          onchange={(event) => void jump(event.currentTarget.value)}
           fill
+          id="analytics-window"
+          aria-label={t('admin.analytics.windowLabel')}
+          options={windowOptions}
+          value={String(data.days)}
+          onchange={(event) => pick(event.currentTarget.value)}
         />
       </div>
-      <Text as="p" size="xs" tone="muted">{t('admin.analytics.exactNote')}</Text>
-    </div>
+    {/snippet}
+  </PageHead>
+
+  <Stack gap={5}>
     <AnalyticsOverview metrics={view?.kpis} degraded={active?.degraded} empty={view?.empty} />
-    <AnalyticsGrowth growth={view?.growth} />
-    <AnalyticsEngagement engagement={view?.engagement} />
-    <AnalyticsRetention retention={view?.retention} />
-    <AnalyticsRevenue revenue={view?.revenue} donations={donations?.view} donationsError={donations?.degraded} />
-    <AnalyticsFeatures features={view?.features} />
-    <AnalyticsOverlays overlays={view?.overlays} />
-    <AnalyticsCommunity community={view?.community} />
-    <AnalyticsRecipes recipes={view?.recipes} />
-    <AnalyticsReliability reliability={view?.reliability} />
-    <AnalyticsCommands commands={view?.commands} />
-    <AnalyticsAudience audience={view?.audience} />
+
+    <div class="section-links">
+      <SectionNav plain label={t('admin.analytics.nav.label')} items={navItems} orientation="horizontal" />
+    </div>
+    <div class="section-picker">
+      <Select
+        label={t('admin.analytics.nav.label')}
+        options={sectionOptions}
+        value={section}
+        onchange={(event) => open(event.currentTarget.value)}
+        fill
+      />
+    </div>
+
+    {#if section === 'growth'}
+      <AnalyticsGrowth growth={view?.growth} />
+    {:else if section === 'engagement'}
+      <AnalyticsEngagement engagement={view?.engagement} />
+    {:else if section === 'retention'}
+      <AnalyticsRetention retention={view?.retention} />
+    {:else if section === 'revenue'}
+      <AnalyticsRevenue revenue={view?.revenue} donations={donations?.view} donationsError={donations?.degraded} />
+    {:else if section === 'features'}
+      <AnalyticsFeatures features={view?.features} />
+    {:else if section === 'overlays'}
+      <AnalyticsOverlays overlays={view?.overlays} />
+    {:else if section === 'community'}
+      <AnalyticsCommunity community={view?.community} />
+    {:else if section === 'recipes'}
+      <AnalyticsRecipes recipes={view?.recipes} />
+    {:else if section === 'reliability'}
+      <AnalyticsReliability reliability={view?.reliability} />
+    {:else if section === 'commands'}
+      <AnalyticsCommands commands={view?.commands} />
+    {:else}
+      <AnalyticsAudience audience={view?.audience} />
+    {/if}
   </Stack>
 </section>
 
 <style>
   .window-picker {
-    inline-size: min(100%, 12rem);
+    inline-size: 10rem;
     min-inline-size: 0;
   }
   .period {
-    min-inline-size: 0;
-    inline-size: min(100%, 20rem);
-    min-block-size: 1.5rem;
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: var(--bb-space-2);
-    color: var(--bb-tan-light);
-    align-items: center;
-  }
-  .section-picker, .section-links {
-    margin-block: var(--bb-space-3);
-    padding-block-start: var(--bb-space-3);
-    border-block-start: 1px solid var(--bb-border);
+    inline-size: 19rem;
+    max-inline-size: 100%;
+    text-align: end;
   }
   .section-picker { display: none; }
+  @media (max-width: 1000px) {
+    .period { text-align: start; }
+  }
   @media (max-width: 760px) {
     .section-links { display: none; }
     .section-picker { display: block; }

@@ -184,13 +184,12 @@
   }
 
   @media (min-width: 1280px) {
-    .bb-editor-stage--docked .bb-editor-stage__panel--left {
-      top: calc(var(--stage-bar-h) + env(safe-area-inset-top, 0px));
-      bottom: 0;
-      left: 0;
-      border-radius: 0;
-      border-inline-end: 1px solid rgba(var(--bb-white-rgb), 0.08);
-      box-shadow: none;
+    .bb-editor-stage--docked .bb-editor-stage__panel {
+      top: calc(var(--stage-bar-h) + var(--bb-space-4));
+      border-radius: var(--bb-radius-md);
+      overflow: hidden;
+      background: var(--bb-bg-1);
+      box-shadow: var(--bb-depth-1);
     }
   }
 

@@ -6,6 +6,7 @@ package engine
 import (
 	"ItsBagelBot/app/twitch/sesame/confcache"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 )
 
@@ -24,10 +25,10 @@ type timerChatConfig struct {
 var timerChatConfigs = confcache.New[timerChatConfig]()
 
 func projectedChatFlags(views map[string]projection.ModuleView) timerChatConfig {
-	if views == nil || views[AutomationsModuleName].IsEnabled {
+	if views == nil || views[catalog.ModAutomations].IsEnabled {
 		return timerChatConfig{}
 	}
-	view := views[timersModuleName]
+	view := views[catalog.ModTimers]
 	if !view.IsEnabled || len(view.Configs) == 0 {
 		return timerChatConfig{valid: true}
 	}

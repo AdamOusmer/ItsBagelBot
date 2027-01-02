@@ -94,20 +94,26 @@ func TestLoginFooterIsHiddenAndOtherPagesKeepIt(t *testing.T) {
 }
 
 func TestLoginNoticesAndCallToActionFollowTheQuery(t *testing.T) {
+	const manageURL = "https://manage.example/cancel"
 	cases := []struct {
-		name   string
-		query  string
-		see    string
-		cached bool
-		notSee string
+		name      string
+		query     string
+		cancelURL string
+		see       string
+		cached    bool
+		notSee    string
 	}{
 		{name: "plain", query: "", see: `href="/auth/login"`, cached: true, notSee: "bb-alert--danger"},
 		{name: "known notice", query: "?e=banned", see: "bb-alert--danger"},
 		{name: "unknown notice is ignored", query: "?e=nope", see: `href="/auth/login"`, notSee: "bb-alert--danger"},
 		{name: "next is carried", query: "?next=%2Fbilling", see: `href="/auth/login?next=%2Fbilling"`},
+		{name: "a banned account is told what happens to a subscription", query: "?e=banned", see: "we cancel it for you", notSee: "Manage subscription"},
+		{name: "a banned account can open subscription management", query: "?e=banned", cancelURL: manageURL, see: `href="` + manageURL + `"`, notSee: "Back to itsbagelbot.com"},
+		{name: "other notices keep the way back", query: "?e=retry", cancelURL: manageURL, see: "Back to itsbagelbot.com", notSee: manageURL},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			t.Setenv("TEBEX_CANCEL_URL", c.cancelURL)
 			res := tests.New(t).Get("/login" + c.query).AssertOK().AssertSee(c.see)
 			if c.notSee != "" {
 				res.AssertDontSee(c.notSee)
@@ -119,7 +125,7 @@ func TestLoginNoticesAndCallToActionFollowTheQuery(t *testing.T) {
 	}
 }
 
-var publicLocales = []string{"de", "en", "es", "fr", "pt-br", "ru"}
+var publicLocales = []string{"de", "en", "es", "fr", "it", "pt-br", "ru"}
 
 func TestPublicPagesRenderInEveryLocale(t *testing.T) {
 	rawKeys := []string{"login.cta", "login.title1", "public.nav.cta", "public.footer.note", "stats.pageHeadline", "public.pager.label", "lang.switchAria"}

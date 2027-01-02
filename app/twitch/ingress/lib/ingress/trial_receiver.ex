@@ -17,6 +17,7 @@ defmodule Ingress.TrialReceiver do
     Trials
   }
 
+  alias Ingress.Nats.Connections
   alias Platform.Sift
 
   @tick_ms 5_000
@@ -515,7 +516,7 @@ defmodule Ingress.TrialReceiver do
   defp reconcile(state, sweep? \\ false) do
     case Trials.list() do
       {:ok, %{trials: rows, socket_target: target}} ->
-        rows = Enum.reject(rows, &(&1.state in ["removed", "promoted"]))
+        rows = Enum.reject(rows, &Trials.terminal?(&1.state))
         own = rows |> Enum.filter(&(&1.slot == state.slot)) |> maybe_promote(sweep?)
         state = coordinate(rows, target, state)
 
@@ -541,7 +542,7 @@ defmodule Ingress.TrialReceiver do
   defp refresh_rows(state) do
     case Trials.list() do
       {:ok, %{trials: rows}} ->
-        rows = Enum.reject(rows, &(&1.state in ["removed", "promoted"]))
+        rows = Enum.reject(rows, &Trials.terminal?(&1.state))
 
         by_id = Map.new(rows, &{&1.broadcaster_id, &1})
 
@@ -560,7 +561,7 @@ defmodule Ingress.TrialReceiver do
   defp active_own_rows(state) do
     state.rows
     |> Map.values()
-    |> Enum.filter(&(&1.slot == state.slot and &1.enabled and &1.state != "stopping"))
+    |> Enum.filter(&(&1.slot == state.slot and &1.enabled and not Trials.stopping?(&1.state)))
   end
 
   defp coordinate(rows, target, %{slot: 0} = state) do
@@ -708,7 +709,7 @@ defmodule Ingress.TrialReceiver do
   defp subscription_rpc(verb, fields) do
     request = Sift.encode_to_iodata!(Map.put(fields, :version, 1))
 
-    case Rpc.request(:gnat, "rpc.outgress.trial_subscription." <> verb, request,
+    case Rpc.request(Connections.rpc(), "rpc.outgress.trial_subscription." <> verb, request,
            receive_timeout: 4_000
          ) do
       {:ok, %{body: body}} ->

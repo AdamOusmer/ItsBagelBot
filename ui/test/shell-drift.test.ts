@@ -192,6 +192,22 @@ describe('AppShell topbarContext', () => {
       ['bb-topbar--ctx-warm', '<a href="/">ItsBagelBot</a>','role="status" aria-label="Shared access to mavey_tv"', '<span class="bb-topbar-ctx__avatar" aria-hidden="true"><svg', 'href="/delegate/exit"'],
     ],
     [
+      'stacked sessions show the owner, acting identity and both exits',
+      {
+        tone: 'danger' as const,
+        statusText: 'Shared access to Luna while impersonating Alex',
+        subject: 'Luna',
+        subjectPost: "'s dashboard",
+        sharedLabel: 'Shared access',
+        actingLabel: 'Impersonating Alex',
+        actions: [
+          { label: 'Leave shared', href: '/delegate/exit', subtle: true },
+          { label: 'End view', formAction: '/auth/logout' },
+        ],
+      },
+      ['bb-topbar--session', 'bb-topbar-ctx__shared', 'bb-topbar-ctx__acting', 'Impersonating Alex', 'href="/delegate/exit"', 'method="POST"', 'action="/auth/logout"'],
+    ],
+    [
       'danger admin context renders logout form in both adapters',
       {
         tone: 'danger' as const,

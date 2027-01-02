@@ -96,7 +96,7 @@ func TestHandleStreamEventScopeNotice(t *testing.T) {
 		},
 		{
 			name: "validation respects the Twitch budget", wantLoads: 1,
-			limiter: &scriptedLimiter{denied: map[string]bool{"ratelimit:helix:system": true, helixAppKey: true}},
+			limiter: &scriptedLimiter{denied: map[string]bool{"ratelimit:helix:system": true, "ratelimit:helix:app": true}},
 		},
 		{
 			name: "dropped chat keeps the claim", scopes: gap,
@@ -302,7 +302,7 @@ func awaitScopeNotice(t *testing.T, w *Worker) {
 }
 
 func scopeNoticeKey() string {
-	return "reauthScope:" + testBroadcaster + ":" + twitchauth.SetVersion
+	return "reauthScope:" + testBroadcaster + ":" + twitchauth.SetVersion()
 }
 
 type scopeNoticeProbe struct {

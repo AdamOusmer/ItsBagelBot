@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"ItsBagelBot/internal/domain/overlays"
+	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
 	"ItsBagelBot/pkg/codec"
 
 	"github.com/stretchr/testify/assert"
@@ -52,8 +53,8 @@ func TestWidgetSettingsTableCoversEveryKind(t *testing.T) {
 	}
 	require.NoError(t, codec.Unmarshal(fixture(t, "widget-settings.json"), &pinned))
 
-	var kinds []string
-	for _, kind := range overlays.WidgetKinds {
+	kinds := []string{string(overlays.TemplateMCSR), string(overlays.TemplatePet)}
+	for _, kind := range overlays.WidgetKinds() {
 		kinds = append(kinds, string(kind))
 	}
 
@@ -66,4 +67,46 @@ func keysOf(m map[string]any) []string {
 		keys = append(keys, key)
 	}
 	return keys
+}
+
+func TestPetSettings(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		settings map[string]any
+		want     overlays.Code
+	}{
+		{"nothing set", map[string]any{}, ""},
+		{"every setting", map[string]any{"animal": "rex", "color": "mint", "name": "Crumb", "clicks": false, "bits": true, "chat": true}, ""},
+		{"name of 16 runes", map[string]any{"name": "éééééééééééééééé"}, ""},
+		{"name of 17 runes", map[string]any{"name": "abcdefghijklmnopq"}, overlays.CodeInvalidSetting},
+		{"unknown animal", map[string]any{"animal": "unicorn"}, overlays.CodeInvalidSetting},
+		{"unknown color", map[string]any{"color": "gold"}, overlays.CodeInvalidSetting},
+		{"switch that is not boolean", map[string]any{"bits": "yes"}, overlays.CodeInvalidSetting},
+	} {
+		doc := overlays.Document{
+			Version: overlays.Version, Kind: overlays.KindSystem, ID: "pet", Name: "Stream pet", Template: overlays.TemplatePet,
+			Widget: &overlaysrpc.WidgetConfig{Kind: "pet", Settings: tc.settings},
+		}
+		assert.Equal(t, tc.want, codeOf(overlays.Validate(doc)), tc.name)
+	}
+}
+
+func TestBastionRotation(t *testing.T) {
+	for _, tc := range []struct {
+		names []any
+		want  overlays.Code
+	}{
+		{[]any{"bridge"}, ""},
+		{[]any{"stables", "treasure", "housing", "bridge"}, ""},
+		{[]any{}, overlays.CodeInvalidSetting},
+		{[]any{"housing", "housing"}, overlays.CodeInvalidSetting},
+		{[]any{"bridge", "compact"}, overlays.CodeInvalidSetting},
+		{[]any{false}, overlays.CodeInvalidSetting},
+	} {
+		doc := overlays.Document{
+			Version: overlays.Version, Kind: overlays.KindSystem, ID: "overlay-1", Name: "Ranked", Template: overlays.TemplateMCSR,
+			Widget: &overlaysrpc.WidgetConfig{Kind: "mcsr", Settings: map[string]any{"layout": "bastion", "bastions": tc.names}},
+		}
+		assert.Equal(t, tc.want, codeOf(overlays.Validate(doc)), "%v", tc.names)
+	}
 }

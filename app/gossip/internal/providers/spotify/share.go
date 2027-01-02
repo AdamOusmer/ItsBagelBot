@@ -32,9 +32,9 @@ func (p *api) shareLinkFetch(ctx context.Context, tok accessToken, link string, 
 	case resolveAlbumID:
 		return p.albumTracks(ctx, tok, target.id, limit)
 	case resolveUnsupportedLink:
-		return gossiprpc.SpotifySearchReply{Error: "that Spotify link type isn't supported; share a track or album"}, nil
+		return gossiprpc.SpotifySearchReply{Error: gossiprpc.RefusalSpotifyLinkType}, nil
 	default:
-		return gossiprpc.SpotifySearchReply{Error: "not found on Spotify"}, nil
+		return gossiprpc.SpotifySearchReply{Error: gossiprpc.RefusalSpotifyNotFound}, nil
 	}
 }
 

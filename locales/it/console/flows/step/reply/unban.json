@@ -1,0 +1,6 @@
+{
+  "label": "Revoca timeout o ban",
+  "summary": "Permetti a uno spettatore di scrivere di nuovo in chat",
+  "keywords": "unban untimeout revoca perdona timeout ban moderazione",
+  "line": "Revoca timeout o ban per {who}"
+}

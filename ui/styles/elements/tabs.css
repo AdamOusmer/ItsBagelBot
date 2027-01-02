@@ -51,6 +51,10 @@
         text-transform: none;
     }
 
+    @media (pointer: coarse) {
+        .bb-tabs--plain > .bb-tab { min-height: 44px; }
+    }
+
     .bb-tabs--plain > .bb-tab::before { content: none; }
 
     .bb-tab {
@@ -74,7 +78,7 @@
     }
 
     .bb-tab::before {
-        content: "";
+        content: var(--bb-tab-marker);
         flex: 0 0 auto;
         width: 5px;
         height: 5px;
@@ -86,11 +90,12 @@
     .bb-tab.is-active::before { background: var(--bb-green-glow); }
 
     .bb-tab:not(:disabled):hover { color: var(--bb-tan-light); background: rgba(var(--bb-white-pure-rgb), 0.025); }
-    .bb-tab.is-active { color: var(--bb-white); }
+    .bb-tab.is-active { color: var(--bb-tab-selected); }
     .bb-tab:disabled { opacity: 0.5; cursor: not-allowed; }
 
-    .bb-tabs--scroll > .bb-tab:focus-visible {
-        outline: 2px solid var(--bb-focus);
+    .bb-tabs > .bb-tab:focus-visible,
+    .bb-tab:has(.bb-tab__input:focus-visible) {
+        outline: 2px solid var(--bb-tab-focus);
         outline-offset: -2px;
     }
 
@@ -105,6 +110,12 @@
 
     .bb-tabs:has(> .bb-glide.is-shown) > .bb-tab.is-active {
         background: transparent;
+        box-shadow: none;
+    }
+
+    .bb-tabs:is(.bb-tabs--plain, [role="radiogroup"]) > .bb-glide,
+    .bb-tabs:is(.bb-tabs--plain, [role="radiogroup"]):not(:has(> .bb-glide.is-shown)) > .bb-tab.is-active {
+        background: var(--bb-option-fill);
         box-shadow: none;
     }
 
@@ -131,11 +142,6 @@
         opacity: 0;
         width: 0;
         height: 0;
-    }
-
-    .bb-tab:has(.bb-tab__input:focus-visible) {
-        outline: 2px solid var(--bb-green-glow);
-        outline-offset: 2px;
     }
 
     @media (pointer: coarse) { .bb-tab { min-height: 44px; } }

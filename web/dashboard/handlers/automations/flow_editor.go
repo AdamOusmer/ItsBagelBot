@@ -81,6 +81,10 @@ func (a actor) editor(routeID string) (editorData, int) {
 	if stored == nil {
 		return editorData{}, http.StatusNotFound
 	}
+	stored.Definition, err = a.svc.RefreshManagedReward(a.ctx(), a.uid, stored.Definition)
+	if err != nil {
+		return editorData{}, http.StatusInternalServerError
+	}
 	drawn, issues := flow.DefinitionToFlow(stored.Definition, flow.FlowMeta{ID: routeID, Name: stored.Name, Enabled: stored.Enabled})
 	data := editorData{RouteID: routeID, Ref: &ref, Revision: &stored.Revision, Name: stored.Name, Issues: []any{}}
 	if len(issues) > 0 {
@@ -290,7 +294,8 @@ func (a actor) saveReward() *web.Response {
 	if !ok {
 		return forms.Fail(a.r, http.StatusBadRequest, map[string]any{"ok": false, "error": a.tr("Invalid reward.")})
 	}
-	mirrored, reason, err := a.svc.SaveManagedReward(a.ctx(), a.uid, draft)
+	ref, _ := flow.ParseFlowRouteID(a.r.PathValue("id"))
+	mirrored, reason, err := a.svc.SaveManagedReward(a.ctx(), services.RewardOwner{UserID: a.uid, RecipeID: ref.ID}, draft)
 	if err != nil {
 		reason = "reward_failed"
 	}

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"time"
 
+	"ItsBagelBot/app/db/transactions/agreements"
 	"ItsBagelBot/app/db/transactions/ent"
 	// Without the ent runtime import every write fails.
 	_ "ItsBagelBot/app/db/transactions/ent/runtime"
@@ -54,7 +55,12 @@ func main() {
 
 	dashboardOrigin := env.Get("DASHBOARD_ORIGIN", "https://dashboard.itsbagelbot.com")
 	webhookSecret := env.Get("TEBEX_WEBHOOK_SECRET", "")
-	checkoutConfigured, checkoutAuth := setupCheckout(checkoutRuntime{webhookSecret: webhookSecret, nc: nc, db: client, nrApp: core.NR, dashboardOrigin: dashboardOrigin, log: log})
+	giveawayConfig := giveawayengine.ConfigFromEnv()
+	giveawayProvider, providerAvailable := newGiveawayProvider(giveawayConfig, log.Named("giveaways"))
+	if !providerAvailable {
+		giveawayConfig.ProviderMutations = false
+	}
+	checkoutConfigured, checkoutAuth := setupCheckout(checkoutRuntime{webhookSecret: webhookSecret, nc: nc, db: client, nrApp: core.NR, dashboardOrigin: dashboardOrigin, agreements: giveawayProvider, log: log})
 
 	sendSubject := conf.AdminNotifications.Get() + ".send"
 	mailer := newMailer(dashboardOrigin, log)
@@ -64,13 +70,8 @@ func main() {
 	billingSubject := conf.BillingApplySubject.Get()
 	billing := rpc.NewBillingApplier(nc, billingSubject)
 
-	giveawayConfig := giveawayengine.ConfigFromEnv()
 	usersGiveaways := rpc.NewUsersGiveawayClient(nc)
 	giveawayStore := giveawayengine.NewStore(client)
-	giveawayProvider, providerAvailable := newGiveawayProvider(giveawayConfig, log.Named("giveaways"))
-	if !providerAvailable {
-		giveawayConfig.ProviderMutations = false
-	}
 	giveawayEngine := newGiveawayEngine(giveawayRuntimeConfig{Store: giveawayStore, Users: usersGiveaways, Mailer: mailer, Provider: giveawayProvider, Config: giveawayConfig})
 	giveawayRPC := rpc.NewGiveawayRPC(rpc.GiveawayRPCConfig{Store: giveawayStore, DB: client, Users: usersGiveaways, Config: giveawayConfig, RulesVersion: env.Get("GIVEAWAYS_RULES_VERSION", "premium-giveaway-v1"), Log: log.Named("giveaways")})
 	if err := rpc.SubscribeGiveaways(bus.RPCWiring{NC: nc, App: core.NR, Queue: queueGroup, Log: log.Named("giveaways")}, giveawayRPC); err != nil {
@@ -83,6 +84,8 @@ func main() {
 			log.Warn("giveaway engine stopped", zap.Error(err))
 		}
 	}()
+
+	startAgreementSweep(core.Ctx, agreements.Sweeper{Ledger: repo, Accounts: usersGiveaways, Provider: giveawayProvider, Log: log.Named("agreements")})
 
 	healthSet := store.NewHealthSet(nc, queueGroup)
 
@@ -119,6 +122,14 @@ func main() {
 	logReady(log, readiness{webhookConfigured: webhookSecret != "", listenAddr: core.ListenAddr, tls: tlsPair.Configured(), checkout: checkoutConfigured, checkoutAuth: checkoutAuth, giveaways: giveawayConfig})
 
 	serveHTTP(core.Ctx, listener{srv: httpServer}, log)
+}
+
+func startAgreementSweep(ctx context.Context, sweeper agreements.Sweeper) {
+	if sweeper.Provider == nil {
+		sweeper.Log.Warn("subscriptions of closed accounts are not cancelled: TEBEX_CHECKOUT_PROJECT_ID / TEBEX_CHECKOUT_PRIVATE_KEY not configured")
+		return
+	}
+	go sweeper.Run(ctx)
 }
 
 type readiness struct {
@@ -171,6 +182,7 @@ type checkoutRuntime struct {
 	db              *ent.Client
 	nrApp           *newrelic.Application
 	dashboardOrigin string
+	agreements      tebex.RecurringProvider
 	log             *zap.Logger
 }
 
@@ -200,9 +212,9 @@ func setupCheckout(runtime checkoutRuntime) (configured, auth bool) {
 	}
 
 	userGetSubject := conf.UsersGetSubject.Get()
-	prefix := env.Get("NATS_TRANSACTIONS_SUBJECT_PREFIX", "rpc.transactions")
+	prefix := conf.TransactionsPrefix.Get()
 	usersGiveaways := rpc.NewUsersGiveawayClient(nc)
-	guard := rpc.NewCheckoutGuard(db, usersGiveaways)
+	guard := rpc.NewCheckoutGuard(db, usersGiveaways, runtime.agreements)
 	if err := rpc.SubscribeCheckout(
 		bus.RPCWiring{NC: nc, App: nrApp, Queue: queueGroup, Log: log},
 		tebexClient,

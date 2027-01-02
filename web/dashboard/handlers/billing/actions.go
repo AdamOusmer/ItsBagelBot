@@ -12,6 +12,7 @@ import (
 	"go.laravel.com/web"
 	"go.uber.org/zap"
 
+	"ItsBagelBot/internal/domain/account"
 	transactionsrpc "ItsBagelBot/internal/domain/rpc/transactions"
 
 	"ItsBagelBot/web/console/platform/forms"
@@ -42,6 +43,12 @@ const (
 const (
 	packageSubscription = "subscription"
 	packageSingle       = "single"
+)
+
+const (
+	premiumCovered     = "This account already has Premium coverage. Subscribing again is blocked while the current prize or plan is being reconciled."
+	agreementMayCharge = "This account has a Tebex subscription that may still charge. Open Manage subscription to check or cancel it."
+	checkoutClosed     = "Subscriptions are not available right now."
 )
 
 var premiumHeldErrors = []string{"that user already has premium", "that account already has premium coverage"}
@@ -77,7 +84,7 @@ func authorize(r *web.Request) (string, *denial) {
 	if current == nil {
 		return "", refuse(r, http.StatusUnauthorized, "Not signed in.")
 	}
-	if !session.HasOwnerAccess(current) && !slices.Contains(current.Sections, sectionBilling) {
+	if !session.HasOwnerAccess(current) && !slices.Contains(current.Sections, string(sectionBilling)) {
 		return "", refuse(r, http.StatusForbidden, "You do not have access to manage billing.")
 	}
 	return current.EffectiveID(), nil
@@ -146,15 +153,21 @@ func unverified(r *web.Request) *denial {
 	return refuse(r, http.StatusBadGateway, "Could not verify the current plan. Try again in a moment.")
 }
 
-func premiumHeld(r *web.Request, ownerID string) *denial {
-	held := loadBoard(r.Context(), services.From(r.Context()), ownerID)
+func premiumHeld(r *web.Request, held board) *denial {
 	if held.uncertain() {
 		return unverified(r)
 	}
-	if held.account.Status == "free" && !hasPendingPrize(held.prizes) {
+	if held.account.Status == account.Free && !hasUndeliveredPrize(held.prizes) {
 		return nil
 	}
-	return refuse(r, http.StatusConflict, "This account already has Premium coverage. Subscribing again is blocked while the current prize or plan is being reconciled.")
+	return refuse(r, http.StatusConflict, premiumCovered)
+}
+
+func managedByTebex(state services.BillingState) bool {
+	if state.SubscriptionRef != nil {
+		return true
+	}
+	return state.Status == account.Paid && state.Source == string(account.SourceTebex)
 }
 
 func tebexSubscriptionMissing(r *web.Request, ownerID string) *denial {
@@ -162,10 +175,24 @@ func tebexSubscriptionMissing(r *web.Request, ownerID string) *denial {
 	if err != nil {
 		return unverified(r)
 	}
-	if state.Status == "paid" && state.Source == "tebex" {
+	if managedByTebex(state) {
 		return nil
 	}
 	return refuse(r, http.StatusConflict, "There is no Tebex subscription to cancel for this account.")
+}
+
+func basketFailure(state services.BillingState, err error) (checkoutResult, string) {
+	if err == nil {
+		return resultUnavailable, checkoutClosed
+	}
+	result := checkoutError(err)
+	if result != resultBlocked {
+		return result, checkoutClosed
+	}
+	if managedByTebex(state) {
+		return result, agreementMayCharge
+	}
+	return result, premiumCovered
 }
 
 func subscribe(r *web.Request) *web.Response {
@@ -176,7 +203,8 @@ func subscribe(r *web.Request) *web.Response {
 	if denied != nil {
 		return checkoutFailure(r, failure{plan, resultRejected, denied.status, map[string]any{"error": denied.message}})
 	}
-	if blocked := premiumHeld(r, ownerID); blocked != nil {
+	held := loadBoard(r.Context(), svc, ownerID)
+	if blocked := premiumHeld(r, held); blocked != nil {
 		return checkoutFailure(r, failure{plan, coverageResult(blocked.status), blocked.status, map[string]any{"error": blocked.message}})
 	}
 	request := transactionsrpc.BasketCreateRequest{UserID: ownerID, IPAddress: r.IP(), PackageType: packageOf(plan)}
@@ -187,11 +215,8 @@ func subscribe(r *web.Request) *web.Response {
 	if basket.CheckoutURL != "" {
 		return checkoutRedirect(r, plan, basket.CheckoutURL)
 	}
-	result := resultUnavailable
-	if err != nil {
-		result = checkoutError(err)
-	}
-	return checkoutFailure(r, failure{plan, result, http.StatusServiceUnavailable, map[string]any{"error": say(r, "Subscriptions are not available right now.")}})
+	result, message := basketFailure(*held.account, err)
+	return checkoutFailure(r, failure{plan, result, http.StatusServiceUnavailable, map[string]any{"error": say(r, message)}})
 }
 
 func cancel(r *web.Request) *web.Response {

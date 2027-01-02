@@ -9,20 +9,28 @@ import (
 	"sync"
 
 	"go.laravel.com/config"
-	"go.laravel.com/cookie"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
 	"ItsBagelBot/web/console/kit"
-	"ItsBagelBot/web/console/platform/cookies"
 	"ItsBagelBot/web/console/platform/session"
 )
 
 func RequestLocale(r *web.Request) kit.Locale {
-	if current := session.Current(r); current != nil && current.Impersonating() {
+	current := session.Current(r)
+	if current != nil && current.Impersonating() {
 		return kit.DefaultLocale
 	}
 	chosen := r.URL.Query().Get("lang")
+	if kit.IsLocale(chosen) {
+		return kit.Locale(chosen)
+	}
+	if current != nil {
+		account, err := requestAccountState(r.Context(), current.UserID)
+		if err == nil && kit.IsLocale(account.Locale) {
+			return kit.Locale(account.Locale)
+		}
+	}
 	if chosen == "" {
 		chosen = r.CookieValue(kit.LocaleCookie)
 	}
@@ -78,9 +86,7 @@ func Prepare() web.Middleware {
 	return web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
 		res := next(r)
 		if lang := r.URL.Query().Get("lang"); kit.IsLocale(lang) {
-			locale := cookie.New(kit.LocaleCookie, lang, cookies.Year)
-			locale.Secure = true
-			return res.WithCookie(locale)
+			return res.WithCookie(kit.NewLocaleCookie(r, lang))
 		}
 		return res
 	})

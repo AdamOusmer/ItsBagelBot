@@ -46,6 +46,15 @@ func latest(path string) recordedRequest {
 
 func ok(body string) []scriptedResponse { return []scriptedResponse{{status: 200, body: body}} }
 
+func prediction(status string) []scriptedResponse {
+	return ok(`{"data":[{"id":"pr1","status":"` + status + `","outcomes":[{"id":"o1","title":"Yes"},{"id":"o2","title":"No"}]}]}`)
+}
+
+func patch(want expectedEnding) recordedRequest {
+	want.id = "pr1"
+	return call("PATCH", "/helix/predictions", broadcasterAuth, endBody(want))
+}
+
 func TestPollCreateAppliesTheTwitchLimits(t *testing.T) {
 	long := strings.Repeat("é", 70)
 	runActionCases(t, []actionCase{
@@ -149,13 +158,6 @@ func TestPredictionCreateAppliesTheTwitchLimits(t *testing.T) {
 }
 
 func TestPredictionEndFollowsTheStatusTransitions(t *testing.T) {
-	prediction := func(status string) []scriptedResponse {
-		return ok(`{"data":[{"id":"pr1","status":"` + status + `","outcomes":[{"id":"o1","title":"Yes"},{"id":"o2","title":"No"}]}]}`)
-	}
-	patch := func(want expectedEnding) recordedRequest {
-		want.id = "pr1"
-		return call("PATCH", "/helix/predictions", broadcasterAuth, endBody(want))
-	}
 	runActionCases(t, []actionCase{
 		{
 			name:   "lock an active prediction",
@@ -180,6 +182,12 @@ func TestPredictionEndFollowsTheStatusTransitions(t *testing.T) {
 			msg:    testMessage{Type: "prediction_end", Payload: `{"status":"RESOLVED","outcome":"2","winner":1}`},
 			script: prediction("LOCKED"),
 			want:   []recordedRequest{latest("/helix/predictions"), patch(expectedEnding{status: "RESOLVED", winner: "o2"})},
+		},
+		{
+			name:   "a numeric title wins over the position",
+			msg:    testMessage{Type: "prediction_end", Payload: `{"status":"RESOLVED","outcome":"2"}`},
+			script: ok(`{"data":[{"id":"pr1","status":"LOCKED","outcomes":[{"id":"o1","title":"0"},{"id":"o2","title":"1"},{"id":"o3","title":"2"},{"id":"o4","title":"3"}]}]}`),
+			want:   []recordedRequest{latest("/helix/predictions"), patch(expectedEnding{status: "RESOLVED", winner: "o3"})},
 		},
 		{
 			name:   "outcome title matches after trimming and ignoring case",

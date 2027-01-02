@@ -34,7 +34,7 @@ func TestRaffleStatusWireGolden(t *testing.T) {
 	require.Equal(t, string(expected), string(actual)+"\n")
 }
 
-func TestGiveawayWireGolden(t *testing.T) {
+func TestDrawWireGolden(t *testing.T) {
 	var delivered bool
 	var count int64
 	empty := []GiveawayRound{}
@@ -47,6 +47,12 @@ func TestGiveawayWireGolden(t *testing.T) {
 			`{"user_id":"7","source":"dashboard","actor_id":"8","round_id":"round","slot":2,"delivered":false}`},
 		{"eligible count zero", GiveawayReply{Count: &count}, `{"count":0}`},
 		{"empty live", GiveawayReply{Rounds: &empty}, `{"rounds":[]}`},
+		{"queue move", QueueRequest{UserID: "7", Source: "dashboard", ActorID: "8", ActorName: "Mod", Players: []string{"42", "43"}, Spot: 1},
+			`{"user_id":"7","source":"dashboard","actor_id":"8","actor_name":"Mod","players":["42","43"],"spot":1}`},
+		{"queue timed close", QueueRequest{UserID: "7", Source: "dashboard", ActorID: "8", Seconds: 60},
+			`{"user_id":"7","source":"dashboard","actor_id":"8","seconds":60}`},
+		{"queue done", QueueReply{Done: true}, `{"done":true}`},
+		{"queue refused", QueueReply{Reason: "gone", Refusal: rpc.Refused(rpc.CodeConflict, "late")}, `{"reason":"gone","error":"late","code":"conflict"}`},
 		{"live round", GiveawayRound{ID: "round", Kind: "giveaway", Phase: "settling", Prize: "Game",
 			Winners: 2, OpenedMS: 1, ClosesMS: 2, Entries: 9, Refused: 3,
 			Requirements: []string{"Followers only"}, Slots: []GiveawaySlot{{N: 1, Generation: 3, State: "verifying", CanSkipRule: true}}},

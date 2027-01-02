@@ -117,7 +117,7 @@ func validateStandalone(doc Document) error {
 	if doc.Config != nil || doc.Songs != nil {
 		return fail(CodeInvalidConfig, "widget")
 	}
-	if doc.Template != TemplateChatbox {
+	if !slices.Contains([]Template{TemplateChatbox, TemplateMCSR, TemplatePet}, doc.Template) {
 		return fail(CodeUnknownTemplate, "template")
 	}
 	if doc.Widget.Kind != string(doc.Template) || doc.Widget.Settings == nil {
@@ -198,7 +198,7 @@ func validateWidgetID(widget Widget, path Path) error {
 }
 
 func validateWidgetKind(widget Widget, path Path) error {
-	if !slices.Contains(WidgetKinds, widget.Kind) {
+	if !slices.Contains(WidgetKinds(), widget.Kind) {
 		return fail(CodeUnknownWidgetKind, path.Field("kind"))
 	}
 	return nil

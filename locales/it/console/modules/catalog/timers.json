@@ -1,0 +1,5 @@
+{
+  "label": "Timer",
+  "tagline": "Pubblica messaggi ripetuti in chat secondo una pianificazione mentre sei live.",
+  "description": "Imposta messaggi che il bot ripete a intervalli regolari mentre sei live: annunci, social, promemoria. Ogni timer mantiene il proprio intervallo e si attiva solo durante lo stream. Aggiungili, modificali e attivali in questa pagina."
+}

@@ -138,7 +138,7 @@ func (a *Automations) Validate(ctx context.Context, userID uint64, name string, 
 	if err != nil {
 		return nil, err
 	}
-	return sortIssues(unknownRunTargets(def, known)), nil
+	return sortIssues(automation.UnknownRunTargets(def, known)), nil
 }
 
 func (a *Automations) Upsert(ctx context.Context, userID uint64, in AutomationInput) (automation.Automation, error) {
@@ -239,7 +239,7 @@ func writeAutomation(ctx context.Context, tx *ent.Tx, draft automationDraft) (*e
 			return nil, err
 		}
 	}
-	if err := checkAutomationRules(ctx, tx.Automation, draft, capCheckFor(existing)); err != nil {
+	if err := checkAutomationRules(ctx, tx.Automation, draft); err != nil {
 		return nil, err
 	}
 	canonical, err := codec.Marshal(draft.def)
@@ -274,10 +274,10 @@ func createAutomation(ctx context.Context, tx *ent.Tx, draft automationDraft) (*
 		SetID(uuid.NewString()).
 		SetUserID(draft.userID).
 		SetName(draft.in.Name).
-		SetNameKey(strings.ToLower(draft.in.Name)).
+		SetNameKey(automation.NameKey(draft.in.Name)).
 		SetEnabled(draft.in.Enabled).
 		SetRevision(1).
-		SetTriggerType(draft.def.Trigger.Type).
+		SetTriggerType(string(draft.def.Trigger.Type)).
 		SetDefinition(draft.canonical)
 	if draft.in.Preview != "" {
 		create.SetPreview(draft.in.Preview)
@@ -289,10 +289,10 @@ func updateAutomation(ctx context.Context, tx *ent.Tx, row *ent.Automation, draf
 	write := tx.Automation.Update().
 		Where(entautomation.ID(row.ID), entautomation.Revision(row.Revision)).
 		SetName(draft.in.Name).
-		SetNameKey(strings.ToLower(draft.in.Name)).
+		SetNameKey(automation.NameKey(draft.in.Name)).
 		SetEnabled(draft.in.Enabled).
 		SetRevision(row.Revision + 1).
-		SetTriggerType(draft.def.Trigger.Type).
+		SetTriggerType(string(draft.def.Trigger.Type)).
 		SetDefinition(draft.canonical)
 	if draft.in.Preview != "" {
 		write.SetPreview(draft.in.Preview)

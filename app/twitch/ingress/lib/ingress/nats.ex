@@ -2,10 +2,10 @@
 # Proprietary. No license granted. See LICENSE.md.
 
 defmodule Ingress.Nats do
-  alias Ingress.{Metrics, Nats.Publisher, Trace}
+  alias Ingress.{Metrics, Nats.Connections, Nats.Publisher, Trace}
   alias Platform.Sift
 
-  @connection :gnat_bus
+  @connection Connections.bus()
 
   @spec publish(String.t(), map()) :: :ok | {:error, term()}
   def publish(subject, payload) do

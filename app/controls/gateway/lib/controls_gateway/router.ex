@@ -4,7 +4,7 @@
 defmodule ControlsGateway.Router do
   use Plug.Router
 
-  alias ControlsGateway.{Drain, Http, Overlay, Overlays, Powered, Tts}
+  alias ControlsGateway.{Drain, Http, Overlay, Overlays, Pet, Powered, Tts}
 
   plug(:match)
   plug(:dispatch)
@@ -23,6 +23,10 @@ defmodule ControlsGateway.Router do
   match("/o/ack", do: Overlay.Http.handle(conn, :ack))
   match("/o/progress", do: Overlay.Http.handle(conn, :progress))
   match("/o/shown", do: Overlay.Http.handle(conn, :shown))
+
+  match("/pet", do: Pet.Http.handle(conn, :pet))
+  match("/pet/act", do: Pet.Http.handle(conn, :act))
+  match("/pet/bits", do: Pet.Http.handle(conn, :bits))
 
   match("/powered", do: Powered.Http.handle(conn, :page))
   match("/powered/*path", do: Powered.Http.handle(conn, :asset))

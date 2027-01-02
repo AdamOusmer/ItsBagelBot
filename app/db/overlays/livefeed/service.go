@@ -69,6 +69,15 @@ func NewProfiles(invalidations cache.Feed) *cache.Cache[repository.FeedProfile] 
 
 func (s *Service) store() store { return store{client: s.Client} }
 
+func (s *Service) Forget(ctx context.Context, userID uint64) error {
+	profile, err := s.Channels.FeedProfile(ctx, userID)
+	if err != nil || profile.Owned {
+		return err
+	}
+	c := channel(strconv.FormatUint(userID, 10))
+	return valkey.ScanUnlink{Match: c.prefix() + "*", Count: 500}.Run(ctx, valkey.Primary(s.Client))
+}
+
 func cached[T any](ctx context.Context, client valkey_go.Client, key string, load func() (T, error)) (T, error) {
 	kv := valkey.NewKV(client)
 	if value, found := valkey.GetJSON[T](ctx, kv, key); found {

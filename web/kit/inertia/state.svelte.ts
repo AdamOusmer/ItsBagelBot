@@ -14,7 +14,10 @@ type Loose = Record<string, any>;
 const shallow = $state<{ current: Loose; url: string | null }>({ current: {}, url: null });
 const snapshotProps = propsSnapshotter();
 const plainData: Loose = $derived(snapshotProps(inertia.props));
-const hash = $state({ current: typeof location === 'undefined' ? '' : location.hash });
+const hash = $state({
+  current: typeof location === 'undefined' ? '' : location.hash,
+  changedOn: null as string | null
+});
 
 function origin(): string {
   if (typeof location !== 'undefined') return location.origin;
@@ -23,7 +26,8 @@ function origin(): string {
 
 function currentURL(): URL {
   const url = new URL(shallow.url ?? inertia.url ?? '/', origin());
-  if (!url.hash && onPath(url)) url.hash = hash.current;
+  const stale = !url.hash || hash.changedOn === url.pathname;
+  if (stale && onPath(url)) url.hash = hash.current;
   return url;
 }
 
@@ -91,10 +95,14 @@ export const updated = $state({ current: false, check: checkVersion });
 export function setShallow(url: string | null, state: Loose): void {
   shallow.url = url;
   shallow.current = state;
+  hash.changedOn = null;
 }
 
 export function startPageSync(): void {
-  addEventListener('hashchange', () => (hash.current = location.hash));
+  addEventListener('hashchange', () => {
+    hash.current = location.hash;
+    hash.changedOn = location.pathname;
+  });
   setInterval(() => void updated.check(), VERSION_POLL_MS);
   router.on('location', ({ detail }) => {
     if (detail.versionChange) updated.current = true;

@@ -1,0 +1,11 @@
+{
+  "label": "Ban",
+  "summary": "Rimuovi uno spettatore definitivamente",
+  "keywords": "ban blocca spettatore moderazione",
+  "line": "Banna {who}",
+  "field": {
+    "reason": {
+      "label": "Motivo (facoltativo)"
+    }
+  }
+}

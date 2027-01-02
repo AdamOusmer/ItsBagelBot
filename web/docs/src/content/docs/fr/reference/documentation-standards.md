@@ -70,6 +70,6 @@ bun run check:diagrams
 bun run build
 ```
 
-Depuis la racine du dépôt, exécuter `python3 scripts/translations.py check --strict fr`. Installer Chromium seulement si le navigateur manque. Le job CI de documentation répète les vérifications automatisées pour les modifications pertinentes.
+Depuis la racine du dépôt, exécuter `bun scripts/translations/main.ts check --strict fr`. Installer Chromium seulement si le navigateur manque. Le job CI de documentation répète les vérifications automatisées pour les modifications pertinentes.
 
 Vérifier les affirmations modifiées dans l’implémentation propriétaire, pas seulement dans une autre page. Les contrôles automatisés couvrent métadonnées, navigation, liens locaux et ancres, cibles source, parité des traductions, numérotation et rendu des diagrammes. Ils ne prouvent ni la vérité d’une explication technique ni la fidélité d’une traduction. Cette évaluation appartient à la revue de code.

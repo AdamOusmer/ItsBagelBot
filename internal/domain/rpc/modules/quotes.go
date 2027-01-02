@@ -18,6 +18,13 @@ type QuoteRequest struct {
 	Text      string `json:"text,omitempty"`
 	AddedBy   string `json:"added_by,omitempty"`
 	CreatedAt string `json:"created_at,omitempty"`
+
+	Opened *QuoteOpened `json:"opened,omitempty"`
+}
+
+type QuoteOpened struct {
+	Text string `json:"text"`
+	Date string `json:"date"`
 }
 
 type QuoteReply struct {

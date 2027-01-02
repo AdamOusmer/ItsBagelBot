@@ -4,9 +4,11 @@
 package lane
 
 import (
-	"ItsBagelBot/pkg/codec"
 	"strconv"
 	"time"
+
+	"ItsBagelBot/internal/domain/trial"
+	"ItsBagelBot/pkg/codec"
 )
 
 type Name string
@@ -72,6 +74,8 @@ type Envelope struct {
 
 	ReceivedAt string `json:"received_at,omitempty"`
 }
+
+func (e *Envelope) Trial() bool { return e.Origin == trial.Origin }
 
 func (e Envelope) BroadcasterName() string {
 	if e.BroadcasterUserName != "" {

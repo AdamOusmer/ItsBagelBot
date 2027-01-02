@@ -33,6 +33,8 @@ type versionedLive struct {
 
 func (f *versionedLive) IsLive(context.Context, uint64) (bool, error) { return f.isLive, nil }
 
+func (f *versionedLive) IsLiveAdmitted(context.Context, uint64) (bool, error) { return f.isLive, nil }
+
 func (f *versionedLive) claim(calls *[]int64, version int64, name string, liveAfter bool) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -74,6 +76,16 @@ type orderedDrawWake struct {
 
 func (w orderedDrawWake) Wake(_ context.Context, channel draw.ChannelID) error {
 	w.log.add("wake:" + strconv.FormatUint(uint64(channel), 10))
+	return nil
+}
+
+type orderedQueue struct {
+	engine.QueueStore
+	log *lifecycleLog
+}
+
+func (q orderedQueue) StartStream(_ context.Context, channel uint64) error {
+	q.log.add("games:" + strconv.FormatUint(channel, 10))
 	return nil
 }
 
@@ -190,6 +202,52 @@ func TestRapidOnlineThenOfflineLeavesChannelOffline(t *testing.T) {
 		"wake:2",
 	}, got, "offline effects must follow the online's, never interleave")
 	assert.False(t, fx.live.isLive, "channel must end offline")
+}
+
+func TestQueueStartsAFreshCountEachStream(t *testing.T) {
+	log := &lifecycleLog{}
+	deps := liveTestDeps(&versionedLive{log: log}, log)
+	deps.Queue = orderedQueue{log: log}
+
+	runLifecycle(t, Live(deps), "stream.online", "1970-01-01T00:00:01Z")
+
+	assert.Equal(t, []string{"set:1000", "games:2", "greets", "arm"}, waitForLog(t, log, 4))
+}
+
+type orderedHistory struct {
+	log     *lifecycleLog
+	changes chan engine.StreamChange
+}
+
+func (h orderedHistory) RecordStream(_ context.Context, change engine.StreamChange) error {
+	h.log.add("history")
+	h.changes <- change
+	return nil
+}
+
+func TestStreamHistoryFollowsTheAcceptedLiveState(t *testing.T) {
+	const on, off = "2026-08-23T12:00:00Z", "2026-08-23T14:00:00Z"
+	fx := newLiveFixture()
+	history := orderedHistory{log: fx.log, changes: make(chan engine.StreamChange, 4)}
+	deps := liveTestDeps(fx.live, fx.log)
+	deps.StreamHistory = history
+	fx.m = Live(deps)
+	run := func(eventType, at string, account int64) {
+		c := liveCtx(eventType, at)
+		c.AccountCreatedAt = account
+		require.NoError(t, fx.m.Events[eventType](context.Background(), c, func(*module.Output) {}))
+	}
+
+	run("stream.online", on, 9)
+	run("stream.offline", off, 9)
+	run("stream.online", on, 9)
+	run("stream.online", "2026-08-23T15:00:00Z", 0)
+
+	got := waitForLog(t, fx.log, 10)
+	assert.Equal(t, []string{"greets", "arm", "history", "clear:" + millis(off), "disarm", "history"}, got[1:7])
+	assert.NotContains(t, got[7:], "history", "a stale start and an unregistered account must not be recorded")
+	assert.Equal(t, engine.StreamChange{BroadcasterID: 2, AccountCreatedAt: 9, Live: true, AtMs: 1787486400000}, <-history.changes)
+	assert.Equal(t, engine.StreamChange{BroadcasterID: 2, AccountCreatedAt: 9, AtMs: 1787493600000}, <-history.changes)
 }
 
 func TestStaleOnlineLosingToNewerOfflineIsIgnored(t *testing.T) {

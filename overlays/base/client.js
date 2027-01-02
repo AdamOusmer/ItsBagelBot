@@ -329,10 +329,7 @@ var createOverlayClient = (function () {
         case 'alert': return this.receive(event.data);
         case 'revision': return this.env.onRevision(event.data);
         case 'reconnect': return this.beginHandoff(event.data.after_ms);
-        case 'chat':
-          if (source === this.source) this.env.onFeed(event);
-          return;
-        case 'songs': return this.env.onFeed(event);
+        default: return this.env.onFeed(event);
       }
     }
 

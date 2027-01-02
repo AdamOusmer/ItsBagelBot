@@ -13,6 +13,7 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/rpc"
+	"ItsBagelBot/internal/utils"
 	"ItsBagelBot/pkg/bus"
 
 	"github.com/nats-io/nats.go"
@@ -54,12 +55,5 @@ func feedRetryAllowed(eventID string, attempt int, err error) bool {
 
 func waitPersonalityFeed(ctx context.Context, attempt int) error {
 	backoff := 10 * time.Millisecond << attempt
-	timer := time.NewTimer(backoff + rand.N(backoff))
-	defer timer.Stop()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-timer.C:
-		return nil
-	}
+	return utils.Sleep(ctx, backoff+rand.N(backoff))
 }

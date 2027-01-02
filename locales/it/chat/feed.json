@@ -1,0 +1,9 @@
+{
+  "board": "Classifica del bagel: {personality:places}. {personality:standing}",
+  "board.empty": "Nessuno ha ancora dato da mangiare al bagel. Scrivi \"feed the bagel\" e prendi il primo posto.",
+  "board.none": "Questo canale non ha mai dato da mangiare al bagel.",
+  "board.standing": "Questo canale: {personality:count} volte, #{personality:rank} su {personality:ranked}.",
+  "rank": "{personality:channel} ha dato da mangiare al bagel {personality:count} volte: #{personality:rank} su {personality:ranked} canali.",
+  "rank.none": "{personality:channel} non ha mai dato da mangiare al bagel. Scrivi \"feed the bagel\" per entrare in classifica.",
+  "unavailable": "Il bagel non riesce a contare al momento, riprova tra un attimo."
+}

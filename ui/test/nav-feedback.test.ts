@@ -561,10 +561,21 @@ describe('ProfileMenu', () => {
       feedback: { href: 'https://example.test/issues', label: 'Feedback', external: true },
     });
     expect(html.startsWith('<div class="bb-profile-rail__side-foot"><div class="bb-profile-rail__help">')).toBe(true);
-    expect(html).toContain('aria-haspopup="menu">Support</button>');
-    expect(html).toContain('<a class="bb-profile-rail__help-btn" href="https://example.test/issues" target="_blank" rel="noopener noreferrer">Feedback</a>');
+    expect(html).toContain('aria-haspopup="menu"><bb-fit>Support</bb-fit></button>');
+    expect(html).toContain('<a class="bb-profile-rail__help-btn" href="https://example.test/issues" target="_blank" rel="noopener noreferrer"><bb-fit>Feedback</bb-fit></a>');
     expect(html).toContain('<button class="bb-profile-rail__account bb-profile-rail__account--btn" type="button" aria-expanded="false" aria-haspopup="menu">');
     expect(html).not.toContain('bb-profile-rail__logout');
+  });
+
+  test('compact support opens the help links and feedback from one named trigger', () => {
+    const html = svelteHtml(SvelteProfileMenu, {
+      ...base, variant: 'rail', compactHelp: true, helpOpen: true, helpLabel: 'Support',
+      help: [{ href: 'mailto:help@example.test', label: 'Contact' }],
+      feedback: { href: '/feedback', label: 'Bug or idea' },
+    });
+    expect(html).toContain('aria-label="Support" title="Support" aria-expanded="true"');
+    expect(html).toContain(icon('headset', 18));
+    expect(html.split('role="menu"')[1]).toContain('href="/feedback" role="menuitem"');
   });
 
   test('rail account menu opens on click and keeps the logout behind it', () => {

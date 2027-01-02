@@ -424,6 +424,26 @@ func (_u *UserUpdate) SetNillableSubscriptionPaymentFailed(v *bool) *UserUpdate 
 	return _u
 }
 
+// SetStaffPaidUntil sets the "staff_paid_until" field.
+func (_u *UserUpdate) SetStaffPaidUntil(v time.Time) *UserUpdate {
+	_u.mutation.SetStaffPaidUntil(v)
+	return _u
+}
+
+// SetNillableStaffPaidUntil sets the "staff_paid_until" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableStaffPaidUntil(v *time.Time) *UserUpdate {
+	if v != nil {
+		_u.SetStaffPaidUntil(*v)
+	}
+	return _u
+}
+
+// ClearStaffPaidUntil clears the value of the "staff_paid_until" field.
+func (_u *UserUpdate) ClearStaffPaidUntil() *UserUpdate {
+	_u.mutation.ClearStaffPaidUntil()
+	return _u
+}
+
 // SetBillingEventAt sets the "billing_event_at" field.
 func (_u *UserUpdate) SetBillingEventAt(v time.Time) *UserUpdate {
 	_u.mutation.SetBillingEventAt(v)
@@ -1041,6 +1061,12 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.SubscriptionPaymentFailed(); ok {
 		_spec.SetField(user.FieldSubscriptionPaymentFailed, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.StaffPaidUntil(); ok {
+		_spec.SetField(user.FieldStaffPaidUntil, field.TypeTime, value)
+	}
+	if _u.mutation.StaffPaidUntilCleared() {
+		_spec.ClearField(user.FieldStaffPaidUntil, field.TypeTime)
 	}
 	if value, ok := _u.mutation.BillingEventAt(); ok {
 		_spec.SetField(user.FieldBillingEventAt, field.TypeTime, value)
@@ -1772,6 +1798,26 @@ func (_u *UserUpdateOne) SetNillableSubscriptionPaymentFailed(v *bool) *UserUpda
 	return _u
 }
 
+// SetStaffPaidUntil sets the "staff_paid_until" field.
+func (_u *UserUpdateOne) SetStaffPaidUntil(v time.Time) *UserUpdateOne {
+	_u.mutation.SetStaffPaidUntil(v)
+	return _u
+}
+
+// SetNillableStaffPaidUntil sets the "staff_paid_until" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableStaffPaidUntil(v *time.Time) *UserUpdateOne {
+	if v != nil {
+		_u.SetStaffPaidUntil(*v)
+	}
+	return _u
+}
+
+// ClearStaffPaidUntil clears the value of the "staff_paid_until" field.
+func (_u *UserUpdateOne) ClearStaffPaidUntil() *UserUpdateOne {
+	_u.mutation.ClearStaffPaidUntil()
+	return _u
+}
+
 // SetBillingEventAt sets the "billing_event_at" field.
 func (_u *UserUpdateOne) SetBillingEventAt(v time.Time) *UserUpdateOne {
 	_u.mutation.SetBillingEventAt(v)
@@ -2419,6 +2465,12 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if value, ok := _u.mutation.SubscriptionPaymentFailed(); ok {
 		_spec.SetField(user.FieldSubscriptionPaymentFailed, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.StaffPaidUntil(); ok {
+		_spec.SetField(user.FieldStaffPaidUntil, field.TypeTime, value)
+	}
+	if _u.mutation.StaffPaidUntilCleared() {
+		_spec.ClearField(user.FieldStaffPaidUntil, field.TypeTime)
 	}
 	if value, ok := _u.mutation.BillingEventAt(); ok {
 		_spec.SetField(user.FieldBillingEventAt, field.TypeTime, value)

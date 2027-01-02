@@ -1,0 +1,13 @@
+{
+  "enabled": "Attivo",
+  "enabledHelp": "Attiva o disattiva questo comando integrato per il tuo canale.",
+  "usage": "Utilizzo",
+  "preview": "Anteprima",
+  "access": "Accesso",
+  "saveAccess": "Salva accesso",
+  "cooldown": "Cooldown",
+  "replyMessage": "Messaggio di risposta",
+  "replyHint": "Lascia vuoto per il valore predefinito. {clip} = link della clip, {user} = chi crea la clip, {target} = titolo.",
+  "saveReply": "Salva risposta",
+  "openSettings": "Apri impostazioni voce"
+}

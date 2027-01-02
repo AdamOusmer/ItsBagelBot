@@ -49,7 +49,7 @@ const guide: GuideContent = {
           items: [
             {
               title: 'Open Premium voice in the dashboard',
-              html: `<p>Sign in as the channel owner and open <a href="${dashboardHref('/voice', '')}">Premium voice</a>. Turn on <b>Use premium voice for alerts</b> and save.</p>`
+              html: `<p>Sign in as the channel owner and open <a href="${dashboardHref('/voice', '')}">Premium voice</a>. Choose a default voice.</p>`
             },
             {
               title: 'Create your OBS link',

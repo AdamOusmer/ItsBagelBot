@@ -1,0 +1,5 @@
+{
+  "name": "Età dell'account",
+  "hint": "quanto è vecchio l'account Twitch (modulo Età dell'account)",
+  "desc": "Quanto è vecchio il suo account Twitch. {accountage:MikanMeerkat} chiede di qualcun altro. Richiede il modulo Età dell'account."
+}

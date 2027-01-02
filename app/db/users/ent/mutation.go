@@ -10425,6 +10425,7 @@ type UserMutation struct {
 	subscription_ref             *string
 	subscription_cancel_pending  *bool
 	subscription_payment_failed  *bool
+	staff_paid_until             *time.Time
 	billing_event_at             *time.Time
 	billing_event_id             *string
 	gifts_sent                   *uint32
@@ -11599,6 +11600,55 @@ func (m *UserMutation) ResetSubscriptionPaymentFailed() {
 	m.subscription_payment_failed = nil
 }
 
+// SetStaffPaidUntil sets the "staff_paid_until" field.
+func (m *UserMutation) SetStaffPaidUntil(t time.Time) {
+	m.staff_paid_until = &t
+}
+
+// StaffPaidUntil returns the value of the "staff_paid_until" field in the mutation.
+func (m *UserMutation) StaffPaidUntil() (r time.Time, exists bool) {
+	v := m.staff_paid_until
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStaffPaidUntil returns the old "staff_paid_until" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldStaffPaidUntil(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStaffPaidUntil is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStaffPaidUntil requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStaffPaidUntil: %w", err)
+	}
+	return oldValue.StaffPaidUntil, nil
+}
+
+// ClearStaffPaidUntil clears the value of the "staff_paid_until" field.
+func (m *UserMutation) ClearStaffPaidUntil() {
+	m.staff_paid_until = nil
+	m.clearedFields[user.FieldStaffPaidUntil] = struct{}{}
+}
+
+// StaffPaidUntilCleared returns if the "staff_paid_until" field was cleared in this mutation.
+func (m *UserMutation) StaffPaidUntilCleared() bool {
+	_, ok := m.clearedFields[user.FieldStaffPaidUntil]
+	return ok
+}
+
+// ResetStaffPaidUntil resets all changes to the "staff_paid_until" field.
+func (m *UserMutation) ResetStaffPaidUntil() {
+	m.staff_paid_until = nil
+	delete(m.clearedFields, user.FieldStaffPaidUntil)
+}
+
 // SetBillingEventAt sets the "billing_event_at" field.
 func (m *UserMutation) SetBillingEventAt(t time.Time) {
 	m.billing_event_at = &t
@@ -12623,7 +12673,7 @@ func (m *UserMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *UserMutation) Fields() []string {
-	fields := make([]string, 0, 37)
+	fields := make([]string, 0, 38)
 	if m.username != nil {
 		fields = append(fields, user.FieldUsername)
 	}
@@ -12698,6 +12748,9 @@ func (m *UserMutation) Fields() []string {
 	}
 	if m.subscription_payment_failed != nil {
 		fields = append(fields, user.FieldSubscriptionPaymentFailed)
+	}
+	if m.staff_paid_until != nil {
+		fields = append(fields, user.FieldStaffPaidUntil)
 	}
 	if m.billing_event_at != nil {
 		fields = append(fields, user.FieldBillingEventAt)
@@ -12793,6 +12846,8 @@ func (m *UserMutation) Field(name string) (ent.Value, bool) {
 		return m.SubscriptionCancelPending()
 	case user.FieldSubscriptionPaymentFailed:
 		return m.SubscriptionPaymentFailed()
+	case user.FieldStaffPaidUntil:
+		return m.StaffPaidUntil()
 	case user.FieldBillingEventAt:
 		return m.BillingEventAt()
 	case user.FieldBillingEventID:
@@ -12876,6 +12931,8 @@ func (m *UserMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldSubscriptionCancelPending(ctx)
 	case user.FieldSubscriptionPaymentFailed:
 		return m.OldSubscriptionPaymentFailed(ctx)
+	case user.FieldStaffPaidUntil:
+		return m.OldStaffPaidUntil(ctx)
 	case user.FieldBillingEventAt:
 		return m.OldBillingEventAt(ctx)
 	case user.FieldBillingEventID:
@@ -13084,6 +13141,13 @@ func (m *UserMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetSubscriptionPaymentFailed(v)
 		return nil
+	case user.FieldStaffPaidUntil:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStaffPaidUntil(v)
+		return nil
 	case user.FieldBillingEventAt:
 		v, ok := value.(time.Time)
 		if !ok {
@@ -13249,6 +13313,9 @@ func (m *UserMutation) ClearedFields() []string {
 	if m.FieldCleared(user.FieldSubscriptionRef) {
 		fields = append(fields, user.FieldSubscriptionRef)
 	}
+	if m.FieldCleared(user.FieldStaffPaidUntil) {
+		fields = append(fields, user.FieldStaffPaidUntil)
+	}
 	if m.FieldCleared(user.FieldBillingEventAt) {
 		fields = append(fields, user.FieldBillingEventAt)
 	}
@@ -13298,6 +13365,9 @@ func (m *UserMutation) ClearField(name string) error {
 		return nil
 	case user.FieldSubscriptionRef:
 		m.ClearSubscriptionRef()
+		return nil
+	case user.FieldStaffPaidUntil:
+		m.ClearStaffPaidUntil()
 		return nil
 	case user.FieldBillingEventAt:
 		m.ClearBillingEventAt()
@@ -13393,6 +13463,9 @@ func (m *UserMutation) ResetField(name string) error {
 		return nil
 	case user.FieldSubscriptionPaymentFailed:
 		m.ResetSubscriptionPaymentFailed()
+		return nil
+	case user.FieldStaffPaidUntil:
+		m.ResetStaffPaidUntil()
 		return nil
 	case user.FieldBillingEventAt:
 		m.ResetBillingEventAt()

@@ -20,6 +20,8 @@ import (
 	automationrpc "ItsBagelBot/internal/domain/rpc/automation"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/internal/utils"
+	"ItsBagelBot/pkg/catalog"
+
 	"go.uber.org/zap"
 )
 
@@ -114,7 +116,7 @@ func (x *actionExec) countdownAdd(s step, p automation.CountdownAddAction) error
 }
 
 func (x *actionExec) countdownMutation(s step, name string, seconds int64) CountdownMutation {
-	return CountdownMutation{Ref: CountdownRef{BroadcasterID: x.run.BroadcasterID, Name: name}, Seconds: seconds, OperationID: nestedReplayKey(x.run.replayKey(), s.EffectKey+x.iter)}
+	return CountdownMutation{Ref: CountdownRef{BroadcasterID: x.run.BroadcasterID, Name: name}, Seconds: seconds, OperationID: nestedReplayKey(x.run.eventKey(), s.EffectKey+x.iter)}
 }
 
 func (x *actionExec) countdownStop(s step, p automation.NamedTimerAction) error {
@@ -153,7 +155,7 @@ func (p *Pipeline) countdownLoop(ctx context.Context) {
 		if p.pollCountdown(ctx) {
 			continue
 		}
-		if !sleepContext(ctx, time.Second) {
+		if utils.Sleep(ctx, time.Second) != nil {
 			return
 		}
 	}
@@ -227,7 +229,7 @@ func (p *Pipeline) countdownChannel(ctx context.Context, channel uint64) (projec
 	if !p.countdownUserAllowed(user) {
 		return user, false, nil
 	}
-	_, state, err := (ModuleLookup{Proj: p.proj, BroadcasterID: channel, Name: AutomationsModuleName, Absent: ModuleOff}).Resolve(ctx)
+	_, state, err := (ModuleLookup{Proj: p.proj, BroadcasterID: channel, Name: catalog.ModAutomations, Absent: ModuleOff}).Resolve(ctx)
 	return user, state == ModuleOn, err
 }
 
@@ -296,25 +298,7 @@ func countdownRunFailed(run *AutomationRun) bool {
 	case queueReasonFull, queueReasonTimeout:
 		return true
 	}
-	return run.Record.Outcome == automationrpc.OutcomeFailed && !countdownOnlyRefused(run.Record.Actions)
-}
-
-func countdownOnlyRefused(actions []automationrpc.ActionRecord) bool {
-	_, bad := tallyRecords(actions)
-	refused := 0
-	for _, action := range actions {
-		if countdownActionRefused(action) {
-			refused++
-		}
-	}
-	return refused > 0 && refused == bad
-}
-
-func countdownActionRefused(action automationrpc.ActionRecord) bool {
-	if action.Status != automationrpc.StatusFailed {
-		return false
-	}
-	return action.Detail == noViewer || (action.Type == "countdown_stop" && action.Detail == "not_running")
+	return run.Record.Outcome == automationrpc.OutcomeFailed && run.Record.Reason != ""
 }
 
 func countdownStoreFailed(run *AutomationRun) bool {

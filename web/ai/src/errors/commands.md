@@ -298,6 +298,17 @@ Checks: Preserve the draft and inspect the saved command after reloading.
 
 Next action: Retry the intended edit once the dashboard is reachable.
 
+<a id="changed-elsewhere"></a>
+## Command changed or deleted while it was being edited
+
+Messages: "{{console:commands.errChanged}}".
+
+Meaning: The command was edited, switched on or off, renamed or deleted after this draft was started. A save based on the older command is refused. The typed text stays in the editor. If the command was deleted or renamed, the editor keeps the text as a new command.
+
+Checks: Look for the command in the refreshed list and compare it with the draft.
+
+Next action: If the command is still listed, save again and confirm the review to replace it with the draft, or cancel to keep the current one. If it was deleted or renamed, save to create the command under the typed name, or close the editor and discard the text.
+
 <a id="toggle-failed"></a>
 ## Command toggle failed
 

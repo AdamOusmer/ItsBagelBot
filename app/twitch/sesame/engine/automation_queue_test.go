@@ -14,10 +14,14 @@ import (
 	"time"
 
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/channelruntime"
 	"ItsBagelBot/internal/domain/automation"
+	"ItsBagelBot/internal/domain/event/eventsub"
+	"ItsBagelBot/internal/domain/outgress"
 	automationrpc "ItsBagelBot/internal/domain/rpc/automation"
 	automationsrpc "ItsBagelBot/internal/domain/rpc/automations"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 
 	"github.com/stretchr/testify/assert"
@@ -61,6 +65,8 @@ type queueRigOptions struct {
 	durable *durableTiming
 	source  AutomationSource
 	dedup   *EventDedup
+	runtime *channelruntime.Client
+	voice   AlertVoicePublisher
 }
 
 func newQueueRig(t *testing.T, opts queueRigOptions, autos ...automation.Automation) *queueRig {
@@ -86,7 +92,7 @@ func (r *queueRig) replica(opts queueRigOptions, autos []automation.Automation) 
 		mods = autoModule
 	}
 	d := Deps{
-		Proj: opts.proj, Live: liveAlways{}, Cooldown: opts.cool, Pub: r.pub, Log: zap.NewNop(), Loyalty: opts.loyalty, Dedup: opts.dedup,
+		Proj: opts.proj, Live: liveAlways{}, Cooldown: opts.cool, Pub: r.pub, Log: zap.NewNop(), Loyalty: opts.loyalty, Dedup: opts.dedup, Runtime: opts.runtime, AlertVoice: opts.voice,
 		Automations: AutomationDeps{Source: opts.source, Runs: r.runs, Queue: newValkeyRunQueue(r.client, opts.lease)},
 	}
 	if d.Automations.Source == nil {
@@ -97,7 +103,7 @@ func (r *queueRig) replica(opts queueRigOptions, autos []automation.Automation) 
 		d.Automations.durableTiming = *opts.durable
 	}
 	if d.Proj == nil {
-		d.Proj = fakeReader{modules: map[string]projection.ModuleView{AutomationsModuleName: on()}}
+		d.Proj = fakeReader{modules: map[string]projection.ModuleView{catalog.ModAutomations: on()}}
 	}
 	if d.Cooldown == nil {
 		d.Cooldown = NoopCooldown{}
@@ -429,7 +435,7 @@ func TestRunQueueReseatsAWaiterWhoseSeatWasLost(t *testing.T) {
 }
 
 func TestRunQueueReleasesWhenPremiumLapses(t *testing.T) {
-	reader := &premiumReader{fakeReader: fakeReader{modules: map[string]projection.ModuleView{AutomationsModuleName: on()}}}
+	reader := &premiumReader{fakeReader: fakeReader{modules: map[string]projection.ModuleView{catalog.ModAutomations: on()}}}
 	reader.premium.Store(true)
 	rig := newQueueRig(t, queueRigOptions{lease: queueLongHold, proj: reader, mods: betaAutoModule},
 		queued("paused", queueName, delayMS(40), chat("late")),
@@ -451,6 +457,41 @@ func TestRunQueueReleasesWhenPremiumLapses(t *testing.T) {
 	assert.Equal(t, "premium_required", rec.Reason)
 	rig.awaitEmptyLine(t)
 	assert.Empty(t, rig.texts(t))
+}
+
+func TestRunQueueWaiterFollowsItsRecipe(t *testing.T) {
+	recipe := withActions(queuedReward("m"), []automation.Action{chat("hi")})
+	off, edited := recipe, recipe
+	off.Enabled, edited.Revision = false, recipe.Revision+1
+	for _, tc := range []struct {
+		name    string
+		change  func(*swappableSource)
+		outcome string
+		reward  string
+		sent    int
+	}{
+		{"deleted", func(s *swappableSource) { s.swap() }, "m:limited:recipe_changed", outgress.RedemptionCanceled, 1},
+		{"turned off", func(s *swappableSource) { s.swap(off) }, "m:limited:recipe_changed", outgress.RedemptionCanceled, 1},
+		{"edited", func(s *swappableSource) { s.swap(edited) }, "m:ok", outgress.RedemptionFulfilled, 2},
+		{"unavailable", (*swappableSource).fail, "m:ok", outgress.RedemptionFulfilled, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src, pub, permit := &swappableSource{}, &fakePublisher{}, make(chan struct{})
+			src.swap(recipe)
+			p, runs := autoRig{pub: pub}.pipeline()
+			t.Cleanup(p.Close)
+			p.automations.Source, p.automations.Queue = src, rewardTestQueue{permit: permit}
+			p.queueTiming = queueTestTiming
+
+			process(t, p, eventEnv(eventsub.RewardRedemption, recipeRedemption))
+			tc.change(src)
+			close(permit)
+
+			require.Eventually(t, func() bool { return slices.Equal([]string{tc.outcome}, runs.summary()) }, queueSettle, time.Millisecond, "want %s", tc.outcome)
+			assert.Equal(t, []string{tc.reward}, rewardResolutions(t, pub))
+			assert.Len(t, (&autoFixture{pub: pub}).messages(t), tc.sent)
+		})
+	}
 }
 
 type panickingLoyalty struct{ autoLoyalty }

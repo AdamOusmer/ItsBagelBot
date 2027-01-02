@@ -74,3 +74,8 @@ func TestPureResolvesEachSpanIndependently(t *testing.T) {
 	}
 	assert.Greater(t, len(rolls), 1, "two spans of one pure token draw independently")
 }
+
+func TestPureDrawsFromTheGivenSource(t *testing.T) {
+	chain := autocore.Chain{autocore.Pure{IntN: func(n int) int { return n - 1 }}}
+	assert.Equal(t, "6 100 c", render(t, "{random:1-6} {random} {choice:a,b,c}", chain, nil))
+}

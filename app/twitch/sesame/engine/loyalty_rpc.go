@@ -179,7 +179,6 @@ func (l *LoyaltyRPC) CounterSet(ctx context.Context, set CounterAssignment) (boo
 	}
 	if set.ViewerID != 0 {
 		req.ViewerID = fmtID(set.ViewerID)
-		req.ViewerLogin = set.ViewerLogin
 	}
 	reply, err := l.call(ctx, loyaltyrpc.VerbCounterSet, req)
 	if err != nil {

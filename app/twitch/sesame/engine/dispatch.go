@@ -5,6 +5,7 @@ package engine
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -26,7 +27,7 @@ func (p *Pipeline) dispatchCommand(ctx context.Context, c *module.Context, inten
 	before := c.Emitted
 	defer func() { c.CommandAnswered = c.Emitted > before }()
 	input, name, owners := intent.input, intent.name, intent.owners
-	if c.Env.Origin == "trial" && !trialCommand(owners, name) {
+	if c.Env.Trial() && !trialCommand(owners) {
 		return nil
 	}
 	c.Command = name
@@ -35,7 +36,7 @@ func (p *Pipeline) dispatchCommand(ctx context.Context, c *module.Context, inten
 		err := p.runBaked(ctx, c, bakedCommand{cmd: bc.Cmd, num: intent.num, args: input.args}, emit)
 		return p.finishBaked(ctx, c, bakedRun{bc: bc, emittedBefore: emittedBefore, err: err})
 	}
-	if c.Env.Origin == "trial" {
+	if c.Env.Trial() {
 		return nil
 	}
 	claimed, err := p.runCustom(ctx, c, input.args, emit)
@@ -61,9 +62,11 @@ func (p *Pipeline) finishBaked(ctx context.Context, c *module.Context, r bakedRu
 	return r.err
 }
 
-func trialCommand(owners []BoundCommand, name string) bool {
-	return (len(owners) > 0 && owners[0].Owner.Trial) || trialReadOnlyCommand(name)
+func trialCommand(owners []BoundCommand) bool {
+	return (len(owners) > 0 && owners[0].Owner.Trial) || slices.ContainsFunc(owners, trialReadOnly)
 }
+
+func trialReadOnly(owner BoundCommand) bool { return owner.Cmd.TrialReadOnly }
 
 func (p *Pipeline) claimOwner(ctx context.Context, intent commandIntent, c *module.Context) (BoundCommand, bool) {
 	owners := intent.owners
@@ -120,19 +123,6 @@ func (p *Pipeline) moduleLookup(views map[string]projection.ModuleView, c *modul
 	}
 }
 
-func trialReadOnlyCommand(name string) bool {
-	// Followage and uptime require registered-channel admission in Outgress.
-	// Trial chat must stop here instead of issuing lookups that cannot succeed.
-	switch name {
-	case "ping", "itsbagelbot", "clip", "accountage",
-		"bagels", "fed", "bagelcount", "bagelboard", "feedboard", "bagellb",
-		"title", "settitle", "game", "setgame", "tags", "settags", "commercial", "ad", "marker":
-		return true
-	default:
-		return false
-	}
-}
-
 type bakedCommand struct {
 	cmd       module.Command
 	num, args string
@@ -180,10 +170,11 @@ func (p *Pipeline) runCustom(ctx context.Context, c *module.Context, args string
 		return false, err
 	}
 
+	required, _ := module.ParsePerm(cc.Perm)
 	pass, err := p.gate(ctx, c, gateRule{
 		name:          strings.ToLower(cc.Name),
 		allowedUserID: cc.AllowedUserID,
-		perm:          module.ParsePerm(cc.Perm),
+		perm:          required,
 		liveOnly:      cc.StreamOnlineOnly,
 		cooldown:      time.Duration(cc.Cooldown) * time.Second,
 		userCooldown:  time.Duration(cc.UserCooldown) * time.Second,
@@ -296,6 +287,7 @@ func (p *Pipeline) emitPreparedResponse(c *module.Context, outputs []module.Outp
 
 func (p *Pipeline) prepareCommand(o module.Output) (module.Output, bool) {
 	Translate(&o)
+	capEmitText(&o)
 	return o, !isEmptyAction(&o) && !p.floorSuppressed(&o)
 }
 
@@ -361,10 +353,16 @@ func (p *Pipeline) appendChatLines(dst []module.Output, o module.Output) []modul
 }
 
 func (p *Pipeline) claimedCounterValue(ctx context.Context, c *module.Context, b CounterBump) string {
-	bump := func() (int64, error) {
-		return p.loyalty.CounterBump(ctx, b)
-	}
-	fail := func(err error) string {
+	text, applied := "", false
+	err := p.dedup.Effect(ctx, EffectRef{Identity: EventIdentity(&c.Env), Effect: CounterEffect(b.Name)}, func(ctx context.Context) error {
+		value, known, err := p.loyalty.CounterBump(ctx, b)
+		if known {
+			text = strconv.FormatInt(value, 10)
+		}
+		applied = err == nil
+		return err
+	})
+	if err != nil {
 		idempotency.Fail(ctx, err)
 		p.log.Warn("counter token bump failed",
 			module.BIDField(c.BroadcasterID),
@@ -372,24 +370,6 @@ func (p *Pipeline) claimedCounterValue(ctx context.Context, c *module.Context, b
 			zap.Error(err),
 		)
 		return ""
-	}
-	if p.dedup == nil {
-		value, err := bump()
-		if err != nil {
-			return fail(err)
-		}
-		return strconv.FormatInt(value, 10)
-	}
-	var value int64
-	applied := false
-	err := p.dedup.Effect(ctx, EffectRef{Identity: EventIdentity(&c.Env), Effect: CounterEffect(b.Name)}, func(effectCtx context.Context) error {
-		var err error
-		value, err = p.loyalty.CounterBump(effectCtx, b)
-		applied = err == nil
-		return err
-	})
-	if err != nil {
-		return fail(err)
 	}
 	if !applied {
 		return CounterPeekValue(ctx, p.loyalty, CounterTarget{
@@ -399,7 +379,7 @@ func (p *Pipeline) claimedCounterValue(ctx context.Context, c *module.Context, b
 			Command:       b.Command,
 		})
 	}
-	return strconv.FormatInt(value, 10)
+	return text
 }
 
 func firstArg(args string) string {
@@ -428,7 +408,7 @@ func (p *Pipeline) gate(ctx context.Context, c *module.Context, r gateRule) (boo
 		p.recordBlocked(ctx, c, "offline", err)
 		return false, err
 	}
-	if c.Env.Origin == "trial" {
+	if c.Env.Trial() {
 		return true, nil
 	}
 	ok, err := p.cooldownOK(ctx, c, r)
@@ -449,7 +429,10 @@ func (p *Pipeline) liveOK(ctx context.Context, c *module.Context, liveOnly bool)
 	if !liveOnly {
 		return true, nil
 	}
-	return p.live.IsLive(ctx, c.BroadcasterID)
+	if c.Env.Trial() {
+		return p.live.IsLive(ctx, c.BroadcasterID)
+	}
+	return p.live.IsLiveAdmitted(ctx, c.BroadcasterID)
 }
 
 // Both windows are claimed together or not at all, so a viewer still inside
@@ -461,23 +444,23 @@ func (p *Pipeline) cooldownOK(ctx context.Context, c *module.Context, r gateRule
 	case r.userCooldown <= 0:
 		return p.cooldown.Allow(ctx, cooldownKey(c.BroadcasterID, r.name), r.cooldown)
 	case r.cooldown <= 0:
-		return p.cooldown.Allow(ctx, r.viewerCooldownKey(c), r.userCooldown)
+		return p.cooldown.Allow(ctx, ViewerCooldownKey(c, r.name), r.userCooldown)
 	default:
 		return p.cooldown.AllowAll(ctx, []CooldownWindow{
 			{Key: cooldownKey(c.BroadcasterID, r.name), TTL: r.cooldown},
-			{Key: r.viewerCooldownKey(c), TTL: r.userCooldown},
+			{Key: ViewerCooldownKey(c, r.name), TTL: r.userCooldown},
 		})
 	}
 }
 
-func (r gateRule) viewerCooldownKey(c *module.Context) string {
+func ViewerCooldownKey(c *module.Context, name string) string {
 	buf := GetBuf()
 	buf = append(buf, "cooldown:cmduser:"...)
 	buf = strconv.AppendUint(buf, c.BroadcasterID, 10)
 	buf = append(buf, ':')
 	buf = append(buf, c.Env.ChatterUserID...)
 	buf = append(buf, ':')
-	buf = append(buf, r.name...)
+	buf = append(buf, name...)
 	key := string(buf)
 	PutBuf(buf)
 	return key

@@ -11,6 +11,7 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine/draw"
 	"ItsBagelBot/app/twitch/sesame/engine/eligibility"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
@@ -42,13 +43,13 @@ type drawTriggerCase struct {
 }
 
 var (
-	raffleNoTicketView   = enabledVariables(raffleModuleName, `{"disabledTriggers":"ticket"}`)
-	raffleNoJoinView     = enabledVariables(raffleModuleName, `{"disabledTriggers":"join"}`)
-	raffleNoWinnerView   = enabledVariables(raffleModuleName, `{"disabledTriggers":"winner"}`)
-	queueEnabledView     = enabledVariables(queueModuleName, "")
-	giveawayNoClaimView  = enabledVariables(engine.GiveawayModuleName, `{"disabledTriggers":"claim"}`)
-	giveawayNoCheckView  = enabledVariables(engine.GiveawayModuleName, `{"disabledTriggers":"check"}`)
-	giveawayNoWinnerView = enabledVariables(engine.GiveawayModuleName, `{"disabledTriggers":"winner"}`)
+	raffleNoTicketView   = enabledVariables(catalog.ModRaffle, `{"disabledTriggers":"ticket"}`)
+	raffleNoJoinView     = enabledVariables(catalog.ModRaffle, `{"disabledTriggers":"join"}`)
+	raffleNoWinnerView   = enabledVariables(catalog.ModRaffle, `{"disabledTriggers":"winner"}`)
+	queueEnabledView     = enabledVariables(catalog.ModQueue, "")
+	giveawayNoClaimView  = enabledVariables(catalog.ModGiveaway, `{"disabledTriggers":"claim"}`)
+	giveawayNoCheckView  = enabledVariables(catalog.ModGiveaway, `{"disabledTriggers":"check"}`)
+	giveawayNoWinnerView = enabledVariables(catalog.ModGiveaway, `{"disabledTriggers":"winner"}`)
 	expectedDrawJoin     = draw.JoinRequest{Channel: 2, Round: "active", Viewer: "9", Login: "viewer", Weight: draw.Pins.EntryWeight}
 
 	drawTriggerCases = []drawTriggerCase{

@@ -1,0 +1,21 @@
+{
+  "label": "Cambia punti",
+  "summary": "Aggiungi o rimuovi punti",
+  "field": {
+    "amount": {
+      "label": "Quantità",
+      "unit": "punti"
+    },
+    "change": {
+      "label": "Modifica",
+      "option": {
+        "add": "Aggiungi",
+        "take": "Togli"
+      }
+    }
+  },
+  "line": {
+    "add": "Dai {amount}",
+    "take": "Togli {amount}"
+  }
+}

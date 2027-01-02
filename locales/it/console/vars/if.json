@@ -1,0 +1,5 @@
+{
+  "name": "Di' una cosa o l'altra",
+  "hint": "un testo o un altro: {if:name:quando ha un valore:quando è vuoto}, o {if:name=value:…:…} per una corrispondenza esatta. Le variabili non funzionano nei due testi",
+  "desc": "Sceglie il primo testo quando la variabile indicata ha un valore, il secondo quando è vuota. Scrivine il nome senza graffe, e usa {if:game=Chess:…:…} per controllare un valore esatto. Le variabili non funzionano nei due testi. Se ometti il secondo e il test è falso, non scrive nulla; se questo svuota l'intera riga, il bot la salta invece di inviare un messaggio vuoto."
+}

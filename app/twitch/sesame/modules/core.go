@@ -11,8 +11,10 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/internal/domain/outgress"
+	"ItsBagelBot/pkg/catalog"
 
 	"go.uber.org/zap"
 )
@@ -25,7 +27,7 @@ const (
 func Core(d engine.Deps) module.Module {
 	started := time.Now()
 
-	m := module.FromCatalog("core")
+	m := module.FromCatalog(catalog.ModCore)
 
 	m.Command("ping").Run(func(_ context.Context, c *module.Context, _ string, emit module.Emit) error {
 		emit(&module.Output{
@@ -38,7 +40,7 @@ func Core(d engine.Deps) module.Module {
 
 	m.Command("itsbagelbot").Run(itsBagelBot(d))
 
-	m.On("channel.chat.message", bagelGreet(d))
+	m.On(eventsub.ChatMessage, bagelGreet(d))
 
 	return m.Build()
 }
@@ -80,10 +82,7 @@ func chatLine(text string) module.RunFunc {
 }
 
 func bagelGreet(d engine.Deps) module.EventHandler {
-	log := d.Log
-	if log == nil {
-		log = zap.NewNop()
-	}
+	log := moduleLog(d)
 	return func(ctx context.Context, c *module.Context, emit module.Emit) error {
 		if !d.Special.Has(c.Env.ChatterUserID) {
 			return nil
@@ -118,7 +117,7 @@ func bagelGreet(d engine.Deps) module.EventHandler {
 }
 
 func greetAllowed(ctx context.Context, c *module.Context, d engine.Deps, log *zap.Logger) bool {
-	if c.Env.Origin == "trial" {
+	if c.Env.Trial() {
 		return true
 	}
 	first, err := d.Greet.FirstGreet(ctx, c.BroadcasterID, c.Env.ChatterUserID)

@@ -95,6 +95,8 @@ type actionExec struct {
 	vars    runVars
 	buf     []byte
 	iter    string
+	site    string
+	rolls   int
 	started time.Time
 }
 
@@ -192,6 +194,7 @@ func (x *actionExec) step(s step) {
 	if x.ports.obs != nil {
 		x.ports.obs.enter(x, s)
 	}
+	x.site, x.rolls = s.EffectKey, 0
 	err := x.dispatch(s)
 	if x.signal == signalRetry {
 		x.run.Record.Actions = x.run.Record.Actions[:slot]

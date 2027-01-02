@@ -13,6 +13,7 @@ import (
 	"ItsBagelBot/internal/utils"
 	"ItsBagelBot/internal/watchtime"
 	"ItsBagelBot/pkg/cache"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 	pkg_valkey "ItsBagelBot/pkg/valkey"
 
@@ -24,7 +25,14 @@ type ModuleView = contract.ModuleView
 const (
 	moduleFieldPrefix  = "module:"
 	modulesMarkerField = "modules:projected"
+
+	enabledSuffix          = "enabled"
+	configSuffix           = "config"
+	revisionSuffix         = "revision"
+	accountCreatedAtSuffix = "account_created_at"
 )
+
+func moduleField(name, suffix string) string { return moduleFieldPrefix + name + ":" + suffix }
 
 // SetModule projects one module row of one user. It deliberately does NOT set
 // the modules:projected marker: a single-row event landing on a cold hash must
@@ -35,7 +43,7 @@ const (
 func (v *Store) SetModule(ctx context.Context, userID uint64, mod ModuleView) error {
 
 	defer segment(ctx, "HSET")()
-	if mod.Name == "loyalty" && mod.AccountCreatedAt > 0 {
+	if mod.Name == catalog.ModLoyalty && mod.AccountCreatedAt > 0 {
 		restored, err := v.RestoreAccount(ctx, userID, mod.AccountCreatedAt)
 		if err != nil || !restored {
 			return err
@@ -43,9 +51,9 @@ func (v *Store) SetModule(ctx context.Context, userID uint64, mod ModuleView) er
 	}
 
 	key := cache.UserKey(settingsKeyPrefix, userID)
-	configField := "module:" + mod.Name + ":config"
+	configField := moduleField(mod.Name, configSuffix)
 
-	revisionField := "module:" + mod.Name + ":revision"
+	revisionField := moduleField(mod.Name, revisionSuffix)
 
 	// Always write the config field, empty string and all, rather than
 	// skipping the write when the config is cleared. Skipping it left the
@@ -68,7 +76,7 @@ func (v *Store) SetModule(ctx context.Context, userID uint64, mod ModuleView) er
 	// nothing anywhere does HEXISTS on a config field. The stray empty field
 	// costs a few bytes until the projection hash expires.
 	keys := []string{key, watchtime.AdmissionKey(userID)}
-	args := []string{revisionField, strconv.Itoa(mod.Revision), "module:" + mod.Name + ":enabled", utils.BoolField(mod.IsEnabled), configField, string(mod.Configs), strconv.Itoa(int(DefaultTTL / time.Second)), strconv.FormatInt(mod.AccountCreatedAt, 10)}
+	args := []string{revisionField, strconv.Itoa(mod.Revision), moduleField(mod.Name, enabledSuffix), utils.BoolField(mod.IsEnabled), configField, string(mod.Configs), strconv.Itoa(int(DefaultTTL / time.Second)), strconv.FormatInt(mod.AccountCreatedAt, 10)}
 	return pkg_valkey.RunHashRevisionGateModule(ctx, v.primary, keys, args).Error()
 }
 
@@ -85,7 +93,7 @@ func (v *Store) SetModulesWithTTL(ctx context.Context, userID uint64, modules []
 	// can establish the incarnation before writing, so the other's first
 	// restoration cannot clear an already committed loyalty configuration.
 	for _, mod := range modules {
-		if mod.Name == "loyalty" && mod.AccountCreatedAt > 0 {
+		if mod.Name == catalog.ModLoyalty && mod.AccountCreatedAt > 0 {
 			restored, err := v.RestoreAccount(ctx, userID, mod.AccountCreatedAt)
 			if err != nil || !restored {
 				return err
@@ -137,13 +145,13 @@ func parseModules(fields map[string]string) map[string]ModuleView {
 		mod := byName[name]
 		mod.Name = name
 		switch suffix {
-		case "enabled":
+		case enabledSuffix:
 			mod.IsEnabled = value == "1"
-		case "config":
+		case configSuffix:
 			mod.Configs = codec.RawMessage(value)
-		case "revision":
+		case revisionSuffix:
 			mod.Revision, _ = strconv.Atoi(value)
-		case "account_created_at":
+		case accountCreatedAtSuffix:
 			mod.AccountCreatedAt, _ = strconv.ParseInt(value, 10, 64)
 		}
 		byName[name] = mod
@@ -182,7 +190,7 @@ func ModuleMap(list []ModuleView) map[string]ModuleView {
 }
 
 func parseModuleField(field string) (name, suffix string, ok bool) {
-	rest, found := strings.CutPrefix(field, "module:")
+	rest, found := strings.CutPrefix(field, moduleFieldPrefix)
 	if !found {
 		return "", "", false
 	}
@@ -197,7 +205,7 @@ func (v *Store) GetModule(ctx context.Context, userID uint64, name string) (Modu
 	defer segment(ctx, "HMGET")()
 
 	key := cache.UserKey(settingsKeyPrefix, userID)
-	fields, err := pkg_valkey.Exec1(ctx, v.client, pkg_valkey.HMGetCmd(v.client, key, "module:"+name+":enabled", "module:"+name+":config", "module:"+name+":account_created_at")).ToArray()
+	fields, err := pkg_valkey.Exec1(ctx, v.client, pkg_valkey.HMGetCmd(v.client, key, moduleField(name, enabledSuffix), moduleField(name, configSuffix), moduleField(name, accountCreatedAtSuffix))).ToArray()
 	if err != nil {
 		return ModuleView{}, false, err
 	}

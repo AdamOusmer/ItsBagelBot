@@ -11,9 +11,11 @@ import (
 	"time"
 
 	"ItsBagelBot/internal/domain/automation"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 
 	"github.com/stretchr/testify/assert"
@@ -42,7 +44,7 @@ func newFloodRig(t *testing.T, durable bool, log func(valkey.Client) *ValkeyRunL
 	client := newHotPathTestClient(t)
 	rig := &floodRig{client: client, bid: uniqueBroadcaster(), log: log(client)}
 	d := Deps{
-		Proj:     fakeReader{modules: map[string]projection.ModuleView{AutomationsModuleName: on()}},
+		Proj:     fakeReader{modules: map[string]projection.ModuleView{catalog.ModAutomations: on()}},
 		Live:     liveAlways{},
 		Cooldown: NoopCooldown{},
 		Pub:      discardPublisher{},
@@ -68,7 +70,7 @@ func newFloodRig(t *testing.T, durable bool, log func(valkey.Client) *ValkeyRunL
 func (r *floodRig) message(t *testing.T, i int) *bus.Message {
 	t.Helper()
 	env := lane.Envelope{
-		Type: chatType, Lane: "standard", EventID: "flood-" + strconv.Itoa(i), Text: "!hello",
+		Type: eventsub.ChatMessage, Lane: "standard", EventID: "flood-" + strconv.Itoa(i), Text: "!hello",
 		BroadcasterUserID: strconv.FormatUint(r.bid, 10), ChatterUserID: "999", ChatterUserLogin: "viewer",
 	}
 	body, err := codec.Marshal(env)
@@ -101,7 +103,7 @@ func (r *floodRig) flood(t *testing.T, messages int, pace time.Duration) floodRe
 
 func (r *floodRig) runLogLength(t *testing.T) int64 {
 	t.Helper()
-	n, err := r.client.Do(context.Background(), r.client.B().Llen().Key(runLogKey(r.bid)).Build()).AsInt64()
+	n, err := r.client.Do(context.Background(), r.client.B().Llen().Key(automation.RunLogKey(r.bid)).Build()).AsInt64()
 	require.NoError(t, err)
 	return n
 }

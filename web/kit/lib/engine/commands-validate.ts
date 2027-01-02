@@ -6,6 +6,7 @@ import { urlFetchNames, URLFETCH_TOKEN_CAP, type FetchDefErrors } from './fetch-
 import { bumpCounterProblem } from './counter-validate';
 
 export const COMMAND_NAME_MAX = 64;
+export const COMMAND_ALIASES_MAX = 25;
 export const RESPONSE_MAX = 500;
 export const RESPONSE_MAX_LINES = 5;
 export const COOLDOWN_MAX = 86400;

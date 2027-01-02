@@ -30,13 +30,12 @@ func SetupProps(r *web.Request, svc *services.Services, userID string) map[strin
 	})
 	wg.Wait()
 	redirectURI := svc.Config.SpotifyRedirectURI
-	slug, warning := oauth.SpotifyFeedback(r.URL.Query(), redirectURI)
+	slug := oauth.SpotifyFeedback(r.URL.Query(), redirectURI)
 	return map[string]any{
 		"needsReconnect": needsReconnect,
 		"connected":      connected,
 		"app":            map[string]any{"present": present, "clientId": clientID},
 		"redirectUri":    redirectURI,
 		"errorSlug":      slug,
-		"connectWarning": warning,
 	}
 }

@@ -12,9 +12,11 @@ import (
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/analytics"
 	catalog "ItsBagelBot/internal/domain/analytics"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/valkeytest"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/idempotency"
+
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
@@ -88,7 +90,7 @@ func TestDeferredExecutionRetainsDeliveryBeforeItsFirstGeneration(t *testing.T) 
 	b := newCompletionBroker(t, ackWait)
 	release := make(chan struct{})
 	m := module.NewModule("deferred", module.KindCore)
-	m.On(chatType, func(ctx context.Context, _ *module.Context, _ module.Emit) error {
+	m.On(eventsub.ChatMessage, func(ctx context.Context, _ *module.Context, _ module.Emit) error {
 		go idempotency.Async(ctx, func(context.Context) error { <-release; return nil })()
 		return nil
 	})

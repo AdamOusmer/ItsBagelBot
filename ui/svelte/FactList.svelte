@@ -7,19 +7,21 @@
 
   type Own = {
     layout?: 'rows' | 'tiles' | 'inline' | 'list';
+    wrap?: boolean;
     class?: string;
     children?: Snippet;
   };
 
   let {
     layout = 'rows',
+    wrap = false,
     class: className = '',
     children,
     ...rest
   }: Own & Omit<SvelteHTMLElements['dl'], keyof Own> = $props();
 
   const classes = $derived(
-    ['bb-facts', layout === 'rows' ? null : `bb-facts--${layout}`, className || null]
+    ['bb-facts', layout === 'rows' ? null : `bb-facts--${layout}`, wrap ? 'bb-facts--wrap' : null, className || null]
       .filter(Boolean)
       .join(' '),
   );

@@ -36,7 +36,7 @@ func (e *Engine) reconcileProviders(ctx context.Context) error {
 	var firstErr error
 	for _, award := range rows {
 		if err := e.reconcileAwardProvider(ctx, award, now); err != nil && !errors.Is(err, errReconciliationSkipped) {
-			if alertErr := e.alert(ctx, award.ID, "billing-reconciliation", err.Error()); alertErr != nil {
+			if alertErr := e.alert(ctx, award.ID, alertBillingReconciliation, err.Error()); alertErr != nil {
 				firstErr = errors.Join(firstErr, alertErr)
 			}
 		}
@@ -251,7 +251,7 @@ func (result providerResult) finishIssue(ctx context.Context) error {
 	if err := upsertProviderAlert(ctx, providerAlert{db: result.db, awardID: result.operation.AwardID, operationID: result.operation.ID, message: result.reason.Error(), now: result.now}); err != nil {
 		return err
 	}
-	_, err := result.operation.Update().Where(billingoperation.VersionEQ(result.operation.Version)).ClearLeaseUntil().SetVersion(result.operation.Version + 1).SetState("needs_review").SetLastError(result.reason.Error()).SetUpdatedAt(result.now).Save(ctx)
+	_, err := result.operation.Update().Where(billingoperation.VersionEQ(result.operation.Version)).ClearLeaseUntil().SetVersion(result.operation.Version + 1).SetState(string(operationNeedsReview)).SetLastError(result.reason.Error()).SetUpdatedAt(result.now).Save(ctx)
 	return err
 }
 
@@ -260,7 +260,7 @@ func (result providerResult) finishVerified(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	_, err = result.operation.Update().Where(billingoperation.VersionEQ(result.operation.Version)).ClearLeaseUntil().SetVersion(result.operation.Version + 1).SetState("verified").SetAfterSnapshotJSON(string(encoded)).SetVerifiedAt(result.now).SetLastError("").SetUpdatedAt(result.now).Save(ctx)
+	_, err = result.operation.Update().Where(billingoperation.VersionEQ(result.operation.Version)).ClearLeaseUntil().SetVersion(result.operation.Version + 1).SetState(string(operationVerified)).SetAfterSnapshotJSON(string(encoded)).SetVerifiedAt(result.now).SetLastError("").SetUpdatedAt(result.now).Save(ctx)
 	return err
 }
 
@@ -271,9 +271,9 @@ type providerAlert struct {
 }
 
 func upsertProviderAlert(ctx context.Context, alertData providerAlert) error {
-	alert, err := alertData.db.GiveawayAlert.Query().Where(giveawayalert.AwardIDEQ(alertData.awardID), giveawayalert.CategoryEQ("billing-reconciliation")).Only(ctx)
+	alert, err := alertData.db.GiveawayAlert.Query().Where(giveawayalert.AwardIDEQ(alertData.awardID), giveawayalert.CategoryEQ(string(alertBillingReconciliation))).Only(ctx)
 	if ent.IsNotFound(err) {
-		_, err = alertData.db.GiveawayAlert.Create().SetID(alertData.awardID + ":billing-reconciliation").SetAwardID(alertData.awardID).SetOperationID(alertData.operationID).SetCategory("billing-reconciliation").SetState("unresolved").SetMessage(alertData.message).SetLastSeenAt(alertData.now).Save(ctx)
+		_, err = alertData.db.GiveawayAlert.Create().SetID(alertData.awardID + ":" + string(alertBillingReconciliation)).SetAwardID(alertData.awardID).SetOperationID(alertData.operationID).SetCategory(string(alertBillingReconciliation)).SetState(string(AlertUnresolved)).SetMessage(alertData.message).SetLastSeenAt(alertData.now).Save(ctx)
 		if ent.IsConstraintError(err) {
 			return nil
 		}
@@ -282,6 +282,6 @@ func upsertProviderAlert(ctx context.Context, alertData providerAlert) error {
 	if err != nil {
 		return err
 	}
-	_, err = alert.Update().SetState("unresolved").SetMessage(alertData.message).SetLastSeenAt(alertData.now).Save(ctx)
+	_, err = alert.Update().SetState(string(AlertUnresolved)).SetMessage(alertData.message).SetLastSeenAt(alertData.now).Save(ctx)
 	return err
 }

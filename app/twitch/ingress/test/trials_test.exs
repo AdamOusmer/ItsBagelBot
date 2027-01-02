@@ -154,7 +154,7 @@ defmodule Ingress.TrialReceiverProtocolTest do
   if is_nil(System.find_executable("valkey-server")),
     do: @moduletag(skip: "valkey-server is not installed")
 
-  alias Ingress.{TrialAdmission, TrialMembership, TrialReceiver, TrialValkey, Trials}
+  alias Ingress.{AdminRpc, TrialAdmission, TrialMembership, TrialReceiver, TrialValkey, Trials}
   alias Platform.Sift
 
   setup do
@@ -284,20 +284,26 @@ defmodule Ingress.TrialReceiverProtocolTest do
     assert {:ok, %{trials: [%{received: 0, failed: 0}]}} = Trials.list()
   end
 
-  test "loads count every notification per trial channel like a shard socket" do
-    {:ok, _} = Trials.add("4242")
-    {:ok, _} = Trials.field("4242", "state", "receiving")
+  defp receiver_with_two_chats(id) do
+    {:ok, _} = Trials.add(id)
+    {:ok, _} = Trials.field(id, "state", "receiving")
     pid = start_supervised!({TrialReceiver, [ws_module: Ingress.TrialFakeWS]})
     assert_receive {:trial_connected, primary, _url}, 1_000
 
-    chat = fn id, chat_id ->
+    chat = fn channel_id, chat_id ->
       frame("notification", %{
         subscription: %{type: "channel.chat.message"},
-        event: %{broadcaster_user_id: id, message_id: chat_id}
+        event: %{broadcaster_user_id: channel_id, message_id: chat_id}
       })
     end
 
-    send(pid, {:fake_ws, primary, [chat.("4242", "a"), chat.("4242", "a"), chat.("9999", "b")]})
+    send(pid, {:fake_ws, primary, [chat.(id, "a"), chat.(id, "a"), chat.("9999", "b")]})
+    :sys.get_state(pid)
+    pid
+  end
+
+  test "loads count every notification per trial channel like a shard socket" do
+    pid = receiver_with_two_chats("4242")
 
     assert %{
              slot: 0,
@@ -308,6 +314,22 @@ defmodule Ingress.TrialReceiverProtocolTest do
              burst: 2,
              bursts: %{"4242" => 2}
            } = TrialReceiver.status(pid)
+  end
+
+  test "the fleet reply counts trial chat as plain numbers" do
+    start_supervised!({Horde.Registry, name: Ingress.Registry, keys: :unique, members: :auto})
+    receiver_with_two_chats("987654321")
+
+    {:reply, body} = AdminRpc.request(%{body: "{}"})
+    reply = IO.iodata_to_binary(body)
+
+    assert %{
+             "trial_loads" => [2],
+             "trial_burst_loads" => [2],
+             "trial_sockets" => [%{"slot" => 0, "channels" => 1, "load" => 2, "burst" => 2}]
+           } = Sift.decode!(reply)
+
+    refute reply =~ "987654321"
   end
 
   test "each socket slot subscribes only the channels assigned to it" do

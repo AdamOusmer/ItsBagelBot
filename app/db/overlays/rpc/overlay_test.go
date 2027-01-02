@@ -69,6 +69,26 @@ func TestOverlayRPCRefusals(t *testing.T) {
 	}
 }
 
+func TestOwnerLookupByTemplate(t *testing.T) {
+	nc := serve(t)
+	added := request[overlaysrpc.OverlayView](t, nc, overlaysrpc.OverlayAddTemplateSubject,
+		overlaysrpc.OverlayAddTemplateRequest{OverlayUserRequest: overlaysrpc.OverlayUserRequest{UserID: "1001"}, Template: "pet"})
+	require.Equal(t, domainrpc.CodeOK, added.Code, added.Error)
+
+	for _, tc := range []struct {
+		user string
+		want domainrpc.Code
+	}{
+		{"1001", domainrpc.CodeOK},
+		{"1002", domainrpc.CodeNotFound},
+		{"nobody", domainrpc.CodeNotFound},
+	} {
+		reply := request[overlaysrpc.OwnerPoweredReply](t, nc, overlaysrpc.OwnerPoweredByTokenSubject,
+			overlaysrpc.OwnerPoweredByTokenRequest{UserID: tc.user, Template: "pet"})
+		require.Equal(t, tc.want, reply.Code, tc.user)
+	}
+}
+
 func TestSongOverlaySavesItsOwnSettings(t *testing.T) {
 	nc := serve(t)
 	user := overlaysrpc.OverlayUserRequest{UserID: "1001"}
@@ -142,4 +162,41 @@ func TestOwnerOverlayLookupFollowsTheCurrentLink(t *testing.T) {
 			require.Equal(t, tc.want == domainrpc.CodeOK, reply.Unified != nil)
 		})
 	}
+}
+
+func TestTemplateAlphaRevocation(t *testing.T) {
+	for _, tc := range []struct {
+		add      overlaysrpc.OverlayAddTemplateRequest
+		settings map[string]any
+	}{
+		{overlaysrpc.OverlayAddTemplateRequest{Template: "mcsr", Style: "bastion", Instance: true}, map[string]any{"layout": "compact"}},
+		{overlaysrpc.OverlayAddTemplateRequest{Template: "pet"}, map[string]any{"animal": "rex"}},
+	} {
+		t.Run(tc.add.Template, func(t *testing.T) { assertRevoked(t, tc.add, tc.settings) })
+	}
+}
+
+func assertRevoked(t *testing.T, add overlaysrpc.OverlayAddTemplateRequest, settings map[string]any) {
+	t.Helper()
+	nc, access := serveLapsing(t)
+	user := overlaysrpc.OverlayUserRequest{UserID: "1001"}
+	add.OverlayUserRequest = user
+	added := request[overlaysrpc.OverlayView](t, nc, overlaysrpc.OverlayAddTemplateSubject, add)
+	require.Equal(t, domainrpc.CodeOK, added.Code, added.Error)
+	ref := overlaysrpc.OverlayRefRequest{OverlayUserRequest: user, ID: added.ID}
+	save := overlaysrpc.OverlaySaveRequest{OverlayRefRequest: ref, Revision: added.Revision, Widget: &overlaysrpc.WidgetConfig{Kind: add.Template, Settings: settings}}
+	access.now(t)
+	for _, tc := range []struct {
+		subject string
+		req     any
+	}{
+		{overlaysrpc.OverlayAddTemplateSubject, add}, {overlaysrpc.OverlayRotateSubject, ref}, {overlaysrpc.OverlaySaveSubject, save},
+	} {
+		reply := request[overlaysrpc.OverlayView](t, nc, tc.subject, tc.req)
+		assert.Equal(t, domainrpc.CodeForbidden, reply.Code, tc.subject)
+	}
+	list := request[overlaysrpc.OverlayListReply](t, nc, overlaysrpc.OverlayListSubject, user)
+	assert.Empty(t, list.Overlays)
+	view := request[overlaysrpc.OverlayView](t, nc, overlaysrpc.OverlayGetSubject, ref)
+	assert.Empty(t, view.Document)
 }

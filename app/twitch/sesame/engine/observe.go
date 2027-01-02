@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"ItsBagelBot/internal/domain/event/eventsub"
+
 	"go.uber.org/zap"
 )
 
@@ -30,7 +32,7 @@ type Observer interface {
 
 const (
 	observerQueueDepth    = 256
-	observerFlushInterval = 20 * time.Millisecond
+	observerFlushInterval = time.Second
 )
 
 type observerLane struct {
@@ -127,8 +129,8 @@ func (ev ObservedEvent) AnsweredCommand() bool {
 }
 
 func observationType(kind string) string {
-	if kind == chatType {
-		return chatType
+	if kind == eventsub.ChatMessage {
+		return eventsub.ChatMessage
 	}
 	return strings.Clone(kind)
 }

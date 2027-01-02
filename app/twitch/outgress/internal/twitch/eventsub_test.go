@@ -6,6 +6,8 @@ package twitch
 import (
 	"reflect"
 	"testing"
+
+	"ItsBagelBot/internal/domain/event/eventsub"
 )
 
 func TestClientSubscriptionsWatchConduitShards(t *testing.T) {
@@ -27,8 +29,8 @@ func TestChannelSubscriptionsOrder(t *testing.T) {
 	if got := specs[0].Type; got != "stream.online" {
 		t.Errorf("first spec = %q, want stream.online (the go-live beacon)", got)
 	}
-	if got := specs[len(specs)-1].Type; got != ChatMessageType {
-		t.Errorf("last spec = %q, want %s", got, ChatMessageType)
+	if got := specs[len(specs)-1].Type; got != eventsub.ChatMessage {
+		t.Errorf("last spec = %q, want %s", got, eventsub.ChatMessage)
 	}
 
 	appToken := map[string]bool{"stream.online": true, "stream.offline": true, "channel.update": true, "channel.raid": true}
@@ -63,7 +65,7 @@ func TestPublicChatSubscriptionsReadAsBot(t *testing.T) {
 		}
 		got = append(got, spec.Type)
 	}
-	types := []string{ChatNotificationType, "channel.chat.message_delete", "channel.chat.clear_user_messages", "channel.chat.clear", ChatMessageType}
+	types := []string{"channel.chat.notification", "channel.chat.message_delete", "channel.chat.clear_user_messages", "channel.chat.clear", "channel.chat.message"}
 	if !reflect.DeepEqual(got, types) {
 		t.Fatalf("bot chat types = %v", got)
 	}
@@ -72,7 +74,7 @@ func TestPublicChatSubscriptionsReadAsBot(t *testing.T) {
 func userUpdateSpecs(specs []SubSpec) []SubSpec {
 	var found []SubSpec
 	for _, s := range specs {
-		if s.Type == UserUpdateType {
+		if s.Type == eventsub.UserUpdate {
 			found = append(found, s)
 		}
 	}
@@ -84,7 +86,7 @@ func TestChannelSubscriptionsIncludeUserUpdate(t *testing.T) {
 	if len(found) != 1 {
 		t.Fatalf("user.update specs = %+v, want exactly one", found)
 	}
-	want := SubSpec{Type: UserUpdateType, Version: "1", Condition: map[string]string{"user_id": "123"}}
+	want := SubSpec{Type: eventsub.UserUpdate, Version: "1", Condition: map[string]string{"user_id": "123"}}
 	if !reflect.DeepEqual(found[0], want) {
 		t.Fatalf("user.update spec = %+v, want %+v", found[0], want)
 	}

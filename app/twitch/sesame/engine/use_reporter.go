@@ -13,6 +13,7 @@ import (
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/idempotency"
+
 	"github.com/google/uuid"
 
 	"go.uber.org/zap"

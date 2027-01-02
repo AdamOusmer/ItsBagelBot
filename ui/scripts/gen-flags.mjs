@@ -13,7 +13,7 @@ const set = require('@iconify-json/circle-flags/icons.json');
 const { version } = require('@iconify-json/circle-flags/package.json');
 
 // Lowercase ISO 3166-1 region codes.
-const FLAGS = ['br', 'de', 'es', 'fr', 'gb', 'ru'];
+const FLAGS = ['br', 'de', 'es', 'fr', 'gb', 'it', 'ru'];
 
 // Every flag in the set clips itself with the same mask id, so two flags on one
 // page would resolve each other's mask. The mask is dropped; CSS clips the disc.

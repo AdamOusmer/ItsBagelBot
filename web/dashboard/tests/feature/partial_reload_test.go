@@ -65,11 +65,11 @@ var reloadCases = []reloadCase{
 		subject: func(g *tests.Rig) string { return g.Svc.Config.Subjects.Modules + ".automation.summaries" }, full: 1, partial: 1,
 	},
 	{
-		name: "overlays bell skips list", path: "/overlays", state: `{"status":"free","active":true}`, reload: "bell",
+		name: "overlays bell skips list", path: "/overlays/hub", state: `{"status":"free","active":true}`, reload: "bell",
 		subject: func(g *tests.Rig) string { return g.Svc.Config.Subjects.Overlays + ".overlay.list" }, full: 1, partial: 0,
 	},
 	{
-		name: "overlays list", path: "/overlays", state: `{"status":"free","active":true}`, reload: "overlays",
+		name: "overlays list", path: "/overlays/hub", state: `{"status":"free","active":true}`, reload: "overlays",
 		subject: func(g *tests.Rig) string { return g.Svc.Config.Subjects.Overlays + ".overlay.list" }, full: 1, partial: 1,
 	},
 }

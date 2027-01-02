@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"ItsBagelBot/internal/domain/invalidate"
 	"ItsBagelBot/pkg/cache"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -76,18 +77,18 @@ func assertUnrelatedLoadRetained(t *testing.T, predicate bool) {
 }
 
 type invalidationFeed struct {
-	watches map[string]func(cache.Event)
+	watches map[invalidate.Scope]func(cache.Event)
 	gap     func()
 }
 
-func (f *invalidationFeed) Watch(scope string, fn func(cache.Event)) { f.watches[scope] = fn }
-func (f *invalidationFeed) WatchGap(fn func())                       { f.gap = fn }
+func (f *invalidationFeed) Watch(scope invalidate.Scope, fn func(cache.Event)) { f.watches[scope] = fn }
+func (f *invalidationFeed) WatchGap(fn func())                                 { f.gap = fn }
 
 func TestCacheBindingsEvictOnlyTheirKeysAndClearOnGap(t *testing.T) {
-	f := &invalidationFeed{watches: make(map[string]func(cache.Event))}
+	f := &invalidationFeed{watches: make(map[invalidate.Scope]func(cache.Event))}
 	c := cache.New[int](16, time.Minute).InvalidateOn(f, cache.UserKeys("user:"), "status", "grant")
 	defer c.Close()
-	for _, scope := range []string{"status", "grant"} {
+	for _, scope := range []invalidate.Scope{"status", "grant"} {
 		c.Set("user:7", 7)
 		c.Set("user:8", 8)
 		f.watches[scope](cache.Event{ID: 7})

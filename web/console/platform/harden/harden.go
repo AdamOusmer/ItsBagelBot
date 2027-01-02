@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"go.laravel.com/web"
+
+	"ItsBagelBot/internal/domain/i18n"
 )
 
 var baseDirectives = []string{
@@ -18,7 +20,7 @@ var baseDirectives = []string{
 	"style-src-attr 'unsafe-inline'",
 	"font-src 'self'",
 	"img-src 'self' data:",
-	"connect-src 'self' https://dashboard.itsbagelbot.com https://*.nr-data.net",
+	"connect-src 'self' " + i18n.DashboardURL + " https://*.nr-data.net",
 	"object-src 'none'",
 	"base-uri 'self'",
 	"frame-ancestors 'none'",

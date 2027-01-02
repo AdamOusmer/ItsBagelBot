@@ -63,8 +63,6 @@ defmodule Ingress.Config do
 
   def automod_trial_subject, do: Application.get_env(:ingress, :automod_trial_subject)
 
-  def invalidation_subject, do: Application.fetch_env!(:ingress, :invalidation_subject)
-
   def broadcaster_status_subject,
     do: Application.fetch_env!(:ingress, :broadcaster_status_subject)
 

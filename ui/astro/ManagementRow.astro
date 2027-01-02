@@ -5,7 +5,7 @@ import type { HTMLAttributes } from 'astro/types';
 
 import '../styles/elements/management-row.css';
 
-interface Props extends Omit<HTMLAttributes<'div'>, 'as' | 'href' | 'selectable' | 'selected' | 'expanded' | 'controls' | 'disabled' | 'accent' | 'wrap' | 'stackActions' | 'label' | 'title' | 'meta' | 'class'> {
+interface Props extends Omit<HTMLAttributes<'div'>, 'as' | 'href' | 'selectable' | 'selected' | 'expanded' | 'controls' | 'disabled' | 'accent' | 'wrap' | 'stackActions' | 'cornerActions' | 'label' | 'title' | 'meta' | 'class'> {
     as?: 'div' | 'a' | 'li' | 'article';
     href?: string;
     selectable?: boolean;
@@ -16,6 +16,7 @@ interface Props extends Omit<HTMLAttributes<'div'>, 'as' | 'href' | 'selectable'
     accent?: boolean;
     wrap?: boolean;
     stackActions?: boolean;
+    cornerActions?: boolean;
     label?: string;
     title?: string;
     meta?: string;
@@ -33,6 +34,7 @@ const {
     accent = false,
     wrap = false,
     stackActions = false,
+    cornerActions = false,
     label,
     title,
     meta,
@@ -52,6 +54,7 @@ const classes = [
     disabled ? 'is-off' : null,
     wrap ? 'bb-row--wrap' : null,
     stackActions ? 'bb-row--stack-actions' : null,
+    cornerActions ? 'bb-row--corner-actions' : null,
     hasBelow ? 'bb-row--below' : null,
     className || null,
 ]

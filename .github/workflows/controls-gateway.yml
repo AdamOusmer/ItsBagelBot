@@ -10,23 +10,29 @@ on:
     branches: [ "main" ]
     paths:
       - 'app/controls/gateway/**'
+      - 'pkg/elixir/chat_contract/**'
       - 'pkg/elixir/cache/**'
       - 'pkg/elixir/cowboy/**'
       - 'pkg/elixir/nats/**'
       - 'pkg/elixir/new_relic/**'
+      - 'pkg/elixir/policy/**'
       - 'pkg/elixir/startup/**'
       - 'overlays/**'
+      - 'web/twitch-extension/**'
       - '.github/workflows/controls-gateway.yml'
   push:
     branches: [ "main" ]
     paths:
       - 'app/controls/gateway/**'
+      - 'pkg/elixir/chat_contract/**'
       - 'pkg/elixir/cache/**'
       - 'pkg/elixir/cowboy/**'
       - 'pkg/elixir/nats/**'
       - 'pkg/elixir/new_relic/**'
+      - 'pkg/elixir/policy/**'
       - 'pkg/elixir/startup/**'
       - 'overlays/**'
+      - 'web/twitch-extension/**'
       - '.github/workflows/controls-gateway.yml'
 
 # Superseded PR runs are cancelled; main runs are grouped by commit and never are.
@@ -82,7 +88,7 @@ jobs:
         run: mix format --check-formatted
 
       - name: Compile
-        run: MIX_ENV=test mix compile --warnings-as-errors
+        run: MIX_ENV="test" mix compile --warnings-as-errors
 
       # Integration tests open real sockets against a real local nats-server.
       - name: Install nats-server
@@ -96,14 +102,14 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Run overlay page client tests
+      - name: Run overlay page client and Twitch extension tests
         if: matrix.partition == 1
         working-directory: .
-        run: node --test app/controls/gateway/test/js/client.test.js
+        run: node --test app/controls/gateway/test/js/client.test.js web/twitch-extension/pack.test.mjs
 
       # The suite is almost entirely synchronous socket tests, so it is split by
       # file across runners rather than run wider on one.
       - name: Run Tests
         env:
           MIX_TEST_PARTITION: ${{ matrix.partition }}
-        run: MIX_ENV=test mix test --partitions ${{ strategy.job-total }}
+        run: MIX_ENV="test" mix test --partitions ${{ strategy.job-total }}

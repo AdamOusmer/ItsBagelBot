@@ -176,15 +176,21 @@ export function webHref(locale: Locale, path: string): string {
   return locale === 'en' ? `${SITE.web}${path}` : `${SITE.web}/${locale}${path}`;
 }
 
-export function commandsHref(segment: string): string {
+type ChannelSegment = string;
+
+export function commandsHref(segment: ChannelSegment): string {
   return `${SITE.commands}/user/${segment}`;
 }
 
-export function leaderboardHref(segment: string): string {
+export function leaderboardHref(segment: ChannelSegment): string {
   return `${SITE.leaderboard}/${segment}`;
 }
 
-export function songqueueHref(segment: string): string {
+export function playQueueHref(segment: ChannelSegment): string {
+  return `${SITE.queue}/${segment}`;
+}
+
+export function songqueueHref(segment: ChannelSegment): string {
   return `${SITE.queue}/sr/${segment}`;
 }
 

@@ -1,8 +1,7 @@
 {
-  "titlePre": "Actividad del ciclo de vida de los ",
+  "titlePre": "Eventos de ",
   "titleEm": "fragmentos",
   "description": "Historial reciente y actividad en directo de las conexiones de shards, los vínculos de Conduit y las desconexiones.",
-  "subject": "twitch.ingress.status.>",
   "toneFilter": "Tono del evento",
   "searchPlaceholder": "Buscar eventos…",
   "pauseLabel": "Pausar la actividad",

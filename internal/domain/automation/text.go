@@ -100,7 +100,7 @@ func applySimpleText(op string, in TextOperands) (string, error) {
 	case TextOpReplace:
 		return replaceAll(in), nil
 	case TextOpContains:
-		return strconv.FormatBool(ComparePasses(CompareContains, in.Input, in.Arg1, false)), nil
+		return strconv.FormatBool(CompareCondition{Left: in.Input, Op: CompareContains, Right: in.Arg1}.Passes()), nil
 	case TextOpURLEncode:
 		return url.QueryEscape(in.Input), nil
 	case TextOpCount:
@@ -154,7 +154,7 @@ func splitPick(in TextOperands, intN func(int) int) (string, error) {
 func pickPosition(raw string, parts int, intN func(int) int) (int64, bool) {
 	trimmed := strings.TrimSpace(raw)
 	if strings.EqualFold(trimmed, splitPickRandom) {
-		return int64(intN(parts)), true
+		return int64(intN(max(parts, 1))), true
 	}
 	position, err := strconv.ParseInt(trimmed, 10, 64)
 	if position < 0 {

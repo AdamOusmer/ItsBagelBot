@@ -4,12 +4,10 @@
 import { normalizeName } from '@bagel/kit/importer/validate';
 import type {
   CollisionRef,
-  CommitResponse,
   ImportDiagnostic,
   ImportFailedItem,
   ImportFailedKind,
   ImportManifest,
-  ImportStats,
   PreviewResponse
 } from '@bagel/kit';
 
@@ -163,12 +161,4 @@ export function buildRetryManifest(sentManifestJson: string, failedItems: Import
     if (rows.length) out[rowKind] = rows;
   }
   return Object.keys(out).length ? JSON.stringify(out) : '{}';
-}
-
-const STAT_KEYS: readonly (keyof ImportStats)[] = ['commands', 'timers', 'triggers', 'quotes'];
-
-export function mergeRetry(prev: CommitResponse, next: CommitResponse): CommitResponse {
-  const applied = { ...prev.applied };
-  for (const key of STAT_KEYS) applied[key] += next.applied[key];
-  return { ...prev, applied, failed: next.failed, diagnostics: next.diagnostics };
 }

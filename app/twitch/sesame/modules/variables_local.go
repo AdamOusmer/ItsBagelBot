@@ -103,7 +103,7 @@ func followedAt(ctx context.Context, d engine.Deps, c *module.Context) (time.Tim
 		return time.Time{}, nil
 	}
 	result, err := d.Followage.Lookup(ctx, engine.FollowageQuery{
-		BroadcasterID: c.Env.BroadcasterUserID, TargetID: c.Env.ChatterUserID, TargetLogin: c.Env.ChatterUserLogin, Trial: c.Env.Origin == "trial",
+		BroadcasterID: c.Env.BroadcasterUserID, TargetID: c.Env.ChatterUserID, TargetLogin: c.Env.ChatterUserLogin, Trial: c.Env.Trial(),
 	})
 	if !result.UserFound || !result.Following {
 		return time.Time{}, err
@@ -179,15 +179,14 @@ func queueVariables(d engine.Deps) variableRead {
 		if d.Queue == nil {
 			return nil, nil
 		}
-		entries, size, err := d.Queue.List(ctx, c.BroadcasterID, 10)
+		snapshot, err := d.Queue.Snapshot(ctx, c.BroadcasterID, queueListLen)
 		if err != nil {
 			return nil, err
 		}
-		open, err := d.Queue.IsOpen(ctx, c.BroadcasterID)
-		if err != nil {
-			return nil, err
-		}
-		return map[string]string{"size": i64(size), "entries": strings.Join(entries, ", "), "open": strconv.FormatBool(open)}, nil
+		return map[string]string{
+			"size": i64(snapshot.Total), "open": strconv.FormatBool(snapshot.Accepting(time.Now())),
+			"entries": strings.Join(queueNames(snapshot.Waiting), ", "), "playing": strings.Join(queueNames(snapshot.Playing), ", "),
+		}, nil
 	}
 }
 
@@ -208,7 +207,7 @@ func songVariables(d engine.Deps) variableRead {
 	warn := newSpotifyWarnThrottle()
 	players := cache.NewKeyed[uint64, playerSnapshot](songVariableCacheCapacity, songVariableCacheTTL)
 	return func(ctx context.Context, c *module.Context) (map[string]string, error) {
-		qc, ok := newSongQueueCmd(d, c, songQueueLog(d), warn)
+		qc, ok := newSongQueueCmd(d, c, moduleLog(d), warn)
 		if !ok {
 			return nil, nil
 		}
@@ -225,7 +224,7 @@ func (qc songQueueCmd) nowPlayingVariables(ctx context.Context, players *cache.K
 	if track := player.track; track != nil {
 		return songVariableValues(track.Name, track.Artists, track.URL, qc.requesterOf(ctx, player)), nil
 	}
-	snap, err := qc.snapshot(ctx, player, 0)
+	snap, err := qc.store.Snapshot(ctx, qc.c.BroadcasterID, 0)
 	if err != nil {
 		return nil, err
 	}

@@ -29,3 +29,11 @@ func (s FreshMemberSet) Add(ctx context.Context, client valkey_go.Client, member
 	}
 	return added > 0, nil
 }
+
+func (s FreshMemberSet) Members(ctx context.Context, client valkey_go.Client) ([]string, error) {
+	return SetMembers(ctx, client, s.Key)
+}
+
+func (s FreshMemberSet) Remove(ctx context.Context, client valkey_go.Client, member string) error {
+	return client.Do(ctx, SremCmd(client, s.Key, member)).Error()
+}

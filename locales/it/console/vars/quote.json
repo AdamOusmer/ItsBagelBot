@@ -1,0 +1,5 @@
+{
+  "name": "Una citazione salvata",
+  "hint": "una citazione casuale salvata, o {quote:12} per una numerata (modulo Citazioni)",
+  "desc": "Una citazione casuale dal tuo libro delle citazioni, scritta esattamente come la mostra !quote. {quote:12} sceglie quella numerata; un numero non usato restituisce vuoto. Due {quote} nella stessa risposta sono due citazioni diverse. Richiede il modulo Citazioni."
+}

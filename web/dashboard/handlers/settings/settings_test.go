@@ -10,7 +10,9 @@ import (
 	"testing"
 
 	notificationsrpc "ItsBagelBot/internal/domain/rpc/notifications"
+	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 
+	"ItsBagelBot/web/console/kit"
 	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/dashboard/tests"
 )
@@ -74,6 +76,41 @@ func TestMarkAllReadSendsEveryPositiveId(t *testing.T) {
 	}
 }
 
+func TestDelegateLinkSavesSendThePickedSections(t *testing.T) {
+	for action, verb := range map[string]string{"create": ".create", "updateSections": ".update"} {
+		t.Run(action, func(t *testing.T) {
+			g := tests.NewRig(t, nil)
+			g.AnswerState(t, `{"status":"free","active":true}`)
+			subject := g.Svc.Config.Subjects.Delegation + verb
+			g.Answer(t, subject, `{"ok":true,"token":"tok"}`)
+			client := g.Client.WithHeader("Sec-Fetch-Site", "same-origin").WithHeader("Referer", "/settings")
+			client.Post("/settings?/"+action, url.Values{"token": {"tok"}, "commands": {"on"}, "billing": {"on"}}).AssertRedirect("/settings")
+
+			var sent usersrpc.CreateDelegationRequest
+			for _, body := range g.Seen(subject) {
+				if err := json.Unmarshal([]byte(body), &sent); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if !slices.Equal(sent.Sections, []string{"commands", "billing"}) {
+				t.Errorf("sent sections = %v, want [commands billing]", sent.Sections)
+			}
+		})
+	}
+}
+
+func TestAGrantThatIsGoneIsReportedAsGone(t *testing.T) {
+	for action, verb := range map[string]string{"revoke": ".revoke", "updateSections": ".update"} {
+		t.Run(action, func(t *testing.T) {
+			g := tests.NewRig(t, nil)
+			g.AnswerState(t, `{"status":"free","active":true}`)
+			g.Answer(t, g.Svc.Config.Subjects.Delegation+verb, `{"error":"not found","code":"not_found"}`)
+			g.Client.PostJSON("/settings?/"+action, map[string]any{"token": "tok", "commands": "on"}).AssertStatus(404).
+				AssertJSONPath("error", g.Svc.Catalog.Translate(kit.DefaultLocale, "settings.grantGone", nil))
+		})
+	}
+}
+
 func TestSettingsKeepsFailedReadsUnknown(t *testing.T) {
 	g := tests.NewRig(t, nil)
 	g.AnswerState(t, `{"status":"free","active":true,"session_replay":true}`)
@@ -81,6 +118,27 @@ func TestSettingsKeepsFailedReadsUnknown(t *testing.T) {
 	g.Answer(t, g.Svc.Config.Subjects.Delegation+".access", `{"error":"down","code":"internal"}`)
 	g.Client.Get("/settings").AssertOK().AssertInertia("Settings").
 		AssertProp("given", []any{}).AssertProp("received", nil).AssertProp("sessionReplay.enabled", true)
+}
+
+func TestSettingsTellsWhetherASubscriptionIsStillRunning(t *testing.T) {
+	cases := []struct {
+		name    string
+		state   string
+		running bool
+	}{
+		{"a stored agreement", `{"status":"paid","active":true,"subscription_ref":"tbx-r-1"}`, true},
+		{"a stored agreement on a free account", `{"status":"free","active":true,"subscription_ref":"tbx-r-1"}`, true},
+		{"a pending cancellation", `{"status":"paid","active":true,"subscription_ref":"tbx-r-1","subscription_cancel_pending":true}`, false},
+		{"no agreement", `{"status":"paid","active":true}`, false},
+		{"an unreadable account", `{"error":"unavailable","code":"unavailable"}`, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			g := tests.NewRig(t, nil)
+			g.AnswerState(t, c.state)
+			g.Client.Get("/settings").AssertOK().AssertInertia("Settings").AssertProp("subscriptionRunning", c.running)
+		})
+	}
 }
 
 func TestImportPreviewRefusals(t *testing.T) {

@@ -1,0 +1,43 @@
+{
+  "label": "Avvisi chat",
+  "tagline": "Annuncia follow, sub, cheer, raid e pause pubblicitarie in chat.",
+  "description": "Il bot pubblica un messaggio in chat quando qualcuno segue, si abbona, invia bit o fa un raid, e può annunciare le pause pubblicitarie. Attiva o disattiva ogni avviso e personalizza il messaggio. I nuovi avvisi sono attivi di default, tranne quello per la pubblicità che resta spento finché non lo attivi. Un avviso di follow si attiva al massimo una volta per spettatore ogni tre giorni, così togliere e rimettere il follow non può fare spam in chat.",
+  "replies": {
+    "follow": {
+      "label": "Avviso follow",
+      "tagline": "Quando qualcuno segue il tuo canale. Si attiva una volta per spettatore ogni tre giorni.",
+      "event": "al follow",
+      "defaultMessage": "Grazie per il follow al canale, {user}!"
+    },
+    "sub": {
+      "label": "Avviso abbonamento",
+      "tagline": "Quando qualcuno si abbona o si riabbona.",
+      "event": "all'abbonamento",
+      "defaultMessage": "Benvenuto nella community, {user}! Grazie per l'abbonamento!"
+    },
+    "gift": {
+      "label": "Avviso sub regalate",
+      "tagline": "Quando qualcuno regala abbonamenti. Un messaggio per chi regala, mai per singolo destinatario.",
+      "event": "alle sub regalate",
+      "defaultMessage": "{user} ha appena regalato {count} sub alla community! Grazie!"
+    },
+    "cheer": {
+      "label": "Avviso cheer",
+      "tagline": "Quando qualcuno invia bit.",
+      "event": "al cheer",
+      "defaultMessage": "Grazie per i {bits} bit, {user}!"
+    },
+    "raid": {
+      "label": "Avviso raid",
+      "tagline": "Quando un altro canale fa raid.",
+      "event": "al raid",
+      "defaultMessage": "{user} sta facendo raid sul canale con {viewers} spettatori! Benvenuti a tutti!"
+    },
+    "ads": {
+      "label": "Avviso pausa pubblicitaria",
+      "tagline": "Quando inizia una pausa pubblicitaria. Spento di default.",
+      "event": "alla pausa pubblicitaria",
+      "defaultMessage": "Pausa pubblicitaria per {duration} secondi. Restate nei paraggi, torniamo subito!"
+    }
+  }
+}

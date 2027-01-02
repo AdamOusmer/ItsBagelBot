@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"ItsBagelBot/app/twitch/sesame/engine/scope"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/event/lane"
 )
 
@@ -113,7 +114,7 @@ func (r *chatterRoster) ObserveEnvelope(broadcasterID uint64, env *lane.Envelope
 	if r == nil {
 		return
 	}
-	if env.Type != chatType {
+	if env.Type != eventsub.ChatMessage {
 		return
 	}
 	r.Observe(broadcasterID, chatterIdentity{

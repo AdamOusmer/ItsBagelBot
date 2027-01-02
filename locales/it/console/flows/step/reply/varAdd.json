@@ -1,0 +1,20 @@
+{
+  "label": "Aggiungi a una variabile",
+  "summary": "Aumenta o diminuisci un valore",
+  "field": {
+    "scope": {
+      "label": "Salvata per",
+      "option": {
+        "channel": "Il canale",
+        "viewer": "Questo spettatore"
+      }
+    },
+    "name": {
+      "label": "Nome",
+      "placeholder": "morti"
+    },
+    "amount": {
+      "label": "Quantità"
+    }
+  }
+}

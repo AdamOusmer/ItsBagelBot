@@ -69,12 +69,12 @@ func TestRegistrationAndErasureRefreshStats(t *testing.T) {
 	stats, err := repo.UserStats(ctx)
 	require.NoError(t, err)
 	require.EqualValues(t, 1, stats.Total)
-	var scopes []string
-	for _, scope := range []string{invalidate.ScopeStatus, invalidate.ScopeUser} {
+	var scopes []invalidate.Scope
+	for _, scope := range []invalidate.Scope{invalidate.ScopeStatus, invalidate.ScopeUser} {
 		repo.Invalidations().Watch(scope, func(e cache.Event) { scopes = append(scopes, e.Scope) })
 	}
 	require.NoError(t, repo.Delete(ctx, 1001))
-	require.Equal(t, []string{invalidate.ScopeStatus, invalidate.ScopeUser}, scopes)
+	require.Equal(t, []invalidate.Scope{invalidate.ScopeStatus, invalidate.ScopeUser}, scopes)
 	stats, err = repo.UserStats(ctx)
 	require.NoError(t, err)
 	require.Zero(t, stats.Total)
@@ -99,7 +99,7 @@ func TestPreferenceInvalidationsFollowFlush(t *testing.T) {
 	require.NoError(t, repo.Register(ctx, repository.Registration{ID: 1001, Username: "account", Email: "account@example.com"}))
 	require.NoError(t, repo.SetCreatorCode(ctx, 1001, "account"))
 	var committed []string
-	for _, scope := range []string{invalidate.ScopeLocale, invalidate.ScopeStatus} {
+	for _, scope := range []invalidate.Scope{invalidate.ScopeLocale, invalidate.ScopeStatus} {
 		repo.Invalidations().Watch(scope, func(e cache.Event) {
 			row := client.User.GetX(ctx, e.ID)
 			committed = append(committed, fmt.Sprintf("%s:%s:%s", e.Scope, row.Locale, *row.CreatorCode))

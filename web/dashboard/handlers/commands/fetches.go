@@ -84,6 +84,20 @@ func precheckConflicts(ctx context.Context, userID string, def defForm, errs val
 	}
 }
 
+func mayUseKey(r *web.Request, userID string, def defForm) bool {
+	if def.KeyLabel == "" || session.HasOwnerAccess(session.Current(r)) {
+		return true
+	}
+	saved, err := services.From(r.Context()).FetchList(r.Context(), userID, true)
+	return err == nil && slices.ContainsFunc(saved.Defs, func(d fetchkeyrpc.FetchView) bool {
+		return d.KeyLabel == def.KeyLabel && d.URL == def.URL
+	})
+}
+
+func ownerOnlyFetch() FetchOutcome {
+	return fetchFailure(http.StatusForbidden, map[string]any{"ok": false, "error": "Only the account owner can do that."})
+}
+
 func saveFetch(r *web.Request, userID string, form forms.Form) FetchOutcome {
 	svc := services.From(r.Context())
 	def := parseDefForm(form)
@@ -96,6 +110,9 @@ func saveFetch(r *web.Request, userID string, form forms.Form) FetchOutcome {
 			first = errs.First()
 		}
 		return fetchFailure(http.StatusBadRequest, map[string]any{"ok": false, "errors": errs, "error": first})
+	}
+	if !mayUseKey(r, userID, def) {
+		return ownerOnlyFetch()
 	}
 	input := services.FetchDefInput{Name: def.Name, URL: def.URL, JSONPath: def.Path, IsActive: true, KeyLabel: def.KeyLabel}
 	if def.Renamed {
@@ -161,6 +178,9 @@ func RehearseFetch(r *web.Request, userID string, form forms.Form) FetchOutcome 
 	def := parseDefForm(form)
 	if invalid := testDraftError(def); invalid != "" {
 		return fetchFailure(http.StatusBadRequest, map[string]any{"ok": false, "error": invalid})
+	}
+	if !mayUseKey(r, userID, def) {
+		return ownerOnlyFetch()
 	}
 	reply, err := services.From(r.Context()).FetchRehearse(r.Context(), userID, services.FetchDefInput{Name: rehearsalName(def), URL: def.URL, JSONPath: def.Path, KeyLabel: def.KeyLabel})
 	if err != nil {

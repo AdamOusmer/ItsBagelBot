@@ -104,6 +104,10 @@ func fsDefinitionIssues(raw any) []Issue {
 	if err != nil {
 		return []Issue{{Path: "definition", Code: domain.CodeInvalidFormat}}
 	}
+	return fsValidationIssues(def)
+}
+
+func fsValidationIssues(def Definition) []Issue {
 	issues := domain.Validate(def)
 	out := make([]Issue, len(issues))
 	for i, is := range issues {
@@ -174,32 +178,45 @@ func fsCheckedEntry(raw map[string]any, base FlowImportEntry, seenRefs map[strin
 		base.Issues = issues
 		return base
 	}
-	defObj, _ := fsIsObject(raw["definition"])
-	neutral, setup := fsNeutralDefinition(defObj, func(action map[string]any, path string, notes *[]SetupNote) map[string]any { return action })
-	def, err := fsToDefinition(neutral)
-	if err != nil {
-		base.Status = "invalid"
-		base.Issues = []Issue{{Path: "definition", Code: domain.CodeInvalidFormat}}
-		return base
-	}
-	after := domain.Validate(def)
-	if len(after) > 0 {
-		mapped := make([]Issue, len(after))
-		for i, is := range after {
-			mapped[i] = Issue{Path: fsDefinitionPath(is.Path), Code: is.Code}
-		}
-		base.Status = "invalid"
-		base.Issues = mapped
-		return base
-	}
+	def, _ := fsToDefinition(raw["definition"])
 	base.Status = "ready"
 	base.Issues = []Issue{}
-	base.Setup = setup
-	if ref, ok := raw["ref"].(string); ok {
-		base.Ref = ref
-	}
+	base.Ref = fsStr(raw["ref"])
 	base.Definition = &def
 	return base
+}
+
+func fsNeutralEntries(entries []FlowImportEntry) []FlowImportEntry {
+	var defs []Definition
+	for _, entry := range entries {
+		if entry.Definition != nil {
+			defs = append(defs, *entry.Definition)
+		}
+	}
+	keep := func(action map[string]any, _ string, _ *[]SetupNote) map[string]any { return action }
+	rules := fsNeutralRules{run: keep, kept: fsNamesReadByLogins(defs)}
+	out := make([]FlowImportEntry, len(entries))
+	for i, entry := range entries {
+		out[i] = fsNeutralEntry(entry, rules)
+	}
+	return out
+}
+
+func fsNeutralEntry(entry FlowImportEntry, rules fsNeutralRules) FlowImportEntry {
+	if entry.Definition == nil {
+		return entry
+	}
+	neutral, setup := fsNeutralDefinition(fsToMap(*entry.Definition), rules)
+	def, err := fsToDefinition(neutral)
+	if err != nil {
+		return fsEmptied(entry, "invalid", []Issue{{Path: "definition", Code: domain.CodeInvalidFormat}})
+	}
+	if after := fsValidationIssues(def); len(after) > 0 {
+		return fsEmptied(entry, "invalid", after)
+	}
+	entry.Setup = setup
+	entry.Definition = &def
+	return entry
 }
 
 func fsParseEntry(raw any, index int, seenRefs map[string]bool) FlowImportEntry {

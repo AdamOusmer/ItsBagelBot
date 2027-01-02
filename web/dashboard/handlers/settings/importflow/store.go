@@ -9,6 +9,7 @@ import (
 
 	"ItsBagelBot/internal/domain/rpc/projection"
 
+	"ItsBagelBot/web/console/platform/fabric"
 	"ItsBagelBot/web/console/platform/rpc"
 	"ItsBagelBot/web/dashboard/services"
 )
@@ -52,7 +53,7 @@ func (s RPCStore) AddQuote(ctx context.Context, userID UserID, quote Quote) erro
 }
 
 func (s RPCStore) PatchModule(ctx context.Context, userID UserID, patch ModulePatch) error {
-	_, err := s.Svc.PatchModule(ctx, services.ModulePatch{UserID: string(userID), Name: patch.Name, IsEnabled: true, Partial: patch.Configs})
+	_, err := s.Svc.PatchOrRefuse(ctx, services.ModulePatch{UserID: string(userID), Name: patch.Name, IsEnabled: true, Partial: patch.Configs, ExpectedRev: &patch.Revision})
 	return err
 }
 
@@ -61,6 +62,6 @@ func (s RPCStore) RecipeLeftNames(ctx context.Context, userID UserID) (map[strin
 }
 
 func (s RPCStore) Committed(ctx context.Context, userID UserID) {
-	s.Svc.Fabric.Invalidate("commands:"+string(userID), "modules:"+string(userID))
+	s.Svc.Fabric.Invalidate(fabric.FamilyCommands.Key(string(userID)), fabric.FamilyModules.Key(string(userID)))
 	s.Svc.EdgePurger.SchedulePurgeChannel(ctx, string(userID))
 }

@@ -17,6 +17,7 @@ import (
 
 	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/console/platform/impersonation"
+	"ItsBagelBot/web/console/platform/rpc"
 
 	"ItsBagelBot/web/admin/access"
 	"ItsBagelBot/web/admin/actions"
@@ -131,6 +132,9 @@ func restart(t target) *web.Response {
 	svc := t.svc()
 	entry := actions.Entry{Admin: t.admin, Action: "restart", Target: t.ref.UserID}
 	run := func(ctx context.Context) (struct{}, error) {
+		if err := requireOnboarded(ctx, svc, t.ref); err != nil {
+			return struct{}{}, err
+		}
 		return struct{}{}, svc.RestartUserEventSub(ctx, t.ref.UserID)
 	}
 	return actions.Audited(t.r, entry, run, func(struct{}) *web.Response {
@@ -151,6 +155,10 @@ func viewAsURL(t target, origin string, subject user) (string, error) {
 	return origin + "/auth/impersonate?t=" + token, nil
 }
 
+func mayViewAs(t target, subject user) bool {
+	return strconv.FormatUint(subject.ID, 10) != t.svc().Config.Bot.UserID || access.Allows(t.admin.Role, access.BotToken)
+}
+
 func impersonate(t target) *web.Response {
 	svc := t.svc()
 	origin := svc.Config.DashboardPublicOrigin
@@ -159,6 +167,9 @@ func impersonate(t target) *web.Response {
 		subject, err := svc.UserLookup(ctx, t.admin.ID, t.ref.UserID, false)
 		if err != nil {
 			return "", err
+		}
+		if !mayViewAs(t, subject) {
+			return "", &rpc.Error{Code: rpc.CodeForbidden, Message: "forbidden: owner role or higher required"}
 		}
 		return viewAsURL(t, origin, subject)
 	}

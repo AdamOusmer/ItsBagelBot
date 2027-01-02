@@ -35,7 +35,7 @@
 </script>
 
 <Stack as="section" gap={2}>
-  <Heading level={3} variant="label">{t(showLink ? 'admin.users.viewAsTitle' : 'admin.users.actionsTitle')}</Heading>
+  <Heading level={6} as="h3" variant="title">{t(showLink ? 'admin.users.viewAsTitle' : 'admin.users.actionsTitle')}</Heading>
   {@render children()}
   {#if showLink}
     <Collapse open={!notMinted} gap="var(--bb-space-2)">

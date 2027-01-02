@@ -164,5 +164,6 @@ func TestKeyValue(t *testing.T) {
 		{"max 512", strings.Repeat("x", 512), nil},
 		{"empty", "", validate.ErrKeyValue},
 		{"513 chars", strings.Repeat("x", 513), validate.ErrKeyValue},
+		{"line break", "live credential\r\nsample", validate.ErrKeyValue},
 	})
 }

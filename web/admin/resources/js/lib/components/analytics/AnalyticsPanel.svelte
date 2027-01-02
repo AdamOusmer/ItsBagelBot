@@ -23,7 +23,7 @@
 <section aria-label={title} aria-busy={loading} class="entry">
   <Stack gap={4}>
     <Stack gap={1}>
-      <Heading level={3} variant="card">{title}</Heading>
+      <Heading level={6} as="h3" variant="title">{title}</Heading>
       <Text as="p" size="sm" tone="muted">{t(`admin.analytics.hint.${id}`)}</Text>
     </Stack>
     {@render summary?.()}

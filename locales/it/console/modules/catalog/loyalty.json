@@ -1,0 +1,16 @@
+{
+  "label": "Punti fedeltà",
+  "tagline": "Gli spettatori guadagnano valuta del canale con sub, cheer e tempo di visione.",
+  "description": "Dai alla tua community la sua valuta: gli spettatori guadagnano punti per abbonamenti, riabbonamenti, sub regalate, bit e semplicemente guardando (tutti in chat guadagnano ogni 5 minuti mentre sei live). Dai un nome alla valuta, regola ogni tariffa e lascia che i mod assegnino punti con !points set/add. Gli spettatori controllano il proprio saldo con !points. Scommessa e Duelli spendono da questo registro e si attivano da questa pagina. Non possono funzionare mentre la valuta è spenta. Si abbina a Contatori e ricompense punti canale che assegnano punti. Azzera i punti di tutti gli spettatori da questa pagina.",
+  "commands": {
+    "points": "Controlla il tuo saldo e tempo di visione.",
+    "points_give_user_500": "Dona parte dei tuoi punti a un altro spettatore.",
+    "leaderboard": "Mostra i primi posti del canale.",
+    "points_set_user_500": "Imposta il saldo di uno spettatore.",
+    "points_add_user_500": "Assegna punti a uno spettatore.",
+    "points_remove_user_500": "Rimuovi punti da uno spettatore.",
+    "freeze": "Metti in pausa la classifica fino a 30 minuti.",
+    "unfreeze": "Riprendi la classifica dal vivo.",
+    "counter": "Gestisci i contatori (anche nella pagina Contatori)."
+  }
+}

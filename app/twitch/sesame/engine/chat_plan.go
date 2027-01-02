@@ -5,7 +5,9 @@ package engine
 
 import (
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 )
 
@@ -30,10 +32,10 @@ func (r *Registry) compileChat(views map[string]projection.ModuleView) *chatPlan
 	plan := &chatPlan{
 		registry: r, views: views,
 		timers:      projectedChatFlags(views),
-		automations: views[AutomationsModuleName].IsEnabled,
+		automations: views[catalog.ModAutomations].IsEnabled,
 		disabled:    disabledLookup(views),
 	}
-	if route := r.byEvent[chatType]; route != nil {
+	if route := r.byEvent[eventsub.ChatMessage]; route != nil {
 		plan.route = route.compile(views)
 	}
 	return plan
@@ -69,7 +71,7 @@ func moduleConfig(m *module.Module, views map[string]projection.ModuleView) (cod
 
 func allowsModule(m *module.Module, c *module.Context) bool {
 	if m.Trial {
-		return c.Env.Origin == "trial"
+		return c.Env.Trial()
 	}
 	if m.Beta && !c.Regress.IsPremium() {
 		return false
@@ -77,7 +79,7 @@ func allowsModule(m *module.Module, c *module.Context) bool {
 	if m.Alpha && !c.Alpha {
 		return false
 	}
-	return m.Kind != module.KindOptIn || c.Env.Origin != "trial"
+	return m.Kind != module.KindOptIn || !c.Env.Trial()
 }
 
 func (h *registeredHandler) bind(c *module.Context, views map[string]projection.ModuleView) bool {
@@ -105,10 +107,10 @@ func enableModule(m *module.Module, views map[string]projection.ModuleView, c *m
 func (s *emitState) scanAutomations(views map[string]projection.ModuleView) bool {
 	env := &s.mctx.Env
 	switch env.Type {
-	case chatType:
+	case eventsub.ChatMessage:
 		return len(env.Senders) == 0 && s.intent.plan.automations
 	case subMessageKind:
-		return views[AutomationsModuleName].IsEnabled
+		return views[catalog.ModAutomations].IsEnabled
 	default:
 		return false
 	}

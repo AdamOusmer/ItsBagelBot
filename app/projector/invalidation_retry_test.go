@@ -34,22 +34,16 @@ func TestAccountCleanupRetryPublishesBeforeTheCounterStoreRecovers(t *testing.T)
 	store := projection.NewStore(testValkey(t))
 	live := retryCounters{newFakeLiveStore()}
 	live.totals[42] = map[projection.CounterName]int64{data.CounterMessagesProcessed: 1}
-	nc := bustest.NATS(t)
-	sub, err := nc.SubscribeSync("test.tier")
-	require.NoError(t, err)
 	h := bus.NewInvalidations(nil, "", nil)
-	var seen []string
-	want := []string{invalidate.ScopeUserProjection, invalidate.ScopeModules, invalidate.ScopeCommands, invalidate.ScopeFetches, invalidate.ScopeAutomations}
+	var seen []invalidate.Scope
+	want := []invalidate.Scope{invalidate.ScopeUserProjection, invalidate.ScopeModules, invalidate.ScopeCommands, invalidate.ScopeFetches, invalidate.ScopeAutomations}
 	for _, scope := range want {
 		h.Watch(scope, func(e cache.Event) { seen = append(seen, e.Scope) })
 	}
-	p := NewProjector(Deps{Store: store, Live: live, NC: nc, InvalidateSubject: "test.tier", Invalidations: h, Log: zap.NewNop()})
+	p := NewProjector(Deps{Store: store, Live: live, Invalidations: h, Log: zap.NewNop()})
 	msg := message(t, "delete", data.UserDeletedDTO{UserID: 42, AccountCreatedAt: 100})
 	require.ErrorIs(t, p.HandleUserDeleted(msg), context.DeadlineExceeded)
 	require.ElementsMatch(t, want, seen)
-	tier, err := sub.NextMsg(time.Second)
-	require.NoError(t, err)
-	require.Equal(t, "42", string(tier.Data))
 
 	seen = nil
 	require.NoError(t, p.HandleUserDeleted(msg))

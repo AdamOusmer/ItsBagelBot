@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"ItsBagelBot/internal/utils"
 )
 
 type Kind string
@@ -226,13 +228,5 @@ func (m *Message) bounded() *Message {
 }
 
 func truncate(s string, limit int) string {
-	s = strings.ToValidUTF8(s, string(utf8.RuneError))
-	if len(s) <= limit {
-		return s
-	}
-	s = s[:limit]
-	for !utf8.ValidString(s) {
-		s = s[:len(s)-1]
-	}
-	return s
+	return utils.TruncateBytes(strings.ToValidUTF8(s, string(utf8.RuneError)), limit)
 }

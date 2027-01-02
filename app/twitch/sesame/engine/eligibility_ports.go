@@ -6,17 +6,19 @@ package engine
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"ItsBagelBot/app/twitch/sesame/engine/draw"
 	"ItsBagelBot/app/twitch/sesame/engine/eligibility"
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/i18n"
 	loyaltyrpc "ItsBagelBot/internal/domain/rpc/loyalty"
 )
 
-func NewEligibility(loyalty LoyaltyStore, follows FollowageLookup, accounts AccountAgeLookup, winners GiveawayWinnersStore) *eligibility.Checker {
+func NewEligibility(loyalty LoyaltyStore, follows FollowageLookup, accounts AccountAgeLookup, winners eligibility.Winners) *eligibility.Checker {
 	return eligibility.NewChecker(eligibility.Ports{
 		Standings: standingsPort{loyalty}, Follows: followsPort{follows}, Accounts: accountsPort{accounts}, Winners: winners,
 	})
@@ -43,6 +45,41 @@ func (p followsPort) FollowedAt(ctx context.Context, channel, viewer uint64) (ti
 func (p accountsPort) CreatedAt(ctx context.Context, viewer uint64) (time.Time, bool, error) {
 	result, err := p.Lookup(ctx, fmtID(viewer), "")
 	return result.CreatedAt, result.UserFound, err
+}
+
+type liveDraws interface {
+	Live(context.Context, draw.ChannelID) ([]draw.RoundView, error)
+}
+
+type RecentWinners struct {
+	Live   liveDraws
+	Stored GiveawayWinnersStore
+}
+
+func (w RecentWinners) WonSince(ctx context.Context, q eligibility.WinnerLookup) (bool, error) {
+	rounds, err := w.Live.Live(ctx, draw.ChannelID(q.Channel))
+	if err != nil {
+		return false, err
+	}
+	if slices.ContainsFunc(rounds, func(view draw.RoundView) bool { return wonLiveGiveaway(view, q) }) {
+		return true, nil
+	}
+	stored, err := w.Stored.WonWithin(ctx, q.Channel, []uint64{q.Viewer}, q.Since)
+	return slices.Contains(stored, q.Viewer), err
+}
+
+func wonLiveGiveaway(view draw.RoundView, q eligibility.WinnerLookup) bool {
+	if view.ID == q.ExceptRound || view.Terms.Kind != draw.KindGiveaway {
+		return false
+	}
+	viewer := draw.ViewerID(fmtID(q.Viewer))
+	return slices.ContainsFunc(view.Slots, func(slot draw.Slot) bool {
+		return slot.Viewer == viewer && wonSlot(slot.State)
+	})
+}
+
+func wonSlot(state draw.SlotState) bool {
+	return state == draw.SlotWon || state == draw.SlotClaimed
 }
 
 func GiveawayOpenGate(ctx context.Context, d Deps, channel uint64, rules eligibility.Rules) (bool, eligibility.Reason) {

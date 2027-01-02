@@ -5,10 +5,12 @@ package projection
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"ItsBagelBot/internal/domain/account"
 	"ItsBagelBot/internal/domain/invalidate"
 	"ItsBagelBot/internal/domain/lifecycle"
 	"ItsBagelBot/pkg/bus"
@@ -46,15 +48,7 @@ type User struct {
 func (u User) IsAlpha() bool { return u.Alpha }
 
 func (u User) Premium() bool {
-	if !u.IsActive {
-		return false
-	}
-	switch u.Status {
-	case "premium", "vip", "paid":
-		return true
-	default:
-		return false
-	}
+	return u.IsActive && account.Status(u.Status).Premium()
 }
 
 type commandEntry struct {
@@ -219,7 +213,10 @@ func (c *Client) StartOccupancyLogger(ctx context.Context, interval time.Duratio
 	})
 }
 
-type namedSection struct{ scope, prefix string }
+type namedSection struct {
+	scope  invalidate.Scope
+	prefix string
+}
 
 func bindNamedEntries[V any](entries *cache.Cache[V], feed cache.Feed, section namedSection) *cache.Cache[V] {
 	if feed == nil {
@@ -350,24 +347,15 @@ func (c *Client) commandsRPC(ctx context.Context, key namedLookup) (commandEntry
 }
 
 func findCommand(commands []Command, lname lookupName) commandEntry {
-	for _, cmd := range commands {
-		if commandMatches(cmd, lname) {
-			return commandEntry{cmd: cmd, found: true}
-		}
+	matches := func(name string) bool { return strings.ToLower(name) == string(lname) }
+	at := slices.IndexFunc(commands, func(cmd Command) bool { return matches(cmd.Name) })
+	if at < 0 {
+		at = slices.IndexFunc(commands, func(cmd Command) bool { return slices.ContainsFunc(cmd.Aliases, matches) })
 	}
-	return commandEntry{found: false}
-}
-
-func commandMatches(cmd Command, lname lookupName) bool {
-	if strings.ToLower(cmd.Name) == string(lname) {
-		return true
+	if at < 0 {
+		return commandEntry{found: false}
 	}
-	for _, alias := range cmd.Aliases {
-		if strings.ToLower(alias) == string(lname) {
-			return true
-		}
-	}
-	return false
+	return commandEntry{cmd: commands[at], found: true}
 }
 
 func commandFromView(v CommandView) Command {

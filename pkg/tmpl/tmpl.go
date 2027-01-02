@@ -3,7 +3,12 @@
 
 package tmpl
 
-import "strings"
+import (
+	"bytes"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
 
 type Kind uint8
 
@@ -41,6 +46,23 @@ func (t Token) Resolve(val string, ok bool) string {
 	default:
 		return val
 	}
+}
+
+func (t Token) AppendValue(dst []byte, val string, known bool) []byte {
+	first, _ := utf8.DecodeRuneInString(val)
+	if t.opensWord(first) && onBareSlash(dst) {
+		dst = dst[:len(dst)-1]
+	}
+	return append(dst, t.Resolve(val, known)...)
+}
+
+func (t Token) opensWord(first rune) bool {
+	return t.Name != dynamicChoice && unicode.IsLetter(first)
+}
+
+func onBareSlash(dst []byte) bool {
+	line := dst[bytes.LastIndexByte(dst, '\n')+1:]
+	return string(line) == "/"
 }
 
 // HasInnerBrace identifies spans cut short by another opening brace. The lexer
@@ -84,29 +106,29 @@ func Lex(s string) []Token {
 		if end < 0 {
 			break
 		}
-		out = appendLiteral(out, s[from:i])
-		out = append(out, parseSpan(s[i:end+1]))
+		out = appendLiteral(out, Token{Kind: KindLiteral, Text: s[from:i]})
+		out = append(out, Token{Kind: KindVar, Raw: s[i : end+1]}.parsed())
 		i = end + 1
 		from = i
 	}
-	return appendLiteral(out, s[from:])
+	return appendLiteral(out, Token{Kind: KindLiteral, Text: s[from:]})
 }
 
-func appendLiteral(out []Token, text string) []Token {
-	if text == "" {
+func appendLiteral(out []Token, literal Token) []Token {
+	if literal.Text == "" {
 		return out
 	}
-	return append(out, Token{Kind: KindLiteral, Text: text})
+	return append(out, literal)
 }
 
 func Append(dst []byte, s string, repl func(tok Token) (val string, ok bool)) []byte {
-	s = Unnest(s, func(inner []Token) []string {
+	s = Unnest([]string{s}, func(inner []Token) []string {
 		out := make([]string, len(inner))
 		for i, tok := range inner {
 			out[i] = string(appendSpan(nil, tok.Raw, repl))
 		}
 		return out
-	})
+	})[0]
 	for i := 0; i < len(s); {
 		if s[i] != '{' {
 			dst = append(dst, s[i])
@@ -140,23 +162,23 @@ func closeBrace(s string, from int) int {
 }
 
 func appendSpan(dst []byte, raw string, repl func(tok Token) (val string, ok bool)) []byte {
-	tok := parseSpan(raw)
+	tok := Token{Kind: KindVar, Raw: raw}.parsed()
 	cond, isCond := tok.Cond()
 	if !isCond {
-		return append(dst, tok.Resolve(repl(tok))...)
+		val, known := repl(tok)
+		return tok.AppendValue(dst, val, known)
 	}
 	val, known := repl(cond.Ref)
 	return append(dst, tok.CondText(cond, val, known)...)
 }
 
-func parseSpan(raw string) Token {
-	body := raw[1 : len(raw)-1]
-	tok := Token{Kind: KindVar, Raw: raw}
+func (t Token) parsed() Token {
+	body := t.Raw[1 : len(t.Raw)-1]
 	if i := strings.LastIndexByte(body, '|'); i >= 0 {
-		tok.Fallback, tok.HasFallback = body[i+1:], true
+		t.Fallback, t.HasFallback = body[i+1:], true
 		body = body[:i]
 	}
 	name, payload, found := strings.Cut(body, ":")
-	tok.Name, tok.Payload, tok.HasPayload = strings.ToLower(name), payload, found
-	return tok
+	t.Name, t.Payload, t.HasPayload = strings.ToLower(name), payload, found
+	return t
 }

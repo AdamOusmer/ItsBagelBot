@@ -937,10 +937,13 @@
   </ul>
 </ConfirmDialog>
 {:else}
+  {@const original = data.ref && legacyEditorHref(data.ref)}
   <div class="unsupported">
-    <EmptyState title={t('flows.unsupportedTitle')} body={t('flows.unsupportedBody')}>
+    <EmptyState title={t('flows.unsupportedTitle')} body={original ? t('flows.unsupportedBody') : undefined}>
       {#each data.issues ?? [] as issue, i (i)}<p class="note">{issueMessage(t, issue)}</p>{/each}
-      {#if data.ref}<ButtonLink variant="primary" href={legacyEditorHref(data.ref)}>{t('flows.unsupportedCta')}</ButtonLink>{/if}
+      <ButtonLink variant="primary" href={original || '/flows'}>
+        {original ? t('flows.unsupportedCta') : t('nav.flows')}
+      </ButtonLink>
     </EmptyState>
   </div>
 {/if}
@@ -1004,9 +1007,12 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
+    width: 100%;
+    min-width: 0;
   }
   :global(.tool) {
     --btn-w: 100%;
+    --btn-pad: 0 4px;
     --btn-min-h: 60px;
     --btn-icon-size: 22px;
     flex: none;

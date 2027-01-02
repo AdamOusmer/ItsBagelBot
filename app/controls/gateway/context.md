@@ -62,7 +62,7 @@ data: {"event_id","kind","handle","expires_at","data":{...}}
 `data` is the event (TTS: `clip_key`, `event_id`, `kind`, `duration_ms`, `expires_at`,
 optional `trace_id`), `handle` the signed ack handle, and `expires_at` the event's own
 `expires_at` when it has one, else the offer's. Without a reply the loop sends `-NAK` (a missing responder, NATS 503, naks at once instead of waiting out the 2 second offer timeout) with a
-delay of 0.25, 1, 2, 5, then 10 seconds by delivery count; an invalid message gets
+delay based on the [retry policy](policy/lib/retry.ex) and delivery count. An invalid message gets
 `+TERM`. The gateway only binds to streams and consumers by name.
 
 The handle is `base64url(ack subject).base64url(HMAC-SHA256(cookie key,
@@ -155,10 +155,11 @@ closes when the link is rotated, the overlay is no longer allowed or the session
 expires. An unavailable check keeps the stream and reschedules after 15 seconds
 (`overlay_recheck_ms`), clamped to the session expiry like every check.
 `HEAD /o/events` answers 200, 204 or 503 from the same check, which the page uses
-before reopening. It registers with the shared drain like TTS events. Powered and song streams
-subscribe to `overlays.session.<user_id>.<template>` for offers. Song streams also
-subscribe to `overlays.state.<user_id>` and forward only `songs` frames.
-Both kinds announce themselves on `overlays.presence.<user_id>` over the hub connection as
+before reopening. It registers with the shared drain like TTS events. Powered, song and MCSR streams
+subscribe to `overlays.session.<user_id>.<template>` for offers. Song and MCSR streams also
+subscribe to `overlays.state.<user_id>`. Each stream forwards only its own
+frame type, `songs` or `mcsr`. Gossip owns the MCSR data and refresh schedule.
+All three kinds announce themselves on `overlays.presence.<user_id>` over the hub connection as
 `{"template","session","state"}`: `open` when it starts, `alive` every 30 seconds
 (`overlay_presence_ms`) and `closed` when its process ends, from a monitor process.
 Usage goes only through `Overlays.Usage`, which publishes core `overlays.usage` on the hub
@@ -184,8 +185,8 @@ subjects at once (`Ack/NakOnClose`). `overlays.standard.powered.<user_id>` shows
 account's open sources.
 
 `GET /o` and `GET /powered` serve `overlays/shell.html`, read at compile time. The
-shell is the manifest: it links the base, each kind (`powered`, `songs`) and each
-style file of both kinds in order, and the gateway serves those files byte for byte under
+shell is the manifest: it links the base, each kind and each
+style file in order, and the gateway serves those files byte for byte under
 `/powered/<path>`. The shell has no inline `<style>` or `<script>`, so the CSP allows
 `script-src 'self'` and `style-src 'self'`, plus `img-src` and `media-src` for
 `https://cdn.itsbagelbot.com`, and `connect-src 'self'`. `overlays/embed_test.go` pins
@@ -194,7 +195,7 @@ the manifest against the files and each kind's style list against `SongStyles` a
 previews. Each kind registers once with the base registry, and each style file registers
 into its kind's style registry; the page selects a template by `document.template` for system
 overlays: `powered` with its badge `config.style` (`classic`, `tide`, `flare`, `ink` or `echo`,
-default `classic`), and `songqueue` with optional up next. Poster, Pulse, Air, Line, Halo and Fluid reuse the Glass track and
+default `classic`), `mcsr` with its ranked session layout, and `songqueue` with optional up next. Poster, Pulse, Air, Line, Halo and Fluid reuse the Glass track and
 queue transitions. Strip keeps a compact player with the queue below the track.
 Strip Wide keeps the queue in one row and spans the browser source with or without the queue. Each style accepts an optional solid or gradient background.
 Opacity applies to the background only. Linear, radial and conic gradients use
@@ -215,6 +216,20 @@ dashboard development. `GET /powered/<path>` serves only the `.css`, `.js`, `.sv
 plus the animated badge symbols `assets/{standard,premium}-256.gif`, read from
 `brand/motion/gif/symbol` (the dashboard embeds them through `brand/symbols.go`).
 Assets are cached as immutable, module files for five minutes.
+
+## Stream pet
+
+The contract is [docs/specs/stream-pet.md](../../../docs/specs/stream-pet.md). `/pet`, `/pet/act` and
+`/pet/bits` serve the Twitch extension (`pet/http.ex`). The gateway holds no Twitch secret: outgress
+checks every viewer token and Bits receipt (`pet/extension.ex`), and without its answer a call is a
+503. The buttons, names and pictures the extension shows come from `overlays/pet-menu.json`, read at
+compile time (`pet/menu.ex`). A released extension keeps reading that answer until Twitch approves
+the next one, so its fields are never renamed or removed. A pod learns of open pet pages from
+`overlays.presence.*` (`pet/awake.ex`), so a new pod answers `asleep` until each page's next notice,
+at most 30 seconds. Viewer waits (`pet/waits.ex`) and click tallies (`pet/clicks.ex`) are per pod.
+Clicks leave as `pet` state frames; Bits snacks go through the overlay queue as `pet` alerts.
+A pet page with `chat` or `bits` on follows the channel's chat, and the fanout sends it `pet`
+frames (`pet/words.ex`) instead of chat.
 
 ## Desktop WebSocket
 
@@ -253,12 +268,13 @@ open desktop and TTS SSE connections.
 | Browser page and token exchange | [page.ex](lib/controls_gateway/tts/page.ex), [http.ex](lib/controls_gateway/tts/http.ex) |
 | Session and caches | [session.ex](lib/controls_gateway/tts/session.ex), [caches.ex](lib/controls_gateway/caches.ex) |
 | Event streams (TTS and visual) | [stream.ex](lib/controls_gateway/overlays/stream.ex), [events_handler.ex](lib/controls_gateway/events_handler.ex) |
-| Chatbox fanout and presence lease | [chat.ex](lib/controls_gateway/chat.ex), [chat/fanout.ex](lib/controls_gateway/chat/fanout.ex), [chat/fact.ex](lib/controls_gateway/chat/fact.ex), [chat/viewer.ex](lib/controls_gateway/chat/viewer.ex) |
+| Chatbox fanout and presence lease | [chat.ex](lib/controls_gateway/chat.ex), [chat/fanout.ex](lib/controls_gateway/chat/fanout.ex), [chat/fact.ex](lib/controls_gateway/chat/fact.ex), [viewer.ex](policy/lib/viewer.ex) |
 | Clip downloads | [clips.ex](lib/controls_gateway/tts/clips.ex) |
 | Queue pull loops and acks | [overlays.ex](lib/controls_gateway/overlays.ex), [delivery.ex](lib/controls_gateway/overlays/delivery.ex), [acks.ex](lib/controls_gateway/overlays/acks.ex), [handle.ex](lib/controls_gateway/overlays/handle.ex) |
 | Projector TTS RPC | [tts/nats.ex](lib/controls_gateway/tts/nats.ex) |
 | Powered page and assets | [powered/http.ex](lib/controls_gateway/powered/http.ex), [powered/page.ex](lib/controls_gateway/powered/page.ex) |
 | Projector overlay RPC | [overlay/nats.ex](lib/controls_gateway/overlay/nats.ex) |
+| Stream pet | [pet/http.ex](lib/controls_gateway/pet/http.ex), [pet.ex](lib/controls_gateway/pet.ex) |
 | Leaf and hub routing | [Platform.Nats.Planes](../../../pkg/elixir/nats/lib/platform/nats/planes.ex) |
 | Listener and credentials | [runtime.exs](config/runtime.exs), [controls-gateway.yaml](../../../deploy/k8s/controls-gateway.yaml) |
 

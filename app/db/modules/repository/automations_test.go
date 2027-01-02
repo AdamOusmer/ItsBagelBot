@@ -5,6 +5,7 @@ package repository_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"ItsBagelBot/app/db/modules/ent"
@@ -65,7 +66,7 @@ func TestAutomationUpsertCreatesAndRevisions(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 	assert.Equal(t, updated.Revision, got.Revision)
-	assert.Equal(t, "command", got.Definition.Trigger.Type)
+	assert.Equal(t, automation.TriggerCommand, got.Definition.Trigger.Type)
 
 	_, found, err = repo.Get(ctx, 2002, created.ID)
 	require.NoError(t, err)
@@ -82,6 +83,20 @@ func TestAutomationUpsertCreatesAndRevisions(t *testing.T) {
 	assert.Equal(t, created.ID, dto.ID)
 	require.NotNil(t, dto.Automation)
 	assert.Equal(t, int64(2), dto.Automation.Revision)
+}
+
+func TestAutomationNameUsesItsFullLengthInEveryScript(t *testing.T) {
+	_, _, repo := setupAutomations(t, "modautomationfullname")
+	ctx := t.Context()
+	for _, letter := range []string{"é", "名", "𐐀"} {
+		name := strings.Repeat(letter, automation.MaxNameLength)
+		created, err := repo.Upsert(ctx, 1001, repository.AutomationInput{Name: name, Definition: commandDef("!hi")})
+		require.NoError(t, err, letter)
+
+		saved, err := repo.Upsert(ctx, 1001, repository.AutomationInput{ID: created.ID, Name: name, Definition: commandDef("!hello")})
+		require.NoError(t, err, letter)
+		assert.Equal(t, name, saved.Name)
+	}
 }
 
 func TestAutomationUpsertRevisionConflict(t *testing.T) {

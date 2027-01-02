@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import { untrack } from 'svelte';
   import { namespaceReplyTemplate, type ActionOk } from '@bagel/kit';
   import { ALERT_VOICE_DEFAULTS, alertVoiceKeys } from '@bagel/kit/voice-plan';
   import { postAction, reseedOnChange } from '#lib/client-actions.svelte';
@@ -8,7 +9,6 @@
   import ModulePageHead from '#lib/components/modules/ModulePageHead.svelte';
   import Scroller from '@bagel/ui/svelte/Scroller.svelte';
   import SectionNav from '@bagel/ui/svelte/SectionNav.svelte';
-  import SearchInput from '@bagel/ui/svelte/SearchInput.svelte';
   import SaveStatus from '@bagel/ui/svelte/SaveStatus.svelte';
   import Switch from '@bagel/ui/svelte/Switch.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
@@ -23,11 +23,11 @@
   import Tag from '@bagel/ui/svelte/Tag.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
-  import { DISABLED_TRIGGERS_KEY, getI18n, groupRows, moduleDef, tModuleLabel, tModuleDescription, tModuleTagline, tModuleReplyPart, type ModuleCommandInfo, type ModuleField, type ModuleReply, type Perm, MOD } from '@bagel/kit';
+  import { DISABLED_TRIGGERS_KEY, getI18n, moduleDef, tModuleLabel, tModuleDescription, tModuleTagline, tModuleReplyPart, type ModuleCommandInfo, type ModuleField, type ModuleReply, type Perm, MOD } from '@bagel/kit';
   import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
   import ModuleSettingsForm from '#lib/components/modules/ModuleSettingsForm.svelte';
+  import ReplyList from '#lib/components/modules/ReplyList.svelte';
   import ReplyRow from '#lib/components/modules/ReplyRow.svelte';
-  import RowGroupHead from '#lib/components/modules/RowGroupHead.svelte';
   import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
   import ReplyEditor from '#lib/components/modules/ReplyEditor.svelte';
   import AuroraLake from '#lib/components/billing/AuroraLake.svelte';
@@ -52,11 +52,16 @@
   // svelte-ignore state_referenced_locally
   let enabled = $state(data.enabled);
   // svelte-ignore state_referenced_locally
-  let confirmedEnabled = data.enabled;
-  // svelte-ignore state_referenced_locally
   let config = $state<Record<string, string>>({ ...data.config });
-  // svelte-ignore state_referenced_locally
-  let rev = $state<number>(data.revision ?? 0);
+
+  type OpenedModule = { path: string; rev: number; enabled: boolean };
+  const loadedModule = (): OpenedModule => ({
+    path: `/modules/${data.def.id}`,
+    rev: data.revision ?? 0,
+    enabled: data.enabled
+  });
+  // Queued writes keep the module they were made for: without its path they would change the module opened next.
+  let opened = loadedModule();
 
   const isTriggers = $derived(def.id === MOD.triggers);
   const rehearsable = $derived((def.commands ?? []).some((c) => !!c.preview));
@@ -65,6 +70,8 @@
   const hasDeck = $derived(hasInspector || (def.commands?.length ?? 0) > 0);
 
   reseedOnChange(() => data.def.id, () => {
+    opened = loadedModule();
+    modStatus = {};
     resetFromData();
     doClose();
   });
@@ -92,10 +99,9 @@
   let refetchEdits: RefetchEdits | null = null;
 
   function resetFromData(edits?: RefetchEdits) {
-    confirmedEnabled = data.enabled;
+    Object.assign(opened, loadedModule());
     enabled = edits?.enabled ?? data.enabled;
     config = { ...data.config, ...edits?.partial };
-    rev = data.revision ?? 0;
     rulesCtl.reset(config.rules ?? '');
   }
 
@@ -103,25 +109,24 @@
     writeGeneration += 1;
     const edits: RefetchEdits = { partial: {} };
     refetchEdits = edits;
-    await invalidateAll();
-    refetchEdits = null;
+    await invalidateAll().finally(() => (refetchEdits = null));
     resetFromData(edits);
   }
 
-  async function runPatch(partial: Record<string, string>, requested?: boolean): Promise<PatchOutcome> {
-    const en = requested ?? confirmedEnabled;
+  async function runPatch(target: OpenedModule, partial: Record<string, string>, requested?: boolean): Promise<PatchOutcome> {
+    const en = requested ?? target.enabled;
     const body = new FormData();
     body.set('is_enabled', en ? 'on' : '');
-    body.set('expected_rev', String(rev));
+    body.set('expected_rev', String(target.rev));
     body.set('partial', JSON.stringify(partial));
-    const payload = await postAction<ActionOk & { rev?: number; conflict?: boolean }>('patch', body);
+    const payload = await postAction<ActionOk & { rev?: number; conflict?: boolean }>('patch', body, target.path);
     if (payload?.ok) {
-      if (typeof payload.rev === 'number') rev = payload.rev;
-      confirmedEnabled = en;
+      if (typeof payload.rev === 'number') target.rev = payload.rev;
+      target.enabled = en;
       return 'saved';
     }
     if (payload?.conflict) {
-      await reloadAfterConflict();
+      if (target === opened) await reloadAfterConflict();
       toast('danger', t('modules.patchConflict'));
       return 'conflict';
     }
@@ -134,8 +139,11 @@
       if (en !== undefined) refetchEdits.enabled = en;
     }
     const generation = writeGeneration;
-    const result = writeChain.then(() => generation === writeGeneration ? runPatch(partial, en) : 'conflict' as const);
-    writeChain = result.catch(() => {});
+    const target = opened;
+    const result = writeChain
+      .then(() => generation === writeGeneration ? runPatch(target, partial, en) : 'conflict' as const)
+      .catch(() => 'failed' as const);
+    writeChain = result;
     return result;
   }
 
@@ -147,8 +155,13 @@
     revert: () => void;
     onSaved?: () => void;
   }) {
+    const target = opened;
     setStatus(write.key, 'saving');
     const outcome = await patch(write.partial, write.enabled);
+    if (target !== opened) {
+      if (outcome === 'failed') toast('danger', write.failText);
+      return;
+    }
     if (outcome === 'saved') {
       ackSaved(write.key);
       write.onSaved?.();
@@ -171,7 +184,7 @@
       enabled,
       failText: t('modules.couldNotToggle', { label: modLabel }),
       revert: () => {
-        if (ticket === toggleTicket) enabled = confirmedEnabled;
+        if (ticket === toggleTicket) enabled = opened.enabled;
       }
     });
   }
@@ -329,18 +342,32 @@
       saved: () => t('modules.saved', { label: modLabel })
     },
     guard: discard.guard,
+    cancelGuard: discard.cancel,
     closeInspector,
     doClose,
     setSaving: (key) => setStatus(key, 'saving'),
+    clearStatus: (key) => setStatus(key, 'idle'),
+    clearRuleStatuses: () => {
+      for (const key of Object.keys(modStatus)) if (key.startsWith('rule:')) setStatus(key, 'idle');
+    },
     ackSaved,
     flagError,
     persist: async (serialized) => {
+      if (refetchEdits) {
+        await writeChain;
+        return 'conflict';
+      }
       const outcome = await patch({ rules: serialized });
       if (outcome === 'saved') config = { ...config, rules: serialized };
       return outcome;
     }
   });
   const ruleRows: ModuleReply[] = $derived(rulesCtl.rows());
+
+  $effect(() => {
+    const saving = Object.values(modStatus).includes('saving');
+    if (!saving && (data.revision ?? 0) > opened.rev) untrack(() => resetFromData());
+  });
 
   let browserZone = $state('');
   let tzZones = $state<string[]>([]);
@@ -365,19 +392,6 @@
   const inspectorTitle = $derived(
     isTriggers ? (rulesCtl.index === -1 ? t('modules.newTrigger') : t('modules.editTrigger')) : selectedReply ? tModuleReplyPart(t, def.id, selectedReply, 'label') : (selectedCommand?.trigger ?? t('modules.inspector'))
   );
-
-  let replyQuery = $state('');
-  const showReplyFilter = $derived(!isTriggers && def.replies.length > 6);
-  const visibleReplies = $derived.by(() => {
-    const q = replyQuery.trim().toLowerCase();
-    const all = def.replies;
-    if (!q || !showReplyFilter) return all;
-    return all.filter((reply) =>
-      `${tModuleReplyPart(t, def.id, reply, 'label')}\n${config[reply.messageKey] ?? ''}`.toLowerCase().includes(q)
-    );
-  });
-
-  const replyGroups = $derived(groupRows(visibleReplies, (reply) => reply.group));
 
   const hasSettings = $derived((def.settings ?? []).some((s) => !s.hidden));
   const hasCommands = $derived((def.commands?.length ?? 0) > 0);
@@ -479,7 +493,7 @@
             <CardHead variant="list" headingLevel={2} title={t('modules.triggerRulesTitle')} count={ruleRows.length}>
               {#snippet actions()}
                 {#if locked}<PremiumMark />{/if}
-                <Button variant="secondary" onclick={() => rulesCtl.add()} disabled={locked}>{t('modules.addTrigger')}</Button>
+                <Button variant="secondary" onclick={() => rulesCtl.add()} disabled={locked || busy}>{t('modules.addTrigger')}</Button>
               {/snippet}
             </CardHead>
             <div class="rule-hint"><Text size="sm" tone="muted">{t('modules.triggerRulesHint')}</Text></div>
@@ -495,7 +509,7 @@
                     status={modStatus[reply.key] ?? 'idle'}
                     expanded={expanded === reply.key}
                     enabled={rulesCtl.rules[i].enabled}
-                    disabled={locked}
+                    disabled={locked || busy}
                     onExpand={() => rulesCtl.open(i)}
                     onToggle={() => rulesCtl.toggle(i)}
                   />
@@ -506,41 +520,19 @@
             <EmptyState title={t('modules.noTriggersTitle')} body={t('modules.noTriggersBody')} />
           {/if}
         {:else if hasReplies}
-          <div class="anchor" id="mod-replies" tabindex="-1">
-            <CardHead variant="list" headingLevel={2} title={t('modules.repliesLabel')} count={visibleReplies.length}>
-              {#snippet actions()}
-                {#if locked}<PremiumMark />{/if}
-                {#if showReplyFilter}
-                  <div class="reply-filter">
-                    <SearchInput bind:value={replyQuery} placeholder={t('modules.replyFilterPh')} aria-label={t('modules.replyFilterLabel')} clearLabel={t('modules.searchClear')} autocomplete="off" fill />
-                  </div>
-                {/if}
-              {/snippet}
-            </CardHead>
-          </div>
-          {#each replyGroups as group (group.label)}
-            {#if group.label}<RowGroupHead label={group.label} count={group.rows.length} />{/if}
-            <ul class="list" aria-label={group.label || t('modules.repliesLabel')}>
-              {#each group.rows as reply (reply.key)}
-                <li>
-                  <ReplyRow
-                    moduleId={def.id}
-                    {reply}
-                    message={config[reply.messageKey] ?? ''}
-                    status={modStatus[reply.key] ?? 'idle'}
-                    expanded={expanded === reply.key}
-                    enabled={reply.enableKey ? replyOn(reply) : undefined}
-                    disabled={locked}
-                    onExpand={() => openReply(reply)}
-                    onToggle={() => toggleReply(reply)}
-                  />
-                </li>
-              {/each}
-            </ul>
-          {/each}
-          {#if visibleReplies.length === 0}
-            <div class="reply-none"><Text size="sm" tone="muted">{t('modules.replyFilterNone')}</Text></div>
-          {/if}
+          <ReplyList
+            {def}
+            {config}
+            statuses={modStatus}
+            selected={expanded}
+            {locked}
+            sectionId="mod-replies"
+            {replyOn}
+            onOpen={openReply}
+            onToggle={toggleReply}
+          >
+            {#snippet mark()}{#if locked}<PremiumMark />{/if}{/snippet}
+          </ReplyList>
         {/if}
 
         <ModuleCommandList
@@ -648,11 +640,8 @@
   .list { list-style: none; margin: 0; padding: 0; }
   .anchor { scroll-margin-top: calc(58px + env(safe-area-inset-top, 0px) + 56px); }
   .anchor:focus { outline: none; }
-  .reply-filter { width: min(280px, 100%); }
-  .reply-none { padding: 24px 0; }
   @media (max-width: 600px) {
     .master-row { flex-direction: row-reverse; }
-    .reply-filter { width: 100%; }
   }
   @media (prefers-reduced-motion: no-preference) {
     .module-detail { animation: enter-settings var(--bb-dur-base) var(--bb-ease-out-expo); }

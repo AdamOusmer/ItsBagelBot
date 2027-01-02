@@ -3,22 +3,24 @@
 
 package catalog
 
-import "strings"
+import (
+	"strings"
 
-type Perm string
-
-const (
-	PermEveryone    Perm = "everyone"
-	PermSub         Perm = "sub"
-	PermVIP         Perm = "vip"
-	PermMod         Perm = "mod"
-	PermLeadMod     Perm = "lead_mod"
-	PermBroadcaster Perm = "broadcaster"
+	"ItsBagelBot/internal/domain/perm"
 )
 
-var perms = []Perm{PermEveryone, PermSub, PermVIP, PermMod, PermLeadMod, PermBroadcaster}
+type Perm = perm.Level
 
-func Perms() []Perm { return append([]Perm(nil), perms...) }
+const (
+	PermEveryone    = perm.Everyone
+	PermSub         = perm.Sub
+	PermVIP         = perm.VIP
+	PermMod         = perm.Mod
+	PermLeadMod     = perm.LeadMod
+	PermBroadcaster = perm.Broadcaster
+)
+
+func Perms() []Perm { return perm.Levels() }
 
 type FieldType string
 
@@ -98,11 +100,15 @@ type ModuleDef struct {
 	Parent           string        `json:"parent,omitempty"`
 	Href             string        `json:"href,omitempty"`
 	DelegateSections []string      `json:"delegateSections,omitempty"`
+	OwnerOnly        bool          `json:"ownerOnly,omitempty"`
 }
 
 func (d ModuleDef) Toggleable() bool { return !d.NotToggleable }
 
 func (d ModuleDef) Delegates() []string {
+	if d.OwnerOnly {
+		return nil
+	}
 	if len(d.DelegateSections) == 0 {
 		return []string{"modules"}
 	}

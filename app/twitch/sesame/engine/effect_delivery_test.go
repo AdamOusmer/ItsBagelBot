@@ -10,8 +10,10 @@ import (
 	"time"
 
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/valkeytest"
 	"ItsBagelBot/pkg/idempotency"
+
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
@@ -55,7 +57,7 @@ func TestProcessDoesNotStartAnEffectWhosePreparedLeaseWasLost(t *testing.T) {
 	d := recoveryDedup(t, client)
 	started, release := make(chan struct{}), make(chan struct{})
 	first := module.NewModule("first", module.KindCore).ProtectReplay()
-	first.On(chatType, func(ctx context.Context, _ *module.Context, _ module.Emit) error {
+	first.On(eventsub.ChatMessage, func(ctx context.Context, _ *module.Context, _ module.Emit) error {
 		close(started)
 		select {
 		case <-release:
@@ -66,7 +68,7 @@ func TestProcessDoesNotStartAnEffectWhosePreparedLeaseWasLost(t *testing.T) {
 	})
 	second := module.NewModule("second", module.KindCore).ProtectReplay()
 	called := false
-	second.On(chatType, func(context.Context, *module.Context, module.Emit) error { called = true; return nil })
+	second.On(eventsub.ChatMessage, func(context.Context, *module.Context, module.Emit) error { called = true; return nil })
 	p := NewPipeline(Deps{Proj: fakeReader{}, Live: liveAlways{}, Cooldown: NoopCooldown{}, Pub: &fakePublisher{}, Log: zap.NewNop(), Dedup: d}, NewRegistry(zap.NewNop(), first.Build(), second.Build()), Config{})
 	t.Cleanup(p.Close)
 	msg := commandMsg(t, "not-started", "hello")

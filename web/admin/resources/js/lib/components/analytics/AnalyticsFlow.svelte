@@ -54,9 +54,9 @@
     {/if}
   {/snippet}
   {#if points.length === 1}
-    <FactList layout="tiles">
+    <FactList wrap>
       {#each series as line (line.key)}
-        <Fact term={line.label} fit>{formatValue(points[0][line.key])}</Fact>
+        <Fact term={line.label}>{formatValue(points[0][line.key])}</Fact>
       {/each}
     </FactList>
   {:else}

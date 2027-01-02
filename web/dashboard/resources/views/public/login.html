@@ -17,7 +17,7 @@
     </div>
     <div class="actions">
       {{template "ui::button_link" (bbDict "Class" "cta" "Href" .LoginHref "Variant" "twitch" "Label" (t "login.cta") "Fit" true "Attrs" (bbDict "aria-describedby" "signin-description"))}}
-      {{template "ui::text_link" (bbDict "Class" "secondary" "Variant" "quiet" "Href" "https://itsbagelbot.com" "Content" (render "login_back" .))}}
+      {{template "ui::text_link" (bbDict "Class" "secondary" "Variant" "quiet" "Href" (or .ManageHref "https://itsbagelbot.com") "Content" (render "login_secondary" .))}}
     </div>
     <p class="consent"><bb-fit mode="block">{{tHTML "login.consent"}}</bb-fit></p>
   </div>
@@ -25,4 +25,4 @@
 </header>
 {{end}}
 {{define "login_notice"}}<bb-fit mode="block">{{.Notice}}</bb-fit>{{end}}
-{{define "login_back"}}<bb-fit>{{t "login.back"}}</bb-fit>{{end}}
+{{define "login_secondary"}}<bb-fit>{{if .ManageHref}}{{t "billing.manageSubscription"}}{{else}}{{t "login.back"}}{{end}}</bb-fit>{{end}}

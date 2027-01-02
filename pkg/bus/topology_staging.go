@@ -24,7 +24,7 @@ const (
 )
 
 func StagingStreams() []StreamSpec {
-	specs := append([]StreamSpec{DataDeadLetterStream, IngressDeadLetterStream, OutgressStream, OutgressSystemStream, ChannelEventsStream}, DataStreams...)
+	specs := append([]StreamSpec{DataDeadLetterStream, IngressDeadLetterStream, OutgressStream, OutgressSystemStream, ChannelEventsStream}, dataStreams()...)
 	for i := range specs {
 		specs[i].MaxBytes = streamBytes(specs[i].MaxBytes)
 	}

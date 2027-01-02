@@ -10,8 +10,8 @@
   const { t } = getI18n();
 </script>
 
-<FactList layout="tiles">
+<FactList wrap>
   {#each items as fact (fact.key)}
-    <Fact term={t(`admin.analytics.fact.${fact.key}`)} fit>{fact.value}</Fact>
+    <Fact term={t(`admin.analytics.fact.${fact.key}`)}>{fact.value}</Fact>
   {/each}
 </FactList>

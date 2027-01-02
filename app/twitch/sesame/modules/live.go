@@ -13,8 +13,10 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine/draw"
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/channelevents"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/internal/domain/outgress"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/idempotency"
 
 	"go.uber.org/zap"
@@ -23,14 +25,11 @@ import (
 const liveWriteTimeout = 5 * time.Second
 
 func Live(d engine.Deps) module.Module {
-	log := d.Log
-	if log == nil {
-		log = zap.NewNop()
-	}
+	log := moduleLog(d)
 
-	m := module.FromCatalog("live")
-	m.On("stream.online", liveOnlineHandler(d, log))
-	m.On("stream.offline", liveOfflineHandler(d, log))
+	m := module.FromCatalog(catalog.ModLive)
+	m.On(eventsub.StreamOnline, liveOnlineHandler(d, log))
+	m.On(eventsub.StreamOffline, liveOfflineHandler(d, log))
 	return m.Build()
 }
 
@@ -39,6 +38,7 @@ func liveOnlineHandler(d engine.Deps, log *zap.Logger) module.EventHandler {
 		id := c.BroadcasterID
 		version := c.EventVersion()
 		session := sessionEvent(c, channelevents.SessionStarted)
+		started := engine.StreamChange{BroadcasterID: id, AccountCreatedAt: c.AccountCreatedAt, Live: true, AtMs: version}
 		seqOrGo(ctx, d.Seq, id, func(ctx context.Context) error {
 			wctx, cancel := context.WithTimeout(ctx, liveWriteTimeout)
 			defer cancel()
@@ -50,16 +50,18 @@ func liveOnlineHandler(d engine.Deps, log *zap.Logger) module.EventHandler {
 			if !applied {
 				return nil
 			}
+			wakeSongWatch(wctx, d, id, log)
 			feedErr := publishSession(wctx, d, id, session)
 			wakeErr := wakeDraw(wctx, d.Draw, id)
+			queueErr := startQueueStream(wctx, d.Queue, id)
 			if err := d.Greet.ResetGreets(wctx, id); err != nil {
 				log.Warn("live: failed to reset greets", module.BIDField(id), zap.Error(err))
-				return errors.Join(err, wakeErr, feedErr)
+				return errors.Join(err, wakeErr, queueErr, feedErr)
 			}
 			if d.Timers != nil {
 				d.Timers.ArmOnline(wctx, id)
 			}
-			return errors.Join(wakeErr, feedErr)
+			return errors.Join(wakeErr, queueErr, feedErr, recordStream(wctx, d.StreamHistory, started))
 		})
 
 		emit(&module.Output{
@@ -81,6 +83,7 @@ func liveOfflineHandler(d engine.Deps, log *zap.Logger) module.EventHandler {
 			emit(restore)
 		}
 		session := sessionEvent(c, channelevents.SessionEnded)
+		ended := engine.StreamChange{BroadcasterID: id, AccountCreatedAt: c.AccountCreatedAt, AtMs: version}
 		seqOrGo(ctx, d.Seq, id, func(ctx context.Context) error {
 			wctx, cancel := context.WithTimeout(ctx, liveWriteTimeout)
 			defer cancel()
@@ -92,11 +95,12 @@ func liveOfflineHandler(d engine.Deps, log *zap.Logger) module.EventHandler {
 			if !applied {
 				return nil
 			}
+			wakeSongWatch(wctx, d, id, log)
 			feedErr := publishSession(wctx, d, id, session)
 			if d.Timers != nil {
 				d.Timers.DisarmAll(wctx, id)
 			}
-			return errors.Join(feedErr, wakeDraw(wctx, d.Draw, id))
+			return errors.Join(feedErr, wakeDraw(wctx, d.Draw, id), recordStream(wctx, d.StreamHistory, ended))
 		})
 		log.Debug("stream offline", module.BIDField(id))
 		return nil
@@ -108,6 +112,20 @@ func wakeDraw(ctx context.Context, store engine.DrawStore, channel uint64) error
 		return nil
 	}
 	return store.Wake(ctx, draw.ChannelID(channel))
+}
+
+func startQueueStream(ctx context.Context, store engine.QueueStore, channel uint64) error {
+	if store == nil {
+		return nil
+	}
+	return store.StartStream(ctx, channel)
+}
+
+func recordStream(ctx context.Context, history engine.StreamHistory, change engine.StreamChange) error {
+	if history == nil || change.AccountCreatedAt == 0 {
+		return nil
+	}
+	return history.RecordStream(ctx, change)
 }
 
 // Lives in the core module so a channel that lost the recipes module mid-stream still gets its rewards back.

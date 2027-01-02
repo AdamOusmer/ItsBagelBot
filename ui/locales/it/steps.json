@@ -1,0 +1,12 @@
+{
+  "pending": "In sospeso",
+  "running": "In esecuzione",
+  "waiting": "In attesa",
+  "succeeded": "Riuscito",
+  "failed": "Fallito",
+  "skipped": "Saltato",
+  "cancelled": "Annullato",
+  "completed": "Completato",
+  "current": "Passaggio attuale",
+  "upcoming": "Prossimo"
+}

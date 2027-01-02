@@ -281,6 +281,14 @@ describe('RadioGroup', () => {
         '<span class="bb-choice__meta">5 stages</span></label></div>',
     },
     {
+      name: 'tiles drop the tick and fit the label',
+      props: { name: 'k', value: 'v2', variant: 'cards', tiles: true, options: [{ value: 'v2', label: 'v2.0.0' }] },
+      html:
+        '<div class="bb-choices bb-choices--cards bb-choices--tiles" role="radiogroup" aria-label="Options">' +
+        '<label class="bb-choice"><input class="bb-choice__input" type="radio" name="k" value="v2" checked>' +
+        '<span class="bb-choice__label"><bb-fit>v2.0.0</bb-fit></span></label></div>',
+    },
+    {
       name: 'rows scroll inside their own border',
       props: { name: 'r', value: 'v2', variant: 'rows', maxHeight: '360px', options: [{ value: 'v2', label: 'v2.0.0' }] },
       html:

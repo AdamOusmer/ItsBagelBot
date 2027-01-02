@@ -17,5 +17,18 @@
   "skipFailed": "Não foi possível pular a faixa. Tente novamente em instantes.",
   "skipNoDevice": "Nenhum dispositivo Spotify ativo. Comece a tocar algo primeiro.",
   "skipPremium": "Pular faixas requer Spotify Premium.",
-  "skipReauth": "O Spotify não aceita mais esta conexão. Reconecte e tente novamente."
+  "skipReauth": "O Spotify não aceita mais esta conexão. Reconecte e tente novamente.",
+  "select": "Selecionar {position}. {title}",
+  "removeSelected": "Remover seleção ({count})",
+  "clearAll": "Limpar tudo",
+  "removeTitle": "Remover pedidos ({count})?",
+  "removeBody": "Os pedidos em espera serão cancelados. Os pedidos sem confirmação serão removidos apenas do Bagel e ainda poderão tocar no Spotify.",
+  "remove": "Remover",
+  "removed": "Fila do Bagel atualizada.",
+  "removeFailed": "Não foi possível remover os pedidos. Tente novamente.",
+  "waiting": "Aguardando no Bagel",
+  "checking": "Verificando o Spotify",
+  "review": "Sem confirmação, veja o Spotify",
+  "sent": "Enviado ao Spotify",
+  "changed": "A fila mudou. Confira os pedidos restantes."
 }

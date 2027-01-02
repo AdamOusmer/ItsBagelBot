@@ -12,11 +12,15 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/automation"
+	"ItsBagelBot/internal/domain/event/eventsub"
+	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/domain/modulevars"
 	"ItsBagelBot/internal/domain/outgress"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 
 	"github.com/stretchr/testify/assert"
@@ -103,13 +107,13 @@ func TestCustomModuleFactsRequireEnabledOptInModule(t *testing.T) {
 
 func TestCustomModuleFactsSelectExplicitViewsAndMixModules(t *testing.T) {
 	gossip := &fakeGossip{replies: map[string]any{
-		"valorant.rank":    valRankReply(),
-		"valorant.account": gossiprpc.ValorantAccountReply{Player: "Frosty#EUW1", AccountLevel: 201},
-		"codm.profile":     gossiprpc.CODMProfileReply{Player: "Toast", Level: 77},
+		"valorant.rank":     valRankReply(),
+		"valorant.account":  gossiprpc.ValorantAccountReply{Player: "Frosty#EUW1", AccountLevel: 201},
+		"clashroyale.stats": gossiprpc.ClashRoyaleStatsReply{Player: "Toast"},
 	}}
-	views := []projection.ModuleView{enabledVariables("valorant", `{"account":"Frosty#EUW1"}`), enabledVariables("codm", `{"account":"Toast"}`)}
-	response := "{valorant:tier}, level {valorant:account:level}; {codm:player} level {codm:level}"
-	assert.Equal(t, "Immortal 2, level 201; Toast level 77", runVariableCommand(t, response, views, gossip))
+	views := []projection.ModuleView{enabledVariables("valorant", `{"account":"Frosty#EUW1"}`), enabledVariables("clashroyale", `{"account":"#ABC"}`)}
+	response := "{valorant:tier}, level {valorant:account:level}; {clashroyale:player}"
+	assert.Equal(t, "Immortal 2, level 201; Toast", runVariableCommand(t, response, views, gossip))
 	assert.Len(t, gossip.calls, 3)
 }
 
@@ -153,6 +157,37 @@ func TestCustomModuleFactReferencedOnlyByConditionIsFetched(t *testing.T) {
 	response := "{if:valorant:rank:tier=Immortal 2:high rank:keep climbing}"
 	assert.Equal(t, "high rank", runVariableCommand(t, response, []projection.ModuleView{enabledVariables("valorant", "")}, gossip))
 	assert.Len(t, gossip.calls, 1)
+}
+
+func TestRecipeMatchRecordKeepsTheTypedPlayerAfterAWait(t *testing.T) {
+	var definition automation.Definition
+	require.NoError(t, codec.UnmarshalFromString(`{"version":1,"trigger":{"type":"command","params":{"name":"!versus"}},"actions":[{"type":"delay","params":{"ms":1}},{"type":"chat","params":{"text":"{mcsr:winsa}-{mcsr:winsb}"}}]}`, &definition))
+	compared := make(chan struct{})
+	gossip := &fakeGossip{replies: map[string]any{"mcsr.versus": gossiprpc.McsrRecordReply{WinsA: 20, WinsB: 14}}, done: compared}
+	d := engine.Deps{
+		Proj: &fakeProj{user: projection.User{IsActive: true, Status: "paid"}, modules: []projection.ModuleView{
+			enabledVariables(catalog.ModMcsr, `{"account":"Feinberg"}`), enabledVariables(catalog.ModAutomations, ""),
+		}},
+		Gossip: gossip, Pub: &variablePublisher{}, Live: &fakeLive{live: true}, Greet: &fakeGreet{},
+		Special: engine.NewSpecialSet(""), Cooldown: engine.NoopCooldown{}, Log: zap.NewNop(),
+		AutomationHook: &engine.AutomationHook{},
+		Automations:    engine.AutomationDeps{Source: leftCommandSource{recipes: []automation.Automation{{ID: "r", Name: "r", Enabled: true, Definition: definition}}}},
+	}
+	p := engine.NewPipeline(d, engine.NewRegistry(d.Log, All(d)...), engine.Config{OutgressPremium: "out"})
+	d.AutomationHook.Wire(p)
+	t.Cleanup(p.Close)
+	processAlertEnvelope(t, p, lane.Envelope{
+		Type: eventsub.ChatMessage, Lane: lane.Premium, MsgID: "versus-1", BroadcasterUserID: "2", BroadcasterUserLogin: "streamer",
+		ChatterUserID: "9", ChatterUserLogin: "viewer", Text: "!versus lowk3y_",
+	})
+
+	select {
+	case <-compared:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the recipe compared no players")
+	}
+	req := gossip.lastCall(t).req
+	assert.Equal(t, []string{"Feinberg", "lowk3y_"}, []string{req.Account, req.AccountB})
 }
 
 func TestModuleVariableCatalogueMatchesRegisteredGroups(t *testing.T) {
@@ -203,8 +238,8 @@ func variableGameReplyFixtures() map[string]any {
 	// Session replies without has_snapshot read as the empty state.
 	replies := make(map[string]any)
 	endpoints := map[string][]string{
-		"valorant": {"rank", "record", "matches", "account", "leaderboard", "shop"},
-		"codm":     {"profile"}, "fortnite": {"stats", "session", "shop"},
+		"valorant":    {"rank", "record", "matches", "account", "leaderboard", "shop"},
+		"fortnite":    {"stats", "session", "shop"},
 		"clashroyale": {"stats", "decks", "ranked", "trophy_road"},
 		"urchin":      {"daily", "weekly", "monthly", "sniper", "tags"}, "hypixel": {"stats"},
 		"mcsr":    {"user", "session", "last_match", "versus", "leaderboard", "weekly_race"},
@@ -219,7 +254,7 @@ func variableGameReplyFixtures() map[string]any {
 }
 
 func variableGameCatalogue() []modulevars.Module {
-	games := map[string]bool{"valorant": true, "codm": true, "fortnite": true, "clashroyale": true, "urchin": true, "mcsr": true}
+	games := map[string]bool{"valorant": true, "fortnite": true, "clashroyale": true, "urchin": true, "mcsr": true}
 	var specs []modulevars.Module
 	for _, spec := range modulevars.Catalog() {
 		if games[spec.ID] {
@@ -305,7 +340,7 @@ func TestBuiltinVariableReadersLeaveUnavailableDurationsEmpty(t *testing.T) {
 }
 
 func TestWagerVariableNamespacesRequireEnabledLoyaltyParent(t *testing.T) {
-	for _, namespace := range []string{"gamble", "duel"} {
+	for namespace, field := range map[string]string{"gamble": "user", "duel": "user", "raffle": "entrants"} {
 		for _, tc := range []struct {
 			name         string
 			parent       *projection.ModuleView
@@ -320,7 +355,7 @@ func TestWagerVariableNamespacesRequireEnabledLoyaltyParent(t *testing.T) {
 				if tc.parent != nil {
 					views = append(views, *tc.parent)
 				}
-				response := "{" + namespace + ":user|No wager in progress}"
+				response := "{" + namespace + ":" + field + "|No wager in progress}"
 				want := response
 				if tc.wantFallback {
 					want = "No wager in progress"

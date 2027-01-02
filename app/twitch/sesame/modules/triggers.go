@@ -12,7 +12,9 @@ import (
 	"ItsBagelBot/app/twitch/sesame/confcache"
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/outgress"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 )
 
@@ -50,8 +52,8 @@ type triggerLine struct {
 }
 
 func Triggers(_ engine.Deps) module.Module {
-	m := module.FromCatalog("triggers")
-	m.On("channel.chat.message", triggersOnChat)
+	m := module.FromCatalog(catalog.ModTriggers)
+	m.On(eventsub.ChatMessage, triggersOnChat)
 	return m.Build()
 }
 

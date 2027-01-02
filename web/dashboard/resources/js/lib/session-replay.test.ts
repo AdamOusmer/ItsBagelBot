@@ -13,11 +13,17 @@ test('replay masks text and form fields and blocks sensitive element attributes'
   assert.deepEqual(privateNodes.filter((selector) => !blocked.has(selector)), []);
 });
 
-test('replay leaves message-bearing instrumentation off', () => {
+test('replay reports errors and click friction and leaves requests, logs and custom events off', () => {
   const config = replayInit();
-  const extras = [config.ajax, config.generic_events, config.jserrors, config.logging, config.user_actions, config.soft_navigations];
+  const friction = [config.jserrors, config.generic_events, config.user_actions];
+  assert.equal(friction.every((feature) => feature.enabled), true);
+  const extras = [config.ajax, config.logging, config.page_action, config.soft_navigations];
   assert.equal(extras.some((feature) => feature.enabled), false);
   assert.equal(config.ajax.capture_payloads, 'none');
+});
+
+test('click reports name the element by its markup and never by its content', () => {
+  assert.deepEqual(replayInit().user_actions.elementAttributes, ['id', 'className', 'tagName', 'type']);
 });
 
 test('replay redacts URL parameters, editor identifiers and unsubscribe tokens', () => {
@@ -35,12 +41,16 @@ test('replay redacts URL parameters, editor identifiers and unsubscribe tokens',
   }
 });
 
-test('withdrawal pauses capture and prevents stale props from restarting it', (t) => {
-  let pauses = 0;
-  const pauseReplay = () => { pauses += 1; };
-  Object.defineProperty(globalThis, 'window', { configurable: true, value: { newrelic: { pauseReplay } } });
+test('withdrawal stops every report and prevents stale props from restarting capture', (t) => {
+  const calls: string[] = [];
+  const newrelic = {
+    consent: (accepted: boolean) => { calls.push(`consent ${accepted}`); },
+    pauseReplay: () => { calls.push('pause'); }
+  };
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: { newrelic } });
   t.after(() => { Reflect.deleteProperty(globalThis, 'window'); });
+  assert.equal(replayInit().browser_consent_mode.enabled, true);
   withdrawReplay();
   startReplay({ accountID: '1', applicationID: '2', licenseKey: 'unused' });
-  assert.deepEqual([pauses, replayWithdrawn()], [1, true]);
+  assert.deepEqual([calls, replayWithdrawn()], [['consent false', 'pause'], true]);
 });

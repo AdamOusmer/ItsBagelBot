@@ -70,6 +70,6 @@ bun run check:diagrams
 bun run build
 ```
 
-Run `python3 scripts/translations.py check --strict fr` from the repository root. Chromium installation is needed only when the browser is absent. The documentation CI job repeats the automated checks for relevant changes.
+Run `bun scripts/translations/main.ts check --strict fr` from the repository root. Chromium installation is needed only when the browser is absent. The documentation CI job repeats the automated checks for relevant changes.
 
 Review the changed claims against the owner implementation, not just another document. The automated checks cover metadata, navigation, local links and anchors, source targets, translation parity, numbering, and diagram rendering. They cannot establish that a technical explanation is true or that a translation is faithful. Keep that judgment in code review.

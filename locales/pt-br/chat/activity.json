@@ -1,10 +1,12 @@
 {
   "command.answered": "!%s respondeu a @%s",
+  "timer.posted": "temporizador publicado: %s",
   "event.follow": "%s seguiu",
   "event.subscribe": "%s se inscreveu (%s)",
   "event.gift": "%s presenteou inscrições: %d",
   "event.raid": "%s fez uma raid; espectadores: %d",
   "automod.ban_timeout": "banimento/restrição temporária aplicada",
   "automod.deleted": "mensagem excluída",
-  "reward.redemption": "resgate %s"
+  "reward.redeemed": "%s resgatada por @%s",
+  "reward.points": "%d pts"
 }

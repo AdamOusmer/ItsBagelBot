@@ -66,6 +66,8 @@ const (
 	FieldSubscriptionCancelPending = "subscription_cancel_pending"
 	// FieldSubscriptionPaymentFailed holds the string denoting the subscription_payment_failed field in the database.
 	FieldSubscriptionPaymentFailed = "subscription_payment_failed"
+	// FieldStaffPaidUntil holds the string denoting the staff_paid_until field in the database.
+	FieldStaffPaidUntil = "staff_paid_until"
 	// FieldBillingEventAt holds the string denoting the billing_event_at field in the database.
 	FieldBillingEventAt = "billing_event_at"
 	// FieldBillingEventID holds the string denoting the billing_event_id field in the database.
@@ -203,6 +205,7 @@ var Columns = []string{
 	FieldSubscriptionRef,
 	FieldSubscriptionCancelPending,
 	FieldSubscriptionPaymentFailed,
+	FieldStaffPaidUntil,
 	FieldBillingEventAt,
 	FieldBillingEventID,
 	FieldGiftsSent,
@@ -469,6 +472,11 @@ func BySubscriptionCancelPending(opts ...sql.OrderTermOption) OrderOption {
 // BySubscriptionPaymentFailed orders the results by the subscription_payment_failed field.
 func BySubscriptionPaymentFailed(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSubscriptionPaymentFailed, opts...).ToFunc()
+}
+
+// ByStaffPaidUntil orders the results by the staff_paid_until field.
+func ByStaffPaidUntil(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldStaffPaidUntil, opts...).ToFunc()
 }
 
 // ByBillingEventAt orders the results by the billing_event_at field.

@@ -7,10 +7,9 @@ import (
 	"context"
 
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 )
-
-const LoyaltyModuleName = "loyalty"
 
 const (
 	defaultPointsName         = "points"
@@ -139,7 +138,7 @@ func ReadLoyaltyConfig(ctx context.Context, proj projection.Reader, broadcasterI
 }
 
 func loyaltyModuleConfig(ctx context.Context, proj projection.Reader, broadcasterID uint64) (LoyaltyModuleConfig, bool) {
-	view, state, _ := ModuleLookup{Proj: proj, BroadcasterID: broadcasterID, Name: LoyaltyModuleName, Absent: ModuleOff}.Resolve(ctx)
+	view, state, _ := ModuleLookup{Proj: proj, BroadcasterID: broadcasterID, Name: catalog.ModLoyalty, Absent: ModuleOff}.Resolve(ctx)
 	if state != ModuleOn {
 		return LoyaltyModuleConfig{}, false
 	}
@@ -147,7 +146,7 @@ func loyaltyModuleConfig(ctx context.Context, proj projection.Reader, broadcaste
 }
 
 func DrawCurrencyName(ctx context.Context, proj projection.Reader, channel uint64) string {
-	view, _, _ := ModuleLookup{Proj: proj, BroadcasterID: channel, Name: LoyaltyModuleName, Absent: ModuleOff}.Resolve(ctx)
+	view, _, _ := ModuleLookup{Proj: proj, BroadcasterID: channel, Name: catalog.ModLoyalty, Absent: ModuleOff}.Resolve(ctx)
 	cfg, _ := decodeLoyaltyConfig(view.Configs)
 	return cfg.Name()
 }

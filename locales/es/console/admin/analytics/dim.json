@@ -103,7 +103,9 @@
     "offline": "Sin conexión",
     "not_found": "No encontrado",
     "queue_full": "Cola llena",
-    "player_refused": "Reproductor rechazado"
+    "player_refused": "Reproductor rechazado",
+    "blocked": "Canción bloqueada",
+    "banned": "Espectador vetado"
   },
   "send": {
     "chat": "Chat",
@@ -153,6 +155,7 @@
     "powered": "Powered by Bagel",
     "songqueue": "Peticiones de canciones",
     "custom": "Personalizado",
-    "tts": "Texto a voz"
+    "tts": "Texto a voz",
+    "pet": "Mascota del directo"
   }
 }

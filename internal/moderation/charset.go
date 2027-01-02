@@ -42,6 +42,15 @@ var leetFolds = map[skelByte]skelByte{
 	'0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '8': 'b', '@': 'a', '$': 's',
 }
 
+func spaceJoinedMark(r rune) rune {
+	switch r {
+	case '@', 0xfe6b, 0xff20, '$', 0xfe69, 0xff04, '\t', '\n', '\r':
+		return ' '
+	default:
+		return r
+	}
+}
+
 type skelByte byte
 
 const lowerDelta = 'a' - 'A'

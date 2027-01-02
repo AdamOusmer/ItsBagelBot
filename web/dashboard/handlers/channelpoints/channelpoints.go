@@ -13,6 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	domainrpc "ItsBagelBot/internal/domain/rpc"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/handlers/commands"
@@ -21,7 +22,7 @@ import (
 )
 
 const (
-	module        = services.ChannelPointsModule
+	module        = catalog.ModChannelpoints
 	invalidReward = "Invalid reward."
 )
 
@@ -63,7 +64,7 @@ func Show(r *web.Request) *web.Response {
 	if cur == nil {
 		return web.Redirect("/login")
 	}
-	view, err := services.From(r.Context()).ReadRewards(r.Context(), cur.EffectiveID())
+	view, err := services.From(r.Context()).ReadLiveRewards(r.Context(), cur.EffectiveID())
 	if err != nil {
 		return inertia.Render("Channelpoints", inertia.Props{"enabled": false, "rewards": []services.Reward{}, "degraded": true})
 	}

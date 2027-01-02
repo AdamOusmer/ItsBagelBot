@@ -5,8 +5,9 @@ package schema
 
 import (
 	"context"
-	"strings"
 	"time"
+
+	"ItsBagelBot/pkg/tmpl"
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
@@ -73,8 +74,7 @@ func (Commands) Hooks() []ent.Hook {
 				if m.Op().Is(ent.OpCreate | ent.OpUpdateOne | ent.OpUpdate) {
 					if name, exists := m.Field("name"); exists {
 						if nameStr, ok := name.(string); ok {
-							norm := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(nameStr), "!")))
-							if err := m.SetField("name", norm); err != nil {
+							if err := m.SetField("name", tmpl.NormalizeName(nameStr)); err != nil {
 								return nil, err
 							}
 						}

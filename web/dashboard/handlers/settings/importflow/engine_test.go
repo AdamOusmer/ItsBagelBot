@@ -5,6 +5,7 @@ package importflow_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -20,16 +21,20 @@ import (
 
 type fakeStore struct {
 	existing    []string
+	recipes     map[string]bool
+	modules     []projection.ModuleView
 	modulesDown bool
 	moduleReads int
 	patchErr    error
+	namesErr    error
+	recipesErr  error
 	commandErr  func(name string) error
 	upserted    []importflow.Command
 	patches     []importflow.ModulePatch
 }
 
 func (f *fakeStore) CommandNames(context.Context, importflow.UserID) ([]string, error) {
-	return f.existing, nil
+	return f.existing, f.namesErr
 }
 
 func (f *fakeStore) Modules(context.Context, importflow.UserID) ([]projection.ModuleView, error) {
@@ -37,7 +42,7 @@ func (f *fakeStore) Modules(context.Context, importflow.UserID) ([]projection.Mo
 	if f.modulesDown {
 		return nil, errors.New("down")
 	}
-	return nil, nil
+	return f.modules, nil
 }
 
 func (f *fakeStore) UpsertCommand(_ context.Context, _ importflow.UserID, command importflow.Command) error {
@@ -58,7 +63,7 @@ func (f *fakeStore) PatchModule(_ context.Context, _ importflow.UserID, patch im
 }
 
 func (f *fakeStore) RecipeLeftNames(context.Context, importflow.UserID) (map[string]bool, error) {
-	return map[string]bool{}, nil
+	return f.recipes, f.recipesErr
 }
 
 func (f *fakeStore) Committed(context.Context, importflow.UserID) {}
@@ -146,6 +151,89 @@ func TestCommitSkipsCollisionsWithoutFailing(t *testing.T) {
 	}
 	if contains(res.Failed, importer.FailedItem{Kind: importer.FailedCommand, Name: "a", Reason: importer.ReasonRejected}) {
 		t.Fatalf("a collision must not be a failure: %+v", res.Failed)
+	}
+}
+
+func TestCommitSkipsTimeLeftNames(t *testing.T) {
+	manifest := importer.Manifest{Commands: []importer.ManifestCommand{
+		{Name: "timeleft", Responses: []string{"x"}},
+		{Name: "cd", Aliases: []string{"!TimeLeft"}, Responses: []string{"y"}},
+		{Name: "hello", Aliases: []string{"hi"}, Responses: []string{"z"}},
+	}}
+	byName := importer.CollisionRef{Kind: "command", Name: "timeleft"}
+	byAlias := importer.CollisionRef{Kind: "command", Name: "cd"}
+	tests := []struct {
+		name      string
+		existing  []string
+		overwrite bool
+		skipped   []importer.CollisionRef
+	}{
+		{"adding new commands", nil, false, []importer.CollisionRef{byName, byAlias}},
+		{"replacing existing commands", []string{"cd"}, true, []importer.CollisionRef{byName, byAlias}},
+		{"an existing command is listed once", []string{"cd"}, false, []importer.CollisionRef{byAlias, byName}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &fakeStore{existing: tc.existing, recipes: map[string]bool{"timeleft": true}}
+			res, err := commit(t, store, manifest, tc.overwrite)
+			if err != nil || !slices.Equal(res.Skipped, tc.skipped) {
+				t.Fatalf("skipped = %+v, want %+v, err = %v", res.Skipped, tc.skipped, err)
+			}
+			if len(store.upserted) != 1 || store.upserted[0].Name != "hello" {
+				t.Fatalf("upserted = %+v, want only hello", store.upserted)
+			}
+		})
+	}
+}
+
+func TestCommitWritesCommandsOnlyWithKnownNames(t *testing.T) {
+	down := errors.New("down")
+	manifest := importer.Manifest{
+		Commands: baseManifest().Commands, Timers: baseManifest().Timers,
+		Triggers: triggerManifest().Triggers, Quotes: []importer.ManifestQuote{{Text: "so it goes"}},
+	}
+	unwritten := []importer.FailedItem{
+		{Kind: importer.FailedCommand, Name: "a", Reason: importer.ReasonModule},
+		{Kind: importer.FailedCommand, Name: "b", Reason: importer.ReasonModule},
+		{Kind: importer.FailedCommand, Name: "c", Reason: importer.ReasonModule},
+	}
+	tests := []struct {
+		name      string
+		store     *fakeStore
+		overwrite bool
+		commands  int
+		failed    []importer.FailedItem
+	}{
+		{"command names are unavailable", &fakeStore{namesErr: down}, false, 0, unwritten},
+		{"recipe names are unavailable", &fakeStore{recipesErr: down}, false, 0, unwritten},
+		{"a known conflict stays skipped", &fakeStore{existing: []string{"a"}, recipesErr: down}, false, 0, unwritten[1:]},
+		{"replacing needs no command names", &fakeStore{namesErr: down}, true, 3, nil},
+		{"replacing leaves recipe names alone", &fakeStore{recipesErr: down}, true, 0, unwritten},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			res, err := commit(t, tc.store, manifest, tc.overwrite)
+			if want := (importer.Stats{Commands: tc.commands, Timers: 1, Triggers: 2, Quotes: 1}); err != nil || res.Applied != want {
+				t.Fatalf("applied = %+v, want %+v, err = %v", res.Applied, want, err)
+			}
+			if len(tc.store.upserted) != tc.commands || !slices.Equal(res.Failed, tc.failed) {
+				t.Fatalf("upserted = %+v, failed = %+v, want %+v", tc.store.upserted, res.Failed, tc.failed)
+			}
+			lookup := importer.ErrDiag(-1, importer.CodeCollisionLookupFailed, "Error: down")
+			if slices.Contains(res.Diagnostics, lookup) != (tc.failed != nil) {
+				t.Fatalf("diagnostics = %+v", res.Diagnostics)
+			}
+		})
+	}
+}
+
+func TestPreviewWarnsWithoutCommandNames(t *testing.T) {
+	engine := importflow.Engine{Store: &fakeStore{namesErr: errors.New("down")}}
+	manifest := baseManifest()
+	preview, err := engine.Preview(t.Context(), "u1", importflow.PreviewRequest{Manifest: &manifest})
+	want := importer.WarnDiag(-1, importer.CodeCollisionLookupFailed, "Error: down")
+	if err != nil || !slices.Contains(preview.Diagnostics, want) {
+		t.Fatalf("diagnostics = %+v, err = %v", preview.Diagnostics, err)
 	}
 }
 
@@ -252,6 +340,77 @@ func TestCommitClampWarningsNameEachTimer(t *testing.T) {
 	}
 	if len(seen) != 2 {
 		t.Fatalf("diagnostics = %d, want 2: %v", len(seen), res.Diagnostics)
+	}
+}
+
+func storeWithTriggers(t *testing.T, rules string) *fakeStore {
+	t.Helper()
+	configs, err := json.Marshal(map[string]string{"rules": rules})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &fakeStore{modules: []projection.ModuleView{{Name: "triggers", IsEnabled: true, Configs: configs}}}
+}
+
+func triggerManifest() importer.Manifest {
+	return importer.Manifest{Triggers: []importer.ManifestTrigger{{Phrase: " bye ", Response: "see you"}, {Phrase: "hello", Response: "again"}}}
+}
+
+func TestCommitAddsTriggersToStoredRules(t *testing.T) {
+	const (
+		stored       = `{"enabled":false,"match":"exact","note":{"by":"owner"},"phrase":"hello","response":"hi"}`
+		addedObjects = `{"phrase":"bye","response":"see you","match":"word","enabled":true},{"phrase":"hello","response":"again","match":"word","enabled":true}`
+		addedLines   = "bye => see you\nhello => again"
+	)
+	words := triggerManifest()
+	bracketed := importer.Manifest{Triggers: []importer.ManifestTrigger{{Phrase: "[gg]", Response: "wp"}, {Phrase: "bye", Response: "see you"}}}
+	tests := []struct {
+		name     string
+		stored   string
+		manifest importer.Manifest
+		want     string
+	}{
+		{"no rules yet", "", words, addedLines},
+		{"a first phrase in brackets starts an array", "", bracketed,
+			`[{"phrase":"[gg]","response":"wp","match":"word","enabled":true},{"phrase":"bye","response":"see you","match":"word","enabled":true}]`},
+		{"text rules stay text", "# note\ncontains: lol => lmao\n", words, "# note\ncontains: lol => lmao\n" + addedLines},
+		{"a phrase in brackets joins text rules as text", "yo => sup", bracketed, "yo => sup\n[gg] => wp\nbye => see you"},
+		{"an array keeps its rules as they are", "[" + stored + "]", words, "[" + stored + "," + addedObjects + "]"},
+		{"an array over several lines is saved on one", " [\n" + stored + "\n]\n", words, "[" + stored + "," + addedObjects + "]"},
+		{"an empty array stays an array", "[]", words, "[" + addedObjects + "]"},
+		{"text lines after an array join it", "[" + stored + "]\nyo => sup\n\ngg => wp", words, "[" + stored +
+			`,{"phrase":"yo","response":"sup","match":"word","enabled":true},{"phrase":"gg","response":"wp","match":"word","enabled":true},` + addedObjects + "]"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			store := storeWithTriggers(t, tc.stored)
+			res, err := commit(t, store, tc.manifest, false)
+			if err != nil || res.Applied.Triggers != 2 {
+				t.Fatalf("commit = %+v, err = %v", res, err)
+			}
+			if len(store.patches) != 1 || store.patches[0].Configs["rules"] != tc.want {
+				t.Fatalf("patches = %+v, want rules %s", store.patches, tc.want)
+			}
+		})
+	}
+}
+
+func TestCommitLeavesUnreadableTriggerRulesAlone(t *testing.T) {
+	want := []importer.FailedItem{
+		{Kind: importer.FailedTrigger, Name: "bye", Reason: importer.ReasonModule},
+		{Kind: importer.FailedTrigger, Name: "hello", Reason: importer.ReasonModule},
+	}
+	for _, stored := range []string{`[{"phrase":`, `[{"phrase":` + "\nyo => sup", "[hi] => hello", "[] => hello", "[1]"} {
+		t.Run(stored, func(t *testing.T) {
+			store := storeWithTriggers(t, stored)
+			res, err := commit(t, store, triggerManifest(), false)
+			if err != nil || res.Applied.Triggers != 0 {
+				t.Fatalf("commit = %+v, err = %v", res, err)
+			}
+			if len(store.patches) != 0 || !slices.Equal(res.Failed, want) {
+				t.Fatalf("patches = %+v, failed = %+v", store.patches, res.Failed)
+			}
+		})
 	}
 }
 

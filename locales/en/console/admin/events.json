@@ -1,8 +1,7 @@
 {
   "titlePre": "Shard ",
-  "titleEm": "lifecycle feed",
+  "titleEm": "events",
   "description": "Recent history and live updates for shard connections, Conduit bindings and disconnects.",
-  "subject": "twitch.ingress.status.>",
   "toneFilter": "Event tone",
   "searchPlaceholder": "Search events…",
   "pauseLabel": "Pause the feed",

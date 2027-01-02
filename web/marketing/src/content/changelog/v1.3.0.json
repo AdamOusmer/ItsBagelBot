@@ -1,0 +1,24 @@
+{
+  "tag": "release",
+  "version": "v1.3.0",
+  "date": "2026-12-27",
+  "title": {
+    "en": "Run your play queue your way",
+    "fr": "Gérez votre file d’attente à votre façon"
+  },
+  "highlights": {
+    "en": [
+      "Set the rules of your play queue: who can join, party size, games per stream and priority for supporters. A channel point reward can move a viewer up the line.",
+      "Finish setting up Bagel first, then connect Spotify. Your choices are saved even if you leave Spotify for later.",
+      "If Spotify shows an error when you sign in, the Redirect URI your app needs is now on the same screen, ready to copy.",
+      "Text you typed in the dashboard stays on the page when a save fails."
+    ],
+    "fr": [
+      "Fixez les règles de votre file d’attente : qui peut la rejoindre, la taille des groupes, le nombre de parties par stream et la priorité aux personnes qui vous soutiennent. Une récompense de points de chaîne peut faire avancer un spectateur.",
+      "Terminez d’abord la configuration de Bagel, puis connectez Spotify. Vos choix sont enregistrés même si vous remettez Spotify à plus tard.",
+      "Si Spotify affiche une erreur à la connexion, l’URI de redirection dont votre application a besoin se trouve maintenant sur le même écran, prête à copier.",
+      "Le texte saisi dans le tableau de bord reste sur la page quand un enregistrement échoue."
+    ]
+  },
+  "github": "https://github.com/AdamOusmer/ItsBagelBot/releases/tag/v1.3.0"
+}

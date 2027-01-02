@@ -52,7 +52,8 @@
   const back = () => onmove(SPOTIFY_SCREENS[index - 1]);
   const next = () => onmove(SPOTIFY_SCREENS[index + 1]);
 
-  let clientId = $derived(setup.app.clientId);
+  const storedClientId = $derived(setup.app.clientId);
+  let clientId = $derived(storedClientId);
   let clientSecret = $state('');
   const formId = $props.id();
   const errorId = `${formId}-error`;
@@ -138,6 +139,11 @@
     </div>
   {:else if screen === 'signin' && handoff}
     <div class="copies">{@render copyRow(t('spotifySetup.handoffLabel'), setup.handoffUrl)}</div>
+  {:else if screen === 'signin' && setup.redirectUri}
+    <div class="copies">
+      <div class="help"><Text size="sm" tone="muted">{t('spotifySetup.signInHelp')}</Text></div>
+      {@render copyRow(t('spotifySetup.redirectLabel'), setup.redirectUri)}
+    </div>
   {:else if screen === 'done' && !overlayStyle}
     <div class="solo"><CopySurface variant="well" text={SAMPLE} hint={t('common.copy')} copiedLabel={t('common.copied')} /></div>
   {/if}
@@ -178,8 +184,6 @@
           <CrossfadeLine states={[{ on: saved, content: keysSaved }, { on: connect.busy, content: keysChecking }]} />
         {/if}
       </div>
-    {:else if screen === 'done' && setup.warning}
-      <AlertBanner tone="warning" flush>{setup.warning}</AlertBanner>
     {/if}
   {/snippet}
 </SetupStep>
@@ -196,6 +200,7 @@
   .n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: var(--bb-radius-pill); corner-shape: round; background: var(--bb-elev-2); font-size: 11px; color: var(--bb-muted); }
   .keys { --field-mb: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 18px 24px; }
   .copies { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 8px 12px; }
+  .help { grid-column: 1 / -1; }
   .solo { display: grid; justify-items: center; }
   .key-status { min-height: 78px; }
   @container setup-stage (max-width: 580px) {

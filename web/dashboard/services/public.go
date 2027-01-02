@@ -283,13 +283,13 @@ type MarketingLink struct {
 }
 
 func (s *Services) MarketingLink(ctx context.Context, token string) (MarketingLink, error) {
-	reply, err := rpc.Request[usersrpc.MarketingTokenGetReply](ctx, s.RPC, rpc.Call{Subject: s.stateSubject("marketing_token_get"), Body: usersrpc.MarketingTokenGetRequest{Token: token}, Timeout: rpc.ReadTimeout})
+	reply, err := rpc.Request[usersrpc.MarketingTokenGetReply](ctx, s.RPC, rpc.Call{Subject: s.stateSubject(usersrpc.DashboardVerbMarketingTokenGet), Body: usersrpc.MarketingTokenGetRequest{Token: token}, Timeout: rpc.ReadTimeout})
 	return MarketingLink{Status: reply.Status, MaskedEmail: reply.MaskedEmail, Locale: reply.Locale}, err
 }
 
 func (s *Services) WithdrawMarketing(ctx context.Context, token string, source consent.Source) error {
 	request := usersrpc.MarketingTokenSetRequest{Token: token, Status: consent.Withdrawn, Source: source}
-	reply, err := rpc.Request[usersrpc.MarketingTokenSetReply](ctx, s.RPC, rpc.Call{Subject: s.stateSubject("marketing_token_set"), Body: request, Timeout: rpc.WriteTimeout})
+	reply, err := rpc.Request[usersrpc.MarketingTokenSetReply](ctx, s.RPC, rpc.Call{Subject: s.stateSubject(usersrpc.DashboardVerbMarketingTokenSet), Body: request, Timeout: rpc.WriteTimeout})
 	return refusedUnlessOK(reply.OK, err)
 }
 

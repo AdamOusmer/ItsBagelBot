@@ -17,8 +17,6 @@ import (
 	autocore "ItsBagelBot/pkg/automation"
 )
 
-const AutomationsModuleName = "automations"
-
 type AutomationSource interface {
 	Automations(ctx context.Context, broadcasterID uint64) ([]automation.Automation, error)
 	AutomationIndex(ctx context.Context, broadcasterID uint64) (*automation.TriggerIndex, error)
@@ -47,6 +45,7 @@ type AutomationRun struct {
 	Plan                      *automation.Plan
 	BroadcasterID             uint64
 	Channel                   string
+	Admission                 runAdmission
 	Regress                   module.Regress
 	Locale                    string
 	Env                       *lane.Envelope
@@ -110,7 +109,7 @@ func (p *Pipeline) runAutomation(ctx context.Context, run *AutomationRun, emit m
 	auto := &run.Plan.Automation
 	run.Record = automationrpc.RunRecord{
 		RunID: run.ID, AutomationID: auto.ID, Name: auto.Name,
-		Trigger: auto.Definition.Trigger.Type, Source: run.Source, At: run.Started,
+		Trigger: string(auto.Definition.Trigger.Type), Source: run.Source, At: run.Started,
 	}
 	defer p.endRunSegment(ctx, run)
 	x := p.newActionExec(ctx, run, emit)
@@ -189,7 +188,7 @@ func (p *Pipeline) finishRun(ctx context.Context, run *AutomationRun) {
 }
 
 func (p *Pipeline) recordRecipe(ctx context.Context, run *AutomationRun) {
-	if run.Env != nil && run.Env.Origin == "trial" {
+	if run.Env != nil && run.Env.Trial() {
 		return
 	}
 	dims := []string{run.Record.Trigger, string(run.Record.Outcome)}

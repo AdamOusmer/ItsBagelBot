@@ -45,7 +45,38 @@ func goldenRows() []goldenRow {
 	rows = append(rows, fallbackRows()...)
 	rows = append(rows, argumentRows()...)
 	rows = append(rows, nestedRows()...)
+	rows = append(rows, nestedOptionRows()...)
+	rows = append(rows, openingSlashRows()...)
 	return append(rows, condRows()...)
+}
+
+func openingSlashRows() []goldenRow {
+	line := vals("1", "", "2", "pin it", "3", "8", "choice:pin,me", "pin")
+	return []goldenRow{
+		{"a value never names the word behind an opening slash", "{1}/{2}", line, "pin it"},
+		{"a value on a later line never names it either", "hi\n/{2}", line, "hi\npin it"},
+		{"a number keeps the opening slash", "{1}/{3}", line, "/8"},
+		{"a slash inside a line stays", "{3}/{2}", line, "8/pin it"},
+		{"a written word keeps its opening slash", "{1}/pin {2}", line, "/pin pin it"},
+		{"a written branch keeps its opening slash", "/{if:2:pin} it", line, "/pin it"},
+		{"a written option keeps its opening slash", "/{choice:pin,me} it", line, "/pin it"},
+		{"a written fallback keeps its opening slash", "{1}/{1|pin} it", line, "/pin it"},
+	}
+}
+
+func nestedOptionRows() []goldenRow {
+	opts := vals(
+		"args", "x,/announce hi", "1", "|/announce hi", "2", "https://a.b/c, d", "3", "", "user", "bob",
+		"pick:x,announce hi", "options", "pick:announce hi", "opening",
+		"pick:https://a.b/c, d", "address", "pick:/pin a,/pin b", "written",
+	)
+	return []goldenRow{
+		{"an inner value opens no option with a slash", "{pick:{args}}", opts, "options"},
+		{"an inner value never starts with a slash behind a dropped pipe", "{pick:{1}}", opts, "opening"},
+		{"an inner address and a spaced comma stay whole", "{pick:{2}}", opts, "address"},
+		{"an inner branch keeps its written slashes", "{pick:{if:user:/pin a,/pin b:none}}", opts, "written"},
+		{"an inner fallback keeps its written slashes", "{pick:{3|/pin a,/pin b}}", opts, "written"},
+	}
 }
 
 func nestedRows() []goldenRow {

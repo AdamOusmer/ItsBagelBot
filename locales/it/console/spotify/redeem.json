@@ -1,0 +1,10 @@
+{
+  "enableLabel": "Accetta riscatti ricompensa",
+  "enableOff": "I riscatti vengono rimborsati e nulla va in coda.",
+  "enableOn": "I riscatti mettono subito i brani in coda.",
+  "help": "Una ricompensa personalizzata in cui il testo inserito è il brano da cercare. Riscattandola il brano va in coda.",
+  "liveOnlyOff": "Il riscatto funziona anche quando sei offline.",
+  "liveOnlyOn": "Il riscatto funziona solo mentre sei in diretta.",
+  "title": "Punti canale",
+  "liveOnlyDisabled": "Attiva i riscatti per modificare questa impostazione."
+}

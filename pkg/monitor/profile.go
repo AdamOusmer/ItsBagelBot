@@ -71,6 +71,10 @@ func reportStages(log *zap.Logger, window time.Duration) {
 			log.Info("stage profile", zap.String("stage", stage.name), zap.Duration("window", window),
 				zap.Uint64("count", d.count), zap.Uint64("non_ok", d.exceptional),
 				zap.Uint64("p50_upper_us", d.upperUS(50)), zap.Uint64("p95_upper_us", d.upperUS(95)), zap.Uint64("p99_upper_us", d.upperUS(99)))
+			Resolve(nil).RecordCustomEvent("StageProfile", map[string]any{
+				"stage": stage.name, "window": window.Seconds(), "count": d.count, "non_ok": d.exceptional,
+				"p50_upper_us": d.upperUS(50), "p95_upper_us": d.upperUS(95), "p99_upper_us": d.upperUS(99),
+			})
 		}
 		return true
 	})

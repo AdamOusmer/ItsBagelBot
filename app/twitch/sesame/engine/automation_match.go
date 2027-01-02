@@ -9,6 +9,7 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/automation"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/utils"
 	autocore "ItsBagelBot/pkg/automation"
@@ -33,7 +34,7 @@ func (p *Pipeline) runAutomationStage(ctx context.Context, mctx *module.Context,
 	switch env.Type {
 	case subMessageKind:
 		p.runSubMessageTriggers(ctx, mctx, p.loadIndex(ctx, mctx).SubMessage(), emit)
-	case chatType:
+	case eventsub.ChatMessage:
 		p.runChatScanTriggers(ctx, mctx, p.loadIndex(ctx, mctx).ChatScan(), emit)
 	}
 }
@@ -93,13 +94,29 @@ func (p *Pipeline) runKindAutomations(ctx context.Context, mctx *module.Context,
 	if len(triggers) == 0 {
 		return
 	}
-	event := triggers[0].Kind.Extract(mctx.Env.Event)
-	for _, t := range triggers {
-		if compiledPasses(t, event) {
-			match := triggerMatch{plan: t.Plan, event: event, redemption: matchedRedemption(t, mctx.Env.Event)}
-			p.startAutomation(ctx, mctx, match, emit)
-		}
+	matches := kindMatches(mctx, triggers)
+	shareRedemption(matches, mctx.Redeemed != nil && mctx.Redeemed.Settled)
+	for _, match := range matches {
+		p.startAutomation(ctx, mctx, match, emit)
 	}
+}
+
+func kindMatches(mctx *module.Context, triggers []*automation.CompiledTrigger) []triggerMatch {
+	event := triggers[0].Kind.Extract(mctx.Env.Event)
+	refunded := mctx.Redeemed != nil && mctx.Redeemed.Refunded
+	var matches []triggerMatch
+	for _, t := range triggers {
+		if !compiledPasses(t, event) {
+			continue
+		}
+		match := triggerMatch{plan: t.Plan, event: event, redemption: matchedRedemption(t, mctx.Env.Event)}
+		if refunded && match.redemption != nil {
+			continue
+		}
+		match.claimReward(mctx, t)
+		matches = append(matches, match)
+	}
+	return matches
 }
 
 func compiledPasses(t *automation.CompiledTrigger, event map[string]string) bool {
@@ -110,7 +127,7 @@ func compiledPasses(t *automation.CompiledTrigger, event map[string]string) bool
 }
 
 func (p *Pipeline) loadIndex(ctx context.Context, mctx *module.Context) *automation.TriggerIndex {
-	if p.automations.Source == nil || mctx.Env.Origin == "trial" {
+	if p.automations.Source == nil || mctx.Env.Trial() {
 		return nil
 	}
 	if mctx.AutomationLoaded {
@@ -159,12 +176,12 @@ func fillTriggeredRun(run *AutomationRun, mctx *module.Context, m triggerMatch) 
 		Args:          m.args,
 		Event:         m.event,
 		redemption:    m.redemption,
-		Source:        m.plan.Automation.Definition.Trigger.Type,
+		Source:        string(m.plan.Automation.Definition.Trigger.Type),
 	}
 }
 
 func triggerViewer(env *lane.Envelope, event map[string]string) Viewer {
-	if env.Type == chatType {
+	if env.Type == eventsub.ChatMessage {
 		id, _ := strconv.ParseUint(env.ChatterUserID, 10, 64)
 		return Viewer{ID: id, Login: env.ChatterUserLogin, Name: env.ChatterUserName}
 	}

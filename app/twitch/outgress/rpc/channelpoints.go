@@ -105,10 +105,11 @@ func (cp *channelPoints) handleUpdate(ctx context.Context, req manage.RewardRequ
 
 func (cp *channelPoints) visibility(ctx context.Context, req manage.RewardRequest) manage.RewardReply {
 	err := cp.twitch.PatchCustomReward(ctx, req.BroadcasterID, req.RewardID, twitch.RewardPatch{IsEnabled: req.IsEnabled})
-	if err != nil {
-		return cp.fail("channelpoints visibility", req.BroadcasterID, err)
+	goneAlready := !*req.IsEnabled && errors.Is(err, twitch.ErrRewardNotFound)
+	if err == nil || goneAlready {
+		return manage.RewardReply{}
 	}
-	return manage.RewardReply{}
+	return cp.fail("channelpoints visibility", req.BroadcasterID, err)
 }
 
 func (cp *channelPoints) handleDelete(ctx context.Context, req manage.RewardRequest) manage.RewardReply {

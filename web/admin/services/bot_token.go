@@ -27,6 +27,6 @@ func (s *Services) BotTokenSet(ctx context.Context, tokens oauth.Tokens) error {
 	if err != nil {
 		return err
 	}
-	s.Fabric.Invalidate("token:" + botID)
+	s.Fabric.Invalidate(familyToken.Key(botID))
 	return nil
 }

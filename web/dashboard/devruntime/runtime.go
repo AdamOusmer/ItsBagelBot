@@ -59,7 +59,7 @@ func newRuntime(cfg services.Config) *runtime {
 		reconciled: map[string]string{}, fetchDefs: defs, fetchKeys: keys,
 		keys:          map[string]bool{"govee": true, "spotify": true, "spotifyApp": true},
 		spotifyClient: "demo-client-id",
-		voice:         object{"enabled": true, "voice": "Kore", "max_seconds": 30}, voiceRevision: 1,
+		voice:         object{"voice": "Kore", "max_seconds": 30}, voiceRevision: 1,
 		blocked: []object{{"viewer_id": "9001", "viewer_login": "spamlord", "created_at": 1764000000}},
 		systems: seedSystems(),
 	}

@@ -5,6 +5,7 @@ package automation
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 )
 
@@ -30,14 +31,22 @@ func fsConditionGaps(def map[string]any) []Issue {
 	var out []Issue
 	for i, c := range fsList(def["conditions"]) {
 		cond, _ := fsIsObject(c)
-		if fsStr(cond["type"]) != "users" {
-			continue
-		}
-		if slices.ContainsFunc(fsList(fsParamsOf(cond)["allow"]), IsSetupValue) {
+		if slices.ContainsFunc(fsViewersIn(cond), IsSetupValue) {
 			out = append(out, Issue{Path: fmt.Sprintf("conditions[%d]", i), Code: "setup_required"})
 		}
 	}
 	return out
+}
+
+func fsViewersIn(cond map[string]any) []any {
+	params := fsParamsOf(cond)
+	switch fsStr(cond["type"]) {
+	case "users":
+		return fsList(params["allow"])
+	case "compare":
+		return []any{params["left"], params["right"]}
+	}
+	return nil
 }
 
 func fsActionGaps(def map[string]any) []Issue {
@@ -52,15 +61,10 @@ func fsActionGaps(def map[string]any) []Issue {
 }
 
 func fsActionHasGap(action map[string]any) bool {
-	if fsIsSetupRunPlaceholder(action) {
-		return true
-	}
-	for _, v := range fsParamsOf(action) {
-		if IsSetupValue(v) {
-			return true
-		}
-	}
-	return false
+	params := fsParamsOf(action)
+	condition, _ := fsIsObject(params["condition"])
+	values := append(slices.Collect(maps.Values(params)), fsViewersIn(condition)...)
+	return fsIsSetupRunPlaceholder(action) || slices.ContainsFunc(values, IsSetupValue)
 }
 
 func SetupGaps(definition Definition) []Issue {

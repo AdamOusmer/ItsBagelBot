@@ -78,13 +78,25 @@ func TestCampaignReviewFlowOverRPC(t *testing.T) {
 	require.Equal(t, domainrpc.CodeConflict, stale.Code)
 	approved := h.campaign(t, "campaign_approve", ownerActor, usersrpc.CampaignRequest{ID: id, Revision: saved.Campaign.Revision})
 	require.Equal(t, consent.CampaignApproved, approved.Campaign.Status)
-	edit := h.campaign(t, "campaign_save", adminActor, usersrpc.CampaignRequest{ID: id, Name: "Late", Content: rpcContent})
+	edit := h.campaign(t, "campaign_save", adminActor, usersrpc.CampaignRequest{ID: id, Revision: saved.Campaign.Revision, Name: "Late", Content: rpcContent})
 	require.Equal(t, domainrpc.CodeConflict, edit.Code)
 
 	listed := h.campaign(t, "campaign_list", adminActor, usersrpc.CampaignRequest{})
 	require.Len(t, listed.Campaigns, 1)
 	missing := h.campaign(t, "campaign_get", adminActor, usersrpc.CampaignRequest{ID: id + 1})
 	require.Equal(t, domainrpc.CodeNotFound, missing.Code)
+}
+
+func TestCampaignSaveAppliesToTheLoadedRevision(t *testing.T) {
+	h := campaignHarness(t, nil)
+	created := h.campaign(t, "campaign_save", adminActor, usersrpc.CampaignRequest{Name: "Launch", Content: rpcContent})
+	require.True(t, created.OK, created.Error)
+	edit := usersrpc.CampaignRequest{ID: created.Campaign.ID, Revision: created.Campaign.Revision, Name: "Edited", Content: rpcContent}
+
+	first := h.campaign(t, "campaign_save", adminActor, edit)
+	require.True(t, first.OK, first.Error)
+	repeated := h.campaign(t, "campaign_save", ownerActor, edit)
+	require.Equal(t, domainrpc.CodeConflict, repeated.Code)
 }
 
 func TestCampaignTestForwardsToSender(t *testing.T) {
@@ -106,10 +118,10 @@ func TestCampaignTestUnavailableWithoutSender(t *testing.T) {
 
 func TestMarketingDeliveryRPCRetriesUnknownAndRejectsInvalid(t *testing.T) {
 	h := campaignHarness(t, nil)
-	unknown := call[usersrpc.MarketingDeliveryReply](t, h, usersrpc.MarketingDeliverySubject, usersrpc.MarketingDeliveryRequest{
+	unknown := call[usersrpc.MarketingDeliveryReply](t, h, "rpc.internal.users.marketing.delivery", usersrpc.MarketingDeliveryRequest{
 		ResendID: "re_unknown", Event: consent.SendDelivered,
 	})
 	require.Equal(t, domainrpc.CodeUnavailable, unknown.Code)
-	invalid := call[usersrpc.MarketingDeliveryReply](t, h, usersrpc.MarketingDeliverySubject, usersrpc.MarketingDeliveryRequest{ResendID: "re_x", Event: consent.SendSent})
+	invalid := call[usersrpc.MarketingDeliveryReply](t, h, "rpc.internal.users.marketing.delivery", usersrpc.MarketingDeliveryRequest{ResendID: "re_x", Event: consent.SendSent})
 	require.Equal(t, domainrpc.CodeInvalid, invalid.Code)
 }

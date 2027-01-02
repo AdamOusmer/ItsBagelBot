@@ -7,7 +7,7 @@
   import type { AdminUserWire } from '#lib/wire/users';
   import StatePill from '../StatePill.svelte';
   import ChannelLink from './ChannelLink.svelte';
-  import { userDates } from './user-dates';
+  import { localDates } from '#lib/local-dates';
   import { stateOf, tierOf, USER_BADGE_LABEL, type UserState } from './user-state';
 
   let {
@@ -23,7 +23,7 @@
   } = $props();
 
   const { locale, t } = getI18n();
-  const { ago } = userDates(locale);
+  const { ago } = localDates(locale);
   const tier = $derived(tierOf(user));
   const state = $derived(stateOf(user));
   const meta = $derived(t('admin.users.rowMeta', { id: String(user.id), joined: ago(user.created_at) }));
@@ -43,10 +43,10 @@
   {/snippet}
   {#snippet marks()}
     <span class="marks">
-      {#if tier !== 'free'}{@render stateBadge(tier)}{/if}
-      {#if state !== tier}{@render stateBadge(state)}{/if}
       {#if user.alpha}{@render badge('neutral', t('admin.users.rowAlpha'))}{/if}
       {#if user.creator_code}{@render badge('neutral', t('admin.users.rowCode'))}{/if}
+      {#if state !== tier}{@render stateBadge(state)}{/if}
+      {#if tier !== 'free'}{@render stateBadge(tier)}{/if}
     </span>
   {/snippet}
   {#snippet actions()}

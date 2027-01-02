@@ -103,7 +103,9 @@
     "offline": "Offline",
     "not_found": "Not found",
     "queue_full": "Queue full",
-    "player_refused": "Player refused"
+    "player_refused": "Player refused",
+    "blocked": "Blocked song",
+    "banned": "Banned viewer"
   },
   "send": {
     "chat": "Chat",
@@ -153,6 +155,7 @@
     "powered": "Powered by Bagel",
     "songqueue": "Song requests",
     "custom": "Custom",
-    "tts": "Text to speech"
+    "tts": "Text to speech",
+    "pet": "Stream pet"
   }
 }

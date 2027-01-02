@@ -7,6 +7,8 @@ import (
 	"context"
 	"time"
 
+	"ItsBagelBot/internal/utils"
+
 	"github.com/nats-io/nats.go"
 	jsapi "github.com/nats-io/nats.go/jetstream"
 )
@@ -26,8 +28,8 @@ func WaitForStream(ctx context.Context, url string, spec StreamSpec) error {
 		if err == nil {
 			return nil
 		}
-		if !sleepOrDone(ctx, 200*time.Millisecond) {
-			return ctx.Err()
+		if err := utils.Sleep(ctx, 200*time.Millisecond); err != nil {
+			return err
 		}
 	}
 }

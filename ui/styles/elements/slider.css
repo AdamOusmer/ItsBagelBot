@@ -5,15 +5,15 @@
 
 @layer bb.elements {
     .bb-slider {
-        --slider-reach: 9px;
+        --slider-reach: var(--bb-range-reach);
         --slider-shadow: inset 0 1px 2px rgba(var(--bb-shadow-rgb), 0.35);
 
         position: relative;
-        height: 12px;
+        height: var(--bb-range-thickness);
         margin: 0 var(--slider-reach);
         border-radius: var(--bb-radius-pill);
         corner-shape: round;
-        background: var(--bb-inset-bg);
+        background: var(--bb-range-track);
         touch-action: none;
         cursor: pointer;
     }
@@ -39,7 +39,7 @@
         left: calc(var(--slider-reach) * -1);
         width: calc(var(--slider-reach) + var(--slider-progress, 0) * 100%);
         border-radius: inherit;
-        background: var(--bb-green-glow);
+        background: var(--bb-range-fill);
     }
 
     .bb-slider__thumb {
@@ -47,22 +47,28 @@
         z-index: 1;
         top: 50%;
         left: calc(var(--slider-progress, 0) * 100%);
-        width: 18px;
-        height: 18px;
+        width: calc(2 * var(--slider-reach));
+        height: calc(2 * var(--slider-reach));
         translate: -50% -50%;
         border-radius: 50%;
         corner-shape: round;
-        background: linear-gradient(180deg, rgb(var(--bb-white-pure-rgb)), var(--bb-gray-1-dark));
+        background: var(--bb-range-thumb);
         box-shadow: 0 1px 1px rgba(var(--bb-shadow-rgb), 0.25), 0 2px 6px rgba(var(--bb-shadow-rgb), 0.35);
         transition: scale var(--bb-dur-fast) var(--bb-ease-out-expo);
+    }
+
+    .bb-slider__thumb::before {
+        content: '';
+        position: absolute;
+        inset: min(0px, calc(50% - var(--bb-range-hit) / 2));
     }
 
     .bb-slider__thumb:active,
     .bb-slider.is-dragging .bb-slider__thumb { scale: 1.15; }
 
     .bb-slider__thumb:focus-visible {
-        outline: none;
-        box-shadow: 0 0 0 3px rgb(var(--bb-white-pure-rgb)), 0 0 0 6px var(--bb-focus);
+        outline: 2px solid var(--bb-inset-bg);
+        outline-offset: -4px;
     }
 
     .bb-slider.bb-slider--disabled {

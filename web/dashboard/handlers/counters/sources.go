@@ -60,7 +60,7 @@ func counterSources(ctx context.Context, uid string, counter services.CounterDef
 	var commands []projection.CommandView
 	var rewardErr, commandErr error
 	var wg sync.WaitGroup
-	wg.Go(func() { view, rewardErr = svc.ReadRewards(ctx, uid) })
+	wg.Go(func() { view, rewardErr = svc.ReadLiveRewards(ctx, uid) })
 	if selectedID == "" || strings.HasPrefix(selectedID, "!") {
 		wg.Go(func() { commands, commandErr = svc.ListCommands(ctx, uid) })
 	}

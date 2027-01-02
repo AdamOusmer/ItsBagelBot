@@ -1,0 +1,11 @@
+{
+  "title": "Admin",
+  "roleModerator": "Moderatore",
+  "roleAdmin": "Admin",
+  "roleOwner": "Proprietario",
+  "close": "Chiudi",
+  "unsaved": "Modifiche non salvate",
+  "saving": "Salvataggio…",
+  "saved": "Salvato",
+  "saveFailed": "Impossibile salvare"
+}

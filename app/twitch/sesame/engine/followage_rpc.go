@@ -9,6 +9,7 @@ import (
 	"time"
 
 	outgressrpc "ItsBagelBot/internal/domain/rpc/outgress"
+	"ItsBagelBot/internal/domain/validate"
 
 	"github.com/nats-io/nats.go"
 )
@@ -66,8 +67,9 @@ func decodeFollowage(reply outgressrpc.FollowageReply) (FollowageResult, time.Du
 }
 
 func (f *FollowageRPC) Lookup(ctx context.Context, query FollowageQuery) (FollowageResult, error) {
-	key := query.BroadcasterID + ":" + targetCacheKey(query.TargetID, query.TargetLogin)
+	login := validate.NormalizeLogin(query.TargetLogin)
+	key := query.BroadcasterID + ":" + targetCacheKey(query.TargetID, login)
 	return f.rpc.lookup(ctx, key, outgressrpc.FollowageRequest{
-		BroadcasterID: query.BroadcasterID, TargetID: query.TargetID, TargetLogin: query.TargetLogin, Trial: query.Trial,
+		BroadcasterID: query.BroadcasterID, TargetID: query.TargetID, TargetLogin: login, Trial: query.Trial,
 	})
 }

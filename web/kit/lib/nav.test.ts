@@ -22,10 +22,11 @@ describe('nav registry', () => {
     ['/', 'overview'],
     ['/commands', 'commands'],
     ['/commands/new', 'commands'],
-    ...['modules', 'counters', 'quotes', 'govee', 'channelpoints', 'timers', 'loyalty', 'giveaways'].map((path) => [`/${path}`, 'modules']),
+    ...['modules', 'counters', 'quotes', 'govee', 'channelpoints', 'timers', 'loyalty', 'giveaways', 'playqueue'].map((path) => [`/${path}`, 'modules']),
     ['/songqueue', 'songqueue'],
     ['/voice', 'voice'],
     ['/overlays', 'overlays'],
+    ['/overlays/hub', 'overlays'],
     ['/billing', 'billing'],
     ['/settings', 'settings'],
     ['/access', 'settings'],
@@ -35,7 +36,7 @@ describe('nav registry', () => {
   });
 
   test.each([
-    [false, [], ['/', '/commands', '/modules', '/billing', '/flows', '/songqueue', '/voice', '/overlays', '/settings']],
+    [false, [], ['/', '/commands', '/modules', '/billing', '/flows', '/songqueue', '/voice', '/overlays/hub', '/settings']],
     [true, ['commands', 'billing'], ['/commands', '/billing']],
     [true, ['modules'], ['/modules', '/songqueue']]
   ] as const)('mobile shortcuts respect access for %s %j', (isDelegate, sections, expected) => {
@@ -51,7 +52,7 @@ describe('nav registry', () => {
       '/modules',
       '/songqueue',
       '/voice',
-      '/overlays',
+      '/overlays/hub',
       '/billing',
       '/settings'
     ]);
@@ -74,7 +75,7 @@ describe('nav registry', () => {
     expect(items.filter(i => i.badge).map(i => [i.href, i.badge?.label, i.badge?.logo?.alt])).toEqual([
       ['/flows', 'en:nav.beta', 'en:billing.premiumOnly'],
       ['/voice', 'en:nav.beta', 'en:billing.premiumOnly'],
-      ['/overlays', 'en:nav.beta', undefined]
+      ['/overlays/hub', 'en:nav.beta', undefined]
     ]);
   });
 
@@ -139,7 +140,7 @@ describe('nav registry', () => {
   test('the overlay submenu follows the supplied gallery links', () => {
     const overlayLinks = [{ href: '/overlays/hub', label: 'Your overlays' }, { href: '/overlays/browse', label: 'Browse' }];
     const items = clientNavItems({ isDelegate: false, sections: [], section: 'overlays', moduleLinks: [], overlayLinks });
-    expect(items.find(item => item.href === '/overlays')?.children).toEqual(overlayLinks);
+    expect(items.find(item => item.href === '/overlays/hub')?.children).toEqual(overlayLinks);
   });
 
   test('subsection selection respects category anchors and nested overlay paths', () => {
@@ -205,7 +206,7 @@ describe('delegateAllowedPaths', () => {
   test.each([
     ['commands', ['/commands', '/counters/list', '/quotes', '/timers'], ['/billing', '/settings', '/channelpoints', '/voice']],
     ['channelpoints', ['/channelpoints', '/songqueue'], ['/commands', '/billing', '/counters/list', '/voice']],
-    ['modules', ['/modules', '/counters', '/loyalty', '/quotes', '/timers', '/giveaways', '/giveaways/live', '/giveaways/eligible', '/songqueue'], ['/billing', '/settings', '/voice']]
+    ['modules', ['/modules', '/counters', '/loyalty', '/quotes', '/timers', '/giveaways', '/giveaways/live', '/giveaways/eligible', '/playqueue', '/playqueue/live', '/songqueue'], ['/billing', '/settings', '/voice']]
   ] as [string, string[], string[]][])('the %s grant opens its own pages and no others', (section, open, shut) => {
     const allowed = delegateAllowedPaths([section]);
     for (const path of open) expect(pathnameAllowed(path, allowed, [section])).toBe(true);
@@ -217,7 +218,7 @@ describe('pathnameAllowed', () => {
   test('owner-only paths stay denied even to a delegate holding every grant', () => {
     const sections = ['commands', 'modules', 'channelpoints', 'billing'];
     const allowed = delegateAllowedPaths(sections);
-    for (const path of ['/', '/settings', '/settings/import', '/substate', '/overview/stream', '/events', '/voice', '/overlays']) {
+    for (const path of ['/', '/settings', '/settings/import', '/substate', '/overview/stream', '/events', '/voice', '/overlays', '/flows', '/flows/new']) {
       expect(pathnameAllowed(path, allowed, sections)).toBe(false);
     }
   });

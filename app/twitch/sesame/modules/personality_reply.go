@@ -28,7 +28,7 @@ func personalityAllowed(ctx context.Context, d engine.Deps, c *module.Context, r
 	}
 	// Observation evaluates the same phrase and chance gates without claiming
 	// a cooldown in the real broadcaster's Valkey namespace.
-	if c.Env.Origin == "trial" {
+	if c.Env.Trial() {
 		return true
 	}
 	if d.Cooldown == nil {
@@ -67,7 +67,7 @@ func personalityPackLine(locale, name string, index int) string {
 // a random fact when the store is nil or unavailable.
 func factReply(ctx context.Context, d engine.Deps, c *module.Context) string {
 	idx := pickIndex(len(personalityFacts))
-	if d.Personality != nil && c.Env.Origin != "trial" {
+	if d.Personality != nil && !c.Env.Trial() {
 		if cur, err := d.Personality.FactCursor(ctx, c.BroadcasterID); err == nil {
 			idx = int((cur - 1) % int64(len(personalityFacts)))
 		}
@@ -76,7 +76,7 @@ func factReply(ctx context.Context, d engine.Deps, c *module.Context) string {
 }
 
 func feedReply(ctx context.Context, d engine.Deps, c *module.Context) (string, error) {
-	if c.Env.Origin == "trial" {
+	if c.Env.Trial() {
 		return "", nil
 	}
 	if d.Personality == nil {
@@ -103,7 +103,7 @@ func feedEventID(c *module.Context) string {
 // the store accepts it first (first roll of the window wins fleet-wide).
 func moodReply(ctx context.Context, d engine.Deps, c *module.Context) string {
 	mood := pickLine(personalityMoodPack)
-	if d.Personality != nil && c.Env.Origin != "trial" {
+	if d.Personality != nil && !c.Env.Trial() {
 		if m, err := d.Personality.Mood(ctx, c.BroadcasterID, mood); err == nil {
 			mood = m
 		}

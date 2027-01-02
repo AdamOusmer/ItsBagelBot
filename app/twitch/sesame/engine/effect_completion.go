@@ -11,6 +11,7 @@ import (
 
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/idempotency"
+
 	"github.com/google/uuid"
 )
 
@@ -200,7 +201,7 @@ func (d *EventDedup) finishEffect(effect completedEffect, r idempotency.Result) 
 	// Counter bumps already changed the live balance and cannot safely replay.
 	if r.Err == errCounterUnsent {
 		switch effect.ref.Effect {
-		case effectUse, EffectEarn:
+		case effectUse, effectRedeem, EffectEarn:
 			effect.committed = false
 		}
 	}

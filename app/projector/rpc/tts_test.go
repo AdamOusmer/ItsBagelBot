@@ -25,7 +25,7 @@ import (
 	"ItsBagelBot/pkg/bus/bustest"
 )
 
-const ttsTestUsersSubject = "rpc.internal.projection.users.get"
+const testUsersSubject = "rpc.internal.projection.users.get"
 
 type ttsTestFixture struct {
 	nc           *nats.Conn
@@ -45,9 +45,9 @@ func newTtsTestFixture(t *testing.T) *ttsTestFixture {
 			TokenHash: overlaysrpc.TtsTokenHash(strings.Repeat("a", 64)), Settings: overlaysrpc.DefaultTtsSettings()},
 	}
 	f.registration = bus.RPCWiring{NC: f.nc, Queue: "tts-test", Log: zap.NewNop()}
-	require.NoError(t, SubscribeTts(f.registration, f.store, ttsTestUsersSubject))
+	require.NoError(t, SubscribeTts(f.registration, f.store, testUsersSubject))
 	require.NoError(t, bus.Serve(f.registration, overlaysrpc.OwnerTtsByHashSubject, f.owner))
-	require.NoError(t, bus.Serve(f.registration, ttsTestUsersSubject, f.account))
+	require.NoError(t, bus.Serve(f.registration, testUsersSubject, f.account))
 	return f
 }
 

@@ -78,8 +78,7 @@ type Access struct {
 }
 
 func (a Access) Allowed() bool {
-	linked := a.Configured && a.Settings.Enabled
-	return linked && a.Allowance.Allowed
+	return a.Configured && a.Allowance.Allowed
 }
 
 func Check(ctx context.Context, nc *nats.Conn, id string) (Access, error) {
@@ -89,9 +88,6 @@ func Check(ctx context.Context, nc *nats.Conn, id string) (Access, error) {
 		return Access{}, err
 	}
 	access := Access{Settings: settings.Settings, Configured: settings.Configured}
-	if !access.Settings.Enabled {
-		return access, nil
-	}
 	req := usersrpc.VoiceCheckRequest{UserID: id}
 	reply, err := bus.RequestJSONTimeout[usersrpc.VoiceCheckReply](ctx, nc, usersrpc.VoiceCheckSubject, req, usersTimeout)
 	if bus.NotFoundReply(err) {

@@ -31,14 +31,6 @@ func (s *variableSnapshotStore) Snapshot(context.Context, uint64, int) (engine.S
 	return engine.SongQueueSnapshot{Current: s.current}, s.err
 }
 
-func (s *variableSnapshotStore) SyncPlaying(context.Context, uint64, string) (bool, error) {
-	return false, nil
-}
-
-func (s *variableSnapshotStore) SyncQueue(context.Context, uint64, engine.PlayerQueueIDs, int) (engine.SongQueueSnapshot, error) {
-	return engine.SongQueueSnapshot{Current: s.current}, s.err
-}
-
 type songVariableCase struct {
 	name                     string
 	reply                    gossiprpc.SpotifyNowPlayingReply
@@ -62,8 +54,8 @@ func TestSongVariablesPreservePlaybackSourceAndFailurePrecedence(t *testing.T) {
 		{name: "queue works without player wiring", noGossip: true, current: queued, wantTitle: "Queued song", wantRequester: "Alice", wantReads: 1},
 		{name: "provider refusal skips queue", reply: gossiprpc.SpotifyNowPlayingReply{Error: "not linked"}, current: queued},
 		{name: "transport failure skips queue", gossipErr: failure, current: queued},
-		{name: "fresh player queue is the source", player: &gossiprpc.SpotifyQueueReply{Current: track}, reply: gossiprpc.SpotifyNowPlayingReply{IsPlaying: true, Track: &gossiprpc.SpotifyTrack{ID: "stale", Name: "Stale song"}}, current: queued, wantTitle: "Live song", wantRequester: "Alice", wantReads: 0},
-		{name: "idle fresh player falls back to queue", player: &gossiprpc.SpotifyQueueReply{}, reply: gossiprpc.SpotifyNowPlayingReply{IsPlaying: true, Track: track}, current: queued, wantTitle: "Queued song", wantRequester: "Alice", wantReads: 0},
+		{name: "fresh player queue is the source", player: &gossiprpc.SpotifyQueueReply{Current: track}, reply: gossiprpc.SpotifyNowPlayingReply{IsPlaying: true, Track: &gossiprpc.SpotifyTrack{ID: "stale", Name: "Stale song"}}, current: queued, wantTitle: "Live song", wantRequester: "Alice", wantReads: 1},
+		{name: "idle fresh player falls back to queue", player: &gossiprpc.SpotifyQueueReply{}, reply: gossiprpc.SpotifyNowPlayingReply{IsPlaying: true, Track: track}, current: queued, wantTitle: "Queued song", wantRequester: "Alice", wantReads: 1},
 		{name: "sync failure keeps fresh playback and retries the snapshot", player: &gossiprpc.SpotifyQueueReply{Current: track}, snapshotErr: failure, wantTitle: "Live song", wantReads: 1},
 		{name: "upstream refusal never becomes a value", reply: gossiprpc.SpotifyNowPlayingReply{Error: "Spotify Premium is required for queue control"}, current: queued},
 		{name: "queue failure with no playback propagates", snapshotErr: failure, wantErr: failure, wantReads: 1},
@@ -96,7 +88,7 @@ func runSongVariableTemplate(t *testing.T, gossip *fakeGossip, store *fakeSongQu
 	t.Helper()
 	response := "{songqueue:song} | {songqueue:title} | {songqueue:artist} | {songqueue:req}"
 	views := []projection.ModuleView{enabledVariables("songqueue", `{}`)}
-	return runVariableCommand(t, response, views, gossip, func(d *engine.Deps) { d.SongQueue = store })
+	return runVariableCommand(t, response, views, gossip, func(d *engine.Deps) { d.SongQueue = store; d.Gossip = songDeps(store, gossip).Gossip })
 }
 
 func advancedSongQueue() *fakeSongQueue {

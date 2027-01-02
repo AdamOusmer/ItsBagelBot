@@ -10,6 +10,7 @@ import (
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/internal/domain/rpc/manage"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -76,17 +77,17 @@ func TestLoyaltyConfigEffectiveValues(t *testing.T) {
 func TestCounterBumpRefusesSystemCounters(t *testing.T) {
 	s := &ValkeyLoyaltyStore{}
 	for _, name := range data.SystemCounterNames() {
-		_, err := s.CounterBump(context.Background(), CounterBump{BroadcasterID: 1, Name: name, Delta: 1})
+		_, _, err := s.CounterBump(context.Background(), CounterBump{BroadcasterID: 1, Name: name, Delta: 1})
 		assert.ErrorIs(t, err, ErrReservedCounter, name)
 	}
-	_, err := s.CounterBump(context.Background(), CounterBump{BroadcasterID: 1, Name: " !Commands_Answered ", Delta: 1})
+	_, _, err := s.CounterBump(context.Background(), CounterBump{BroadcasterID: 1, Name: " !Commands_Answered ", Delta: 1})
 	assert.ErrorIs(t, err, ErrReservedCounter, "normalization must not open a way around the guard")
 }
 
 func TestLoyaltyConfigRejectsMalformedRates(t *testing.T) {
 	for _, raw := range []string{`{"watchPointsPerTick":"off"}`, `{"subPoints":`, `[]`} {
 		cfg, enabled := ReadLoyaltyConfig(context.Background(), fakeReader{modules: map[string]projection.ModuleView{
-			LoyaltyModuleName: {IsEnabled: true, Configs: []byte(raw)},
+			catalog.ModLoyalty: {IsEnabled: true, Configs: []byte(raw)},
 		}}, 7)
 		assert.False(t, enabled, raw)
 		assert.Equal(t, LoyaltyModuleConfig{}, cfg)

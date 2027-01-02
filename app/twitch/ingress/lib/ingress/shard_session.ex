@@ -7,7 +7,7 @@ defmodule Ingress.ShardSession do
 
   alias Ingress.Config.Twitch, as: TwitchConfig
   alias Platform.WebSocket.Client, as: WS
-  alias Ingress.{Metrics, Nats}
+  alias Ingress.{Metrics, Nats, Subjects}
   alias Ingress.Twitch.Api
 
   @welcome_deadline_ms 15_000
@@ -431,7 +431,7 @@ defmodule Ingress.ShardSession do
 
         Metrics.event("ShardUp", %{shard_id: state.shard_id, session_id: session_id})
 
-        Nats.publish("twitch.ingress.status.shard.up", %{
+        Nats.publish(Subjects.shard_up(), %{
           shard_id: state.shard_id,
           node: node(),
           session_id: session_id,
@@ -505,7 +505,7 @@ defmodule Ingress.ShardSession do
        ) do
     event = payload["event"] || %{}
 
-    Nats.publish("twitch.ingress.status.authz.user_update", %{
+    Nats.publish(Subjects.authz_user_update(), %{
       user_id: event["user_id"],
       user_login: event["user_login"],
       user_name: event["user_name"],
@@ -529,7 +529,7 @@ defmodule Ingress.ShardSession do
     user_id = get_in(payload, ["event", "user_id"])
 
     if bot_moderation?(user_id) do
-      Nats.publish("twitch.ingress.status.authz.bot_moderation", %{
+      Nats.publish(Subjects.authz_bot_moderation(), %{
         type: type,
         subscription_id: get_in(payload, ["subscription", "id"]),
         broadcaster_id: get_in(payload, ["event", "broadcaster_user_id"]),
@@ -562,7 +562,7 @@ defmodule Ingress.ShardSession do
     Logger.warning("subscription revoked")
     Metrics.count("Shard/Revocations")
 
-    Nats.publish("twitch.ingress.status.authz.subrevoked", %{
+    Nats.publish(Subjects.authz_subrevoked(), %{
       broadcaster_id: revoked_broadcaster(sub),
       type: sub["type"],
       subscription_id: sub["id"],
@@ -617,9 +617,11 @@ defmodule Ingress.ShardSession do
 
   defp publish_authz(action, event, meta) when action in ["grant", "revoke"] do
     Metrics.count("Shard/Authz/#{action}")
-    outcome = if action == "grant", do: "granted", else: "revoked"
 
-    Nats.publish("twitch.ingress.status.authz.#{outcome}", %{
+    subject =
+      if action == "grant", do: Subjects.authz_granted(), else: Subjects.authz_revoked()
+
+    Nats.publish(subject, %{
       user_id: event["user_id"],
       user_login: event["user_login"],
       event_id: meta["message_id"],
@@ -640,7 +642,7 @@ defmodule Ingress.ShardSession do
   end
 
   defp publish_bound(state, kind) do
-    Nats.publish("twitch.ingress.status.shard.bound", %{
+    Nats.publish(Subjects.shard_bound(), %{
       shard_id: state.shard_id,
       node: node(),
       session_id: state.session_id,
@@ -712,18 +714,21 @@ defmodule Ingress.ShardSession do
   end
 
   defp reconnect(state) do
-    if state.bound? do
-      Metrics.event("ShardDown", %{shard_id: state.shard_id, reason: "reconnecting"})
-
-      Nats.publish("twitch.ingress.status.shard.down", %{
-        shard_id: state.shard_id,
-        node: node(),
-        reason: "reconnecting"
-      })
-    end
-
+    publish_shard_down(state, "reconnecting")
     state |> teardown() |> schedule_retry()
   end
+
+  defp publish_shard_down(%{bound?: true} = state, reason) do
+    Metrics.event("ShardDown", %{shard_id: state.shard_id, reason: reason})
+
+    Nats.publish(Subjects.shard_down(), %{
+      shard_id: state.shard_id,
+      node: node(),
+      reason: reason
+    })
+  end
+
+  defp publish_shard_down(_state, _reason), do: :ok
 
   defp schedule_registry_check,
     do: Process.send_after(self(), :registry_check, @registry_check_interval_ms)
@@ -805,15 +810,7 @@ defmodule Ingress.ShardSession do
   end
 
   defp stand_down(state) do
-    if state.bound? do
-      Metrics.event("ShardDown", %{shard_id: state.shard_id, reason: "duplicate_resolved"})
-
-      Nats.publish("twitch.ingress.status.shard.down", %{
-        shard_id: state.shard_id,
-        node: node(),
-        reason: "duplicate_resolved"
-      })
-    end
+    publish_shard_down(state, "duplicate_resolved")
 
     if state.takeover do
       Process.demonitor(state.takeover.monitor, [:flush])
@@ -894,15 +891,7 @@ defmodule Ingress.ShardSession do
 
   @impl true
   def terminate(_reason, state) do
-    if state.bound? do
-      Metrics.event("ShardDown", %{shard_id: state.shard_id, reason: "terminating"})
-
-      Nats.publish("twitch.ingress.status.shard.down", %{
-        shard_id: state.shard_id,
-        node: node(),
-        reason: "terminating"
-      })
-    end
+    publish_shard_down(state, "terminating")
 
     WS.close(state.primary)
     WS.close(state.pending)

@@ -17,6 +17,7 @@ import (
 	"github.com/newrelic/go-agent/v3/newrelic"
 	"go.uber.org/zap"
 
+	"ItsBagelBot/internal/utils"
 	"ItsBagelBot/pkg/health"
 	"ItsBagelBot/pkg/monitor"
 )
@@ -319,7 +320,7 @@ func (l *orderedLane) run(ctx context.Context, running *sync.WaitGroup) {
 			l.uncertainAck = 0
 			retry = orderedRetryMin
 			l.unresolvedSince.Store(0)
-			sleepOrDone(ctx, orderedStandbyPause)
+			_ = utils.Sleep(ctx, orderedStandbyPause)
 			continue
 		}
 		if err == nil {
@@ -328,7 +329,7 @@ func (l *orderedLane) run(ctx context.Context, running *sync.WaitGroup) {
 			continue
 		}
 		l.log.Warn("ordered lane pass failed", zap.Error(err), zap.Duration("retry_in", retry))
-		sleepOrDone(ctx, retry)
+		_ = utils.Sleep(ctx, retry)
 		retry = min(retry*2, orderedRetryMax)
 	}
 }

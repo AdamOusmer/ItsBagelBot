@@ -22,7 +22,7 @@
 <Cluster gap={2}>
   {#each actions as action (action.id === 'unban' ? 'ban' : action.id)}
     <Button
-      variant={action.danger ? 'primary' : 'ghost'}
+      variant={action.danger ? 'primary' : 'secondary'}
       tone={action.danger ? 'danger' : 'neutral'}
       disabled={busy !== null}
       busy={busy === action.id}

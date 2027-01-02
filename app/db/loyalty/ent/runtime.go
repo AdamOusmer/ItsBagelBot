@@ -13,6 +13,7 @@ import (
 	"ItsBagelBot/app/db/loyalty/ent/freezebalance"
 	"ItsBagelBot/app/db/loyalty/ent/schema"
 	"ItsBagelBot/app/db/loyalty/ent/snapshot"
+	"ItsBagelBot/app/db/loyalty/ent/streamsession"
 	"ItsBagelBot/app/db/loyalty/ent/watchoperation"
 	"ItsBagelBot/app/db/loyalty/ent/watchviewer"
 	"time"
@@ -234,6 +235,28 @@ func init() {
 	snapshotDescPruning := snapshotFields[5].Descriptor()
 	// snapshot.DefaultPruning holds the default value on creation for the pruning field.
 	snapshot.DefaultPruning = snapshotDescPruning.Default.(int32)
+	streamsessionFields := schema.StreamSession{}.Fields()
+	_ = streamsessionFields
+	// streamsessionDescEndedAtMs is the schema descriptor for ended_at_ms field.
+	streamsessionDescEndedAtMs := streamsessionFields[2].Descriptor()
+	// streamsession.DefaultEndedAtMs holds the default value on creation for the ended_at_ms field.
+	streamsession.DefaultEndedAtMs = streamsessionDescEndedAtMs.Default.(int64)
+	// streamsessionDescMessages is the schema descriptor for messages field.
+	streamsessionDescMessages := streamsessionFields[7].Descriptor()
+	// streamsession.DefaultMessages holds the default value on creation for the messages field.
+	streamsession.DefaultMessages = streamsessionDescMessages.Default.(int64)
+	// streamsessionDescAnswered is the schema descriptor for answered field.
+	streamsessionDescAnswered := streamsessionFields[8].Descriptor()
+	// streamsession.DefaultAnswered holds the default value on creation for the answered field.
+	streamsession.DefaultAnswered = streamsessionDescAnswered.Default.(int64)
+	// streamsessionDescRedemptions is the schema descriptor for redemptions field.
+	streamsessionDescRedemptions := streamsessionFields[9].Descriptor()
+	// streamsession.DefaultRedemptions holds the default value on creation for the redemptions field.
+	streamsession.DefaultRedemptions = streamsessionDescRedemptions.Default.(int64)
+	// streamsessionDescPoints is the schema descriptor for points field.
+	streamsessionDescPoints := streamsessionFields[10].Descriptor()
+	// streamsession.DefaultPoints holds the default value on creation for the points field.
+	streamsession.DefaultPoints = streamsessionDescPoints.Default.(int64)
 	watchoperationFields := schema.WatchOperation{}.Fields()
 	_ = watchoperationFields
 	// watchoperationDescPayloadHash is the schema descriptor for payload_hash field.

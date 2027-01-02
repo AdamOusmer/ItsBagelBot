@@ -3,7 +3,8 @@
 
 import { defaultLang, type Lang } from './lang';
 import { SITE } from '@bagel/kit/site-links';
-import { COMMAND_NAME_MAX, RESPONSE_MAX, RESPONSE_MAX_LINES, COOLDOWN_MAX } from '@bagel/kit/engine/commands-validate';
+import { COMMAND_ALIASES_MAX, COMMAND_NAME_MAX, RESPONSE_MAX, RESPONSE_MAX_LINES, COOLDOWN_MAX } from '@bagel/kit/engine/commands-validate';
+import type { Perm } from '@bagel/kit/types';
 import { STATIC_LOCALES, staticText } from '@bagel/kit/i18n/static';
 import { VARIABLES as KIT_VARIABLES, variableById, type VariableDef, type VariableForm } from '@bagel/kit/variables';
 import { moduleDef, namespaceReplyTemplate } from '@bagel/kit/catalog';
@@ -240,7 +241,7 @@ export const SURFACES: SurfaceDef[] = ([
     id: 'queue-join',
     group: { en: 'Play Queue', fr: "File d'attente" },
     label: { en: 'Queue: join confirmation', fr: 'File: confirmation de !join' },
-    dashPath: '/modules/queue',
+    dashPath: '/playqueue',
     hint: { en: 'Play Queue module → the !join confirmation.', fr: "Module File d'attente → la confirmation de !join." },
     example: { en: '{user} joined the queue at spot #{pos}.', fr: '{user} rejoint la file en position #{pos}.' },
     prompt: { en: '!join', fr: '!join' },
@@ -250,7 +251,7 @@ export const SURFACES: SurfaceDef[] = ([
     id: 'queue-next',
     group: { en: 'Play Queue', fr: "File d'attente" },
     label: { en: 'Queue: next player up', fr: 'File: joueur suivant' },
-    dashPath: '/modules/queue',
+    dashPath: '/playqueue',
     hint: { en: 'Play Queue module → the !queue next announcement.', fr: "Module File d'attente → l'annonce de !queue next." },
     example: { en: "You're up, {target}! {count} waiting behind you.", fr: 'À toi, {target}! {count} personnes derrière toi.' },
     prompt: { en: '!queue next', fr: '!queue next' },
@@ -431,7 +432,7 @@ export const STYLES: { value: string; label: L10n }[] = [
   { value: '/pin ', label: { en: 'Pin the message', fr: 'Épingler le message' } },
 ];
 
-export const PERMS: { value: string; label: L10n }[] = [
+export const PERMS: readonly { value: Perm; label: L10n }[] = [
   { value: 'everyone', label: { en: 'Everyone', fr: 'Tout le monde' } },
   { value: 'sub', label: { en: 'Subscribers & up', fr: 'Abonnés et plus' } },
   { value: 'vip', label: { en: 'VIPs & up', fr: 'VIP et plus' } },
@@ -442,7 +443,7 @@ export const PERMS: { value: string; label: L10n }[] = [
 
 export const LIMITS = {
   nameMax: COMMAND_NAME_MAX,
-  aliasMax: 25,
+  aliasMax: COMMAND_ALIASES_MAX,
   lineMax: RESPONSE_MAX,
   linesMax: RESPONSE_MAX_LINES,
   cooldownMax: COOLDOWN_MAX,

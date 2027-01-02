@@ -2,6 +2,7 @@ package worker
 
 import (
 	"ItsBagelBot/app/twitch/outgress/internal/twitch"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"context"
 	"strconv"
@@ -15,7 +16,7 @@ func (w *Worker) recordChatOwnership(ctx context.Context, e enrollment) {
 	if err != nil {
 		return
 	}
-	current, err := w.lifecycleRequest(ctx, usersrpc.LifecycleRequest{UserID: uid, Action: "get"})
+	current, err := w.lifecycleRequest(ctx, usersrpc.LifecycleRequest{UserID: uid, Action: usersrpc.LifecycleGet})
 	if err != nil {
 		return
 	}
@@ -60,15 +61,15 @@ type subscriptionOwnership struct {
 func (o *subscriptionOwnership) add(sub twitch.EventSubEntry) {
 	o.ids = append(o.ids, sub.ID)
 	switch sub.Type {
-	case "channel.chat.message":
+	case eventsub.ChatMessage:
 		o.chatID = sub.ID
-	case "channel.ban":
+	case eventsub.ChannelBan:
 		o.ban = sub.Status == "enabled"
-	case "channel.unban":
+	case eventsub.ChannelUnban:
 		o.unban = sub.Status == "enabled"
 	}
 }
 func (o subscriptionOwnership) request(uid uint64, current usersrpc.LifecycleReply) usersrpc.LifecycleRequest {
 	healthy := o.ban && o.unban
-	return usersrpc.LifecycleRequest{UserID: uid, AccountCreatedAt: current.AccountCreatedAt, AdmissionGeneration: current.State.AdmissionGeneration, Action: "subscription_owned", SubscriptionID: o.chatID, SubscriptionIDs: o.ids, ControlListenersHealthy: &healthy}
+	return usersrpc.LifecycleRequest{UserID: uid, AccountCreatedAt: current.AccountCreatedAt, AdmissionGeneration: current.State.AdmissionGeneration, Action: usersrpc.LifecycleSubscriptionOwned, SubscriptionID: o.chatID, SubscriptionIDs: o.ids, ControlListenersHealthy: &healthy}
 }

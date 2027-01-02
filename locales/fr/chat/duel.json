@@ -15,6 +15,7 @@
   "challenge.short": "@{duel:user} @{duel:target} ne peut pas couvrir {duel:stake} {duel:points} pour le moment. Essaie une mise plus petite.",
   "challenge.sent": "@{duel:user} défie @{duel:target} pour {duel:stake} {duel:points} ! @{duel:target}, tape !duel accept dans les {duel:secs}s. Le vainqueur prend {duel:pot} !",
   "decline.ok": "@{duel:user} a refusé le défi ; les {duel:refund} {duel:points} de @{duel:opener} sont rendus.",
+  "err": "@{duel:user} ça n'a pas marché, réessaie.",
   "join.already": "@{duel:user} tu participes déjà à ce duel ({duel:count} inscrits, {duel:pot} {duel:points} dans la cagnotte).",
   "join.short": "@{duel:user} tu n'as pas assez de {duel:points} pour miser ça.",
   "join.unknown": "@{duel:user} je ne t'ai pas encore vu sur cette chaîne. Reste dans le chat pour gagner des {duel:points} !",

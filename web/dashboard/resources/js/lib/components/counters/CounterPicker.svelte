@@ -17,6 +17,7 @@
   import Tag from '@bagel/ui/svelte/Tag.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { getI18n, type CounterScope } from '@bagel/kit';
+  import { normalizeCounterName } from '@bagel/kit/validation';
 
   const { t } = getI18n();
 
@@ -73,12 +74,8 @@
     open = false;
   }
 
-  function norm(raw: string): string {
-    return raw.trim().replace(/^!/, '').toLowerCase().slice(0, 64);
-  }
-
   async function create() {
-    const name = norm(newName);
+    const name = normalizeCounterName(newName);
     if (!name) {
       err = t('counters.errName');
       return;

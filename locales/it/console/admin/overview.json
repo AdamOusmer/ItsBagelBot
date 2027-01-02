@@ -1,0 +1,70 @@
+{
+  "lookupLabel": "Trova un utente",
+  "lookupPlaceholder": "Nome utente o ID numerico…",
+  "lookupCta": "Cerca",
+  "notify": "Invia una notifica",
+  "status": {
+    "label": "Stato del sistema",
+    "checking": "Controllo del sistema…",
+    "ok": "Tutto funziona",
+    "issues": "Qualcosa richiede attenzione",
+    "unknown": "Alcuni controlli non hanno risposto"
+  },
+  "attention": {
+    "title": "Richiede attenzione",
+    "bot": "L'account bot non è collegato a Twitch.",
+    "botCta": "Collega il bot",
+    "services": "Servizi che non rispondono: {names}",
+    "servicesCta": "Mostra i servizi",
+    "shards": "Shard senza connessione: {count}",
+    "shardsCta": "Apri gli shard",
+    "trials": "Canali di prova con errori: {count}",
+    "trialsCta": "Apri i canali di prova",
+    "awards": "Premi dei giveaway da verificare: {count}",
+    "awardsCta": "Verifica i premi"
+  },
+  "kpi": {
+    "accounts": "Account",
+    "active": "{count} attivi",
+    "live": "In diretta ora",
+    "premium": "Premium",
+    "premiumSplit": "A pagamento: {paid} · VIP: {vip}",
+    "week": "Nuovi in 7 giorni",
+    "today": "{count} oggi",
+    "unavailable": "Non disponibile"
+  },
+  "signups": {
+    "title": "Iscrizioni",
+    "window": "Periodo delle iscrizioni",
+    "window7": "7 giorni",
+    "window30": "30 giorni",
+    "window90": "90 giorni",
+    "chart": "Iscrizioni al giorno negli ultimi {days} giorni",
+    "empty": "Nessun dato di iscrizione per questo periodo.",
+    "unavailable": "Iscrizioni non disponibili. Scegli un periodo per riprovare."
+  },
+  "system": {
+    "title": "Sistema",
+    "bot": "Account bot",
+    "botOn": "Collegato",
+    "botOff": "Non collegato",
+    "connected": "{count} su {total} connessi",
+    "receiving": "{count} su {total} in ricezione",
+    "trialsNone": "Nessuno attivo",
+    "services": "Servizi: {count} su {total} rispondono",
+    "servicesUnavailable": "Servizi: non disponibile",
+    "latency": "{ms} ms",
+    "down": "non risponde"
+  },
+  "auditTitle": "Azioni recenti dello staff",
+  "auditAll": "Audit completo",
+  "auditEmpty": "Nessuna azione registrata.",
+  "auditUnavailable": "Le azioni recenti dello staff non sono disponibili al momento.",
+  "auditFailed": "Non riuscita",
+  "feedTitle": "Bagel offerti",
+  "feedTotal": "Offerte totali",
+  "feedRanked": "{count} canali lo hanno nutrito.",
+  "feedEmpty": "Nessuno ha ancora nutrito il bagel.",
+  "feedUnnamed": "Canale senza nome",
+  "feedUnavailable": "Il conteggio delle offerte non è disponibile al momento."
+}

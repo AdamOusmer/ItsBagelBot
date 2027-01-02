@@ -13,7 +13,7 @@ defmodule ControlsGateway.Overlays.LinkWatch do
 
   @impl true
   def init(feed) do
-    :ok = Invalidations.watch(feed, "overlays", &notify/1, __MODULE__)
+    :ok = Invalidations.watch(feed, Invalidations.scope(:overlays), &notify/1, __MODULE__)
     :ok = Invalidations.watch_gap(feed, fn -> notify(%{id: :all}) end, __MODULE__)
     {:ok, feed}
   end

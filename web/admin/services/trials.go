@@ -83,7 +83,7 @@ func (s *Services) TrialsOrNil(ctx context.Context) *TrialSnapshot {
 
 func (s *Services) trialCounters(ctx context.Context, broadcasterID string) map[string]int64 {
 	reply, err := rpc.Request[loyaltyrpc.Reply](ctx, s.RPC, rpc.Call{
-		Subject: s.Config.Subjects.Loyalty + ".counter.trial",
+		Subject: s.Config.Subjects.Loyalty + "." + loyaltyrpc.VerbCounterTrial,
 		Body:    map[string]string{"user_id": broadcasterID},
 		Timeout: trialTimeout,
 	})

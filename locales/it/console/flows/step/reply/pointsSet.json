@@ -1,0 +1,12 @@
+{
+  "label": "Imposta punti fedeltà",
+  "summary": "Imposta il saldo punti fedeltà di uno spettatore",
+  "keywords": "punti fedeltà valuta saldo imposta",
+  "field": {
+    "amount": {
+      "label": "Quantità",
+      "unit": "punti"
+    }
+  },
+  "line": "Imposta punti a {amount}"
+}

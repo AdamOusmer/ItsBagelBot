@@ -61,18 +61,28 @@ func (r *Users) createUser(ctx context.Context, reg Registration, name displayNa
 		AdmissionGeneration: 1, ChatRestriction: lifecycle.RestrictionNone,
 		GrantHealth: lifecycle.GrantHealthy, LastEngagedAt: now,
 	}
-	_, err := r.client.User.Create().
-		SetID(reg.ID).
-		SetUsername(reg.Username).
-		SetDisplayName(string(name)).
-		SetEmail(reg.Email).
-		SetLifecycle(state).
-		SetLifecycleState(state.RuntimeState).
-		SetDormantAfter(now.Add(lifecycle.DormancyPeriod)).
-		Save(ctx)
+	delegations, err := db.WithTxResult(ctx, r.client, func(tx *ent.Tx) ([]*ent.Delegation, error) {
+		err := tx.User.Create().
+			SetID(reg.ID).
+			SetUsername(reg.Username).
+			SetDisplayName(string(name)).
+			SetEmail(reg.Email).
+			SetLifecycle(state).
+			SetLifecycleState(state.RuntimeState).
+			SetDormantAfter(now.Add(lifecycle.DormancyPeriod)).
+			Exec(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return eraseDelegations(ctx, tx, reg.ID)
+	})
 	if ent.IsConstraintError(err) {
 		err = name.apply(r.client.User.UpdateOneID(reg.ID).SetUsername(reg.Username)).Exec(ctx)
 		return false, err
 	}
-	return err == nil, err
+	if err != nil {
+		return false, err
+	}
+	r.invalidateDelegations(reg.ID, delegations)
+	return true, nil
 }

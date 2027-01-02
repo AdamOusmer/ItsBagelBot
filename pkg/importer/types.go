@@ -16,13 +16,15 @@ const (
 	SourceWizebot        Source = "wizebot"
 )
 
-var Sources = []Source{
-	SourceStreamElements,
-	SourceFossabot,
-	SourceMoobot,
-	SourceNightbot,
-	SourceStreamlabs,
-	SourceWizebot,
+func Sources() []Source {
+	return []Source{
+		SourceStreamElements,
+		SourceFossabot,
+		SourceMoobot,
+		SourceNightbot,
+		SourceStreamlabs,
+		SourceWizebot,
+	}
 }
 
 type Severity string

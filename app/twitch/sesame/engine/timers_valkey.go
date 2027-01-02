@@ -4,7 +4,9 @@
 package engine
 
 import (
+	"cmp"
 	"context"
+	"fmt"
 	"math/rand/v2"
 	"strconv"
 	"strings"
@@ -12,8 +14,10 @@ import (
 	"time"
 
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/activity"
 	"ItsBagelBot/internal/channelruntime"
 	catalog "ItsBagelBot/internal/domain/analytics"
+	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/internal/domain/invalidate"
 	livekey "ItsBagelBot/internal/domain/live"
 	"ItsBagelBot/internal/domain/outgress"
@@ -21,6 +25,7 @@ import (
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/cache"
+	modcatalog "ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/idempotency"
 	pkg_valkey "ItsBagelBot/pkg/valkey"
@@ -28,8 +33,6 @@ import (
 	"github.com/valkey-io/valkey-go"
 	"go.uber.org/zap"
 )
-
-const timersModuleName = "timers"
 
 const timerKeyPrefix = "timer:"
 
@@ -99,6 +102,9 @@ type ValkeyTimerStore struct {
 	badEndsAtWarned sync.Map
 
 	blankFireWarned sync.Map
+
+	chatLinesMu sync.Mutex
+	chatLines   map[uint64][]time.Time
 
 	pipeline *Pipeline
 }
@@ -183,7 +189,7 @@ func (s *ValkeyTimerStore) ArmAll(ctx context.Context, broadcasterID uint64) {
 func (s *ValkeyTimerStore) ArmOnline(ctx context.Context, broadcasterID uint64) {
 	var laid []armedTimer
 	s.eachTimer(ctx, broadcasterID, func(at armedTimer) {
-		if at.def.AllowOffline && at.ref.id != "" {
+		if at.ref.id != "" {
 			s.delAuxKey(ctx, at.ref, at.ref.firesKey())
 		}
 		laid = s.armOrLay(ctx, at, laid)
@@ -368,7 +374,7 @@ func (s *ValkeyTimerStore) DisarmAll(ctx context.Context, broadcasterID uint64) 
 		at := armedTimer{ref: timerRef{broadcasterID: broadcasterID, id: td.ID}, def: td, channel: cfg.Timers}
 		s.badEndsAtWarned.Delete(at.ref)
 		s.blankFireWarned.Delete(at.ref)
-		if td.AllowOffline {
+		if td.Enabled && td.AllowOffline {
 			s.delAuxKey(ctx, at.ref, at.ref.firesKey())
 			s.armOne(ctx, at)
 			continue
@@ -403,13 +409,10 @@ func (s *ValkeyTimerStore) config(ctx context.Context, broadcasterID uint64) (ti
 }
 
 func (s *ValkeyTimerStore) moduleTimers(ctx context.Context, broadcasterID uint64) (timersConfig, bool) {
-	view, state, err := ModuleLookup{Proj: s.proj, BroadcasterID: broadcasterID, Name: timersModuleName, Absent: ModuleOff}.Resolve(ctx)
+	view, state, err := ModuleLookup{Proj: s.proj, BroadcasterID: broadcasterID, Name: modcatalog.ModTimers, Absent: ModuleOff}.Resolve(ctx)
 	if err != nil {
 		idempotency.Fail(ctx, err)
 		s.log.Warn("timers: failed to read module views", module.BIDField(broadcasterID), zap.Error(err))
-	}
-	if state != ModuleOn {
-		return timersConfig{}, false
 	}
 	if len(view.Configs) == 0 {
 		return timersConfig{}, false
@@ -419,6 +422,9 @@ func (s *ValkeyTimerStore) moduleTimers(ctx context.Context, broadcasterID uint6
 		idempotency.Fail(ctx, err)
 		s.log.Warn("timers: bad config", module.BIDField(broadcasterID), zap.Error(err))
 		return timersConfig{}, false
+	}
+	for i := range cfg.Timers {
+		cfg.Timers[i].Enabled = cfg.Timers[i].Enabled && state == ModuleOn
 	}
 	return cfg, true
 }
@@ -640,21 +646,41 @@ func (s *ValkeyTimerStore) skipChatLine(id uint64, flags chatFlags) bool {
 }
 
 func (s *ValkeyTimerStore) countChatAsync(ctx context.Context, cancel context.CancelFunc, broadcasterID uint64, flags chatFlags) {
+	if flags.gated {
+		s.recordChatLine(broadcasterID)
+	}
+	if !flags.offline {
+		cancel()
+		return
+	}
 	go func() {
 		defer cancel()
-		if flags.gated {
-			s.recordChatLine(ctx, broadcasterID)
-		}
-		if flags.offline {
-			s.throttledRearm(ctx, broadcasterID)
-		}
+		s.throttledRearm(ctx, broadcasterID)
 	}()
 }
 
-func (s *ValkeyTimerStore) recordChatLine(ctx context.Context, broadcasterID uint64) {
-	if err := pkg_valkey.RecordRecent(ctx, s.client, chatLog(broadcasterID), s.now()); err != nil {
-		idempotency.Fail(ctx, err)
-		s.log.Debug("timers: chat line count failed", module.BIDField(broadcasterID), zap.Error(err))
+func (s *ValkeyTimerStore) recordChatLine(broadcasterID uint64) {
+	s.chatLinesMu.Lock()
+	defer s.chatLinesMu.Unlock()
+	if s.chatLines == nil {
+		s.chatLines = make(map[uint64][]time.Time)
+		time.AfterFunc(chatLineFlushInterval, s.flushChatLines)
+	}
+	s.chatLines[broadcasterID] = append(s.chatLines[broadcasterID], s.now())
+}
+
+func (s *ValkeyTimerStore) flushChatLines() {
+	s.chatLinesMu.Lock()
+	lines := s.chatLines
+	s.chatLines = nil
+	s.chatLinesMu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), countChatLineTimeout)
+	defer cancel()
+	for broadcasterID, at := range lines {
+		newest := at[max(0, len(at)-maxGateLines):]
+		if err := pkg_valkey.RecordRecent(ctx, s.client, chatLog(broadcasterID), newest...); err != nil {
+			s.log.Debug("timers: chat line count failed", module.BIDField(broadcasterID), zap.Error(err))
+		}
 	}
 }
 
@@ -699,7 +725,10 @@ func flagsOf(timers []timerDef) chatFlags {
 	return flags
 }
 
-const countChatLineTimeout = 5 * time.Second
+const (
+	countChatLineTimeout  = 5 * time.Second
+	chatLineFlushInterval = time.Second
+)
 
 func findTimer(timers []timerDef, id string) (timerDef, bool) {
 	for _, td := range timers {
@@ -728,21 +757,38 @@ func (s *ValkeyTimerStore) fire(ctx context.Context, at armedTimer) {
 
 	idStr := strconv.FormatUint(at.ref.broadcasterID, 10)
 	subject, user := s.timerRoute(ctx, at.ref.broadcasterID)
-	createdAt := at.admission.AccountCreatedAt
-	if createdAt == 0 {
-		createdAt = user.AccountCreatedAt
-	}
-
-	text := s.timerText(ctx, at, user)
-	outputs := s.timerOutputs(idStr, text)
+	outputs := s.timerOutputs(idStr, s.timerText(ctx, at, user))
 	if len(outputs) == 0 {
 		s.recordTick("blank")
 		s.warnBlankFire(at)
 		return
 	}
+	s.postOutputs(ctx, at, timerPost{subject: subject, user: user}, outputs)
+}
+
+type timerPost struct {
+	subject string
+	user    projection.User
+}
+
+func (s *ValkeyTimerStore) postOutputs(ctx context.Context, at armedTimer, post timerPost, outputs []module.Output) {
+	createdAt := cmp.Or(at.admission.AccountCreatedAt, post.user.AccountCreatedAt)
+	published := 0
 	for _, out := range outputs {
-		s.recordTimerOutput(at.ref.broadcasterID, createdAt, s.publishFired(ctx, at, subject, out))
+		ok := s.publishFired(ctx, at, post.subject, out)
+		s.recordTimerOutput(at.ref.broadcasterID, createdAt, ok)
+		if ok {
+			published++
+		}
 	}
+	if published == 0 {
+		return
+	}
+	activity.Emit(ctx, outputs[0].BroadcasterID, activity.Row{
+		Kind: activity.KindTimer,
+		Text: fmt.Sprintf(i18n.T(post.user.Locale, "activity.timer.posted"), outputs[0].Text),
+		At:   s.now(),
+	})
 }
 
 func (s *ValkeyTimerStore) timerRoute(ctx context.Context, broadcasterID uint64) (string, projection.User) {

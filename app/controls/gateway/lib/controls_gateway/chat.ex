@@ -3,6 +3,7 @@
 
 defmodule ControlsGateway.Chat do
   alias ControlsGateway.Chat.Fanout
+  alias ControlsGateway.Pet.Settings
 
   def wanted?(%{
         "kind" => "system",
@@ -13,15 +14,31 @@ defmodule ControlsGateway.Chat do
 
   def wanted?(_document), do: false
 
-  def follow(%{kind: :overlay, chat: true} = state), do: watch(state)
+  @doc "What a page takes from the channel's chat: nothing, the facts, or pet acts."
+  def view(document) do
+    if wanted?(document), do: :chat, else: pet_view(Settings.from_document(document))
+  end
+
+  defp pet_view({:ok, %{chat: false, bits: false}}), do: nil
+  defp pet_view({:ok, settings}), do: {:pet, settings}
+  defp pet_view(:error), do: nil
+
+  def follow(%{kind: :overlay, chat: nil} = state), do: unwatch(state)
+  def follow(%{kind: :overlay, chat: view} = state), do: watch(state, view)
   def follow(state), do: unwatch(state)
 
-  defp watch(%{chat_watch: watch} = state) when is_reference(watch), do: state
+  defp watch(%{chat_watch: watch, chat_view: view} = state, view) when is_reference(watch),
+    do: state
 
-  defp watch(state) do
+  defp watch(%{chat_watch: watch} = state, view) when is_reference(watch) do
+    Fanout.view(view)
+    %{state | chat_view: view}
+  end
+
+  defp watch(state, view) do
     watch = Process.monitor(Fanout)
-    Fanout.watch(Integer.to_string(state.user_id), watch)
-    Map.put(state, :chat_watch, watch)
+    Fanout.watch(Integer.to_string(state.user_id), watch, view)
+    Map.merge(state, %{chat_watch: watch, chat_view: view})
   end
 
   defp unwatch(%{chat_watch: watch} = state) when is_reference(watch) do

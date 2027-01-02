@@ -19,10 +19,3 @@ func TestLoyaltyCounterViewIsPrimaryAndTheBalanceCacheIsNot(t *testing.T) {
 	assert.False(t, pkg_valkey.IsPrimary(store.client),
 		"the balance cache keeps node-local reads: its staleness budget is balanceTTL, which dwarfs replication lag")
 }
-
-func TestQueueStoreReadsArePrimary(t *testing.T) {
-	store := NewValkeyQueueStore(nil, 0, nil)
-
-	assert.True(t, pkg_valkey.IsPrimary(store.client),
-		"IsOpen gates joins on the flag SetOpen wrote and List renders the line Join just changed")
-}

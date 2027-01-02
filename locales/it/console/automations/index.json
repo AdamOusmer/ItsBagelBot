@@ -1,0 +1,21 @@
+{
+  "runsTitle": "Esecuzioni recenti",
+  "runsRefresh": "Aggiorna",
+  "runsEmpty": "Nessuna esecuzione al momento.",
+  "runDuration": "{ms} ms",
+  "outcome": {
+    "ok": "Eseguita",
+    "skipped": "Saltata",
+    "partial": "Parziale",
+    "failed": "Fallita",
+    "limited": "Limitata"
+  },
+  "status": {
+    "ok": "fatto",
+    "sent": "inviato",
+    "skipped": "saltato",
+    "unsupported": "non supportato",
+    "failed": "fallito",
+    "limited": "limitato"
+  }
+}

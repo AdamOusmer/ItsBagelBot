@@ -2,10 +2,11 @@
 # Proprietary. No license granted. See LICENSE.md.
 
 defmodule Ingress.BroadcasterStatus do
+  alias Ingress.Nats.Connections
   alias Ingress.Trace
   alias Platform.Sift
 
-  @connection :gnat
+  @connection Connections.rpc()
 
   @spec lane_for(String.t()) :: {:ok, Ingress.Config.admission()} | {:error, term()}
   def lane_for(broadcaster_id) do

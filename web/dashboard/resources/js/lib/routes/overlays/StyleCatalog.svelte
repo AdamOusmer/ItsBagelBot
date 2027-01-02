@@ -19,6 +19,7 @@
   import OverlayPreview from './OverlayPreview.svelte';
   import PreviewDialog from './PreviewDialog.svelte';
 
+  import { layouts, mcsrConfig } from './mcsr';
   import type { StudioConfig } from './links';
 
   let { config, previewOrigin, onPick, compact = false, adding = false, busy = false, query = '', premium = false }: {
@@ -33,22 +34,24 @@
   } = $props();
 
   type Item = { description: string; config: StudioConfig; name: string; fresh: boolean };
+  const ranked = $derived('kind' in config);
   const powered = $derived('directions' in config);
   const { t } = getI18n();
   const fresh = new Set<string>(['tide', 'flare', 'ink', 'echo', 'gallery', 'headline', 'wave', 'ticker']);
   let preview = $state<Item>();
   let open = $state(false);
   const action = $derived(t(adding ? 'overlays.addToLibrary' : 'overlays.changeStyle'));
-  const family = $derived(powered ? t('overlays.librarySupport') : 'Spotify');
-  const groups = $derived(powered ? ['badge'] as const : ['cards', 'bars', 'editorial'] as const);
+  const family = $derived(ranked ? 'MCSR Ranked' : powered ? t('overlays.librarySupport') : 'Spotify');
+  const groups = $derived(powered || ranked ? ['badge'] as const : ['cards', 'bars', 'editorial'] as const);
   function thumbnail(item: StudioConfig) {
+    if ('kind' in item) return mcsrConfig(undefined, item.style);
     return 'directions' in item
       ? { ...defaultPoweredConfig(), style: item.style }
       : { ...defaultSongsConfig(), style: item.style };
   }
 
   function groupFor(style: StudioConfig['style']) {
-    if (powered) return 'badge';
+    if (powered || ranked) return 'badge';
     if (['strip', 'stripwide', 'line', 'ticker'].includes(style ?? '')) return 'bars';
     if (['air', 'gallery', 'headline', 'wave'].includes(style ?? '')) return 'editorial';
     return 'cards';
@@ -56,12 +59,21 @@
   const items = $derived.by((): Item[] => {
     const base = config;
     const needle = query.trim().toLowerCase();
+    if ('kind' in base) {
+      return layouts.map(style => ({
+        config: mcsrConfig(base.settings, style), name: t('overlays.mcsr.' + style),
+        description: t('overlays.mcsr.' + style + 'Info'), fresh: false
+      })).filter(matches);
+    }
+    function matches(item: Item) {
+      return (family + ' ' + item.name + ' ' + item.description).toLowerCase().includes(needle);
+    }
     const options = 'directions' in base
       ? POWERED_STYLES.map(style => ({ ...base, style }))
       : SONG_STYLES.map(style => ({ ...base, style }));
     return options.map(config => ({
       config, description: t(`overlays.styleInfo.${config.style}`), name: t(`overlays.songStyleOption.${config.style}`), fresh: fresh.has(config.style)
-    })).filter(item => (family + ' ' + item.name + ' ' + item.description).toLowerCase().includes(needle));
+    })).filter(matches);
   });
 </script>
 
@@ -132,7 +144,7 @@
   {@const item = preview}
   <PreviewDialog bind:open name={item.name} config={item.config} {previewOrigin} {premium} badge={item.fresh ? newBadge : undefined}>
     <div class="footer">
-      <div class="note"><Text as="p" size="sm" tone="muted">{t(powered ? 'overlays.banner.line' : 'overlays.songsBanner.line')}</Text></div>
+      <div class="note"><Text as="p" size="sm" tone="muted">{ranked ? item.description : t(powered ? 'overlays.banner.line' : 'overlays.songsBanner.line')}</Text></div>
       <Button disabled={busy} onclick={() => { open = false; onPick(item.config); }}>
         <Icon name={adding ? 'plus' : 'check'} size={14} />
         {action}

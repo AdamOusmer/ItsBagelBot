@@ -3,14 +3,16 @@
 	// Proprietary. No license granted. See LICENSE.md.
   import { formatCounterValue } from '@bagel/kit/validation';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
+  import { router } from '@inertiajs/svelte';
   import { postAction as postActionShared, reseedOnChange } from '#lib/client-actions.svelte';
-  import { invalidate, replaceState } from '$app/navigation';
+  import { invalidate } from '$app/navigation';
   import { expectEcho } from '#lib/local-write';
   import type { SubmitFunction } from '$app/forms';
   import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
   import { isShortcut } from '@bagel/ui/lib/hotkeys';
   import DeckLayout from '@bagel/ui/svelte/DeckLayout.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
+  import Code from '@bagel/ui/svelte/Code.svelte';
   import Kbd from '@bagel/ui/svelte/Kbd.svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
   import Label from '@bagel/ui/svelte/Label.svelte';
@@ -19,7 +21,9 @@
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import '@bagel/ui/styles/elements/collapse.css';
   import Scroller from '@bagel/ui/svelte/Scroller.svelte';
-  import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
+  import Stack from '@bagel/ui/svelte/Stack.svelte';
+  import StatRow from '@bagel/ui/svelte/StatRow.svelte';
+  import ListToolbar from '@bagel/ui/svelte/ListToolbar.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import Select from '@bagel/ui/svelte/Select.svelte';
@@ -31,6 +35,7 @@
   import { toast } from '@bagel/ui/svelte/toast';
   import {
     normName,
+    normalizeCommandResponse,
     getI18n,
     tPerm,
     toastFailure,
@@ -56,9 +61,9 @@
   import { rovingList } from '#lib/components/commands/roving';
   import { COMPOSE_PARAMS, parseComposeLink, type ComposeLink } from '#lib/components/commands/compose-link';
   import { STATE_FILTERS, bulkOutcome, indexCommands, listCommands, type BulkResult, type PermFilter, type SortKey, type StateFilter } from '#lib/components/commands/list-model';
-  import { saveFailureErrors, isUnavailable, type SaveFailure } from '#lib/components/commands/save-errors';
+  import { saveFailureErrors, saveFailureText, type SaveFailure } from '#lib/components/commands/save-errors';
   import type { Starter } from '#lib/components/commands/starters';
-  import { loadDraft, draftSavePlan, rebaseDraft, clearDraft, saveDraft, draftedNames, draftsMatch, discardLegacyDrafts, draftRef, type CommandDraft, type DraftRef } from '#lib/components/commands/drafts';
+  import { loadDraft, draftSavePlan, rebaseDraft, removedAsNew, clearDraft, saveDraft, draftedNames, draftsMatch, discardLegacyDrafts, draftRef, type CommandDraft, type DraftRef } from '#lib/components/commands/drafts';
   import { warmOnIntent } from '#lib/warm-on-intent';
   const loadInspectors = () => Promise.all([
     import('#lib/components/commands/CommandEditor.svelte'),
@@ -119,8 +124,16 @@
   const rowEls = $state<Record<string, HTMLElement | null>>({});
   const statusTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
+  function showRows(next: CommandView[]) {
+    const committed = committedDraft;
+    const unsaved = isDirty;
+    items = next;
+    unlistedDraft = committed && !matchingCustom(committed.originalName) ? committed : null;
+    if (unsaved) keepRemovedEdit();
+  }
+
   reseedOnChange(() => data.commands, (next) => {
-    items = next ?? [];
+    showRows(next ?? []);
     for (const name of Object.keys(rowStatus)) {
       if (rowStatus[name] === 'saving') delete rowStatus[name];
     }
@@ -267,12 +280,13 @@
   }
 
   let editorGen = $state(0);
+  let unlistedDraft = $state.raw<CommandDraft | null>(null);
 
   const committedDraft = $derived.by<CommandDraft | null>(() => {
     if (!editorDraft || editorDraft.builtin) return null;
     if (editorDraft.edit) {
       const cmd = model.byName.get(editorDraft.originalName);
-      return cmd ? fromView(cmd) : null;
+      return cmd ? fromView(cmd) : unlistedDraft;
     }
     return blankDraft();
   });
@@ -377,6 +391,19 @@
     editorGen++;
   }
 
+  function keepRemovedEdit() {
+    const d = editorDraft;
+    if (!d || busy) return;
+    const kept = data.degraded ? null : removedAsNew(d, matchingCustom(d.originalName));
+    if (!kept) return;
+    const alreadyTold = d.revision === undefined;
+    clearDraft(draftRef(data.board, d));
+    draftVersion++;
+    composeCancel();
+    showNewEditor(serverErrors, kept);
+    if (!alreadyTold) toast('danger', t('commands.errChanged'));
+  }
+
   let composeDraft = $state<CommandDraft | null>(null);
   let confirmDraftSave = $state<(() => void) | null>(null);
   let composeBusy = $state(false);
@@ -389,14 +416,18 @@
     if (url.hash === '#' + NEW_BUTTON_ID) {
       openNew();
       url.hash = '';
-      setTimeout(() => replaceState(url, {}), 0);
+      replaceAddress(url);
       return;
     }
     if (url.searchParams.get('compose') !== '1') return;
     stageComposeLink(parseComposeLink(url.searchParams));
     for (const key of COMPOSE_PARAMS) url.searchParams.delete(key);
-    setTimeout(() => replaceState(url, {}), 0);
+    replaceAddress(url);
   });
+
+  function replaceAddress(url: URL) {
+    router.replace({ url: url.pathname + url.search + url.hash, preserveState: true, preserveScroll: true });
+  }
 
   function stageComposeLink(link: ComposeLink) {
     const draft: CommandDraft = { ...blankDraft(), ...link };
@@ -441,14 +472,21 @@
     setStatus(d.name, 'saving');
     const payload = await postAction('save', body);
     composeBusy = false;
+    if (!payload?.ok) return reportComposeFailure(d, payload);
     composeDraft = null;
-    if (payload?.ok) {
-      landCompose(view, payload);
+    landCompose(view, payload);
+  }
+
+  function reportComposeFailure(d: CommandDraft, payload: ActionResult | null) {
+    if (payload?.code === 'conflict') {
+      delete rowStatus[d.name];
+      reportSaveFailure(payload, false);
       return;
     }
+    composeDraft = null;
     setStatus(d.name, 'error');
     showNewEditor(saveFailureErrors(payload, t), d);
-    if (!serverErrors) failed(payload, t('commands.toastSaveFailed'));
+    if (!serverErrors) failed(payload, saveFailureText(payload, t));
   }
 
   function landCompose(view: CommandView, payload: ActionResult) {
@@ -503,7 +541,9 @@
     formData.set('is_active', isActive ? 'on' : '');
     if (d.edit) setCommandGuard(formData, d);
 
-    const prevRows = replaceRows(key, currentName, [optimisticView(d, key, isActive, live)]);
+    const committed = committedDraft;
+    const next = optimisticView(d, key, isActive, live);
+    const prevRows = replaceRows(key, currentName, [next]);
     busy = true;
     setStatus(key, 'saving');
 
@@ -517,10 +557,13 @@
         return;
       }
 
-      replaceRows(key, currentName, prevRows);
+      if (model.byName.get(key) === next) replaceRows(key, currentName, prevRows);
       delete rowStatus[key];
-      setStatus(currentName, 'error');
+      if (payload?.code !== 'conflict') setStatus(currentName, 'error');
       reportSaveFailure(payload, stillOpen);
+      if (!stillOpen) return;
+      unlistedDraft = committed;
+      keepRemovedEdit();
     };
   };
 
@@ -567,7 +610,10 @@
     const errs = saveFailureErrors(payload, t);
     if (stillOpen) serverErrors = errs;
     if (errs && stillOpen) return;
-    failed(payload, t(isUnavailable(payload) ? 'commands.errUnavailable' : 'commands.toastSaveFailed'));
+    failed(payload, saveFailureText(payload, t));
+    if (payload?.code !== 'conflict') return;
+    if (stillOpen && editorDraft) editorDraft.revision = undefined;
+    void invalidate('app:commands');
   }
 
   function linger(names: Iterable<string>) {
@@ -582,7 +628,7 @@
   }
 
   function removeMissing(row: CommandView) {
-    items = items.filter((x) => x !== row);
+    showRows(items.filter((x) => x !== row));
     forgetMissing(row.name);
     if (selected.has(row.name)) toggleSelect(row.name);
   }
@@ -602,8 +648,10 @@
     if (model.byName.get(name) !== next) return;
     if (payload?.ok) {
       const saved = payload.command;
-      if (saved?.command_id && saved.command_id === editorDraft?.command_id && editorDraft.revision === before.revision) {
-        editorDraft.revision = saved.revision;
+      const draft = editorDraft;
+      const editingSaved = saved?.command_id && saved.command_id === draft?.command_id;
+      if (editingSaved && draft.revision === before.revision) {
+        draft.revision = saved.revision;
       }
       applyResult(payload);
       setStatus(name, 'saved');
@@ -906,52 +954,42 @@
     {/snippet}
   </PageHead>
 
-  <div class="deck-overview">
-    <dl class="deck-stats">
-      <div class="ds-cell">
-        <dt><Label as="span">{t('commands.statActive')}</Label></dt>
-        <dd class="ds-value">{model.activeCount}<Text as="span" size="sm" tone="muted">/{items.length}</Text></dd>
-      </div>
-      <div class="ds-cell">
-        <dt><Label as="span">{t('commands.statFires')}</Label></dt>
-        <dd class="ds-value">{formatCounterValue(model.fires.toString())}</dd>
-      </div>
-      <div class="ds-cell">
-        <dt><Label as="span">{t('commands.statBusiest')}</Label></dt>
-        <dd class="ds-value ds-command" title={model.busiest ? '!' + model.busiest.name : undefined}>
-          {model.busiest ? `!${model.busiest.name}` : t('commands.statNone')}
-        </dd>
-      </div>
-    </dl>
-    {#if data.publicPage}
-      <PublicPageChip on={data.publicPage.on} url={data.publicPage.url} />
-    {/if}
-  </div>
+  <StatRow
+    stats={[
+      { label: t('commands.statActive'), value: String(model.activeCount), unit: `/${items.length}` },
+      { label: t('commands.statFires'), value: formatCounterValue(model.fires.toString()) },
+      {
+        label: t('commands.statBusiest'),
+        value: model.busiest ? `!${model.busiest.name}` : t('commands.statNone'),
+        code: Boolean(model.busiest)
+      }
+    ]}
+  >
+    {#snippet trailing()}
+      {#if data.publicPage}
+        <PublicPageChip on={data.publicPage.on} url={data.publicPage.url} />
+      {/if}
+    {/snippet}
+  </StatRow>
 
   {#if data.degraded}
     <AlertBanner>{t('commands.degraded')}</AlertBanner>
   {/if}
 
-  <div class="tb-wrap">
-    <PageToolbar class="cmd-toolbar">
-      {#snippet leading()}
-        <div class="toolbar-search">
-          <SearchInput placeholder={t('commands.searchPlaceholder')} clearLabel={t('quotes.searchClear')}
-            aria-label={t('commands.searchPlaceholder')} bind:value={search} bind:element={searchInput} onkeydown={onSearchKey} fill />
-        </div>
-      {/snippet}
-      {#snippet trailing()}
-        <div class="toolbar-filters">
-          <Select fill bind:value={permFilter} options={permOptions} label={t('commands.permLabel')} />
-          <Select fill bind:value={sortKey} options={sortOptions} label={t('commands.sortLabel')} />
-        </div>
-      {/snippet}
-    </PageToolbar>
+  <ListToolbar>
+    {#snippet searchField()}
+      <SearchInput placeholder={t('commands.searchPlaceholder')} clearLabel={t('quotes.searchClear')}
+        aria-label={t('commands.searchPlaceholder')} bind:value={search} bind:element={searchInput} onkeydown={onSearchKey} fill />
+    {/snippet}
+    {#snippet filters()}
+      <Select fill bind:value={permFilter} options={permOptions} label={t('commands.permLabel')} />
+      <Select fill bind:value={sortKey} options={sortOptions} label={t('commands.sortLabel')} />
+    {/snippet}
     <div class="toolbar-states">
       <SegmentedControl even plain options={stateOptions} bind:value={stateValue.get, stateValue.set} label={t('commands.filterLabel')} />
       <span class="keys" aria-hidden="true"><Kbd>/</Kbd> {t('commands.keysSearch')} <Kbd>N</Kbd> {t('commands.keysNew')} <Kbd>Esc</Kbd> {t('commands.keysClear')}</span>
     </div>
-  </div>
+  </ListToolbar>
 
   <DeckLayout easeOpen inspecting={!!editorDraft}>
     <div class="main-col">
@@ -1090,6 +1128,10 @@
         <Text as="span" size="xs" mono tone="muted">{t('commandRow.also', { aliases: composeDraft.aliases.map((a) => '!' + a).join(' ') })}</Text>
       {/if}
     </div>
+    <Stack gap={1}>
+      <Label as="span">{t('commandEditor.response')}</Label>
+      <Code block wrap maxHeight="min(240px, 30vh)" role="region" aria-label={t('commandEditor.response')} tabindex={0}>{normalizeCommandResponse(composeDraft.response)}</Code>
+    </Stack>
     {#await loadChatPreview() then { default: ChatPreview }}
       <ChatPreview name={composeDraft.name} response={composeDraft.response} />
     {/await}
@@ -1128,7 +1170,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px 16px;
-    margin-bottom: 4px;
+    margin-bottom: 10px;
   }
 
   .deck-actions {
@@ -1137,42 +1179,6 @@
     gap: 8px;
     width: min(280px, 100vw - 2 * var(--gutter));
     --btn-pad: 0 12px;
-  }
-  .deck-overview {
-    display: flex;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 16px 32px;
-    padding-block: 8px 28px;
-    margin-bottom: 28px;
-    border-bottom: 1px solid rgba(var(--bb-white-rgb), .1);
-  }
-  .deck-stats {
-    display: flex;
-    gap: clamp(24px, 4vw, 64px);
-    min-width: 0;
-    margin: 0;
-  }
-  .ds-cell { display: grid; min-width: 0; gap: 6px; }
-  .ds-value {
-    display: flex;
-    align-items: baseline;
-    gap: 4px;
-    margin: 0;
-    color: var(--bb-white);
-    font: 500 24px/1.2 var(--bb-font-display);
-    font-variant-numeric: tabular-nums;
-  }
-  .ds-command {
-    display: block;
-    align-self: center;
-    max-width: 18ch;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    color: var(--bb-tan-light);
-    font: 500 16px/1.4 var(--bb-font-mono);
   }
 
   .list { container-type: inline-size; }
@@ -1188,22 +1194,6 @@
 
   .group + .group { margin-top: 40px; }
 
-  .tb-wrap {
-    container-type: inline-size;
-    --page-toolbar-after: 16px;
-    --page-toolbar-gap: 8px;
-    margin-bottom: 24px;
-  }
-  .tb-wrap :global(.cmd-toolbar) { flex-wrap: wrap; }
-  .toolbar-search { flex: 1 1 calc(100% - 384px); min-width: 0; }
-  .toolbar-filters {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: center;
-    gap: 12px;
-    flex: 0 0 360px;
-    min-width: 0;
-  }
   .toolbar-states {
     display: grid;
     grid-template-columns: minmax(0, 490px);
@@ -1223,16 +1213,5 @@
   @media (hover: hover) and (pointer: fine) and (min-width: 1440px) {
     .toolbar-states { grid-template-columns: minmax(0, 490px) auto; }
     .keys { display: inline-flex; }
-  }
-  @media (max-width: 760px) {
-    .deck-overview { gap: 10px; padding-block: 0 16px; margin-bottom: 20px; }
-    .deck-stats { width: 100%; gap: 16px; justify-content: space-between; }
-    .ds-value { font-size: 20px; }
-    .ds-command { font-size: 14px; }
-  }
-  @container (max-width: 720px) {
-    .tb-wrap :global(.cmd-toolbar) { flex-wrap: wrap; }
-    .toolbar-search { flex: 1 0 100%; }
-    .toolbar-filters { flex: 1 0 100%; gap: 8px; }
   }
 </style>

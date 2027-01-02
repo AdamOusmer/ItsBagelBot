@@ -33,8 +33,8 @@ func DelegateCanOpen(def catalog.ModuleDef, s *session.Session) bool {
 	return kit.DelegatesTo(def, s.Sections)
 }
 
-func GateSection(s *session.Session, section string) *web.Response {
-	if delegating(s) && !slices.Contains(s.Sections, section) {
+func GateSection(s *session.Session, section kit.Section) *web.Response {
+	if delegating(s) && !slices.Contains(s.Sections, string(section)) {
 		return web.Redirect("/")
 	}
 	return nil
@@ -48,18 +48,13 @@ func GateModulePage(s *session.Session, moduleID string) *web.Response {
 	return nil
 }
 
-func IsPremium(state services.AccountState) bool {
-	return state.Status == "vip" || state.Status == "paid"
+func isPremium(state services.AccountState) bool {
+	return state.Status.Premium()
 }
 
 func AccountPremium(ctx context.Context, svc *services.Services, userID string) bool {
 	state, err := svc.AccountState(ctx, userID)
-	return err == nil && IsPremium(state)
-}
-
-func AccountAlpha(ctx context.Context, svc *services.Services, userID string) bool {
-	state, err := svc.AccountState(ctx, userID)
-	return err == nil && state.Alpha
+	return err == nil && isPremium(state)
 }
 
 func BroadcasterPremium(ctx context.Context, svc *services.Services, s *session.Session) bool {
@@ -68,13 +63,9 @@ func BroadcasterPremium(ctx context.Context, svc *services.Services, s *session.
 
 func BoardPremium(ctx context.Context, svc *services.Services, s *session.Session, own services.AccountState) bool {
 	if s != nil && s.EffectiveID() == s.UserID {
-		return IsPremium(own)
+		return isPremium(own)
 	}
 	return BroadcasterPremium(ctx, svc, s)
-}
-
-func BroadcasterAlpha(ctx context.Context, svc *services.Services, s *session.Session) bool {
-	return s != nil && AccountAlpha(ctx, svc, s.EffectiveID())
 }
 
 func ModuleLocked(ctx context.Context, svc *services.Services, s *session.Session, def catalog.ModuleDef) bool {

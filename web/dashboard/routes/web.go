@@ -45,7 +45,7 @@ func Web(s *services.Services) func(*routing.Router, *config.Config) {
 		route.Middleware(middleware.DelegateScope()).Group(func(scoped *routing.Router) {
 			register(scoped, s, APIFeatures)
 			scoped.Middleware(middleware.AppLayout()).Group(func(app *routing.Router) {
-				register(app, s, AppFeatures)
+				register(app, s, appFeatures)
 			})
 		})
 		route.Fallback(func(r *web.Request) *web.Response {

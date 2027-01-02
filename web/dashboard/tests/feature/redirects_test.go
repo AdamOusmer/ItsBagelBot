@@ -27,9 +27,9 @@ func TestSignedOutInertiaVisitsLoadTheLoginDocument(t *testing.T) {
 	}
 }
 
-func TestOverlaysRootSendsAlphaChannelsToTheHub(t *testing.T) {
+func TestOverlaysRootSendsEveryChannelToTheHub(t *testing.T) {
 	g := tests.NewRig(t, nil)
-	g.AnswerState(t, `{"status":"paid","active":true,"alpha":true}`)
+	g.AnswerState(t, `{"status":"free","active":true}`)
 	g.Client.Get("/overlays").AssertStatus(302).AssertRedirect("/overlays/hub")
 }
 

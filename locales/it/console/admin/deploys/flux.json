@@ -1,0 +1,22 @@
+{
+  "title": "Sincronizzazione cluster",
+  "body": "Flux applica il branch di deploy livello per livello e ripristina eventuali scostamenti.",
+  "ready": "Sincronizzato",
+  "notReady": "Non pronto",
+  "unknown": "Nessuno stato ancora",
+  "paused": "In pausa",
+  "sync": "Sincronizza ora",
+  "pause": "Metti in pausa",
+  "resume": "Riprendi",
+  "pins": "Pin temporanei",
+  "pinsBody": "Esegue un servizio su un'altra immagine senza una release. Rimuovi il pin per tornare al branch di deploy.",
+  "noPins": "Nessun pin temporaneo.",
+  "service": "Servizio",
+  "pickService": "Scegli un servizio",
+  "tag": "Tag immagine",
+  "pin": "Fissa",
+  "clear": "Rimuovi",
+  "error": "Stato Flux non disponibile: {error}",
+  "unavailable": "Lo stato Flux non è disponibile.",
+  "noTiers": "Nessun livello del cluster trovato."
+}

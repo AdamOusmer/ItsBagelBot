@@ -1,0 +1,19 @@
+{
+  "closeEditor": "Chiudi",
+  "costPts": "{n} punti",
+  "create": "Crea ricompensa",
+  "defaultTitle": "Riproduci una richiesta musicale",
+  "edit": "Modifica ricompensa",
+  "inputHint": "Gli spettatori scrivono il brano quando riscattano, ad esempio un titolo come",
+  "inputHintLink": "Oppure incollano un link Spotify.",
+  "inputHintPair": "o una coppia \"artista - brano\" come",
+  "noRewardBody": "Crea qui sotto la ricompensa punti canale. Appare nel menu punti di Twitch appena salvi.",
+  "noRewardTitle": "Nessuna ricompensa ancora",
+  "notSetUp": "Non configurata",
+  "previewTag": "Prova",
+  "removeAria": "Elimina la ricompensa: {name}",
+  "rowHint": "Punti canale",
+  "rowLabel": "Richiesta brano",
+  "thisReward": "Richiesta brano",
+  "previewUserSample": "Viewer99"
+}

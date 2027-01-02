@@ -17,5 +17,18 @@
   "skipFailed": "Der Titel konnte nicht übersprungen werden. Versuche es gleich noch mal.",
   "skipNoDevice": "Kein aktives Spotify-Gerät. Starte zuerst eine Wiedergabe.",
   "skipPremium": "Überspringen erfordert Spotify Premium.",
-  "skipReauth": "Spotify akzeptiert diese Verbindung nicht mehr. Verbinde sie erneut und versuche es noch mal."
+  "skipReauth": "Spotify akzeptiert diese Verbindung nicht mehr. Verbinde sie erneut und versuche es noch mal.",
+  "select": "{position}. {title} auswählen",
+  "removeSelected": "Auswahl entfernen ({count})",
+  "clearAll": "Alle löschen",
+  "removeTitle": "Anfragen entfernen ({count})?",
+  "removeBody": "Wartende Wünsche werden storniert. Unbestätigte Wünsche werden nur aus Bagel entfernt und können auf Spotify noch abgespielt werden.",
+  "remove": "Entfernen",
+  "removed": "Bagel-Warteschlange aktualisiert.",
+  "removeFailed": "Die Anfragen konnten nicht entfernt werden. Versuche es erneut.",
+  "waiting": "Wartet in Bagel",
+  "checking": "Spotify wird geprüft",
+  "review": "Unbestätigt, Spotify prüfen",
+  "sent": "An Spotify gesendet",
+  "changed": "Die Warteschlange hat sich geändert. Prüfe die verbleibenden Wünsche."
 }

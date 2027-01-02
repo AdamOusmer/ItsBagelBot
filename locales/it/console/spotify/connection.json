@@ -1,0 +1,22 @@
+{
+  "connectCta": "Collega Spotify",
+  "connectHelp": "Collega l'account Spotify sulla cui riproduzione gli spettatori metteranno i brani in coda. Si autorizza tramite la tua app sopra. Il refresh token è salvato cifrato e non viene mai mostrato di nuovo.",
+  "connectNeedsApp": "Prima aggiungi la tua app Spotify qui sopra.",
+  "connectTitle": "Collega Spotify",
+  "connectedHelp": "Il tuo account Spotify è collegato. Il token è conservato cifrato lato server e non viene mai mostrato qui.",
+  "connectedPill": "Collegato",
+  "disconnect": "Disconnetti",
+  "disconnectTitle": "Disconnettere Spotify?",
+  "disconnectBody": "Bagel smetterà di accedere al tuo account Spotify. Le richieste brani non saranno disponibili finché non ti ricolleghi.",
+  "disconnectFailed": "Impossibile disconnettere Spotify.",
+  "disconnectedToast": "Spotify disconnesso.",
+  "reconnectTwitchCta": "Accedi di nuovo con Twitch",
+  "reconnectSpotify": "Ricollega Spotify",
+  "scopeGap": "Alla tua connessione Spotify manca un permesso necessario per le richieste brani. Ricollegati per concederlo.",
+  "twitchScopeGap": "Al tuo accesso Twitch manca il permesso dei punti canale necessario per questa ricompensa. Accedi di nuovo con Twitch per concederlo.",
+  "title": "Connessione",
+  "accountLabel": "Account",
+  "needsReconnectPill": "Riconnessione richiesta",
+  "grantRevoked": "Spotify non accetta più questa connessione, quindi le richieste brani sono in pausa. Ricollegati per riprenderle.",
+  "statusUnknown": "Impossibile verificare la connessione Spotify al momento. Le impostazioni delle richieste brani non sono cambiate."
+}

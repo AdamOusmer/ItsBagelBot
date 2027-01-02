@@ -1,0 +1,17 @@
+{
+  "player": {
+    "name": "Giocatore",
+    "hint": "Il giocatore risolto",
+    "desc": "Il giocatore risolto."
+  },
+  "time": {
+    "name": "Tempo",
+    "hint": "Il record personale per il periodo richiesto",
+    "desc": "Il record personale per il periodo richiesto."
+  },
+  "window": {
+    "name": "Periodo",
+    "hint": "Quale periodo ha risposto: daily",
+    "desc": "Quale periodo ha risposto: daily, weekly, monthly, all-time o ranked."
+  }
+}

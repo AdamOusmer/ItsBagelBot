@@ -14,6 +14,8 @@ import (
 	"strconv"
 
 	"ItsBagelBot/internal/domain/event/data"
+	"ItsBagelBot/internal/domain/live"
+	"ItsBagelBot/internal/domain/trial"
 	"ItsBagelBot/pkg/codec"
 	pkgvalkey "ItsBagelBot/pkg/valkey"
 	"github.com/valkey-io/valkey-go"
@@ -22,6 +24,8 @@ import (
 const Stream = "watchtime:outbox"
 
 func AdmissionKey(id uint64) string { return "watchtime:admission:" + strconv.FormatUint(id, 10) }
+
+func operationsKey(id uint64) string { return "watchtime:operations:" + strconv.FormatUint(id, 10) }
 
 type Snapshot struct {
 	BroadcasterID    uint64
@@ -39,7 +43,7 @@ func (s *Store) Capture(ctx context.Context, id uint64) (Snapshot, bool, error) 
 		return Snapshot{}, false, nil
 	}
 	sid := strconv.FormatUint(id, 10)
-	vals, err := pkgvalkey.RunOutboxAdmissionCapture(ctx, s.client, []string{"settings:" + sid, AdmissionKey(id), "live:" + sid, "trial:desired", "loyaltick:state:" + sid}, []string{sid}).AsStrSlice()
+	vals, err := pkgvalkey.RunOutboxAdmissionCapture(ctx, s.client, []string{live.SettingsKey(id), AdmissionKey(id), live.Key(id), trial.DesiredKey, ScheduleKey(id)}, []string{sid}).AsStrSlice()
 	if valkey.IsValkeyNil(err) {
 		return Snapshot{}, false, nil
 	}
@@ -77,7 +81,7 @@ func (s *Store) EnqueueOwned(ctx context.Context, a data.WatchAwardDTO, owner st
 	}
 	digest := sha256.Sum256(body)
 	sid := strconv.FormatUint(a.UserID, 10)
-	keys := []string{"settings:" + sid, AdmissionKey(a.UserID), "live:" + sid, "trial:desired", Stream, "watchtime:operations:" + sid, "loyaltick:claim:" + sid, "loyaltick:state:" + sid, RetentionFloor, OutboxWindowIndex}
+	keys := []string{live.SettingsKey(a.UserID), AdmissionKey(a.UserID), live.Key(a.UserID), trial.DesiredKey, Stream, operationsKey(a.UserID), TickClaimKey(a.UserID), ScheduleKey(a.UserID), RetentionFloor, OutboxWindowIndex}
 	args := []string{sid, a.Generation, a.LiveSession, OperationID(a), string(body), hex.EncodeToString(digest[:]), owner, a.WindowID, strconv.FormatInt(a.AccountCreatedAt, 10), strconv.FormatInt(WindowStartUnixMilli(a), 10)}
 	n, err := pkgvalkey.RunOutboxAdmissionEnqueue(ctx, s.client, keys, args).AsInt64()
 	if valkey.IsValkeyNil(err) {
@@ -92,7 +96,7 @@ func (s *Store) RestoreAccount(ctx context.Context, id uint64, createdAt int64) 
 	if id == 0 || createdAt <= 0 {
 		return false, errors.New("invalid account instance")
 	}
-	keys := []string{AdmissionKey(id), "settings:" + strconv.FormatUint(id, 10), "loyaltick:state:" + strconv.FormatUint(id, 10), "loyaltick:claim:" + strconv.FormatUint(id, 10)}
+	keys := []string{AdmissionKey(id), live.SettingsKey(id), ScheduleKey(id), TickClaimKey(id)}
 	n, err := pkgvalkey.RunInstanceFenceRestore(ctx, s.client, keys, []string{strconv.FormatInt(createdAt, 10)}).AsInt64()
 	return n == 1, err
 }
@@ -104,7 +108,7 @@ func (s *Store) DeleteAccount(ctx context.Context, id uint64, createdAt int64) (
 		return false, errors.New("invalid account instance")
 	}
 	sid := strconv.FormatUint(id, 10)
-	keys := []string{AdmissionKey(id), "settings:" + sid, "loyaltick:state:" + sid, "loyaltick:claim:" + sid, "loyaltick:" + sid, "loyaltick:due", "live:" + sid}
+	keys := []string{AdmissionKey(id), live.SettingsKey(id), ScheduleKey(id), TickClaimKey(id), TickKey(id), DueKey, live.Key(id)}
 	n, err := pkgvalkey.RunInstanceFenceDelete(ctx, s.client, keys, []string{strconv.FormatInt(createdAt, 10), sid}).AsInt64()
 	return n == 1, err
 }

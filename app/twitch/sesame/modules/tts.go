@@ -13,12 +13,13 @@ import (
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/internal/domain/voiceplan"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 
 	"go.uber.org/zap"
 )
 
 func TTS(d engine.Deps) module.Module {
-	m := module.FromCatalog("tts")
+	m := module.FromCatalog(catalog.ModTTS)
 	cmd := ttsCommand{proj: d.Proj, speech: d.Speech(), log: moduleLog(d)}
 	m.Command(voiceplan.ChatCommand).When(cmd.claims).Run(cmd.run)
 	return m.Build()
@@ -65,7 +66,9 @@ func (cmd ttsCommand) run(ctx context.Context, c *module.Context, args string, e
 	opts.queue = cmd.speech
 	req, ok, err := opts.request(ctx, c, voiceplan.SpeechChat, in)
 	if err != nil {
-		return err
+		cmd.logRefusal(c, err)
+		cfg.deny(c, emit, ttsNoMinutes)
+		return nil
 	}
 	if !ok {
 		cfg.deny(c, emit, ttsBlocked)

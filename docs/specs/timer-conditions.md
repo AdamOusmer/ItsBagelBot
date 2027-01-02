@@ -21,7 +21,7 @@ Existing timers have no gate and no stop and behave exactly as today. Nothing ch
 | D3 | Chat lines are logged per broadcaster in a Valkey sorted set (`timerx:chat:<bid>`, score = unix millis, newest 100 kept, 60 min TTL), written from sesame's chat path, and only for broadcasters who have at least one enabled timer with a chat activity gate. The bot's own lines are not counted: the hook sits after the pipeline's `eligible` check, which already drops the bot's own chat by `BotUserID`. | One INCR per chat message is cheap, but not free at fleet scale; gating the increment on "someone is listening" keeps channels without a gated timer at zero extra Valkey traffic. Counting the bot's own posts would let a timer feed its own gate. |
 | D4 | At a tick, `ZCOUNT` of the lines newer than `now - chatWindowMinutes` must be `>= minChatLines` to pass. Nothing is stored per timer: a skip or a fire leaves the log alone, and two gated timers read the same log with their own window and threshold. The log is not cleared on `DisarmAll`; it is time-bounded and expires by itself. | A sliding window matches what other bots do (lines in the last 5 minutes) and drops the per-timer watermark. Capping the log at 100 is exact because the threshold is capped at 100. |
 | D16 | `allowOffline` (bool, default false, issue #486): the timer also ticks while the channel is offline. `onExpired` requires `IsLive` only for timers without it. `Rearm` (live: `ArmAll`; offline: arm the `allowOffline` timers) replaces `RearmIfLive`. `DisarmAll` deletes an `allowOffline` timer's fire count, keeps its schedule key, then arms it (NX). The chat hook re-arms at most once a minute per pod as the offline safety net. | Expiry events can be lost; the live reconciler only covers live channels. |
-| D5 | Fire cap: `maxFiresPerStream` (0 = unlimited, 1 to 100). Fires this stream are counted in `timerx:fires:<bid>:<tid>` (INCR on fire, deleted on `DisarmAll`, 48 h TTL). When the count reaches the cap, the tick does not re-arm. `ArmAll` (mid-stream rearm, reconciler) and `ArmOnline` (stream.online, which also resets `allowOffline` fire counts) skips a timer whose count already reached the cap. | The reconciler re-arms every live broadcaster once a minute with NX; without the `ArmAll` check it would resurrect a capped timer one minute after it stopped. The counter resets with the stream because the cap is per stream. |
+| D5 | Fire cap: `maxFiresPerStream` (0 = unlimited, 1 to 100). Fires this stream are counted in `timerx:fires:<bid>:<tid>` (INCR on fire, deleted on `DisarmAll`, 48 h TTL). When the count reaches the cap, the tick does not re-arm. `ArmAll` (mid-stream rearm, reconciler) and `ArmOnline` (stream.online, which first resets the fire count of every timer) skip a timer whose count already reached the cap. | The reconciler re-arms every live broadcaster once a minute with NX; without the `ArmAll` check it would resurrect a capped timer one minute after it stopped. The counter resets with the stream because the cap is per stream. Both ends of the stream reset it, also while the module is off, because an offline event can be lost and the module can be switched on during the next stream. |
 | D6 | End date: `endsAt`, an RFC 3339 UTC instant, empty = never. A tick at or past `endsAt` neither fires nor re-arms; `ArmAll` skips it. The timer record stays as is (`enabled` untouched); the dashboard shows an **Ended** chip and the row stays editable. | sesame reads the timers blob and never writes it; flipping `enabled` from the engine would add a write path for one cosmetic change. A visible chip and an editable date are enough. |
 | D7 | The end date is picked in the dashboard with a `datetime-local` input in the browser's zone, converted to a UTC instant on save, with the zone abbreviation shown next to the field. It does not depend on the Local Time module's home zone. | The broadcaster editing the timer is in front of the browser; using its zone needs no cross-module dependency and no "set your timezone first" dead end. |
 | D8 | A gate-skipped tick re-arms at the exact interval (no jitter). Jitter stays on the first arm only, as today. | Cadence is the contract the broadcaster set; a skip is not a reason to drift it. |
@@ -44,13 +44,13 @@ Existing timers have no gate and no stop and behave exactly as today. Nothing ch
 | `minChatLines: 5` | first tick, 5+ lines in the window | Fires. |
 | `maxFiresPerStream: 3` | 3rd fire | Fires, does not re-arm. |
 | `maxFiresPerStream: 3` | reconciler sweep after 3 fires | `ArmAll` skips it; stays stopped until next stream.online. |
-| `maxFiresPerStream: 3` | next stream.online | Counter gone with `DisarmAll`; arms fresh, cap resets. |
-| `maxFiresPerStream: 1`, `allowOffline` | capped offline, then stream.online | `ArmOnline` deletes the fire count and arms; `Rearm` and the reconciler never reset it. |
+| `maxFiresPerStream: 3` | next stream.online | `ArmOnline` deletes the fire count and arms; `Rearm` and the reconciler never reset it. |
+| `maxFiresPerStream: 3` | module off at stream.offline or stream.online, then switched on | The fire count was deleted at that event; `Rearm` arms fresh. |
 | `endsAt` in the past | any | No fire, no re-arm, `ArmAll` skips. Dashboard pill: Ended. |
 | `endsAt` in 10 min, interval 15 min | tick after `endsAt` | No fire. The timer does not get a "last post" on the way out. |
 | gate + cap | tick fails gate | Skips; cap count unchanged. |
 | any | module disabled or timer disabled | Dropped, as today. |
-| any | stream.offline | `DisarmAll` deletes the timer key and fire count (an `allowOffline` timer keeps its timer key and is re-armed, D16). |
+| any | stream.offline | `DisarmAll` deletes the timer key and fire count (an `allowOffline` timer keeps its timer key and is re-armed, D16, unless it or the module is off). |
 
 ## 4. Data model
 
@@ -71,7 +71,7 @@ Stored in the existing `timers` module blob; no schema migration, no new service
 | Key | Set by | Cleared by | TTL |
 | --- | --- | --- | --- |
 | `timerx:chat:<bid>` | chat path ZADD (D3) | self-expiring (D4) | 60 min |
-| `timerx:fires:<bid>:<tid>` | fire INCR (D5) | `DisarmAll` | 48 h |
+| `timerx:fires:<bid>:<tid>` | fire INCR (D5) | `DisarmAll`, `ArmOnline` | 48 h |
 
 The `timerx:` prefix is deliberate: the clock keys live under `timer:` (`timerKeyPrefix`) and the expiry watcher routes every expired key with that prefix into `onExpired`. Aux keys under `timer:` would only be rejected there by a failed id parse; a distinct prefix drops them at the `HasPrefix` check and keeps their TTL expiries out of the timer path entirely.
 

@@ -13,11 +13,14 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
 	catalog "ItsBagelBot/internal/domain/analytics"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/cache"
+	modcatalog "ItsBagelBot/pkg/catalog"
 
+	"github.com/google/uuid"
 	"go.uber.org/zap"
 )
 
@@ -41,6 +44,9 @@ type songqueueConfig struct {
 	Sr             *songqueueSr     `json:"sr"`
 	Redeem         *songqueueRedeem `json:"redeem"`
 	Quotas         *songqueueQuotas `json:"quotas"`
+	Rules          songRules        `json:"rules"`
+	Blocklist      songBlocklist    `json:"blocklist"`
+	BannedViewers  []songViewer     `json:"bannedViewers"`
 }
 
 type songqueueQuotas struct {
@@ -64,11 +70,24 @@ type songqueueRedeem struct {
 	AllowOffline bool   `json:"allowOffline"`
 }
 
+func (cfg songqueueConfig) chatEnabled() bool {
+	if cfg.Sr == nil {
+		return true
+	}
+	return cfg.Sr.Enabled == nil || *cfg.Sr.Enabled
+}
+
+func SongRequestsEnabled(config []byte) bool {
+	var cfg songqueueConfig
+	input := module.Context{Config: config}
+	return input.Decode(&cfg) == nil && cfg.chatEnabled()
+}
+
 func SongQueue(d engine.Deps) module.Module {
-	log := songQueueLog(d)
+	log := moduleLog(d)
 	warn := newSpotifyWarnThrottle()
 
-	m := module.FromCatalog("songqueue")
+	m := module.FromCatalog(modcatalog.ModSongqueue)
 	m.Command("sr").Run(songQueueDispatch(d, log, warn))
 	m.Command("song").Run(songQueueView(d, log, warn))
 	m.Command("skip").Run(songQueueMutation(d, log, warn, songSkip))
@@ -76,7 +95,7 @@ func SongQueue(d engine.Deps) module.Module {
 	m.Command("remove").Run(songQueueMutation(d, log, warn, songRemove))
 	m.Command("srlist").Run(songQueueList(d, log, warn))
 
-	m.On(engine.RedemptionAddType, songqueueRedemption(d, log, warn))
+	m.On(eventsub.RewardRedemption, songqueueRedemption(d, log, warn))
 	return m.Build()
 }
 
@@ -84,23 +103,18 @@ func newSpotifyWarnThrottle() *cache.Keyed[string, bool] {
 	return cache.New[bool](spotifyWarnCapacity, spotifyWarnWindow)
 }
 
-func songQueueLog(d engine.Deps) *zap.Logger {
-	if d.Log == nil {
-		return zap.NewNop()
-	}
-	return d.Log
-}
-
 type songQueueCmd struct {
 	chatReplier
-	deps     engine.Deps
-	store    engine.SongQueueStore
-	gossip   engine.GossipCaller
-	live     engine.IsLiveChecker
-	cfg      songqueueConfig
-	log      *zap.Logger
-	warn     *cache.Keyed[string, bool]
-	maxDepth int
+	deps         engine.Deps
+	store        engine.SongQueueStore
+	gossip       engine.GossipCaller
+	live         engine.IsLiveChecker
+	cfg          songqueueConfig
+	log          *zap.Logger
+	warn         *cache.Keyed[string, bool]
+	maxDepth     int
+	reward       *engine.SongReward
+	allowOffline bool
 }
 
 func newSongQueueCmd(d engine.Deps, c *module.Context, log *zap.Logger, warn *cache.Keyed[string, bool]) (qc songQueueCmd, ok bool) {
@@ -139,7 +153,7 @@ func songQueueView(d engine.Deps, log *zap.Logger, warn *cache.Keyed[string, boo
 }
 
 func (qc songQueueCmd) current(ctx context.Context, emit module.Emit) error {
-	player, failure := qc.readPlayer(ctx, songqueueListLen)
+	player, failure := qc.readPlayer(ctx)
 	if failure != "" {
 		qc.say(emit, failure)
 		return nil
@@ -178,7 +192,7 @@ func (qc songQueueCmd) livePlayer(ctx context.Context) (*gossiprpc.SpotifyTrack,
 }
 
 func (qc songQueueCmd) requesterOf(ctx context.Context, player playerObservation) string {
-	snap, err := qc.snapshot(ctx, player, 0)
+	snap, err := qc.store.Snapshot(ctx, qc.c.BroadcasterID, 0)
 	if err != nil {
 		return ""
 	}
@@ -195,51 +209,23 @@ func songRequester(current *engine.SongEntry, trackID string) string {
 	return current.RequesterName
 }
 
-func (qc songQueueCmd) snapshot(ctx context.Context, player playerObservation, depth int) (engine.SongQueueSnapshot, error) {
-	if player.snapshot != nil {
-		return *player.snapshot, nil
+func (qc songQueueCmd) readPlayer(ctx context.Context) (playerObservation, string) {
+	if reply, err := qc.playback(ctx); err == nil && reply.Error == "" {
+		return playerObservation{track: reply.Current, fresh: true}, ""
 	}
-	return qc.store.Snapshot(ctx, qc.c.BroadcasterID, depth)
-}
-
-func (qc songQueueCmd) readPlayer(ctx context.Context, depth int) (playerObservation, string) {
-	if reply, ok := qc.playerQueue(ctx); ok {
-		snapshot := qc.syncQueueSnapshot(ctx, reply, depth)
-		return playerObservation{track: reply.Current, fresh: true, snapshot: snapshot}, ""
-	}
-	// A queue-read failure must not prevent a normal request or queue view.
-	// The older now-playing endpoint still reconciles any request it sees live.
 	track, failure := qc.livePlayer(ctx)
-	if failure == "" && track != nil {
-		qc.syncPlaying(ctx, track.ID)
-	}
 	return playerObservation{track: track}, failure
 }
 
-func (qc songQueueCmd) playerQueue(ctx context.Context) (gossiprpc.SpotifyQueueReply, bool) {
+func (qc songQueueCmd) playback(ctx context.Context) (gossiprpc.SpotifyQueueReply, error) {
 	var reply gossiprpc.SpotifyQueueReply
 	if qc.gossip == nil {
-		return reply, false
+		return reply, errors.New("missing Spotify client")
 	}
 	err := qc.gossip.Call(ctx,
-		engine.GossipRoute{Provider: "spotify", Endpoint: "playerqueue"},
-		gossiprpc.Request{ChannelID: strconv.FormatUint(qc.c.BroadcasterID, 10)}, &reply)
-	return reply, err == nil && reply.Error == ""
-}
-
-func (qc songQueueCmd) syncQueueSnapshot(ctx context.Context, reply gossiprpc.SpotifyQueueReply, depth int) *engine.SongQueueSnapshot {
-	snap, err := qc.store.SyncQueue(ctx, qc.c.BroadcasterID, engine.PlayerQueueIDsOf(reply), depth)
-	if err != nil {
-		qc.log.Warn("songqueue: player queue sync failed", qc.c.BID(), zap.Error(err))
-		return nil
-	}
-	return &snap
-}
-
-func (qc songQueueCmd) syncPlaying(ctx context.Context, trackID string) {
-	if _, err := qc.store.SyncPlaying(ctx, qc.c.BroadcasterID, trackID); err != nil {
-		qc.log.Warn("songqueue: player sync failed", qc.c.BID(), zap.Error(err))
-	}
+		engine.GossipRoute{Provider: gossiprpc.ProviderSpotify, Endpoint: gossiprpc.EndpointPlayerQueue},
+		gossiprpc.Request{ChannelID: strconv.FormatUint(qc.c.BroadcasterID, 10), Progress: true}, &reply)
+	return reply, err
 }
 
 type playerSnapshot struct {
@@ -250,7 +236,7 @@ func (qc songQueueCmd) cachedReadPlayer(ctx context.Context, players *cache.Keye
 	if snap, ok := players.Get(qc.c.BroadcasterID); ok {
 		return playerObservation{track: snap.track}, ""
 	}
-	player, failure := qc.readPlayer(ctx, 0)
+	player, failure := qc.readPlayer(ctx)
 	if failure == "" {
 		players.Set(qc.c.BroadcasterID, playerSnapshot{track: player.track})
 	}
@@ -380,61 +366,69 @@ func (qc songQueueCmd) request(ctx context.Context, query string, emit module.Em
 		qc.reply(emit, "", "songqueue.sr.offline")
 		return nil
 	}
-	track, failure := qc.resolveTrack(ctx, query)
-	if failure != "" {
-		qc.recordRequest("not_found")
-		qc.say(emit, failure)
-		return nil
+	track, refusal := qc.requestableTrack(ctx, query)
+	if refusal.refused() {
+		return qc.refuse(emit, refusal)
 	}
-	pos, err := qc.addRequest(ctx, *track)
+	qc.allowOffline = qc.cfg.Sr != nil && qc.cfg.Sr.AllowOffline
+	pos, refusal, err := qc.addRequest(ctx, *track)
 	if err != nil {
 		return qc.reportAdd(emit, *track, pos, err)
 	}
-	if failure := qc.pushToPlayer(ctx, track.ID); failure != "" {
-		qc.retractRefused(ctx)
-		qc.recordRequest("player_refused")
-		qc.say(emit, failure)
-		return nil
+	if refusal.refused() {
+		return qc.refuse(emit, refusal)
 	}
 	qc.recordRequest("queued")
 	return qc.reportAdd(emit, *track, pos, nil)
 }
 
-func (qc songQueueCmd) addRequest(ctx context.Context, track gossiprpc.SpotifyTrack) (int, error) {
-	limits := engine.SongQueueLimits{RequireEmpty: true, MaxDepth: qc.maxDepth, PerRequester: qc.quotaFor()}
-	entry := qc.entry(track)
-	pos, err := qc.store.Add(ctx, qc.c.BroadcasterID, entry, limits)
-	if !errors.Is(err, engine.ErrSongQueueNeedsSync) {
-		return pos, err
-	}
-	qc.readPlayer(ctx, 0)
-	limits.RequireEmpty = false
-	return qc.store.Add(ctx, qc.c.BroadcasterID, entry, limits)
+func (qc songQueueCmd) refuse(emit module.Emit, refusal songRefusal) error {
+	qc.recordRequest(refusal.outcome)
+	qc.say(emit, refusal.text)
+	return nil
 }
 
-func (qc songQueueCmd) retractRefused(ctx context.Context) {
-	if _, _, err := qc.store.RetractOwn(ctx, qc.c.BroadcasterID, qc.c.Env.ChatterUserID); err != nil {
-		qc.log.Warn("songqueue: rollback after player refusal failed", qc.c.BID(), zap.Error(err))
+func (qc songQueueCmd) addRequest(ctx context.Context, track gossiprpc.SpotifyTrack) (int, songRefusal, error) {
+	pos, err := qc.store.Add(ctx, qc.c.BroadcasterID, qc.entry(track), qc.queueLimits())
+	qc.logTrack("songqueue: song add finished", track, zap.Int("position", pos), zap.Error(err))
+	if text := qc.queueRefusal(track, err); text != "" {
+		return 0, songRefusal{outcome: songBlockedOutcome, text: text}, nil
 	}
+	var refused bus.RPCReplyError
+	if errors.As(err, &refused) {
+		return 0, songRefusal{outcome: "player_refused", text: qc.spotifyFailureMessage(ctx, refused.Message, err)}, nil
+	}
+	return pos, songRefusal{}, err
 }
 
 func (qc songQueueCmd) recordRequest(outcome string) {
-	if qc.c.Env.Origin != "trial" {
+	if !qc.c.Env.Trial() {
 		qc.deps.Analytics.Count(catalog.SongRequests, outcome)
 	}
 }
 
 func (qc songQueueCmd) srRefusal() replyKey {
+	if qc.bannedRequester() {
+		return "songqueue.sr.banned"
+	}
 	if qc.cfg.Sr == nil {
 		return ""
 	}
-	if qc.cfg.Sr.Enabled != nil && !*qc.cfg.Sr.Enabled {
+	if !qc.cfg.chatEnabled() {
 		return "songqueue.sr.off"
 	}
-	if !qc.c.Chatter().Allows(module.ParsePerm(qc.cfg.Sr.Perm)) {
+	if !qc.c.Chatter().Allows(songRequestRole(qc.cfg.Sr.Perm)) {
 		return "songqueue.sr.perm"
 	}
 	return ""
+}
+
+func songRequestRole(perm string) module.Role {
+	role, ok := module.ParsePerm(perm)
+	if !ok {
+		return module.RoleModerator
+	}
+	return role
 }
 
 func (qc songQueueCmd) chatLiveOK(ctx context.Context) bool {
@@ -480,51 +474,42 @@ func (qc songQueueCmd) quotaFor() int {
 	return int(*tier)
 }
 
-func (qc songQueueCmd) pushToPlayer(ctx context.Context, trackID string) string {
-	if qc.gossip == nil {
-		return qc.render("", "songqueue.err.upstream")
-	}
-	var reply gossiprpc.SpotifyPlayerReply
-	err := qc.gossip.Call(ctx,
-		engine.GossipRoute{Provider: "spotify", Endpoint: "queue"},
-		gossiprpc.Request{ChannelID: strconv.FormatUint(qc.c.BroadcasterID, 10), TrackID: trackID}, &reply)
-	if reason := qc.spotifyFailureMessage(ctx, reply.Error, err); reason != "" {
-		return reason
-	}
-	if err != nil {
-		qc.log.Warn("songqueue: player queue push failed", qc.c.BID(), zap.Error(err))
-		return qc.render("", "songqueue.err.upstream")
-	}
-	wakeSongWatch(ctx, qc.deps, qc.c.BroadcasterID, qc.log)
-	return ""
-}
-
 func wakeSongWatch(ctx context.Context, d engine.Deps, channel uint64, log *zap.Logger) {
 	if d.SongWatch == nil {
 		return
 	}
+	ctx, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
 	if err := d.SongWatch.Wake(ctx, channel); err != nil {
 		log.Warn("songqueue: song watch wake failed", module.BIDField(channel), zap.Error(err))
 	}
 }
 
-func (qc songQueueCmd) skipPlayer(ctx context.Context) string {
-	if qc.gossip == nil {
-		return qc.render("", "songqueue.err.upstream")
-	}
+func (qc songQueueCmd) sendNext(ctx context.Context) (gossiprpc.SpotifyPlayerReply, error) {
 	var reply gossiprpc.SpotifyPlayerReply
 	err := qc.gossip.Call(ctx,
-		engine.GossipRoute{Provider: "spotify", Endpoint: "next"},
+		engine.GossipRoute{Provider: gossiprpc.ProviderSpotify, Endpoint: gossiprpc.EndpointNext},
 		gossiprpc.Request{ChannelID: strconv.FormatUint(qc.c.BroadcasterID, 10)}, &reply)
+	return reply, err
+}
+
+func (qc songQueueCmd) skipPlayer(ctx context.Context) (string, string) {
+	if qc.gossip == nil {
+		return "", qc.render("", "songqueue.err.upstream")
+	}
+	reply, err := qc.sendNext(ctx)
+	if reply.Code == "queue_changed" {
+		return "", qc.render("", "songqueue.next.changed")
+	}
 	if reason := qc.spotifyFailureMessage(ctx, reply.Error, err); reason != "" {
-		return reason
+		return "", reason
 	}
 	if err != nil {
 		qc.log.Warn("songqueue: player skip failed", qc.c.BID(), zap.Error(err))
-		return qc.render("", "songqueue.err.upstream")
+		return "", qc.render("", "songqueue.err.upstream")
 	}
-	wakeSongWatch(ctx, qc.deps, qc.c.BroadcasterID, qc.log)
-	return ""
+
+	return reply.PreviousID, ""
 }
 
 func (qc songQueueCmd) canRequest() bool {
@@ -553,9 +538,12 @@ func (qc songQueueCmd) reportAdd(emit module.Emit, track gossiprpc.SpotifyTrack,
 }
 
 func (qc songQueueCmd) resolveTrack(ctx context.Context, query string) (*gossiprpc.SpotifyTrack, string) {
+	if track := qc.acceptedOffer(ctx, query); track != nil {
+		return track, ""
+	}
 	var reply gossiprpc.SpotifySearchReply
 	err := qc.gossip.Call(ctx,
-		engine.GossipRoute{Provider: "spotify", Endpoint: "search"},
+		engine.GossipRoute{Provider: gossiprpc.ProviderSpotify, Endpoint: gossiprpc.EndpointSearch},
 		gossiprpc.Request{
 			ChannelID: strconv.FormatUint(qc.c.BroadcasterID, 10),
 			Query:     query,
@@ -569,30 +557,29 @@ func (qc songQueueCmd) resolveTrack(ctx context.Context, query string) (*gossipr
 			zap.String("query", query), qc.c.BID(), zap.Error(err))
 		return nil, qc.render("", "songqueue.err.upstream")
 	case len(reply.Tracks) == 0:
-		qc.log.Info("songqueue: no song matched", qc.c.BID(), zap.String("query", query))
-		return nil, qc.render("", "songqueue.search.none")
+		return nil, qc.noMatch(ctx, query, reply.Closest)
 	}
 	return &reply.Tracks[0], ""
 }
 
 var spotifyFailureKeys = map[string]replyKey{
-	"no Spotify connection on file":                                                     "songqueue.err.setup",
-	"no Spotify app set up for this channel":                                            "songqueue.err.setup",
-	"your Spotify connection needs to be set up again":                                  "songqueue.err.reconnect",
-	"the Spotify connection is missing playback control, reconnect it on the dashboard": "songqueue.err.reconnect",
-	"Spotify Premium is required for queue control":                                     "songqueue.err.premium",
-	"no active Spotify device, start playing something first":                           "songqueue.err.no_device",
-	"Spotify is unavailable right now, try again in a moment":                           "songqueue.err.busy",
-	"Spotify is busy right now, try again in a few seconds":                             "songqueue.err.busy",
-	"Spotify is busy right now, try again in a moment":                                  "songqueue.err.busy",
-	"Spotify is rate limiting requests right now, try again in a moment":                "songqueue.err.busy",
-	"that Spotify link type isn't supported; share a track or album":                    "songqueue.err.link",
-	"not found on Spotify":                                                              "songqueue.search.none",
-	"could not read your Spotify connection":                                            "songqueue.err.upstream",
-	"could not reach Spotify":                                                           "songqueue.err.upstream",
-	"invalid request":                                                                   "songqueue.err.upstream",
-	"Spotify playback not permitted right now":                                          "songqueue.err.upstream",
-	"track search failed":                                                               "songqueue.err.upstream",
+	gossiprpc.RefusalSpotifyNotConnected:   "songqueue.err.setup",
+	gossiprpc.RefusalSpotifyNoApp:          "songqueue.err.setup",
+	gossiprpc.RefusalSpotifyReconnect:      "songqueue.err.reconnect",
+	gossiprpc.RefusalSpotifyMissingScope:   "songqueue.err.reconnect",
+	gossiprpc.RefusalSpotifyPremium:        "songqueue.err.premium",
+	gossiprpc.RefusalSpotifyNoDevice:       "songqueue.err.no_device",
+	gossiprpc.RefusalSpotifyUnavailable:    "songqueue.err.busy",
+	gossiprpc.RefusalSpotifyBusy:           "songqueue.err.busy",
+	gossiprpc.RefusalSpotifyBusyShortly:    "songqueue.err.busy",
+	gossiprpc.RefusalSpotifyRateLimited:    "songqueue.err.busy",
+	gossiprpc.RefusalSpotifyLinkType:       "songqueue.err.link",
+	gossiprpc.RefusalSpotifyNotFound:       "songqueue.search.none",
+	gossiprpc.RefusalSpotifyUnreadable:     "songqueue.err.upstream",
+	gossiprpc.RefusalSpotifyUnreachable:    "songqueue.err.upstream",
+	gossiprpc.RefusalSpotifyInvalidRequest: "songqueue.err.upstream",
+	gossiprpc.RefusalSpotifyNotPermitted:   "songqueue.err.upstream",
+	"track search failed":                  "songqueue.err.upstream",
 }
 
 // GossipRPC returns provider refusals as RPCReplyError before decoding the
@@ -624,8 +611,19 @@ func (qc songQueueCmd) warnSpotifyRefusal(ctx context.Context, reason string, er
 	})
 }
 
+func (qc songQueueCmd) requestID() string {
+	if qc.reward != nil && qc.reward.RedemptionID != "" {
+		return "redemption-" + qc.reward.RedemptionID
+	}
+	if identity := engine.EventIdentity(&qc.c.Env); identity != "" {
+		return uuid.NewSHA1(uuid.NameSpaceOID, []byte(identity)).String()
+	}
+	return uuid.NewString()
+}
+
 func (qc songQueueCmd) entry(t gossiprpc.SpotifyTrack) engine.SongEntry {
 	return engine.SongEntry{
+		RequestID: qc.requestID(), Reward: qc.reward, OnlineOnly: !qc.allowOffline,
 		TrackID:       t.ID,
 		Title:         t.Name,
 		Artists:       t.Artists,
@@ -638,11 +636,11 @@ func (qc songQueueCmd) entry(t gossiprpc.SpotifyTrack) engine.SongEntry {
 }
 
 func (qc songQueueCmd) retract(ctx context.Context, emit module.Emit) error {
-	qc.readPlayer(ctx, 0)
 	entry, removed, err := qc.store.RetractOwn(ctx, qc.c.BroadcasterID, qc.c.Env.ChatterUserID)
 	if err != nil {
 		qc.log.Warn("songqueue: retract failed", qc.c.BID(), zap.Error(err))
-		return err
+		qc.reply(emit, "", "songqueue.err.upstream")
+		return nil
 	}
 	if !removed {
 		qc.reply(emit, "", "songqueue.retract.none")
@@ -653,11 +651,11 @@ func (qc songQueueCmd) retract(ctx context.Context, emit module.Emit) error {
 }
 
 func (qc songQueueCmd) removeAt(ctx context.Context, pos int, emit module.Emit) error {
-	qc.readPlayer(ctx, 0)
 	entry, removed, err := qc.store.RemoveAt(ctx, qc.c.BroadcasterID, pos)
 	if err != nil {
 		qc.log.Warn("songqueue: remove-at failed", zap.Int("position", pos), qc.c.BID(), zap.Error(err))
-		return err
+		qc.reply(emit, "", "songqueue.err.upstream")
+		return nil
 	}
 	if !removed {
 		qc.reply(emit, "", "songqueue.remove.not_found", "pos", strconv.Itoa(pos))
@@ -672,26 +670,26 @@ func (qc songQueueCmd) removeAt(ctx context.Context, pos int, emit module.Emit) 
 }
 
 func (qc songQueueCmd) nextTrack(ctx context.Context, emit module.Emit) error {
-	before, _ := qc.readPlayer(ctx, 0)
-	if failure := qc.skipPlayer(ctx); failure != "" {
+	before, failure := qc.skipPlayer(ctx)
+	if failure != "" {
 		qc.say(emit, failure)
 		return nil
 	}
-	after, _ := qc.readPlayer(ctx, 1)
+	after, _ := qc.readPlayer(ctx)
 	return qc.reportSkip(ctx, emit, before, after)
 }
 
 type playerObservation struct {
-	snapshot *engine.SongQueueSnapshot
-	track    *gossiprpc.SpotifyTrack
-	fresh    bool
+	track *gossiprpc.SpotifyTrack
+	fresh bool
 }
 
-func (qc songQueueCmd) reportSkip(ctx context.Context, emit module.Emit, before, after playerObservation) error {
-	snap, err := qc.snapshot(ctx, after, 1)
+func (qc songQueueCmd) reportSkip(ctx context.Context, emit module.Emit, before string, after playerObservation) error {
+	snap, err := qc.store.Snapshot(ctx, qc.c.BroadcasterID, 1)
 	if err != nil {
 		qc.log.Warn("songqueue: snapshot after skip failed", qc.c.BID(), zap.Error(err))
-		return err
+		qc.reply(emit, "", "songqueue.next.pending")
+		return nil
 	}
 	if snap.Current == nil && len(snap.UpNext) == 0 {
 		qc.reply(emit, "", "songqueue.next.empty")
@@ -713,7 +711,7 @@ func (qc songQueueCmd) reportSkip(ctx context.Context, emit module.Emit, before,
 	return nil
 }
 
-func skipReachedRequest(current *engine.SongEntry, before, after playerObservation) bool {
+func skipReachedRequest(current *engine.SongEntry, before string, after playerObservation) bool {
 	if !after.fresh {
 		return false
 	}
@@ -723,17 +721,10 @@ func skipReachedRequest(current *engine.SongEntry, before, after playerObservati
 	if current == nil {
 		return false
 	}
-	if before.fresh && samePlayerTrack(before.track, after.track) {
+	if before == after.track.ID {
 		return false
 	}
 	return current.TrackID == after.track.ID
-}
-
-func samePlayerTrack(before, after *gossiprpc.SpotifyTrack) bool {
-	if before == nil {
-		return false
-	}
-	return before.ID == after.ID
 }
 
 func (qc songQueueCmd) clearAll(ctx context.Context, emit module.Emit) error {
@@ -768,12 +759,12 @@ func (qc songQueueCmd) viewLinked(ctx context.Context, depth int, emit module.Em
 }
 
 func (qc songQueueCmd) viewDepth(ctx context.Context, depth int, emit module.Emit) error {
-	player, _ := qc.readPlayer(ctx, depth)
+	player, _ := qc.readPlayer(ctx)
 	return qc.renderSnapshot(ctx, player, depth, emit)
 }
 
 func (qc songQueueCmd) renderSnapshot(ctx context.Context, player playerObservation, depth int, emit module.Emit) error {
-	snap, err := qc.snapshot(ctx, player, depth)
+	snap, err := qc.store.Snapshot(ctx, qc.c.BroadcasterID, depth)
 	if err != nil {
 		qc.log.Warn("songqueue: snapshot failed", qc.c.BID(), zap.Error(err))
 		return err

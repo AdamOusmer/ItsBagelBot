@@ -9,6 +9,7 @@ import (
 
 	"go.laravel.com/web"
 
+	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/web/console/kit"
 )
 
@@ -20,7 +21,7 @@ const (
 
 var sitemapPaths = map[kit.SeoHost][]string{kit.SeoStats: {"/"}}
 
-const robotsDashboard = `# ItsBagelBot Dashboard: https://dashboard.itsbagelbot.com
+const robotsDashboard = `# ItsBagelBot Dashboard: ` + i18n.DashboardURL + `
 # A private, auth-gated app. Only the public sign-in landing should be indexed;
 # everything else sits behind login and must not be crawled or indexed.
 

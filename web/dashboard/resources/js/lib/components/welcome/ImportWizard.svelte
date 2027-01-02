@@ -25,6 +25,7 @@
   import ImportSourcePicker from '#lib/import/ImportSourcePicker.svelte';
   import ImportSteps from '#lib/import/ImportSteps.svelte';
   import { normalizeName } from '@bagel/kit/importer/validate';
+  import type { BoardId } from '#lib/board-storage';
   import { ImportSession, type ImportTranslate } from '#lib/import/session.svelte';
   import {
     clearSnapshot,
@@ -58,7 +59,7 @@
   } from '@bagel/kit/importer/strategy';
   import type { ImportSource, MessageKey } from '@bagel/kit';
 
-  let { onback, onexit, locale }: { onback: (welcomeStep: number) => void; onexit: (to: string) => void; locale: Locale } = $props();
+  let { board, onback, onexit, locale }: { board: BoardId; onback: (welcomeStep: number) => void; onexit: (to: string) => void; locale: Locale } = $props();
   const t = (key: MessageKey, params?: Record<string, string | number>) => translate(locale, key, params);
   const importText: ImportTranslate = (text, params) => t(`import.${text}`, params);
   const rowText = { cannotImport: (m: string) => t('import.cannotImport', { m }), alreadyExists: () => t('import.alreadyExists') };
@@ -82,7 +83,7 @@
 
   const session = new ImportSession();
   session.configure({ t: importText, isConnected: () => sourceConnected, onPosting: () => play('entrance') });
-  const resumed = retainedSnapshot();
+  const resumed = untrack(() => retainedSnapshot(board));
   if (resumed) session.restore(resumed);
   applyDeepLink();
 
@@ -240,17 +241,17 @@
     session.source;
     session.previewResult;
     session.commitResult;
-    if (hydrated) untrack(() => saveSnapshot(session.snapshot()));
+    if (hydrated) untrack(() => saveSnapshot(board, session.snapshot()));
   });
 
   $effect(() => {
     const snap = { selected: session.selected, overwrite: session.overwrite };
-    if (hydrated) saveSelection(snap);
+    if (hydrated) saveSelection(board, snap);
   });
 
   onMount(() => {
     if (!resumed) {
-      const saved = loadSnapshot(ORDER);
+      const saved = loadSnapshot(board, ORDER);
       if (saved) session.restore(saved);
       applyDeepLink();
     }
@@ -258,7 +259,7 @@
     hydrated = true;
     return () => {
       if (reactionTimer) clearTimeout(reactionTimer);
-      if (!finished) retainSnapshot(session.snapshot());
+      if (!finished) retainSnapshot(board, session.snapshot());
     };
   });
 
@@ -354,7 +355,7 @@
   async function afterCompletion() {
     if (!(await finishSaved)) return;
     finished = true;
-    clearSnapshot();
+    clearSnapshot(board);
     onexit(finishDestination);
   }
 

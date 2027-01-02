@@ -28,6 +28,11 @@ interface PolicyRow {
 
 const POLICY_ROWS: PolicyRow[] = [
   {
+    name: 'Recipes owns automations without a separate module row',
+    id: 'automations',
+    want: { href: '/flows', indexable: false, defaultEnabled: false, delegates: [] }
+  },
+  {
     name: 'stream management lives in Commands without a separate tile',
     id: 'stream',
     want: { href: '/commands', indexable: false, toggleable: false, defaultEnabled: true, category: 'Channel', delegates: ['commands'] }
@@ -79,40 +84,6 @@ const POLICY_ROWS: PolicyRow[] = [
       commands: [
         { trigger: '!bagels', aliases: ['!fed', '!bagelcount'], perm: undefined },
         { trigger: '!bagelboard', aliases: ['!feedboard', '!bagellb'], perm: undefined }
-      ]
-    }
-  },
-  {
-    name: 'CODM is a generic Stats profile module with the shared account settings',
-    id: 'codm',
-    want: {
-      label: 'CODM Profile',
-      category: 'Stats',
-      defaultEnabled: false,
-      replies: [
-        {
-          key: 'profile',
-          label: '!codm',
-          command: 'codm',
-          event: '!codm [UID/exact nickname]',
-          enableKey: 'profileEnabled',
-          messageKey: 'profileMessage',
-          defaultMessage: '{codm:player} · level {codm:level} · MP {codm:rank} · {codm:rating} rating · {codm:country}',
-          previewArgs: 'iFerg',
-          tokens: [
-            { name: 'codm:player', sample: 'iFerg' },
-            { name: 'codm:level', sample: '414' },
-            { name: 'codm:rank', sample: 'Master I' },
-            { name: 'codm:rankclass', sample: '21' },
-            { name: 'codm:rating', sample: '4590' },
-            { name: 'codm:country', sample: 'US' },
-            { name: 'codm:shortid', sample: 'IFERG' }
-          ]
-        }
-      ],
-      settings: [
-        { key: 'account', help: 'Default profile for the command. If blank, enter a CODM UID or exact nickname after !codm.' },
-        { key: 'linkedOnly' }
       ]
     }
   },

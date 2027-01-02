@@ -11,7 +11,7 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
-	"ItsBagelBot/internal/domain/outgress"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/pkg/bus"
 
 	"github.com/stretchr/testify/assert"
@@ -20,7 +20,7 @@ import (
 
 func songRedeemCtx(config, input string) *module.Context {
 	payload := fmt.Sprintf(`{"id":"redeem-1","broadcaster_user_id":"100","user_id":"42","user_name":"Alice","user_login":"alice","user_input":%q,"reward":{"id":"rw-sr","title":"Song request","cost":500}}`, input)
-	c := eventCtx(eventInput{engine.RedemptionAddType, payload, config})
+	c := eventCtx(eventInput{eventsub.RewardRedemption, payload, config})
 	c.BroadcasterID = 100
 	return c
 }
@@ -88,8 +88,8 @@ func assertRedeemOutcome(t *testing.T, tc redeemCase, store *fakeSongQueue, out 
 	switch tc.want {
 	case redeemQueued:
 		assert.Len(t, store.up, preloaded+1)
-		require.Len(t, out, 2)
-		assert.Equal(t, outgress.RedemptionFulfilled, out[1].Status)
+		require.Len(t, out, 1)
+		assert.Equal(t, &engine.SongReward{RewardID: "rw-sr", RedemptionID: "redeem-1"}, store.up[preloaded].Reward)
 		if tc.reply != "" {
 			assert.Equal(t, tc.reply, out[0].Text)
 		}
@@ -111,11 +111,11 @@ func TestSongRedeemRefundMentionsViewerOnce(t *testing.T) {
 	}
 	gossips := map[string]func() engine.GossipCaller{
 		"search transport": failing("search", errors.New("connection reset")),
-		"queue transport":  failing("queue", errors.New("connection reset")),
+		"queue transport":  failing("playerqueue", errors.New("connection reset")),
 		"no match":         func() engine.GossipCaller { return srSearchGossip() },
 		"provider reason":  failing("search", bus.RPCReplyError{Message: "no Spotify connection on file"}),
 	}
-	for _, locale := range []string{"en", "fr", "es", "de", "pt-br", "ru"} {
+	for _, locale := range []string{"en", "fr", "es", "de", "it", "pt-br", "ru"} {
 		for name, gossip := range gossips {
 			t.Run(locale+"/"+name, func(t *testing.T) {
 				c := songRedeemCtx(config, "brightside")
@@ -128,4 +128,20 @@ func TestSongRedeemRefundMentionsViewerOnce(t *testing.T) {
 			})
 		}
 	}
+}
+
+func TestRedeliveredSongDoesNotRefundAfterSearchFailure(t *testing.T) {
+	store := &fakeSongQueue{}
+	cfg := songRedeemConfig("rw-sr", `,"allowOffline":true`)
+	first := songRedeemCtx(cfg, "Example")
+	first.Env.EventID = "one"
+	d := songDeps(store, srSearchGossip(srTrack("track", "Example", "Artist")))
+	replies := runEvent(t, SongQueue(d), first)
+	require.Len(t, replies, 1)
+	require.Len(t, store.up, 1)
+	replay := songRedeemCtx(cfg, "Example")
+	replay.Env.EventID = "two"
+	d = songDeps(store, srSearchGossip())
+	require.Empty(t, runEvent(t, SongQueue(d), replay))
+	require.Len(t, store.up, 1)
 }

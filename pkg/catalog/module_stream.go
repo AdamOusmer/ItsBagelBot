@@ -4,7 +4,7 @@
 package catalog
 
 var streamModule = ModuleDef{
-	ID:               "stream",
+	ID:               ModStream,
 	Label:            "Stream Management",
 	Tagline:          "Set the live title, category and tags, run ads, and drop markers from chat.",
 	Description:      "Lead moderators edit the live stream from chat the way Nightbot and StreamElements do: !title / !settitle, !game / !setgame, !tags, !commercial / !ad, and !marker. Each command can be toggled on this page. They ship on. Needs a Twitch re-consent for channel:manage:broadcast and channel:edit:commercial if you signed up before those grants existed.",

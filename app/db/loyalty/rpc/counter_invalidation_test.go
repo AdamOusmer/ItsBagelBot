@@ -42,7 +42,7 @@ func TestCounterMutationsPublishOnlyCounterInvalidations(t *testing.T) {
 		require.NoError(t, err)
 		var dto invalidate.DTO
 		require.NoError(t, codec.Unmarshal(msg.Data, &dto))
-		assert.Equal(t, invalidationPrefix+"."+invalidate.ScopeLoyaltyCounters, msg.Subject)
+		assert.Equal(t, invalidationPrefix+"."+string(invalidate.ScopeLoyaltyCounters), msg.Subject)
 		assert.Equal(t, invalidate.DTO{BroadcasterID: "2", Keys: step.keys}, dto)
 	}
 	_, err = sub.NextMsg(50 * time.Millisecond)

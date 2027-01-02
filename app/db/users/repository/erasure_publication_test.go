@@ -46,7 +46,7 @@ func TestErasurePublicationSurvivesLifecycleCompletionAndPruning(t *testing.T) {
 		}
 		require.NotNil(t, h.client.LifecycleErasure.GetX(ctx, marker.ID).CompletedAt)
 		old := time.Now().UTC().Add(-10 * 24 * time.Hour)
-		h.client.LifecycleErasure.UpdateOneID(marker.ID).SetCompletedAt(old).ExecX(ctx)
+		marker = h.client.LifecycleErasure.UpdateOneID(marker.ID).SetDeletedAt(old).SetCompletedAt(old).SaveX(ctx)
 		for key := range store.objects {
 			store.objects[key] = old
 		}
@@ -107,9 +107,10 @@ func TestErasurePublicationMarkerFailuresAreIsolatedAndRetried(t *testing.T) {
 				ctx := t.Context()
 				store := newFakeErasureStore()
 				h.repo.SetErasureStore(store)
+				when := time.Now().UTC().Add(-48 * time.Hour)
 				for id := uint64(1001); id <= 1003; id++ {
-					store.objects[fmt.Sprintf("erasures/%d-111", id)] = time.Now().Add(-time.Hour)
-					h.client.LifecycleErasure.Create().SetUserID(id).SetAccountCreatedAt(111).SaveX(ctx)
+					store.objects[fmt.Sprintf("erasures/%d-111", id)] = when
+					h.client.LifecycleErasure.Create().SetUserID(id).SetAccountCreatedAt(111).SetDeletedAt(when).SaveX(ctx)
 				}
 				poison := h.client.LifecycleErasure.Query().Where(lifecycleerasure.UserIDEQ(1002)).OnlyX(ctx).ID
 				var calls atomic.Int32

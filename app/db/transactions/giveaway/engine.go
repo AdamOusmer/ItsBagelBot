@@ -112,13 +112,13 @@ func (e *Engine) DispatchOnce(ctx context.Context) error {
 	defer e.mu.Unlock()
 	now := e.now()
 	ready := giveawayoutbox.Or(giveawayoutbox.NextAttemptAtIsNil(), giveawayoutbox.NextAttemptAtLTE(now))
-	row, err := e.store.DB.GiveawayOutbox.Query().Where(ready, giveawayoutbox.Or(giveawayoutbox.StateIn("queued", "retry"), giveawayoutbox.And(giveawayoutbox.StateEQ("processing"), giveawayoutbox.LeaseUntilLT(now)))).Order(ent.Asc(giveawayoutbox.FieldCreatedAt)).First(ctx)
+	row, err := e.store.DB.GiveawayOutbox.Query().Where(ready, giveawayoutbox.Or(giveawayoutbox.StateIn(string(outboxQueued), string(outboxRetry)), giveawayoutbox.And(giveawayoutbox.StateEQ(string(outboxProcessing)), giveawayoutbox.LeaseUntilLT(now)))).Order(ent.Asc(giveawayoutbox.FieldCreatedAt)).First(ctx)
 	if err != nil {
 		return err
 	}
 	lease := e.now().Add(2 * time.Minute)
 	owner := uuid.NewString()
-	claim := row.Update().Where(giveawayoutbox.Or(giveawayoutbox.StateIn("queued", "retry"), giveawayoutbox.And(giveawayoutbox.StateEQ("processing"), giveawayoutbox.LeaseUntilLT(now)))).SetState("processing").SetLeaseUntil(lease).SetAttempts(row.Attempts + 1).SetUpdatedAt(e.now())
+	claim := row.Update().Where(giveawayoutbox.Or(giveawayoutbox.StateIn(string(outboxQueued), string(outboxRetry)), giveawayoutbox.And(giveawayoutbox.StateEQ(string(outboxProcessing)), giveawayoutbox.LeaseUntilLT(now)))).SetState(string(outboxProcessing)).SetLeaseUntil(lease).SetAttempts(row.Attempts + 1).SetUpdatedAt(e.now())
 	claim.SetLeaseOwner(owner)
 	claimed, err := claim.Save(ctx)
 	if err != nil {
@@ -131,13 +131,13 @@ func (e *Engine) DispatchOnce(ctx context.Context) error {
 		return e.failOutbox(ctx, claimed.ID, owner, err)
 	}
 	var processErr error
-	switch claimed.EventType {
-	case "award.fulfill":
+	switch outboxEvent(claimed.EventType) {
+	case eventAwardFulfill:
 		processErr = e.fulfill(ctx, payload.AwardID)
-	case "award.email.selection":
-		processErr = e.awardEmail(ctx, payload.AwardID, "selection")
-	case "award.email.confirmation":
-		processErr = e.awardEmail(ctx, payload.AwardID, "confirmation")
+	case eventEmailSelection:
+		processErr = e.awardEmail(ctx, payload.AwardID, emailSelection)
+	case eventEmailConfirmation:
+		processErr = e.awardEmail(ctx, payload.AwardID, emailConfirmation)
 	default:
 		processErr = fmt.Errorf("unknown giveaway event %q", claimed.EventType)
 	}
@@ -145,7 +145,7 @@ func (e *Engine) DispatchOnce(ctx context.Context) error {
 		return e.failOutbox(ctx, claimed.ID, owner, processErr)
 	}
 	_ = e.reconcileLifecycle(ctx)
-	_, err = claimed.Update().Where(giveawayoutbox.LeaseOwnerEQ(owner)).SetState("completed").ClearLeaseUntil().SetLeaseOwner("").ClearNextAttemptAt().SetUpdatedAt(e.now()).Save(ctx)
+	_, err = claimed.Update().Where(giveawayoutbox.LeaseOwnerEQ(owner)).SetState(string(outboxCompleted)).ClearLeaseUntil().SetLeaseOwner("").ClearNextAttemptAt().SetUpdatedAt(e.now()).Save(ctx)
 	return err
 }
 
@@ -156,7 +156,7 @@ func (e *Engine) failOutbox(ctx context.Context, id, owner string, cause error) 
 	}
 	backoff := time.Minute * time.Duration(1<<min(row.Attempts, 6))
 	next := e.now().Add(backoff)
-	_, err := e.store.DB.GiveawayOutbox.UpdateOneID(id).Where(giveawayoutbox.LeaseOwnerEQ(owner)).SetState("retry").SetLastError(cause.Error()).ClearLeaseUntil().SetLeaseOwner("").SetNextAttemptAt(next).SetUpdatedAt(e.now()).Save(ctx)
+	_, err := e.store.DB.GiveawayOutbox.UpdateOneID(id).Where(giveawayoutbox.LeaseOwnerEQ(owner)).SetState(string(outboxRetry)).SetLastError(cause.Error()).ClearLeaseUntil().SetLeaseOwner("").SetNextAttemptAt(next).SetUpdatedAt(e.now()).Save(ctx)
 	if err != nil {
 		return err
 	}
@@ -233,7 +233,7 @@ func (e *Engine) requireUsers(ctx context.Context, awardID string) error {
 	if e.users != nil {
 		return nil
 	}
-	_ = e.alert(ctx, awardID, "fulfillment", "users giveaway contract unavailable")
+	_ = e.alert(ctx, awardID, alertFulfillment, "users giveaway contract unavailable")
 	return errors.New("users giveaway contract unavailable")
 }
 
@@ -246,29 +246,29 @@ func (e *Engine) needsReview(ctx context.Context, award *ent.GiveawayAward, reas
 	if err != nil {
 		return err
 	}
-	err = e.alert(ctx, award.ID, "fulfillment", fmt.Sprint(reason))
+	err = e.alert(ctx, award.ID, alertFulfillment, fmt.Sprint(reason))
 	if err != nil {
 		return err
 	}
 	return ErrAwardNeedsReview
 }
 
-func (e *Engine) alert(ctx context.Context, awardID, category, message string) error {
-	row, findErr := e.store.DB.GiveawayAlert.Query().Where(giveawayalert.AwardIDEQ(awardID), giveawayalert.CategoryEQ(category)).Only(ctx)
+func (e *Engine) alert(ctx context.Context, awardID string, category alertCategory, message string) error {
+	row, findErr := e.store.DB.GiveawayAlert.Query().Where(giveawayalert.AwardIDEQ(awardID), giveawayalert.CategoryEQ(string(category))).Only(ctx)
 	if findErr == nil {
-		_, err := row.Update().SetState("unresolved").SetMessage(message).SetLastSeenAt(e.now()).Save(ctx)
+		_, err := row.Update().SetState(string(AlertUnresolved)).SetMessage(message).SetLastSeenAt(e.now()).Save(ctx)
 		return err
 	}
 	if !ent.IsNotFound(findErr) {
 		return findErr
 	}
-	_, err := e.store.DB.GiveawayAlert.Create().SetID(awardID + ":" + category).SetAwardID(awardID).SetCategory(category).SetState("unresolved").SetMessage(message).SetLastSeenAt(e.now()).Save(ctx)
+	_, err := e.store.DB.GiveawayAlert.Create().SetID(awardID + ":" + string(category)).SetAwardID(awardID).SetCategory(string(category)).SetState(string(AlertUnresolved)).SetMessage(message).SetLastSeenAt(e.now()).Save(ctx)
 	if ent.IsConstraintError(err) {
-		row, findErr = e.store.DB.GiveawayAlert.Query().Where(giveawayalert.AwardIDEQ(awardID), giveawayalert.CategoryEQ(category)).Only(ctx)
+		row, findErr = e.store.DB.GiveawayAlert.Query().Where(giveawayalert.AwardIDEQ(awardID), giveawayalert.CategoryEQ(string(category))).Only(ctx)
 		if findErr != nil {
 			return findErr
 		}
-		_, err = row.Update().SetState("unresolved").SetMessage(message).SetLastSeenAt(e.now()).Save(ctx)
+		_, err = row.Update().SetState(string(AlertUnresolved)).SetMessage(message).SetLastSeenAt(e.now()).Save(ctx)
 	}
 	return err
 }
@@ -375,11 +375,11 @@ func (a *engineAwardAdapter) scheduleInTx(ctx context.Context, tx *ent.Tx, id, g
 	if _, err = update.Save(ctx); err != nil {
 		return err
 	}
-	if _, err = tx.GiveawayAlert.Update().Where(giveawayalert.AwardIDEQ(id), giveawayalert.CategoryEQ("fulfillment")).SetState("resolved").SetResolvedAt(now).SetLastSeenAt(now).Save(ctx); err != nil {
+	if _, err = tx.GiveawayAlert.Update().Where(giveawayalert.AwardIDEQ(id), giveawayalert.CategoryEQ(string(alertFulfillment))).SetState(string(AlertResolved)).SetResolvedAt(now).SetLastSeenAt(now).Save(ctx); err != nil {
 		return err
 	}
 	if a.required {
-		_, err = tx.BillingOperation.Update().Where(billingoperation.AwardIDEQ(id)).SetState("verified").SetVerifiedAt(now).SetUpdatedAt(now).Save(ctx)
+		_, err = tx.BillingOperation.Update().Where(billingoperation.AwardIDEQ(id)).SetState(string(operationVerified)).SetVerifiedAt(now).SetUpdatedAt(now).Save(ctx)
 	}
 	return err
 }
@@ -394,7 +394,7 @@ func setConfirmedPeriod(update *ent.GiveawayAwardUpdateOne, award *ent.GiveawayA
 }
 
 func markBillingReview(ctx context.Context, db *ent.Client, awardID string, reason error) error {
-	_, err := db.BillingOperation.Update().Where(billingoperation.AwardIDEQ(awardID)).SetState("needs_review").SetLastError(reason.Error()).SetUpdatedAt(time.Now()).Save(ctx)
+	_, err := db.BillingOperation.Update().Where(billingoperation.AwardIDEQ(awardID)).SetState(string(operationNeedsReview)).SetLastError(reason.Error()).SetUpdatedAt(time.Now()).Save(ctx)
 	if ent.IsNotFound(err) {
 		return nil
 	}
@@ -403,18 +403,18 @@ func markBillingReview(ctx context.Context, db *ent.Client, awardID string, reas
 
 func persistReviewAlert(ctx context.Context, db *ent.Client, awardID string, reason error) error {
 	now := time.Now()
-	alert, err := db.GiveawayAlert.Query().Where(giveawayalert.AwardIDEQ(awardID), giveawayalert.CategoryEQ("billing")).Only(ctx)
+	alert, err := db.GiveawayAlert.Query().Where(giveawayalert.AwardIDEQ(awardID), giveawayalert.CategoryEQ(string(alertBilling))).Only(ctx)
 	if err == nil {
 		return reopenReviewAlert(ctx, alert, reason, now)
 	}
 	if !ent.IsNotFound(err) {
 		return err
 	}
-	_, err = db.GiveawayAlert.Create().SetID(awardID + ":billing").SetAwardID(awardID).SetCategory("billing").SetState("unresolved").SetMessage(reason.Error()).SetLastSeenAt(now).Save(ctx)
+	_, err = db.GiveawayAlert.Create().SetID(awardID + ":" + string(alertBilling)).SetAwardID(awardID).SetCategory(string(alertBilling)).SetState(string(AlertUnresolved)).SetMessage(reason.Error()).SetLastSeenAt(now).Save(ctx)
 	if !ent.IsConstraintError(err) {
 		return err
 	}
-	alert, err = db.GiveawayAlert.Query().Where(giveawayalert.AwardIDEQ(awardID), giveawayalert.CategoryEQ("billing")).Only(ctx)
+	alert, err = db.GiveawayAlert.Query().Where(giveawayalert.AwardIDEQ(awardID), giveawayalert.CategoryEQ(string(alertBilling))).Only(ctx)
 	if err != nil {
 		return err
 	}
@@ -422,7 +422,7 @@ func persistReviewAlert(ctx context.Context, db *ent.Client, awardID string, rea
 }
 
 func reopenReviewAlert(ctx context.Context, alert *ent.GiveawayAlert, reason error, now time.Time) error {
-	_, err := alert.Update().SetState("unresolved").SetMessage(reason.Error()).SetLastSeenAt(now).ClearAcknowledgedBy().ClearAcknowledgedAt().ClearResolvedAt().Save(ctx)
+	_, err := alert.Update().SetState(string(AlertUnresolved)).SetMessage(reason.Error()).SetLastSeenAt(now).ClearAcknowledgedBy().ClearAcknowledgedAt().ClearResolvedAt().Save(ctx)
 	return err
 }
 
@@ -465,12 +465,12 @@ func (a engineProviderAdapter) Inspect(ctx context.Context, ref string) (Provide
 	return state, nil
 }
 func (a engineProviderAdapter) Protect(ctx context.Context, ref string, until time.Time) (ProviderState, error) {
-	if err := a.markOperation(ctx, "protecting", ""); err != nil {
+	if err := a.markOperation(ctx, operationProtecting, ""); err != nil {
 		return ProviderState{}, err
 	}
 	payment, err := a.provider.PauseRecurring(ctx, ref, until)
 	if err != nil {
-		_ = a.markOperation(ctx, "uncertain", err.Error())
+		_ = a.markOperation(ctx, operationUncertain, err.Error())
 		return ProviderState{}, err
 	}
 	if err := a.markSnapshot(ctx, payment); err != nil {
@@ -479,7 +479,7 @@ func (a engineProviderAdapter) Protect(ctx context.Context, ref string, until ti
 	return providerState(payment, ref), nil
 }
 
-func (a engineProviderAdapter) markOperation(ctx context.Context, state, lastError string) error {
+func (a engineProviderAdapter) markOperation(ctx context.Context, state operationState, lastError string) error {
 	if a.db == nil || a.awardID == "" {
 		return nil
 	}
@@ -487,7 +487,7 @@ func (a engineProviderAdapter) markOperation(ctx context.Context, state, lastErr
 	if err != nil {
 		return err
 	}
-	update := operation.Update().SetState(state).SetAttempts(operation.Attempts + 1).SetUpdatedAt(time.Now())
+	update := operation.Update().SetState(string(state)).SetAttempts(operation.Attempts + 1).SetUpdatedAt(time.Now())
 	if lastError != "" {
 		update.SetLastError(lastError)
 	}
@@ -515,7 +515,11 @@ func (a engineProviderAdapter) protectionEvidence(ctx context.Context, reference
 	if err != nil || operation.RecurringReference != reference {
 		return false
 	}
-	return operation.State == "protecting" || operation.State == "uncertain" || operation.State == "verified"
+	switch operationState(operation.State) {
+	case operationProtecting, operationUncertain, operationVerified:
+		return true
+	}
+	return false
 }
 
 // A response not proven to match the requested subscription must never authorize a prize.

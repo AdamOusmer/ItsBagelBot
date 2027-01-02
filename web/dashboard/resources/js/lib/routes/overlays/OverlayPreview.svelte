@@ -3,10 +3,12 @@
   // Proprietary. No license granted. See LICENSE.md.
 
   import { previewFrame } from '#lib/preview-frame';
-  import { studioPreviewUrl, type StudioConfig } from './links';
+  import { studioPreviewUrl, type PreviewConfig } from './links';
+  import PetStill from './PetStill.svelte';
+  import { petIn } from './pet';
 
   let { config, previewOrigin, premium = false, name, mode = 'tile' }: {
-    config: StudioConfig;
+    config: PreviewConfig;
     previewOrigin: string;
     premium?: boolean;
     name: string;
@@ -14,12 +16,15 @@
   } = $props();
 
   const url = $derived(studioPreviewUrl(config, previewOrigin, premium));
+  const pet = $derived(petIn(config));
 </script>
 
 <span class={['stage', mode]} aria-hidden="true">
   {#if mode === 'live'}
     <iframe class="frame" title={name} tabindex="-1" sandbox="allow-scripts allow-same-origin"
       referrerpolicy="no-referrer" src={url}></iframe>
+  {:else if pet}
+    <PetStill {pet} {previewOrigin} />
   {:else}
     <iframe class="frame" title={name} tabindex="-1" sandbox="allow-scripts allow-same-origin"
       referrerpolicy="no-referrer" use:previewFrame={mode === 'still' ? url + '&catalog=1' : url}></iframe>

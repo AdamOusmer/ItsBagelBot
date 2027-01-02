@@ -36,22 +36,7 @@ type form struct {
 	Token         string `json:"token"`
 	OwnerUserID   string `json:"owner_user_id"`
 	GrantID       string `json:"grant_id"`
-	Commands      string `json:"commands"`
-	Modules       string `json:"modules"`
-	Channelpoints string `json:"channelpoints"`
-	Billing       string `json:"billing"`
 	SessionReplay string `json:"session_replay"`
-}
-
-func (f form) sections() []string {
-	checked := map[string]string{"commands": f.Commands, "modules": f.Modules, "channelpoints": f.Channelpoints, "billing": f.Billing}
-	var picked []string
-	for _, section := range kit.GrantableSections {
-		if checked[section] == "on" {
-			picked = append(picked, section)
-		}
-	}
-	return picked
 }
 
 type refusal struct {
@@ -107,6 +92,20 @@ func (c *call) requireOwner(policy ownerPolicy) *web.Response {
 		return c.failPolicy(policy, policy.delegate)
 	}
 	return nil
+}
+
+func (c *call) sections() ([]string, error) {
+	input, err := forms.ReadForm(c.r)
+	if err != nil {
+		return nil, err
+	}
+	var picked []string
+	for _, section := range kit.GrantableSections {
+		if input.Checked(string(section)) {
+			picked = append(picked, string(section))
+		}
+	}
+	return picked, nil
 }
 
 type upstream struct {

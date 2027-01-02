@@ -9,11 +9,10 @@ import (
 
 	"ItsBagelBot/app/twitch/outgress/internal/twitch"
 	"ItsBagelBot/internal/domain/outgress"
+	"ItsBagelBot/internal/utils"
 
 	"go.uber.org/zap"
 )
-
-const whisperMaxRunes = 500
 
 type chatMode struct {
 	flag        string
@@ -88,7 +87,7 @@ func (w *Worker) processWhisper(ctx context.Context, payload *outgress.Message) 
 	if err != nil || targetID == "" {
 		return err
 	}
-	message := truncateRunes(req.Message, whisperMaxRunes)
+	message := utils.TruncateRunes(req.Message, outgress.MaxWhisperRunes)
 	return w.asModerator(ctx, payload, func(ctx context.Context, botID string) error {
 		return w.twitch.SendWhisper(ctx, payload.BroadcasterID, twitch.WhisperRequest{FromID: botID, ToID: targetID, Message: message})
 	})
@@ -102,12 +101,4 @@ func (w *Worker) asModerator(ctx context.Context, payload *outgress.Message, cal
 	return w.runTyped(ctx, payload, typedJob{as: outgress.AsBot, call: func(ctx context.Context) error {
 		return call(ctx, botID)
 	}})
-}
-
-func truncateRunes(s string, limit int) string {
-	runes := []rune(s)
-	if len(runes) <= limit {
-		return s
-	}
-	return string(runes[:limit])
 }

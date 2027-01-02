@@ -5,6 +5,7 @@ import (
 	"ItsBagelBot/app/db/users/ent/lifecycleerasure"
 	"ItsBagelBot/internal/domain/lifecycle"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
+	"ItsBagelBot/pkg/db"
 	"context"
 	"errors"
 	"time"
@@ -12,7 +13,7 @@ import (
 
 func (r *Users) erasureDue(ctx context.Context, reply *usersrpc.LifecycleReply) error {
 	now := time.Now().UTC()
-	rows, err := r.client.LifecycleErasure.Query().Where(lifecycleerasure.CompletedAtIsNil(), lifecycleerasure.NextAttemptAtLTE(now)).Order(ent.Asc(lifecycleerasure.FieldID)).Limit(100).All(ctx)
+	rows, err := r.client.LifecycleErasure.Query().Where(lifecycleerasure.CompletedAtIsNil(), lifecycleerasure.NextAttemptAtLTE(now)).Order(ent.Asc(lifecycleerasure.FieldNextAttemptAt, lifecycleerasure.FieldID)).Limit(100).All(ctx)
 	if err != nil {
 		return err
 	}
@@ -25,6 +26,11 @@ func (r *Users) erasureDue(ctx context.Context, reply *usersrpc.LifecycleReply) 
 	}
 	return r.pruneLifecycleErasures(ctx, now)
 }
+
+func (r *Users) ErasedSince(ctx context.Context, id uint64, since time.Time) (bool, error) {
+	return db.WithQuery(ctx, r.client.LifecycleErasure.Query().Where(lifecycleerasure.UserIDEQ(id), lifecycleerasure.DeletedAtGTE(since)).Exist)
+}
+
 func (r *Users) lifecycleErase(ctx context.Context, req usersrpc.LifecycleRequest) (usersrpc.LifecycleReply, error) {
 	if req.AccountCreatedAt == 0 {
 		return usersrpc.LifecycleReply{}, errors.New("erasure requires incarnation")
@@ -38,7 +44,7 @@ func (r *Users) lifecycleErase(ctx context.Context, req usersrpc.LifecycleReques
 	if row.CompletedAt != nil {
 		return reply, nil
 	}
-	if req.Action == "erase_claim" {
+	if req.Action == usersrpc.LifecycleEraseClaim {
 		n, err := r.client.LifecycleErasure.Update().Where(lifecycleerasure.IDEQ(row.ID), lifecycleerasure.NextAttemptAtLTE(now), lifecycleerasure.CompletedAtIsNil()).SetNextAttemptAt(now.Add(time.Minute)).Save(ctx)
 		reply.Applied = n == 1
 		return reply, err
@@ -65,9 +71,9 @@ func (r *Users) ackLifecycleErasure(ctx context.Context, row *ent.LifecycleErasu
 	reply := usersrpc.LifecycleReply{AccountCreatedAt: row.AccountCreatedAt}
 	update := r.client.LifecycleErasure.UpdateOneID(row.ID)
 	switch participant {
-	case "notifications":
+	case usersrpc.ErasedByNotifications:
 		update.SetNotificationsDone(true)
-	case "outgress":
+	case usersrpc.ErasedByOutgress:
 		update.SetOutgressDone(true)
 	default:
 		return reply, errors.New("unknown erasure participant")

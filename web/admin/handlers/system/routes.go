@@ -6,12 +6,10 @@ package system
 import (
 	"net/http"
 
-	"go.laravel.com/cookie"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
 	"ItsBagelBot/web/console/kit"
-	"ItsBagelBot/web/console/platform/cookies"
 
 	"ItsBagelBot/web/admin/access"
 	"ItsBagelBot/web/admin/middleware"
@@ -58,5 +56,5 @@ func lang(r *web.Request) *web.Response {
 	}
 	return web.Redirect(destination).
 		WithStatus(http.StatusSeeOther).
-		WithCookie(cookie.New(kit.LocaleCookie, form.To, cookies.Year))
+		WithCookie(kit.NewLocaleCookie(r, form.To))
 }

@@ -1,0 +1,27 @@
+{
+  "playera": {
+    "name": "Giocatore A",
+    "hint": "Il primo giocatore scritto (o tu",
+    "desc": "Il primo giocatore scritto (o tu, con un solo nome scritto)."
+  },
+  "playerb": {
+    "name": "Giocatore B",
+    "hint": "Il secondo giocatore scritto",
+    "desc": "Il secondo giocatore scritto."
+  },
+  "winsa": {
+    "name": "Vittorie A",
+    "hint": "Vittorie del giocatore A contro il giocatore B",
+    "desc": "Vittorie del giocatore A contro il giocatore B."
+  },
+  "winsb": {
+    "name": "Vittorie B",
+    "hint": "Vittorie del giocatore B contro il giocatore A",
+    "desc": "Vittorie del giocatore B contro il giocatore A."
+  },
+  "played": {
+    "name": "Giocate",
+    "hint": "Partite totali tra i due",
+    "desc": "Partite totali tra i due."
+  }
+}

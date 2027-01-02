@@ -35,8 +35,8 @@ const (
 )
 
 var (
-	commandsKey = fabric.Key[[]contract.CommandView]{Prefix: "commands", Policy: fabric.PolicyProjected}
-	modulesKey  = fabric.Key[[]contract.ModuleView]{Prefix: "modules", Policy: fabric.PolicyProjected}
+	commandsKey = fabric.Key[[]contract.CommandView]{Prefix: string(fabric.FamilyCommands), Policy: fabric.PolicyProjected}
+	modulesKey  = fabric.Key[[]contract.ModuleView]{Prefix: string(fabric.FamilyModules), Policy: fabric.PolicyProjected}
 )
 
 func newEdgePurger(s *Services) *edgepurge.Purger {
@@ -230,21 +230,42 @@ func (s *Services) PatchModule(ctx context.Context, p ModulePatch) (ModulePatchR
 	return ModulePatchResult{Rev: rev, Synced: written.Synced, Modules: written.Modules}, nil
 }
 
-func (s *Services) PatchModuleConfig(ctx context.Context, userID, name string, partial map[string]any) error {
+func (s *Services) PatchOrRefuse(ctx context.Context, patch ModulePatch) (ModulePatchResult, error) {
+	result, err := s.PatchModule(ctx, patch)
+	if result.Conflict {
+		return result, rpc.Refusal("module settings changed", rpc.CodeConflict)
+	}
+	return result, err
+}
+
+func (s *Services) editModule(ctx context.Context, userID twitchID, name string, edit func([]contract.ModuleView) (ModulePatch, error)) error {
 	rows, err := s.ListModulesForEditing(ctx, userID)
 	if err != nil {
 		return err
 	}
-	row := ModuleRow(rows, name)
-	_, revision := ModuleEditState(row)
-	result, err := s.PatchModule(ctx, ModulePatch{
-		UserID: userID, Name: name, IsEnabled: row != nil && row.IsEnabled,
-		Partial: partial, ExpectedRev: &revision, configOnly: true,
-	})
-	if result.Conflict {
-		return rpc.Refusal("module settings changed", rpc.CodeConflict)
+	patch, err := edit(rows)
+	if err != nil {
+		return err
 	}
+	_, revision := ModuleEditState(ModuleRow(rows, name))
+	patch.UserID, patch.Name, patch.ExpectedRev = userID, name, &revision
+	_, err = s.PatchOrRefuse(ctx, patch)
 	return err
+}
+
+func (s *Services) PatchModuleConfig(ctx context.Context, userID, name string, partial map[string]any) error {
+	return s.EditModuleConfig(ctx, userID, name, func(codec.RawMessage) (map[string]any, error) { return partial, nil })
+}
+
+func (s *Services) EditModuleConfig(ctx context.Context, userID, name string, edit func(stored codec.RawMessage) (map[string]any, error)) error {
+	return s.editModule(ctx, userID, name, func(rows []contract.ModuleView) (ModulePatch, error) {
+		var stored contract.ModuleView
+		if row := ModuleRow(rows, name); row != nil {
+			stored = *row
+		}
+		partial, err := edit(stored.Configs)
+		return ModulePatch{IsEnabled: stored.IsEnabled, Partial: partial, configOnly: true}, err
+	})
 }
 
 func (s *Services) ReadModuleBlob(ctx context.Context, userID, modID string) (ModuleBlob, error) {
@@ -268,7 +289,7 @@ func ModuleBlobFromRows(rows []contract.ModuleView, modID string) ModuleBlob {
 }
 
 func (s *Services) SetModuleEnabled(ctx context.Context, userID, modID string, enabled bool) (*contract.ModuleView, error) {
-	written, err := s.PatchModule(ctx, ModulePatch{UserID: userID, Name: modID, IsEnabled: enabled, Partial: map[string]any{}})
+	written, err := s.PatchOrRefuse(ctx, ModulePatch{UserID: userID, Name: modID, IsEnabled: enabled, Partial: map[string]any{}})
 	if err != nil {
 		return nil, err
 	}

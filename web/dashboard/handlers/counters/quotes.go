@@ -22,6 +22,7 @@ import (
 	"ItsBagelBot/pkg/importer"
 
 	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/rpc"
 	"ItsBagelBot/web/dashboard/handlers/commands"
 	"ItsBagelBot/web/dashboard/services"
 )
@@ -33,7 +34,7 @@ const (
 )
 
 var (
-	quotePerms    = []string{"mod", "vip", "sub", "everyone"}
+	quotePerms    = []string{string(catalog.PermMod), string(catalog.PermVIP), string(catalog.PermSub), string(catalog.PermEveryone)}
 	quoteKinds    = map[string]services.QuoteKind{"add": services.QuoteAddPerm, "edit": services.QuoteEditPerm}
 	quoteControls = regexp.MustCompile(`[\x00-\x1f]+`)
 	quoteDateText = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
@@ -52,7 +53,7 @@ func showQuotes(r *web.Request) *web.Response {
 		},
 		blank: func() inertia.Props {
 			return inertia.Props{
-				"enabled": false, "addPerm": "mod", "editPerm": "mod",
+				"enabled": false, "addPerm": catalog.PermMod, "editPerm": catalog.PermMod,
 				"disabledTriggers": "", "quotes": []modulesrpc.Quote{},
 			}
 		},
@@ -115,7 +116,7 @@ func addQuote(c call) (outcome, error) {
 		return bad, nil
 	}
 	ctx, svc := environment(c)
-	quote, err := svc.AddQuote(ctx, c.UserID, services.QuoteDraft{Text: draft.text, AddedBy: cmp.Or(c.Session.DelegateLogin, c.Session.Login, "dashboard"), CreatedAt: draft.date})
+	quote, err := svc.AddQuote(ctx, c.UserID, services.QuoteDraft{Text: draft.text, AddedBy: cmp.Or(c.Session.Login, "dashboard"), CreatedAt: draft.date})
 	return outcome{Detail: strconv.FormatUint(quote.Number, 10), Payload: map[string]any{"action": "added", "quote": quote}}, err
 }
 
@@ -129,8 +130,19 @@ func editQuote(c call) (outcome, error) {
 		return bad, nil
 	}
 	ctx, svc := environment(c)
-	quote, err := svc.EditQuote(ctx, c.UserID, number, services.QuoteDraft{Text: draft.text, CreatedAt: draft.date})
+	quote, err := svc.EditQuote(ctx, c.UserID, number, services.QuoteDraft{Text: draft.text, CreatedAt: draft.date, Opened: openedQuote(c.Form)})
+	if rpc.CodeOf(err) == rpc.CodeConflict {
+		return changedElsewhere(), nil
+	}
 	return outcome{Detail: strconv.FormatUint(number, 10), Payload: map[string]any{"action": "edited", "quote": quote}}, err
+}
+
+func openedQuote(f forms.Form) *modulesrpc.QuoteOpened {
+	text := f.Text("before_text")
+	if text == "" {
+		return nil
+	}
+	return &modulesrpc.QuoteOpened{Text: text, Date: f.Text("before_date")}
 }
 
 func deleteQuote(c call) (outcome, error) {
@@ -139,7 +151,7 @@ func deleteQuote(c call) (outcome, error) {
 		return badQuote("Invalid quote number."), nil
 	}
 	ctx, svc := environment(c)
-	_, err := svc.RemoveQuote(ctx, c.UserID, number)
+	err := svc.RemoveQuote(ctx, c.UserID, number, c.Form.Text("text"))
 	return outcome{Detail: strconv.FormatUint(number, 10), Payload: map[string]any{"action": "deleted", "number": number}}, err
 }
 
@@ -155,7 +167,7 @@ func setQuotePerm(c call) (outcome, error) {
 	if !ok {
 		return outcome{Refusal: &commands.ModuleRefusal{Status: http.StatusBadRequest, Data: map[string]any{"ok": false}}}, nil
 	}
-	perm := "mod"
+	perm := string(catalog.PermMod)
 	if requested := c.Form.Text("perm"); slices.Contains(quotePerms, requested) {
 		perm = requested
 	}
@@ -164,19 +176,13 @@ func setQuotePerm(c call) (outcome, error) {
 	return outcome{Detail: perm, Verb: "perm:" + string(kind), Payload: map[string]any{"kind": kind, "perm": perm}}, err
 }
 
-func setQuoteTriggers(c call) (outcome, error) {
-	ctx, svc := environment(c)
-	normalized, err := svc.SetQuoteDisabledTriggers(ctx, c.UserID, c.Form.Text(catalog.DisabledTriggersKey))
-	return outcome{Detail: cmp.Or(normalized, "all-on"), Payload: map[string]any{catalog.DisabledTriggersKey: normalized}}, err
-}
-
 var quoteActions = map[string]web.Handler{
 	"add":      quotesModule.action("add", commands.ModuleActionOpts{Failure: "Could not save the quote."}, addQuote),
 	"edit":     quotesModule.action("edit", commands.ModuleActionOpts{Failure: "Could not update the quote."}, editQuote),
 	"delete":   quotesModule.action("delete", commands.ModuleActionOpts{Failure: "Could not delete the quote."}, deleteQuote),
 	"toggle":   quotesModule.action("toggle", bareQuote, toggleQuotes),
 	"perm":     quotesModule.action("perm", bareQuote, setQuotePerm),
-	"triggers": quotesModule.action("triggers", bareQuote, setQuoteTriggers),
+	"triggers": quotesModule.action("triggers", bareQuote, commands.SaveTriggers(catalog.ModQuotes)),
 }
 
 var bareQuote = commands.ModuleActionOpts{Bare: true}

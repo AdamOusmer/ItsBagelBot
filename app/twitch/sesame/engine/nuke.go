@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/internal/domain/outgress"
@@ -51,7 +52,7 @@ func (n *Nuke) setShield(fn func(broadcasterID uint64) bool) {
 func (n *Nuke) setClock(fn func() time.Time) { n.now = fn }
 
 func (n *Nuke) recordChat(broadcasterID uint64, env *lane.Envelope) {
-	if n.Recent == nil || env.Type != chatType {
+	if n.Recent == nil || env.Type != eventsub.ChatMessage {
 		return
 	}
 	n.Recent.Record(channelID(broadcasterID), env, n.now())

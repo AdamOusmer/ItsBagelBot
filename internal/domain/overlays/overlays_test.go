@@ -178,17 +178,22 @@ func TestSystemConfigBelongsToItsTemplate(t *testing.T) {
 
 func TestAllowed(t *testing.T) {
 	tests := []struct {
-		kind    overlays.Kind
-		premium bool
-		want    bool
+		kind     overlays.Kind
+		template overlays.Template
+		alpha    bool
+		want     bool
 	}{
-		{overlays.KindSystem, false, true},
-		{overlays.KindSystem, true, true},
-		{overlays.KindCustom, false, false},
-		{overlays.KindCustom, true, true},
+		{overlays.KindSystem, overlays.TemplatePowered, false, true},
+		{overlays.KindSystem, overlays.TemplatePowered, true, true},
+		{overlays.KindSystem, overlays.TemplateMCSR, false, false},
+		{overlays.KindSystem, overlays.TemplateMCSR, true, true},
+		{overlays.KindSystem, overlays.TemplatePet, false, false},
+		{overlays.KindSystem, overlays.TemplatePet, true, true},
+		{overlays.KindCustom, "", false, false},
+		{overlays.KindCustom, "", true, true},
 	}
 	for _, tt := range tests {
-		assert.Equal(t, tt.want, overlays.Allowed(tt.kind, tt.premium), "%s premium=%v", tt.kind, tt.premium)
+		assert.Equal(t, tt.want, overlays.Allowed(tt.kind, tt.template, tt.alpha), "%s %s alpha=%v", tt.kind, tt.template, tt.alpha)
 	}
 }
 
@@ -224,7 +229,7 @@ func currentLimits() pinnedLimits {
 			"max_frames": int64(limit.MaxFrames), "max_per_overlay": int64(limit.MaxPerOverlay),
 		}
 	}
-	for _, kind := range overlays.WidgetKinds {
+	for _, kind := range overlays.WidgetKinds() {
 		current.WidgetKinds = append(current.WidgetKinds, string(kind))
 	}
 	return current

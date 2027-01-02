@@ -128,6 +128,18 @@ func (f SnapshotFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, er
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SnapshotMutation", m)
 }
 
+// The StreamSessionFunc type is an adapter to allow the use of ordinary
+// function as StreamSession mutator.
+type StreamSessionFunc func(context.Context, *ent.StreamSessionMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f StreamSessionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.StreamSessionMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.StreamSessionMutation", m)
+}
+
 // The WatchOperationFunc type is an adapter to allow the use of ordinary
 // function as WatchOperation mutator.
 type WatchOperationFunc func(context.Context, *ent.WatchOperationMutation) (ent.Value, error)

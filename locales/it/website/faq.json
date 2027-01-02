@@ -1,0 +1,14 @@
+{
+  "eyebrow": "FAQ",
+  "title": "Domande legittime.",
+  "q1": "Il piano gratuito è davvero gratuito?",
+  "a1": "Sì. Ogni funzione completa è gratuita e resta tale. I moduli ancora in beta, al momento AutoMod, sono disponibili prima per i canali Premium. L'ho costruito perché dei buoni strumenti non dovrebbero dipendere dal tuo budget.",
+  "q2": "Per cosa sto pagando davvero con Premium?",
+  "a2": "Priorità e accesso anticipato. I messaggi Premium saltano in testa alla coda, così i comandi rispondono più velocemente quando la chat è piena, e i canali Premium ricevono prima i moduli in beta. In più aiuta a tenere accesi i server.",
+  "q3": "Posso annullare Premium quando voglio?",
+  "a3": "Con un clic dalla dashboard. Mantieni i vantaggi fino alla fine del periodo di fatturazione già pagato.",
+  "q4": "Cosa include Enterprise?",
+  "a4": "Hardware dedicato, gestione multi-streamer, condizioni personalizzate e supporto ingegneristico diretto. Scrivi a enterprise@itsbagelbot.com per un preventivo.",
+  "q5": "ItsBagelBot è a codice sorgente disponibile?",
+  "a5": "Il codice di ItsBagelBot è su GitHub con licenza a codice sorgente disponibile (source-available), diversa dall'open source. Puoi leggere e verificare ogni riga, ma la licenza limita la ridistribuzione e l'uso commerciale."
+}

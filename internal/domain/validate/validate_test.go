@@ -14,10 +14,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func init() {
-	validate.CheckFloor = moderation.CheckFloor
-}
-
 func leetify(term string) string {
 	return strings.NewReplacer("a", "4", "e", "3", "i", "1", "o", "0", "s", "5").Replace(term)
 }

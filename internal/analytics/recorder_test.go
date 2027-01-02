@@ -7,10 +7,12 @@ import (
 	"context"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"ItsBagelBot/internal/analytics"
+	"ItsBagelBot/internal/analytics/analyticstest"
 	catalog "ItsBagelBot/internal/domain/analytics"
 	"ItsBagelBot/internal/valkeytest"
 
@@ -93,6 +95,23 @@ func TestRecorderDropsValuesOutsideCatalog(t *testing.T) {
 	counts, err := client.Do(ctx, client.B().Hgetall().Key(catalog.CounterKey(day)).Build()).AsStrMap()
 	require.NoError(t, err)
 	require.Equal(t, map[string]string{"command.uses|custom": "1"}, counts)
+}
+
+func TestNamesCanBeRegisteredWhileCounting(t *testing.T) {
+	capture := analyticstest.New(t)
+	var counting sync.WaitGroup
+	for range 8 {
+		counting.Go(func() {
+			for range 100 {
+				capture.Recorder.Count(catalog.ChatAnswered)
+			}
+		})
+	}
+	capture.Recorder.Register(map[catalog.Kind][]string{catalog.KindCommand: {"followage"}})
+	counting.Wait()
+	capture.Recorder.Count(catalog.CommandUses, "followage")
+
+	require.Equal(t, map[string]int64{"chat.answered": 800, "command.uses|followage": 1}, capture.Counters())
 }
 
 func TestPodsShareSaltWithinPeriodAndRotateAcross(t *testing.T) {

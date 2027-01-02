@@ -1,0 +1,7 @@
+{
+  "dead.body": "Alcune connessioni del tuo canale sono scadute. Vai nelle impostazioni e ricollega il tuo account per risolvere il problema.",
+  "dead.title": "Ricollega il tuo account Twitch",
+  "scope.body": "Il bot ha bisogno di un permesso Twitch aggiornato per vedere ban e timeout nel tuo canale. Accedi a {dashboard_url} e approva la richiesta di Twitch per mantenere attivi chat e alert.",
+  "scope.chat": "Ciao! ItsBagelBot ha bisogno di un permesso Twitch aggiornato. Lo streamer può accedere una volta a {dashboard_url} per mantenere tutto attivo.",
+  "scope.title": "Approva il nuovo permesso Twitch"
+}

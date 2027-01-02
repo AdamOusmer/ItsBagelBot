@@ -8,7 +8,11 @@
   "masterAria": "Activar o desactivar peticiones de canciones",
   "masterFail": "No se pudo guardar el estado.",
   "masterHintOff": "Las peticiones están en pausa. Ninguna vía añade canciones a la cola hasta que actives el módulo.",
-  "masterHintOn": "!sr y la recompensa están activos. Las peticiones se ponen en cola mientras transmites.",
+  "masterHintOn": "En Peticiones, elige cómo puede añadir canciones tu audiencia.",
+  "sections": {
+    "requests": "Peticiones",
+    "limits": "Límites"
+  },
   "masterLabel": "Activar peticiones de canciones",
   "saveChanges": "Guardar cambios",
   "saving": "Guardando…",

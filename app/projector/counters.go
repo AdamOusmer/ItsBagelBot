@@ -25,7 +25,7 @@ var (
 	boardCounters   = []projection.CounterName{data.CounterMessagesProcessed, data.CounterEventsProcessed}
 	channelCounters = []projection.CounterName{
 		data.CounterMessagesProcessed, data.CounterEventsProcessed,
-		data.CounterCommandsAnswered, data.CounterModActionsTaken,
+		data.CounterCommandsAnswered, data.CounterRewardsRedeemed,
 	}
 )
 

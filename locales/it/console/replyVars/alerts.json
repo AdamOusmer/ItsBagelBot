@@ -1,0 +1,45 @@
+{
+  "follow": {
+    "user": {
+      "name": "Nuovo follower",
+      "hint": "La persona che ha appena seguito",
+      "desc": "La persona che ha appena seguito."
+    }
+  },
+  "sub": {
+    "user": {
+      "name": "Abbonato",
+      "hint": "Il nuovo abbonato",
+      "desc": "Il nuovo abbonato."
+    },
+    "tier": {
+      "name": "Livello sub",
+      "hint": "Il livello di abbonamento",
+      "desc": "Il livello di abbonamento."
+    }
+  },
+  "cheer": {
+    "user": {
+      "name": "Chi fa cheer",
+      "hint": "Lo spettatore che ha inviato bit",
+      "desc": "Lo spettatore che ha inviato bit."
+    },
+    "bits": {
+      "name": "Quantità bit",
+      "hint": "Quanti bit sono stati inviati",
+      "desc": "Quanti bit sono stati inviati."
+    }
+  },
+  "raid": {
+    "user": {
+      "name": "Raider",
+      "hint": "Il nome visualizzato del canale che fa raid",
+      "desc": "Il nome visualizzato del canale che fa raid."
+    },
+    "viewers": {
+      "name": "Dimensione raid",
+      "hint": "Quanti spettatori sono arrivati",
+      "desc": "Quanti spettatori sono arrivati."
+    }
+  }
+}

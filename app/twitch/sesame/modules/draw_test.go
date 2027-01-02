@@ -14,6 +14,7 @@ import (
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 
 	"github.com/stretchr/testify/require"
@@ -99,9 +100,9 @@ type drawChatCase struct {
 }
 
 func TestDrawSharedCommandsProcess(t *testing.T) {
-	raffle := enabledVariables(raffleModuleName, "")
-	queue := []projection.ModuleView{enabledVariables(queueModuleName, ""), raffle}
-	giveaway := []projection.ModuleView{enabledVariables(engine.GiveawayModuleName, "")}
+	raffle := enabledVariables(catalog.ModRaffle, "")
+	queue := []projection.ModuleView{enabledVariables(catalog.ModQueue, ""), raffle}
+	giveaway := []projection.ModuleView{enabledVariables(catalog.ModGiveaway, "")}
 	join := draw.JoinRequest{Channel: 2, Round: "active", Viewer: "9", Login: "viewer", Weight: draw.Pins.EntryWeight}
 	cases := []drawChatCase{
 		{name: "open raffle takes join before queue", command: "join", draw: fakeDraw{joinable: true, kind: draw.KindRaffle},
@@ -113,7 +114,7 @@ func TestDrawSharedCommandsProcess(t *testing.T) {
 		{name: "giveaway closes during alias admission", command: "enter", draw: fakeDraw{joinable: true, kind: draw.KindGiveaway, closed: true},
 			views: queue, want: drawChatResult{joined: join, message: "The draw has closed."}},
 		{name: "raffle closes during admission", command: "join", draw: fakeDraw{joinable: true, kind: draw.KindRaffle, closed: true},
-			views: []projection.ModuleView{{Name: raffleModuleName, Configs: codec.RawMessage(`{"noRaffleMessage":"Raffle just closed."}`)}},
+			views: []projection.ModuleView{{Name: catalog.ModRaffle, Configs: codec.RawMessage(`{"noRaffleMessage":"Raffle just closed."}`)}},
 			want:  drawChatResult{joined: join, message: "Raffle just closed."}},
 		{name: "round past its deadline claims join before the sweep", command: "join", draw: fakeDraw{phase: draw.PhaseOpen}, views: queue,
 			want: drawChatResult{message: "The draw has closed."}},

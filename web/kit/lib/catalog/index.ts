@@ -10,6 +10,7 @@ export {
   DISABLED_TRIGGERS_KEY,
   normalizeTrigger,
   commandHeadTrigger,
+  commandReplies,
   parseDisabledTriggers,
   formatDisabledTriggers,
   toggleTriggersInList,

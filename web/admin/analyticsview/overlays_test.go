@@ -4,7 +4,9 @@
 package analyticsview_test
 
 import (
+	"fmt"
 	"reflect"
+	"sync"
 	"testing"
 
 	"ItsBagelBot/web/admin/analyticsview"
@@ -49,11 +51,32 @@ func TestOverlaysRankByWeeklyChannelsThenMinutes(t *testing.T) {
 	}
 	wantRanked := map[string][]string{
 		"sections": {"system", "custom", "tts"},
-		"kinds":    {"songqueue", "custom", "powered", "chatbox", "tts"},
+		"kinds":    {"songqueue", "custom", "powered", "chatbox", "mcsr", "pet", "tts"},
 		"variants": {"glass", "alerts", "-"},
 	}
 	if !reflect.DeepEqual(ranked, wantRanked) {
 		t.Errorf("rankings = %v, want %v", ranked, wantRanked)
+	}
+}
+
+func TestEquallyUsedOverlaysKeepNameOrderForEveryReader(t *testing.T) {
+	want := make([][]string, 200)
+	reads := services.AnalyticsReads{End: "2026-11-16", Days: 7, Counters: make(services.AnalyticsRows, len(want))}
+	for i := range want {
+		variant := fmt.Sprintf("layout%03d", i)
+		reads.Counters[i] = analyticsview.Row{Start: "2026-11-14", Metric: "overlay.opens", Dims: []string{"custom", "custom", variant}, Value: 1}
+		want[i] = []string{"custom / custom / " + variant, "0", "0", "1", "0", "0", "0", "0"}
+	}
+	seen := make([][][]string, 8)
+	var readers sync.WaitGroup
+	for i := range seen {
+		readers.Go(func() { seen[i] = cells(analyticsview.Build(reads).Overlays.Usage) })
+	}
+	readers.Wait()
+	for i, got := range seen {
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("reader %d saw a different order", i)
+		}
 	}
 }
 

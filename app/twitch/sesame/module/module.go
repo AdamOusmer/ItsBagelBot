@@ -74,6 +74,7 @@ type Command struct {
 	AllowedUserID string
 	NumericSuffix bool
 	Yield         bool
+	TrialReadOnly bool
 	When          ClaimFunc
 	Run           RunFunc
 }

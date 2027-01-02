@@ -5,7 +5,6 @@ package oauth
 
 import (
 	"net/http"
-	"net/url"
 	"strings"
 
 	"go.laravel.com/cookie"
@@ -20,13 +19,6 @@ func StateCookie(name, token, userID string) *http.Cookie {
 func MatchState(returned, stored string) (string, bool) {
 	token, userID, _ := strings.Cut(stored, ":")
 	return userID, stateMatches(returned, token)
-}
-
-func CallbackCode(query url.Values, storedState string) string {
-	if !stateMatches(query.Get("state"), storedState) {
-		return ""
-	}
-	return query.Get("code")
 }
 
 func stateMatches(state, stored string) bool {

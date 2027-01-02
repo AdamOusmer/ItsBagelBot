@@ -156,6 +156,19 @@ func TestUUIDEndpointResolvesOnlyThroughMojang(t *testing.T) {
 	}
 }
 
+func TestUUIDIsKeptPerNameAsked(t *testing.T) {
+	mojang := providertest.NewSequence(t,
+		providertest.Reply{Status: http.StatusNotFound, Body: `{"errorMessage":"Couldn't find any profile"}`},
+		providertest.Reply{Body: mojangID})
+	p := newProvider(t, mojang, providertest.Forbid(t))
+
+	refused := providertest.Call[gossiprpc.HypixelUUIDReply](t, p, "uuid", gossiprpc.Request{Account: "\u212aim"})
+	asked := providertest.Call[gossiprpc.HypixelUUIDReply](t, p, "uuid", gossiprpc.Request{Account: "kim"})
+
+	assert.Equal(t, gossiprpc.HypixelUUIDReply{Player: "\u212aim", Error: "player not found"}, refused)
+	assert.Equal(t, gossiprpc.HypixelUUIDReply{Player: "kim", UUID: bareUUID}, asked)
+}
+
 func TestProviderWithoutAPIKeyOnlyResolvesUUIDs(t *testing.T) {
 	p := hypixel.New(hypixel.Config{}, providertest.Deps(providertest.NewMemStore()))
 

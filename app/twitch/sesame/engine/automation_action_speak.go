@@ -4,6 +4,8 @@
 package engine
 
 import (
+	"strconv"
+
 	"ItsBagelBot/internal/domain/automation"
 	"ItsBagelBot/internal/domain/voiceplan"
 	"ItsBagelBot/internal/moderation"
@@ -18,11 +20,7 @@ func (x *actionExec) speak(s step, p automation.SpeakAction) error {
 	if !voiceplan.HasSpokenContent(text) {
 		return skipped("speech_blocked")
 	}
-	req := SpeechRequest{
-		Kind: voiceplan.SpeechRecipe, BroadcasterID: x.run.BroadcasterID, Source: voiceplan.SourceChannel,
-		Identity: x.run.replayKey() + ":" + s.EffectKey + x.iter, TraceID: bus.OriginTraceID(x.ctx),
-		Style: voiceplan.Style(p.Style), Voice: p.Voice,
-	}
+	req := x.speechRequest(s, p)
 	text, ok, err := x.ports.speech.Screen(x.ctx, req.Subject(), moderation.SpeechInput{Message: text})
 	if err != nil {
 		return err
@@ -39,4 +37,16 @@ func (x *actionExec) speak(s step, p automation.SpeakAction) error {
 	}
 	req.Text = voiceplan.StripControls(text)
 	return x.ports.speech.Publish(x.ctx, req)
+}
+
+func (x *actionExec) speechRequest(s step, p automation.SpeakAction) SpeechRequest {
+	req := SpeechRequest{
+		Kind: voiceplan.SpeechRecipe, BroadcasterID: x.run.BroadcasterID, Source: voiceplan.SourceChannel,
+		Identity: x.run.eventKey() + ":" + s.EffectKey + x.iter, TraceID: bus.OriginTraceID(x.ctx),
+		Style: voiceplan.Style(p.Style), Voice: p.Voice,
+	}
+	if id := x.run.Viewer.ID; id != 0 && id != x.run.BroadcasterID {
+		req.ViewerID, req.Source = strconv.FormatUint(id, 10), voiceplan.SourceViewer
+	}
+	return req
 }

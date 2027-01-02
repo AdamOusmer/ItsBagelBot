@@ -1,0 +1,5 @@
+{
+  "name": "Durata della live",
+  "hint": "da quanto tempo sei in diretta, vuoto quando sei offline (interruttore !uptime)",
+  "desc": "Da quanto tempo la live è attiva, nel formato usato da !uptime. Offline restituisce vuoto, quindi imposta un valore predefinito. {uptime:someone} fa lo stesso per un altro canale. Segue l'interruttore !uptime."
+}

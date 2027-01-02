@@ -15,6 +15,7 @@ import (
 	catalog "ItsBagelBot/internal/domain/analytics"
 	"ItsBagelBot/internal/valkeytest"
 	pkgvalkey "ItsBagelBot/pkg/valkey"
+
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
@@ -37,9 +38,12 @@ func TestSongRequestRecordsOutcomes(t *testing.T) {
 		{request: srCase{config: `{"maxDepth":1}`, store: fakeSongQueue{up: []engine.SongEntry{{TrackID: "existing"}}}}, outcome: "queue_full"},
 		{request: srCase{config: `{"maxDepth":"1"}`, store: fakeSongQueue{up: []engine.SongEntry{{TrackID: "existing"}}}}, outcome: "queue_full"},
 		{request: srCase{config: `{"maxDepth":0}`, store: fakeSongQueue{up: []engine.SongEntry{{TrackID: "existing"}}}}, outcome: "queued"},
-		{request: srCase{drop: "spotify.queue"}, outcome: "player_refused"},
+		{request: srCase{drop: "spotify.playerqueue"}, outcome: "player_refused"},
 		{addErr: fmt.Errorf("wrapped: %w", engine.ErrSongQuotaReached), outcome: "queue_full"},
 		{addErr: fmt.Errorf("wrapped: %w", engine.ErrSongQueueFull), outcome: "queue_full"},
+		{addErr: fmt.Errorf("wrapped: %w", engine.ErrSongArtistLimit), outcome: "blocked"},
+		{addErr: fmt.Errorf("wrapped: %w", engine.ErrSongDuplicate), outcome: "blocked"},
+		{request: srCase{config: `{"bannedViewers":[{"id":"42"}]}`}, outcome: "banned"},
 		{addErr: errors.New("store unavailable")},
 		{request: srCase{}, trial: true},
 	} {

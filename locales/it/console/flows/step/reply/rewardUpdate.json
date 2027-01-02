@@ -1,0 +1,47 @@
+{
+  "label": "Modifica una ricompensa",
+  "summary": "Cambia disponibilità, costo o cooldown di una ricompensa",
+  "field": {
+    "reward": {
+      "label": "Ricompensa"
+    },
+    "setEnabled": {
+      "label": "Attiva",
+      "option": {
+        "keep": "Lascia com'è",
+        "on": "Attiva",
+        "off": "Disattiva"
+      }
+    },
+    "cost": {
+      "label": "Nuovo costo",
+      "unit": "punti"
+    },
+    "reset": {
+      "label": "Ripristina a fine live"
+    },
+    "paused": {
+      "label": "In pausa",
+      "option": {
+        "keep": "Lascia com'è",
+        "pause": "Metti in pausa",
+        "resume": "Riprendi"
+      }
+    },
+    "cooldown": {
+      "label": "Cooldown",
+      "range": "Lascia vuoto per mantenere il cooldown. Usa 0 per disattivarlo. Massimo {days} giorni."
+    }
+  },
+  "pickChange": "Scegli almeno una modifica",
+  "line": {
+    "on": "Attiva {reward}",
+    "off": "Disattiva {reward}",
+    "pause": "Metti in pausa {reward}",
+    "resume": "Riprendi {reward}",
+    "cost": "Imposta {reward} a {cost}",
+    "cooldown": "Imposta il cooldown di {reward} a {cooldown}",
+    "cooldownOff": "Disattiva il cooldown di {reward}",
+    "untilEnd": "{changes} fino a fine live"
+  }
+}

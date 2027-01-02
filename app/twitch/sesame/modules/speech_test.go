@@ -4,15 +4,18 @@
 package modules
 
 import (
+	"context"
 	"testing"
 
 	"ItsBagelBot/app/twitch/sesame/engine"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/internal/domain/voiceplan"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/bus/bustest"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 
 	"github.com/stretchr/testify/assert"
@@ -30,6 +33,7 @@ type speechCase struct {
 	alertsRow  string
 	free       bool
 	noMinutes  bool
+	listErr    error
 	offline    bool
 	customTTS  bool
 	wantJob    speechExpectation
@@ -61,6 +65,8 @@ func TestPremiumSpeechSurfaces(t *testing.T) {
 		{name: "speak reward refunds floor text", env: speakRedemption("kys"), rewardRow: speakReward,
 			wantStatus: outgress.RedemptionCanceled},
 		{name: "tts without minutes stays silent by default", env: chat, ttsRow: "{}", noMinutes: true},
+		{name: "tts is refused when blocked viewers cannot be read", env: chat, ttsRow: `{"replyDenied":"true"}`, listErr: context.DeadlineExceeded,
+			wantChat: "Text to speech is out of minutes right now."},
 		{name: "speak reward queues the redemption text and fulfills", env: speakRedemption("great stream"), rewardRow: speakReward,
 			wantKind: voiceplan.SpeechReward, wantJob: speechExpectation{"Viewer said: great stream", "calm, gentle, relaxed", "Puck"},
 			wantStatus: outgress.RedemptionFulfilled},
@@ -92,13 +98,13 @@ func speakRedemption(input string) lane.Envelope {
 		"id": "redeem-1", "broadcaster_user_id": "2", "user_id": "7", "user_login": "viewer", "user_name": "Viewer",
 		"user_input": input, "reward": map[string]any{"id": speechRewardID, "title": "Speak", "cost": 100},
 	})
-	return lane.Envelope{Type: engine.RedemptionAddType, Lane: "standard", MsgID: "redeem-1", EventID: "redeem-1", BroadcasterUserID: "2", Event: event}
+	return lane.Envelope{Type: eventsub.RewardRedemption, Lane: "standard", MsgID: "redeem-1", EventID: "redeem-1", BroadcasterUserID: "2", Event: event}
 }
 
 func (tc speechCase) views() []projection.ModuleView {
 	views := []projection.ModuleView{
 		{Name: "alerts", IsEnabled: true, Configs: []byte(tc.alertsRow)},
-		{Name: channelPointsModuleName, IsEnabled: tc.rewardRow != "", Configs: []byte(tc.rewardRow)},
+		{Name: catalog.ModChannelpoints, IsEnabled: tc.rewardRow != "", Configs: []byte(tc.rewardRow)},
 	}
 	if tc.ttsRow != "" {
 		views = append(views, projection.ModuleView{Name: voiceplan.ChatCommand, IsEnabled: true, Configs: []byte(tc.ttsRow)})
@@ -110,7 +116,7 @@ func (tc speechCase) user() projection.User {
 	if tc.free {
 		return projection.User{IsActive: true, Status: "free"}
 	}
-	return projection.User{IsActive: true, Status: "premium"}
+	return projection.User{IsActive: true, Status: "paid"}
 }
 
 func (tc speechCase) commands() map[string]projection.Command {
@@ -121,7 +127,7 @@ func (tc speechCase) commands() map[string]projection.Command {
 }
 
 func (tc speechCase) run(t *testing.T) {
-	voice := &capturedVoice{enabled: !tc.noMinutes}
+	voice := &capturedVoice{enabled: !tc.noMinutes, listErr: tc.listErr}
 	pub := bustest.NewPublisher()
 	d := engine.Deps{
 		AlertVoice: voice, Live: &fakeLive{live: !tc.offline}, Pub: pub, Log: zap.NewNop(), Cooldown: engine.NoopCooldown{},

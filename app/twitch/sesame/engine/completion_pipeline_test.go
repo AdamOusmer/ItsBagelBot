@@ -14,6 +14,7 @@ import (
 	"ItsBagelBot/internal/analytics"
 	catalog "ItsBagelBot/internal/domain/analytics"
 	"ItsBagelBot/internal/domain/event/data"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/valkeytest"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/idempotency"
@@ -33,7 +34,7 @@ func testRequiredFailure(t *testing.T, mode string) {
 	fail := atomic.Bool{}
 	fail.Store(true)
 	first := module.NewModule("healthy", module.KindCore)
-	first.On(chatType, func(context.Context, *module.Context, module.Emit) error { healthy.Add(1); return nil })
+	first.On(eventsub.ChatMessage, func(context.Context, *module.Context, module.Emit) error { healthy.Add(1); return nil })
 	run := func(context.Context) error {
 		attempts.Add(1)
 		if fail.Load() {
@@ -66,7 +67,7 @@ func failingCompletionModule(mode string, run func(context.Context) error) modul
 		m.Command("broken").Run(func(ctx context.Context, _ *module.Context, _ string, _ module.Emit) error { return run(ctx) })
 		return m.Build()
 	}
-	m.On(chatType, func(ctx context.Context, _ *module.Context, _ module.Emit) error {
+	m.On(eventsub.ChatMessage, func(ctx context.Context, _ *module.Context, _ module.Emit) error {
 		if mode == "async" {
 			go idempotency.Async(ctx, run)()
 			return nil
@@ -132,7 +133,7 @@ func TestProcessAsyncTransferWaitsForReporterHandoff(t *testing.T) {
 	r := &LoyaltyReporter{pub: b.pub, log: zap.NewNop()}
 	release, queued := make(chan struct{}), make(chan struct{})
 	m := module.NewModule("deferred", module.KindCore)
-	m.On(chatType, func(ctx context.Context, c *module.Context, _ module.Emit) error {
+	m.On(eventsub.ChatMessage, func(ctx context.Context, c *module.Context, _ module.Emit) error {
 		id := c.BroadcasterID
 		go idempotency.Async(ctx, func(ctx context.Context) error {
 			<-release
@@ -176,7 +177,7 @@ func TestProcessLegacyOutputClaimWaitsForFlush(t *testing.T) {
 	pub := &completionFlushPublisher{fail: true}
 	var calls int
 	m := module.NewModule("legacy", module.KindCore)
-	m.On(chatType, func(_ context.Context, _ *module.Context, emit module.Emit) error {
+	m.On(eventsub.ChatMessage, func(_ context.Context, _ *module.Context, emit module.Emit) error {
 		calls++
 		emit(&module.Output{Type: "chat", BroadcasterID: "123", Text: "hello"})
 		return nil

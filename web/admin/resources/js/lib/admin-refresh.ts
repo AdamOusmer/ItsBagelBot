@@ -2,7 +2,7 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 const pageReads: Record<string, string[]> = {
-  'Admin/Overview': ['accountStats', 'days', 'enrollment', 'health', 'feed', 'audit', 'giveawayAlerts'],
+  'Admin/Overview': ['accountStats', 'days', 'enrollment', 'health', 'fleet', 'trials', 'feed', 'audit', 'giveawayAlerts'],
   'Admin/Staff': ['roster'],
   'Admin/Counters': ['bundle'],
   'Admin/Notifications': ['history'],

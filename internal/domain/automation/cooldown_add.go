@@ -39,7 +39,7 @@ func checkCooldownAdd(c chk, p CooldownAddAction) {
 
 // triggerHasAmount reports a definition whose event trigger carries a numeric "amount" field, the only trigger shape cooldown_add's per can divide by.
 func triggerHasAmount(t Trigger) bool {
-	if t.Type != "event" {
+	if t.Type != TriggerEvent {
 		return false
 	}
 	p, err := DecodeParams[EventTrigger](t.Params)

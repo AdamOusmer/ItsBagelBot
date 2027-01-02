@@ -21,7 +21,7 @@ import (
 func captureInvalidations(repo *loyaltyrepo.Loyalty) *[]cache.Event {
 	events := new([]cache.Event)
 	h := bus.NewInvalidations(nil, "", nil)
-	for _, scope := range []string{invalidate.ScopeLoyalty, invalidate.ScopeLoyaltyCounters} {
+	for _, scope := range []invalidate.Scope{invalidate.ScopeLoyalty, invalidate.ScopeLoyaltyCounters} {
 		h.Watch(scope, func(e cache.Event) {
 			e.Keys = slices.Clone(e.Keys)
 			slices.Sort(e.Keys)

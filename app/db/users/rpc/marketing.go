@@ -57,10 +57,10 @@ func (d *dashboardRPC) handleMarketingTokenSet(ctx context.Context, msg *nats.Ms
 func SubscribeMarketing(w Wiring, prefix string) error {
 	m := marketingRPC{repo: w.Repo}
 	budgeted := w.Within(marketingBudget)
-	if err := bus.Serve(budgeted, prefix+".suppress", m.suppress); err != nil {
+	if err := bus.Serve(budgeted, prefix+"."+usersrpc.MarketingVerbSuppress, m.suppress); err != nil {
 		return err
 	}
-	return bus.Serve(budgeted, prefix+".audience", m.audience)
+	return bus.Serve(budgeted, prefix+"."+usersrpc.MarketingVerbAudience, m.audience)
 }
 
 type marketingRPC struct {

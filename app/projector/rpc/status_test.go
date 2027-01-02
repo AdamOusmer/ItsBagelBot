@@ -94,7 +94,7 @@ func statusTestRPC(t *testing.T, replies ...string) (*statusRPC, *atomic.Int32) 
 }
 
 func TestStatusReportsUserLookupFailureWithoutCachingIt(t *testing.T) {
-	s, served := statusTestRPC(t, `{"error":"request failed","code":"internal"}`, `{"user_id":"7","status":"premium","is_active":true}`)
+	s, served := statusTestRPC(t, `{"error":"request failed","code":"internal"}`, `{"user_id":"7","status":"paid","is_active":true}`)
 	req := projectorrpc.StatusRequest{BroadcasterID: "7"}
 	ctx := context.Background()
 
@@ -121,7 +121,7 @@ func TestStatusCachesAbsentAccountAsStandard(t *testing.T) {
 }
 
 func TestStatusTierIgnoresStatusCase(t *testing.T) {
-	s, _ := statusTestRPC(t, `{"user_id":"7","status":"Premium","is_active":true}`)
+	s, _ := statusTestRPC(t, `{"user_id":"7","status":"Paid","is_active":true}`)
 
 	reply := s.handleGet(context.Background(), projectorrpc.StatusRequest{BroadcasterID: "7"})
 

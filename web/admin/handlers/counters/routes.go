@@ -26,8 +26,6 @@ import (
 	"ItsBagelBot/web/admin/services"
 )
 
-const nameMax = 64
-
 var counterDigits = regexp.MustCompile(`^[0-9]{1,19}$`)
 
 type bundle struct {
@@ -75,7 +73,7 @@ func refuseCounter(r *web.Request) *web.Response {
 }
 
 func counterName(raw string) (string, bool) {
-	name := kit.UTF16Prefix(strings.ToLower(strings.TrimPrefix(importer.TrimJS(raw), "!")), nameMax)
+	name := kit.CounterName(importer.TrimJS(raw))
 	return name, name != "" && !strings.Contains(name, ":")
 }
 

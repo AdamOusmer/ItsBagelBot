@@ -25,8 +25,8 @@ func TestStatusCacheEvictsOnSharedInvalidation(t *testing.T) {
 	require.NoError(t, SubscribeStatus(bus.RPCWiring{NC: nc, Queue: "status-content", Log: zap.NewNop()}, StatusConfig{
 		Store: store, Subject: "test.status", UsersTopic: "test.users", Invalidations: h,
 	}))
-	for _, scope := range []string{invalidate.ScopeUserProjection, invalidate.ScopeLive} {
-		require.NoError(t, store.SetUser(t.Context(), 1001, projection.UserProjection{Status: "premium", IsActive: true}))
+	for _, scope := range []invalidate.Scope{invalidate.ScopeUserProjection, invalidate.ScopeLive} {
+		require.NoError(t, store.SetUser(t.Context(), 1001, projection.UserProjection{Status: "paid", IsActive: true}))
 		require.NoError(t, h.Publish(scope, 1001))
 		status := requestContentStatus(t, nc)
 		require.Equal(t, "premium", status.Tier)

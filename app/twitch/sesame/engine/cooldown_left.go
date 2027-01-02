@@ -39,28 +39,47 @@ func runCooldownSubject(run *AutomationRun) cooldownSubject {
 
 func (s cooldownSubject) windows(c automation.CooldownCondition) []CooldownWindow {
 	var windows []CooldownWindow
-	bid := strconv.FormatUint(s.broadcasterID, 10)
 	if c.Name != "" {
 		key := automation.LongCooldownNamedKey(s.broadcasterID, c.Name)
 		return append(windows, CooldownWindow{Key: key, TTL: time.Duration(c.GlobalS) * time.Second})
 	}
-	suffix := ordinalSuffix(c.Ordinal)
+	keys := recipeWindow{broadcasterID: s.broadcasterID, automationID: s.automationID, ordinal: ordinalText(c.Ordinal)}
 	if c.GlobalS > 0 {
-		windows = append(windows, CooldownWindow{Key: "cooldown:auto:" + bid + ":" + s.automationID + suffix, TTL: time.Duration(c.GlobalS) * time.Second})
+		windows = append(windows, CooldownWindow{Key: keys.globalKey(), TTL: time.Duration(c.GlobalS) * time.Second})
 	}
 	if c.UserS > 0 {
-		key := "cooldown:autouser:" + bid + ":" + strconv.FormatUint(s.viewerID, 10) + ":" + s.automationID + suffix
+		key := keys.viewerKey(strconv.FormatUint(s.viewerID, 10))
 		windows = append(windows, CooldownWindow{Key: key, TTL: time.Duration(c.UserS) * time.Second})
 	}
 	return windows
 }
 
 // The first unnamed cooldown keeps the unsuffixed key so windows armed before ordinals existed stay live.
-func ordinalSuffix(ordinal int) string {
+func ordinalText(ordinal int) string {
 	if ordinal == 0 {
 		return ""
 	}
-	return ":" + strconv.Itoa(ordinal)
+	return strconv.Itoa(ordinal)
+}
+
+type recipeWindow struct {
+	broadcasterID         uint64
+	automationID, ordinal string
+}
+
+func (w recipeWindow) globalKey() string {
+	return "cooldown:auto:" + strconv.FormatUint(w.broadcasterID, 10) + ":" + w.tail()
+}
+
+func (w recipeWindow) viewerKey(viewer string) string {
+	return "cooldown:autouser:" + strconv.FormatUint(w.broadcasterID, 10) + ":" + viewer + ":" + w.tail()
+}
+
+func (w recipeWindow) tail() string {
+	if w.ordinal == "" {
+		return w.automationID
+	}
+	return w.automationID + ":" + w.ordinal
 }
 
 // windowsLeft reports the time left of each running window in claim order, so the first entry is the window a claim would have been refused by. It never spends anything.

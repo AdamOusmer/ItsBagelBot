@@ -1,0 +1,19 @@
+{
+  "reply": {
+    "user": {
+      "name": "Chi riscatta",
+      "hint": "Chi ha riscattato la ricompensa",
+      "desc": "Chi ha riscattato la ricompensa."
+    },
+    "input": {
+      "name": "Input spettatore",
+      "hint": "Il testo del colore scritto dallo spettatore",
+      "desc": "Il testo del colore scritto dallo spettatore con il riscatto."
+    },
+    "color": {
+      "name": "Colore",
+      "hint": "Il nome del colore riconosciuto",
+      "desc": "Il nome del colore riconosciuto dal bot e impostato sulle luci."
+    }
+  }
+}

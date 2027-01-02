@@ -19,6 +19,14 @@ type ModuleName string
 
 type TriggerName string
 
+type Redemption struct {
+	Reward   string
+	Viewer   string
+	Points   int64
+	Settled  bool
+	Refunded bool
+}
+
 // Pooled by the engine: modules must not retain it past the call.
 type Context struct {
 	EffectScope      string
@@ -57,6 +65,7 @@ type Context struct {
 	Engaged         bool
 	Emitted         int
 	CommandAnswered bool
+	Redeemed        *Redemption
 
 	role    Role
 	roleSet bool
@@ -72,7 +81,7 @@ func (c *Context) EnsureLocale(ctx context.Context) {
 		return
 	}
 	c.LocaleLoaded = true
-	if c.Env.Origin == "trial" {
+	if c.Env.Trial() {
 		c.Locale = ""
 		return
 	}

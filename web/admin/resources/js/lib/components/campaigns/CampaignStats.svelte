@@ -1,7 +1,6 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import StatTile from '@bagel/ui/svelte/StatTile.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
@@ -26,7 +25,6 @@
       <Skeleton width="60%" lines={2} />
     {:then counts}
       {#if counts}
-        <StatTile inline static fitCopy tone="success" label={t('admin.campaigns.eligibleTotal')} value={number.format(counts.total)} />
         <FactList>
           {#each Object.entries(counts.eligible) as [code, count] (code)}
             <Fact term={code.toUpperCase()}>{number.format(count)}</Fact>

@@ -4,6 +4,7 @@
 package settings
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"go.laravel.com/web"
 
 	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/rpc"
 	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
@@ -46,16 +48,12 @@ func deleteAccount(c *call) *web.Response {
 	if refused := c.requireOwner(policyAccount); refused != nil {
 		return refused
 	}
-	ctx := c.r.Context()
-	failure := upstream{op: "account:delete", message: c.text("Could not delete account.")}
-	if err := c.svc.PublishEventSub(ctx, c.s.UserID, false, true); err != nil {
-		return c.upstreamFailed(err, failure)
-	}
+	ctx := context.WithoutCancel(c.r.Context())
 	if err := c.svc.DeleteSelf(ctx, c.s.UserID); err != nil {
-		return c.upstreamFailed(err, failure)
+		return c.upstreamFailed(err, upstream{op: "account:delete", message: c.text("Could not delete account.")})
 	}
+	c.svc.Revocations.RevokeAll(ctx, c.s.UserID, session.TTL)
 	c.audit("account:delete", "")
-	c.svc.EdgePurger.PurgeRenamedChannel(ctx, c.s.UserID, c.s.Login)
 	c.r.Session().Invalidate()
 	return web.Redirect("/goodbye").WithStatus(http.StatusFound).
 		WithCookie(cookie.New(session.DeletedCookie, "1", deletedCookieTTL))
@@ -65,7 +63,7 @@ func signOutEverywhere(c *call) *web.Response {
 	if refused := c.requireOwner(policyQuiet); refused != nil {
 		return refused
 	}
-	ctx := c.r.Context()
+	ctx := context.WithoutCancel(c.r.Context())
 	if err := c.svc.DeviceGrantRevokeAll(ctx, c.s.UserID, "user"); err != nil {
 		return c.upstreamFailed(err, upstream{op: "sign_out_everywhere", message: c.text("Could not revoke your devices.")})
 	}
@@ -79,7 +77,10 @@ func signOutEverywhere(c *call) *web.Response {
 }
 
 func createGrant(c *call) (*web.Response, error) {
-	sections := c.form.sections()
+	sections, err := c.sections()
+	if err != nil {
+		return nil, err
+	}
 	if len(sections) == 0 {
 		return c.fail(http.StatusBadRequest, "Pick at least one section."), nil
 	}
@@ -92,16 +93,27 @@ func createGrant(c *call) (*web.Response, error) {
 	return forms.Ok(c.r, map[string]any{"ok": true, "action": "created", "createdGrant": grant}), nil
 }
 
+func (c *call) grantFailed(err error) (*web.Response, error) {
+	if rpc.CodeOf(err) != rpc.CodeNotFound {
+		return nil, err
+	}
+	message := c.svc.Catalog.Translate(c.locale, "settings.grantGone", nil)
+	return forms.Fail(c.r, http.StatusNotFound, map[string]any{"ok": false, "error": message}), nil
+}
+
 func updateSections(c *call) (*web.Response, error) {
 	if c.form.Token == "" {
 		return c.fail(http.StatusBadRequest, "Missing grant."), nil
 	}
-	sections := c.form.sections()
+	sections, err := c.sections()
+	if err != nil {
+		return nil, err
+	}
 	if len(sections) == 0 {
 		return c.fail(http.StatusBadRequest, "Pick at least one section."), nil
 	}
 	if err := c.svc.DelegationUpdate(c.r.Context(), services.GrantRef{OwnerID: c.s.UserID, Token: c.form.Token}, sections); err != nil {
-		return nil, err
+		return c.grantFailed(err)
 	}
 	c.audit("delegation:update", tokenLabel(c.form.Token)+" sections="+strings.Join(sections, ","))
 	return forms.Ok(c.r, map[string]any{"ok": true, "action": "updated", "updatedToken": c.form.Token, "updatedSections": sections}), nil
@@ -112,7 +124,7 @@ func revokeGrant(c *call) (*web.Response, error) {
 		return c.fail(http.StatusBadRequest, "Missing token."), nil
 	}
 	if err := c.svc.DelegationRevoke(c.r.Context(), services.GrantRef{OwnerID: c.s.UserID, Token: c.form.Token}); err != nil {
-		return nil, err
+		return c.grantFailed(err)
 	}
 	c.audit("delegation:revoke", tokenLabel(c.form.Token))
 	return forms.Ok(c.r, map[string]any{"ok": true, "action": "revoked"}), nil

@@ -6,7 +6,6 @@ package bootstrap
 import (
 	"context"
 	"net/http"
-	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
@@ -60,7 +59,8 @@ func OptionsWith(build func(*config.Env, *laravel.App) *services.Services) larav
 				spans.Middleware(),
 				appmiddleware.Locale(),
 				appmiddleware.StaffGate(),
-				inertia.Middleware{Share: appmiddleware.RootProps, ErrorPage: "Error"},
+				inertia.Middleware{Share: appmiddleware.RootProps, ErrorPage: "Error", EncryptHistory: true},
+				appmiddleware.RootLang(),
 			)
 		},
 		Errors:    web.Errors{Respond: errorpage.Respond},
@@ -69,9 +69,7 @@ func OptionsWith(build func(*config.Env, *laravel.App) *services.Services) larav
 		Commands:  []laravel.Command{&servetls.Command{Handler: func() http.Handler { return appRef }}},
 
 		Register: func(app *laravel.Registrar) error {
-			lifetime := time.Duration(app.Env().Int("SESSION_LIFETIME", int(session.TTL/time.Minute))) * time.Minute
-			app.SessionStore(store.Driver, store.NewSessionStore(lifetime, backend))
-			app.CacheStore(store.Driver, store.NewCacheStore(backend))
+			store.Register(app, backend)
 			return nil
 		},
 

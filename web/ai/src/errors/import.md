@@ -357,11 +357,11 @@ Next action: Correct the source and preview again, or leave those rows unchecked
 
 Messages: "{{console:import.skippedLine}}", "{{console:import.skippedHead}}", "{{console:import.skippedMore}}".
 
-Meaning: Existing items were skipped; the last notice represents additional hidden rows.
+Meaning: Existing items were skipped; the last notice represents additional hidden rows. A command whose name or alias is the time left command of a recipe is skipped even with overwrite on.
 
-Checks: Inspect the skipped names and saved commands.
+Checks: Inspect the skipped names, saved commands, and the time left commands of the recipes.
 
-Next action: Keep existing items or preview again for deliberate replacement.
+Next action: Keep existing items or preview again for deliberate replacement. To import a command skipped for a recipe, change the time left command in that recipe first.
 
 <a id="nothing-applied"></a>
 ## No confirmed changes
@@ -412,9 +412,9 @@ Next action: Fix the source data, preview again, and retry the affected item.
 
 Messages: "{{console:import.failedReason.module}}".
 
-Meaning: A module required to store the item was unavailable.
+Meaning: A module required to store the item was unavailable. On a command, the existing command or recipe names could not be read.
 
-Checks: Check module loading and the affected timers, triggers, or terms.
+Checks: Check module loading and the affected commands, timers, triggers, or terms.
 
 Next action: Retry failed items after module data is available.
 
@@ -528,9 +528,9 @@ Next action: Use a fresh supported export or retry the source lookup.
 
 Meaning: Existing names could not be read for collision checks.
 
-Checks: Diagnostic code: `collision_lookup_failed`. Check that the commands board loads.
+Checks: Diagnostic code: `collision_lookup_failed`. Check that the commands and recipes pages load. In a preview this is a warning. When an import cannot read the names it has to keep, it writes no command and lists each one as failed; timers, triggers, and quotes still import.
 
-Next action: Reload before committing; do not assume the preview has found every conflict.
+Next action: Reload before committing; do not assume the preview has found every conflict. After an import, retry the failed items once both pages load.
 
 <a id="command-name-invalid"></a>
 ## Imported command name invalid
@@ -990,6 +990,15 @@ Meaning: An invalid keyword entry was omitted.
 Checks: Diagnostic code: `trigger_invalid_skipped`. Inspect source phrase and response.
 
 Next action: Repair the source keyword or create a supported trigger manually.
+
+<a id="trigger-access-skipped"></a>
+## StreamElements keywords of a restricted command skipped
+
+Meaning: The source command is limited to an access level, and trigger words answer everyone, so its keywords were omitted. The command itself is still imported with its access level.
+
+Checks: Diagnostic code: `trigger_access_skipped`. Check the named command and its access level.
+
+Next action: Use the imported command, or create a trigger manually if every viewer may use the response.
 
 <a id="trigger-response-truncated"></a>
 ## Trigger response shortened

@@ -12,17 +12,15 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
 	catalog "ItsBagelBot/internal/domain/analytics"
+	modcatalog "ItsBagelBot/pkg/catalog"
 
 	"go.uber.org/zap"
 )
 
 func Gamble(d engine.Deps) module.Module {
-	log := d.Log
-	if log == nil {
-		log = zap.NewNop()
-	}
+	log := moduleLog(d)
 
-	m := module.FromCatalog("gamble")
+	m := module.FromCatalog(modcatalog.ModGamble)
 	m.Command("gamble").Run(gambleRun(d, log))
 	return m.Build()
 }
@@ -127,7 +125,7 @@ func (gc gambleCmd) replyCooling(ctx context.Context, emit module.Emit) error {
 }
 
 func (gc gambleCmd) settle(ctx context.Context, login string, wager wagerOutcome, emit module.Emit) error {
-	roll, err := engine.RollGamble()
+	roll, err := gc.d.RollGamble()
 	if err != nil {
 		gc.log.Warn("gamble: roll failed", gc.c.BID(), zap.Error(err))
 		return err
@@ -137,7 +135,7 @@ func (gc gambleCmd) settle(ctx context.Context, login string, wager wagerOutcome
 	out, err := gc.d.Loyalty.BalanceWager(ctx, engine.PointWager{BroadcasterID: gc.c.BroadcasterID, ViewerID: gc.viewerID, Login: login, Amount: wager.bet, Won: wager.won})
 	if err != nil {
 		gc.log.Warn("gamble: settlement failed", gc.c.BID(), zap.Error(err))
-		return err
+		return nil
 	}
 	if !gc.acceptSettlement(out, emit) {
 		return nil

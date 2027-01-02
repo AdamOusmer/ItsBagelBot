@@ -9,9 +9,9 @@ import (
 )
 
 var runtimeKeysOf = map[string][]string{
-	ModStream:   {"streameditors"},
-	ModGiveaway: {ModGiveaway, "draw"},
-	ModRaffle:   {ModRaffle, "draw"},
+	ModStream:   {ModStreamEditors},
+	ModGiveaway: {ModGiveaway, ModDraw},
+	ModRaffle:   {ModRaffle, ModDraw},
 }
 
 func (c CommandInfo) bareName() (string, bool) {

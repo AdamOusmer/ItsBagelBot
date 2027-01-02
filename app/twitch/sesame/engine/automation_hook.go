@@ -8,6 +8,7 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/automation"
+	"ItsBagelBot/internal/domain/event/eventsub"
 )
 
 type AutomationHook struct {
@@ -22,7 +23,7 @@ func (h *AutomationHook) Wire(p *Pipeline) {
 
 // Chat is registered so chat events load module views; chat triggers themselves run from the command and scan stages.
 func (h *AutomationHook) Register(b *module.Builder) {
-	b.On(chatType, nil)
+	b.On(eventsub.ChatMessage, nil)
 	for _, kind := range automation.EventKinds() {
 		b.On(kind.Kind, h.Event(kind.Kind))
 	}

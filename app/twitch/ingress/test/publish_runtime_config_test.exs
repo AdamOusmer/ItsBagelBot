@@ -59,8 +59,19 @@ defmodule Ingress.PublishRuntimeConfigTest do
     end
   end
 
+  test "the lanes follow the same variable names as the Go consumers" do
+    System.put_env("NATS_INGRESS_PREMIUM_SUBJECT", "moved.premium")
+    System.put_env("NATS_INGRESS_STANDARD_SUBJECT", "moved.standard")
+
+    assert {config, ""} = read_runtime()
+    assert config[:ingress][:lane_subject_premium] == "moved.premium"
+    assert config[:ingress][:lane_subject_standard] == "moved.standard"
+  end
+
   setup do
     keys = [
+      "NATS_INGRESS_PREMIUM_SUBJECT",
+      "NATS_INGRESS_STANDARD_SUBJECT",
       "INGRESS_PUBLISH_WIRE",
       "INGRESS_PUBLISH_BATCH_INFLIGHT",
       "INGRESS_PUBLISH_BATCH_HOLD_MS"

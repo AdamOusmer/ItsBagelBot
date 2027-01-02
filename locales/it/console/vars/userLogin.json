@@ -1,0 +1,5 @@
+{
+  "name": "Login dello spettatore",
+  "hint": "il suo login in minuscolo, non il nome visualizzato",
+  "desc": "Il suo login in minuscolo, che può differire dal nome visualizzato mostrato da {user}."
+}

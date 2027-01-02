@@ -18,10 +18,12 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/internal/domain/voiceplan"
 	"ItsBagelBot/internal/moderation"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/monitor"
 
@@ -52,9 +54,9 @@ type alertSpeech struct {
 }
 
 func AlertVoice(d engine.Deps) module.Module {
-	return module.FromCatalog("alertvoice").
-		On("channel.cheer", onAlertSpeech(d, "cheer", cheerSpeechInput)).
-		On("channel.subscription.message", onAlertSpeech(d, "sub", subSpeechInput)).
+	return module.FromCatalog(catalog.ModAlertvoice).
+		On(eventsub.ChannelCheer, onAlertSpeech(d, "cheer", cheerSpeechInput)).
+		On(eventsub.ChannelSubMessage, onAlertSpeech(d, "sub", subSpeechInput)).
 		Build()
 }
 
@@ -89,7 +91,7 @@ func onAlertSpeech[T any](d engine.Deps, kind voiceplan.AlertKind, input func(*m
 
 func (s alertSpeech) preflight() speechSkipReason {
 	switch {
-	case s.c.Env.Origin == "trial":
+	case s.c.Env.Trial():
 		return speechTrial
 	case !s.d.Speech().Available():
 		return speechBusUnavailable
@@ -107,7 +109,7 @@ func (s *alertSpeech) loadConfig(ctx context.Context) error {
 }
 
 func readAlertConfig(ctx context.Context, d *engine.Deps, broadcasterID uint64) (alertConfig, error) {
-	lookup := engine.ModuleLookup{Proj: d.Proj, BroadcasterID: broadcasterID, Name: "alerts"}
+	lookup := engine.ModuleLookup{Proj: d.Proj, BroadcasterID: broadcasterID, Name: catalog.ModAlerts}
 	view, _, err := lookup.Resolve(ctx)
 	if err != nil || len(view.Configs) == 0 {
 		return nil, err
@@ -139,11 +141,7 @@ func (s alertSpeech) skip(ctx context.Context, reason speechSkipReason) error {
 
 func (s alertSpeech) handle(ctx context.Context, in alertSpeechInput) error {
 	in.message = s.viewerMessage(in.message)
-	reason, err := s.skipReason(ctx, &in)
-	if err != nil {
-		return err
-	}
-	if reason != "" {
+	if reason := s.skipReason(ctx, &in); reason != "" {
 		return s.skip(ctx, reason)
 	}
 	return s.publish(ctx, s.job(in, s.jobID()))
@@ -214,23 +212,25 @@ func (s alertSpeech) contentReason(in alertSpeechInput) speechSkipReason {
 	}
 }
 
-func (s alertSpeech) skipReason(ctx context.Context, in *alertSpeechInput) (speechSkipReason, error) {
+func (s alertSpeech) skipReason(ctx context.Context, in *alertSpeechInput) speechSkipReason {
 	if reason := s.contentReason(*in); reason != "" {
-		return reason, nil
+		return reason
+	}
+	if !loyaltyLive(ctx, *s.d, s.c.BroadcasterID, settingBool(s.cfg["ttsLiveOnly"], voiceplan.DefaultLiveOnly)) {
+		return speechOffline
 	}
 	message, allowed, err := s.d.Speech().Screen(ctx, s.subject(*in), moderation.SpeechInput{Name: voiceplan.PlainText(in.speaker), Message: in.message})
 	in.message = message
 	switch {
 	case err != nil:
-		return "", err
+		s.c.Log.Warn("voice blocked list check failed", s.c.BID(), zap.Error(err))
+		return speechUnavailable
 	case !allowed:
-		return speechBlocked, nil
+		return speechBlocked
 	case !voiceplan.HasSpokenContent(in.message):
-		return speechEmpty, nil
-	case !loyaltyLive(ctx, *s.d, s.c.BroadcasterID, settingBool(s.cfg["ttsLiveOnly"], voiceplan.DefaultLiveOnly)):
-		return speechOffline, nil
+		return speechEmpty
 	default:
-		return s.allowanceReason(ctx), nil
+		return s.allowanceReason(ctx)
 	}
 }
 

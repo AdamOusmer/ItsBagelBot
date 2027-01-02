@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"ItsBagelBot/app/twitch/sesame/engine"
+
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 
 	"github.com/stretchr/testify/assert"
@@ -14,7 +15,9 @@ import (
 )
 
 func setSkipSnapshots(g *fakeGossip, before, after gossiprpc.SpotifyQueueReply) {
-	g.sequences = map[string][]any{"spotify.playerqueue": {before, after}}
+	if before.Current != nil {
+		g.replies["spotify.next"] = gossiprpc.SpotifyPlayerReply{PreviousID: before.Current.ID}
+	}
 	g.replies["spotify.playerqueue"] = after
 }
 
@@ -94,5 +97,16 @@ func TestSkip(t *testing.T) {
 				assert.Equal(t, tc.current, store.current.TrackID)
 			}
 		})
+	}
+}
+
+func TestSongRequestsEnabled(t *testing.T) {
+	for _, tc := range []struct {
+		config  string
+		enabled bool
+	}{
+		{"", true}, {`{}`, true}, {`{"sr":{"enabled":true}}`, true}, {`{"sr":{"enabled":false},"redeem":{"enabled":true}}`, false}, {`{"sr":42}`, false},
+	} {
+		assert.Equal(t, tc.enabled, SongRequestsEnabled([]byte(tc.config)), tc.config)
 	}
 }

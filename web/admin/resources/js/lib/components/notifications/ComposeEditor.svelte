@@ -21,10 +21,9 @@
     MAX_BODY_LENGTH,
     MAX_TITLE_LENGTH,
     SCOPE_LABEL,
-    type ComposeDraft,
-    type NotificationLevel,
-    type NotificationScope
+    type ComposeDraft
   } from './notification-compose';
+  import type { NotificationLevel, NotificationScope } from '@bagel/kit/notifications';
 
   let { draft, status, dirty, canSave, onChange, onCancel, onSubmit }: {
     draft: ComposeDraft;

@@ -32,9 +32,18 @@ func voiceKeys(def catalog.ModuleDef) []string {
 	return keys
 }
 
+func levelKeys(def catalog.ModuleDef) []string {
+	keys := make([]string, len(def.Commands))
+	for i, command := range def.Commands {
+		keys[i] = command.PermKey
+	}
+	return slices.DeleteFunc(keys, func(key string) bool { return key == "" })
+}
+
 func allowedPatchKeys(def catalog.ModuleDef, triggers catalog.TriggerSet) []string {
 	keys := append(valueKeys(def), enableKeys(def)...)
 	keys = append(keys, voiceKeys(def)...)
+	keys = append(keys, levelKeys(def)...)
 	if len(triggers) > 0 {
 		keys = append(keys, catalog.DisabledTriggersKey)
 	}
@@ -56,9 +65,10 @@ func parsePartial(raw string, allowed []string) (map[string]string, bool) {
 	partial := map[string]string{}
 	object, _ := decoded.(map[string]any)
 	for key, value := range object {
-		if slices.Contains(allowed, key) {
-			partial[key] = services.JSString(value)
+		if !slices.Contains(allowed, key) {
+			return nil, false
 		}
+		partial[key] = services.JSString(value)
 	}
 	return partial, true
 }
@@ -77,6 +87,23 @@ func selectsValid(def catalog.ModuleDef, partial map[string]string) bool {
 func rejectsSelect(field catalog.Field, partial map[string]string) bool {
 	value, sent := partial[field.Key]
 	return sent && field.Type == catalog.FieldSelect && !selectAccepts(field, value)
+}
+
+func manageLevel(level catalog.Perm) bool {
+	return level != catalog.PermEveryone && slices.Contains(catalog.Perms(), level)
+}
+
+func levelsValid(def catalog.ModuleDef, partial map[string]string) bool {
+	for _, key := range levelKeys(def) {
+		if level, sent := partial[key]; sent && !manageLevel(catalog.Perm(level)) {
+			return false
+		}
+	}
+	return true
+}
+
+func choicesValid(def catalog.ModuleDef, partial map[string]string) bool {
+	return selectsValid(def, partial) && levelsValid(def, partial)
 }
 
 func normalizeTriggerPatch(partial map[string]string, allowed catalog.TriggerSet) {
@@ -130,7 +157,7 @@ func PatchSettings(r *web.Request, def catalog.ModuleDef, form forms.Form) (*web
 func patch(r *web.Request, t writeTarget) (*web.Response, bool) {
 	triggers := t.def.AllowedTriggers()
 	partial, valid := parsePartial(partialText(t.form), allowedPatchKeys(t.def, triggers))
-	if !valid || !selectsValid(t.def, partial) {
+	if !valid || !choicesValid(t.def, partial) {
 		return refuse(r, t.svc, http.StatusBadRequest, "Invalid patch."), false
 	}
 	normalizeTriggerPatch(partial, triggers)

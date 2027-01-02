@@ -1,0 +1,5 @@
+{
+  "name": "Valore recuperato",
+  "hint": "Inserisci un valore in tempo reale da una delle tue sorgenti dati",
+  "desc": "Un valore da una delle tue sorgenti dati (clicca Sorgente dati nell'editor comandi). Scrivi {urlfetch:name} per l'intera risposta, o aggiungi un percorso con punti per raggiungere un campo in una risposta JSON, come {urlfetch:weather.forecast.current.temp_f}."
+}

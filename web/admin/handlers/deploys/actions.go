@@ -64,7 +64,7 @@ func readDeployForm(r *web.Request) (deployForm, error) {
 }
 
 func (f deployForm) trimmed() deployForm {
-	for _, field := range []*string{&f.Kind, &f.Version, &f.TargetSHA, &f.Changelog, &f.RollbackTo, &f.RunID, &f.Stage, &f.Rerun, &f.Tier, &f.Service, &f.Tag} {
+	for _, field := range []*string{&f.Kind, &f.Version, &f.TargetSHA, &f.Changelog, &f.RollbackTo, &f.Stage, &f.Rerun, &f.Tier, &f.Service, &f.Tag} {
 		*field = importer.TrimJS(*field)
 	}
 	prs := []string{}

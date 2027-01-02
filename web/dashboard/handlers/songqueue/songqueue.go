@@ -4,7 +4,9 @@
 package songqueue
 
 import (
+	"cmp"
 	"context"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -17,7 +19,7 @@ import (
 
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/pkg/catalog"
-	pkgvalkey "ItsBagelBot/pkg/valkey"
+	"ItsBagelBot/pkg/codec"
 
 	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/console/platform/oauth"
@@ -39,6 +41,8 @@ func RegisterApp(r *routing.Router, _ *services.Services) {
 
 func RegisterAPI(r *routing.Router, _ *services.Services) {
 	r.Get("/songqueue/queue", queue)
+	r.Get("/songqueue/lookup", lookupSongs)
+	r.Get("/songqueue/viewer", lookupViewer)
 }
 
 func RegisterPublic(r *routing.Router, _ *services.Services) {
@@ -53,13 +57,10 @@ func RegisterEdge(r *routing.Router, _ *services.Services) {
 	r.Get("/sr/{user}/data", SongRequestData)
 }
 
-func docEmpty(doc pkgvalkey.SongQueueDoc) bool {
-	return doc.Current == nil && len(doc.Up) == 0
-}
-
 func queueView(ctx context.Context, svc *services.Services, userID string, connected bool) QueueView {
 	doc := svc.SongqueueDoc(ctx, userID)
-	if !connected || docEmpty(doc) {
+	pendingOnly := doc.Current == nil && len(doc.Up) == 0
+	if !connected || pendingOnly {
 		return ShapeQueue(doc, nil, time.Now().UnixMilli())
 	}
 	return ShapeQueue(doc, svc.SpotifyPlayerQueue(ctx, userID), time.Now().UnixMilli())
@@ -68,13 +69,13 @@ func queueView(ctx context.Context, svc *services.Services, userID string, conne
 func pageProps(r *web.Request, svc *services.Services, userID string) (inertia.Props, error) {
 	ctx := r.Context()
 	store := NewStore(svc, userID)
-	view, err := store.Read(ctx)
+	view, err := store.ReadLive(ctx)
 	if err != nil {
 		return nil, err
 	}
 	grant, app := store.Grant(ctx), store.App(ctx)
 	redirectURI := svc.Config.SpotifyRedirectURI
-	errorSlug, warning := oauth.SpotifyFeedback(r.URL.Query(), redirectURI)
+	errorSlug := oauth.SpotifyFeedback(r.URL.Query(), redirectURI)
 	scopeGap := []string{}
 	if grant.Connected {
 		scopeGap = missingScopes(svc.Config.SpotifyScopes, grant.Scopes)
@@ -89,7 +90,6 @@ func pageProps(r *web.Request, svc *services.Services, userID string) (inertia.P
 	props["redirectUri"] = redirectURI
 	props["justConnected"] = r.URL.Query().Get("connected") == "1"
 	props["errorSlug"] = errorSlug
-	props["connectWarning"] = warning
 	props["handoffUrl"] = handoffURL(r)
 	return props, nil
 }
@@ -113,13 +113,13 @@ func missingScopes(required, granted []string) []string {
 
 func viewProps(view View) inertia.Props {
 	return inertia.Props{
-		"enabled": view.Enabled, "sr": view.Sr, "redeem": view.Redeem, "quotas": view.Quotas,
+		"enabled": view.Enabled, "revision": view.Revision, "sr": view.Sr, "redeem": view.Redeem, "quotas": view.Quotas,
 		"maxDepth": view.MaxDepth, "disabledTriggers": view.DisabledTriggers,
+		"rules": view.Rules, "blocklist": view.Blocklist, "bannedViewers": view.BannedViewers,
 	}
 }
 
 func blankProps(r *web.Request) inertia.Props {
-	_, warning := oauth.SpotifyFeedback(r.URL.Query(), "")
 	props := viewProps(blankView())
 	props["queue"] = QueueView{Up: []QueueRow{}}
 	props["connected"] = false
@@ -130,7 +130,6 @@ func blankProps(r *web.Request) inertia.Props {
 	props["redirectUri"] = ""
 	props["justConnected"] = false
 	props["errorSlug"] = ""
-	props["connectWarning"] = warning
 	props["handoffUrl"] = handoffURL(r)
 	props["degraded"] = true
 	return props
@@ -167,6 +166,7 @@ func queue(r *web.Request) *web.Response {
 }
 
 type actionForm struct {
+	Requests         string `json:"requests"`
 	ClientID         string `json:"client_id"`
 	ClientSecret     string `json:"client_secret"`
 	IsEnabled        string `json:"is_enabled"`
@@ -187,6 +187,14 @@ type actionForm struct {
 	OnRedeem         string `json:"onRedeem"`
 	ReplyMessage     string `json:"replyMessage"`
 	DisabledTriggers string `json:"disabledTriggers"`
+	Entries          string `json:"entries"`
+	MaxPerArtist     string `json:"max_per_artist"`
+	MaxMinutes       string `json:"max_minutes"`
+	RefuseExplicit   string `json:"refuse_explicit"`
+	RefuseDuplicates string `json:"refuse_duplicates"`
+
+	ExpectedRev *int    `json:"expected_rev"`
+	Before      *string `json:"before"`
 }
 
 func (f actionForm) rewardField(name string) string {
@@ -214,6 +222,7 @@ type refusal struct {
 
 type outcome struct {
 	detail      string
+	data        map[string]any
 	credentials *credentialIssue
 	refused     *refusal
 }
@@ -224,10 +233,14 @@ type operation struct {
 }
 
 func settle(result Result, detail string) outcome {
-	if result.OK {
-		return outcome{detail: detail}
+	if !result.OK {
+		return outcome{refused: resultRefusal(result)}
 	}
-	return outcome{refused: resultRefusal(result)}
+	out := outcome{detail: detail}
+	if result.Revision != 0 {
+		out.data = map[string]any{"revision": result.Revision}
+	}
+	return out
 }
 
 type flagRefusal struct {
@@ -301,21 +314,24 @@ func runToggle(ctx context.Context, store Store, form actionForm) (outcome, erro
 }
 
 func runSr(ctx context.Context, store Store, form actionForm) (outcome, error) {
-	sr := SrConfig{Enabled: switchOn(form.SrEnabled), Perm: oneOf(srPerms, "everyone", form.Perm), AllowOffline: switchOn(form.SrAllowOffline)}
-	result, err := store.SaveSr(ctx, sr)
+	sr := SrConfig{Enabled: switchOn(form.SrEnabled), Perm: oneOf(srPerms, string(catalog.PermEveryone), form.Perm), AllowOffline: switchOn(form.SrAllowOffline)}
+	result, err := store.SaveSr(ctx, form.ExpectedRev, sr)
 	return settle(result, strconv.FormatBool(sr.Enabled)+"/"+sr.Perm+"/off="+strconv.FormatBool(sr.AllowOffline)), err
 }
 
 func runQuotas(ctx context.Context, store Store, form actionForm) (outcome, error) {
 	quotas := Quotas{Everyone: positiveCount(form.QuotaEveryone), Sub: positiveCount(form.QuotaSub), VIP: positiveCount(form.QuotaVIP), Mod: positiveCount(form.QuotaMod)}
-	depth := positiveCount(form.MaxDepth)
-	result, err := store.SaveLimits(ctx, quotas, depth)
-	return settle(result, quotaDetail(quotas, depth)), err
+	limits := Limits{Quotas: quotas, MaxDepth: positiveCount(form.MaxDepth), Rules: SongRules{
+		MaxPerArtist: positiveCount(form.MaxPerArtist), MaxMinutes: positiveCount(form.MaxMinutes),
+		RefuseExplicit: switchOn(form.RefuseExplicit), RefuseDuplicates: switchOn(form.RefuseDuplicates),
+	}}
+	result, err := store.SaveLimits(ctx, form.ExpectedRev, limits)
+	return settle(result, quotaDetail(quotas, limits.MaxDepth)+limits.Rules.detail()), err
 }
 
 func runRedeemToggle(ctx context.Context, store Store, form actionForm) (outcome, error) {
 	enabled, offline := switchOn(form.RedeemEnabled), switchOn(form.RedeemOffline)
-	result, err := store.SetRedeemPath(ctx, enabled, offline)
+	result, err := store.SetRedeemPath(ctx, form.ExpectedRev, enabled, offline)
 	return settle(result, strconv.FormatBool(enabled)+"/off="+strconv.FormatBool(offline)), err
 }
 
@@ -324,12 +340,12 @@ func runSaveReward(ctx context.Context, store Store, form actionForm) (outcome, 
 	if message != "" {
 		return outcome{refused: &refusal{http.StatusBadRequest, map[string]any{"ok": false, "error": message}}}, nil
 	}
-	result, err := store.SaveReward(ctx, draft)
+	result, err := store.SaveReward(ctx, form.ExpectedRev, draft)
 	return settle(result, draft.Title), err
 }
 
-func runDeleteReward(ctx context.Context, store Store, _ actionForm) (outcome, error) {
-	result, err := store.DeleteReward(ctx)
+func runDeleteReward(ctx context.Context, store Store, form actionForm) (outcome, error) {
+	result, err := store.DeleteReward(ctx, form.ExpectedRev)
 	return settle(result, ""), err
 }
 
@@ -343,13 +359,21 @@ func runSkip(ctx context.Context, store Store, _ actionForm) (outcome, error) {
 	return settle(result, ""), err
 }
 
-func runTriggers(ctx context.Context, store Store, form actionForm) (outcome, error) {
-	result, err := store.SaveDisabledTriggers(ctx, form.DisabledTriggers)
-	detail := form.DisabledTriggers
-	if detail == "" {
-		detail = "all-on"
+func runUnqueue(ctx context.Context, store Store, form actionForm) (outcome, error) {
+	selected := gossiprpc.SpotifyUnqueueRequest{ChannelID: store.userID}
+	if err := codec.Unmarshal([]byte(form.Requests), &selected.IDs); err != nil || !selected.ValidSelection() {
+		return settle(Result{Code: "invalid_selection"}, ""), nil
 	}
-	return settle(result, detail), err
+	count, err := store.backend.RemoveSongRequests(ctx, selected)
+	if err == nil && count != len(selected.IDs) {
+		return settle(Result{Code: "queue_changed"}, ""), nil
+	}
+	return outcome{detail: strconv.Itoa(count)}, err
+}
+
+func runTriggers(ctx context.Context, store Store, form actionForm) (outcome, error) {
+	saved, err := store.backend.SaveDisabledTriggers(ctx, store.userID, moduleName, services.TriggerEdit{Before: form.Before, Next: form.DisabledTriggers})
+	return outcome{detail: cmp.Or(saved.List, "all-on"), data: map[string]any{catalog.DisabledTriggersKey: saved.List, "revision": saved.Revision}}, err
 }
 
 var operations = map[string]operation{
@@ -363,7 +387,12 @@ var operations = map[string]operation{
 	"deleteReward": {"reward_delete", runDeleteReward},
 	"disconnect":   {"disconnect", runDisconnect},
 	"skip":         {"skip", runSkip},
+	"unqueue":      {"unqueue", runUnqueue},
 	"triggers":     {"triggers", runTriggers},
+	"block":        {"block", runEntries(Store.Block)},
+	"unblock":      {"unblock", runEntries(Store.Unblock)},
+	"ban":          {"ban", runEntries(Store.Ban)},
+	"unban":        {"unban", runEntries(Store.Unban)},
 }
 
 func answerRefusal(r *web.Request, svc *services.Services, status int, data map[string]any) *web.Response {
@@ -389,7 +418,9 @@ func actionResult(r *web.Request, op operation, out outcome, err error) *web.Res
 		return answerRefusal(r, svc, out.refused.status, out.refused.data)
 	}
 	svc.AuditImpersonation(r.Context(), session.Current(r), "spotify:"+op.audit, out.detail)
-	return forms.Ok(r, map[string]any{"ok": true})
+	reply := map[string]any{"ok": true}
+	maps.Copy(reply, out.data)
+	return forms.Ok(r, reply)
 }
 
 func action(r *web.Request) *web.Response {

@@ -1,0 +1,5 @@
+{
+  "name": "Categoria della live",
+  "hint": "la categoria che stai trasmettendo, o {game:someone} per un altro canale (interruttore !game)",
+  "desc": "La categoria in onda, la stessa mostrata da !game. Funziona anche offline. {game:someone} restituisce quella di un altro canale, utile per uno shoutout. Segue l'interruttore !game."
+}

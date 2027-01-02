@@ -33,7 +33,8 @@
   import type { SourceDef } from './fetches/FetchSourcePicker.svelte';
   import ChatPreview from './ChatPreview.svelte';
   import { nameConflict } from './name-conflict';
-  import { clearDraft, draftRef, flushDraft, saveDraftSoon, type BoardId, type CommandDraft } from './drafts';
+  import type { BoardId } from '#lib/board-storage';
+  import { clearDraft, draftRef, flushDraft, saveDraftSoon, type CommandDraft } from './drafts';
   import { focusFirstInvalid } from '@bagel/ui/svelte/forms';
 
   let {

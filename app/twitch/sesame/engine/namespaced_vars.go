@@ -8,6 +8,7 @@ import (
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/projection"
 	autocore "ItsBagelBot/pkg/automation"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/tmpl"
 	"context"
 	"go.uber.org/zap"
@@ -92,15 +93,14 @@ func (p *Pipeline) namespaceViews(ctx context.Context, id uint64, m module.Modul
 }
 
 func (p *Pipeline) namespaceParentEnabled(ctx context.Context, id uint64, name string) bool {
-	switch name {
-	case "gamble", "duel":
-	default:
+	parentID, child := catalog.ParentOf(name)
+	if !child {
 		return true
 	}
 	if p.proj == nil {
 		return false
 	}
-	parent, found, err := p.proj.Module(ctx, id, LoyaltyModuleName)
+	parent, found, err := p.proj.Module(ctx, id, parentID)
 	if err != nil {
 		return false
 	}

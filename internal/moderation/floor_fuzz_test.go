@@ -54,11 +54,11 @@ func assertOwnListTerm(t *testing.T, skel []byte, kind FloorKind, term string) {
 	t.Helper()
 	switch kind {
 	case FloorIPLogger:
-		if !containsTerm(IPLoggerDomains, term) {
+		if !containsTerm(ipLoggerDomains, term) {
 			t.Fatalf("MatchFloor(%q) returned foreign term %q for ip_logger", skel, term)
 		}
 	case FloorScam:
-		if !containsTerm(ScamTerms, term) {
+		if !containsTerm(scamTerms, term) {
 			t.Fatalf("MatchFloor(%q) returned foreign term %q for scam", skel, term)
 		}
 	case FloorNone:
@@ -70,7 +70,7 @@ func assertPrescanTermOwned(t *testing.T, text, pterm string) {
 	if pterm == "" {
 		return
 	}
-	if containsTerm(IPLoggerDomains, pterm) || containsTerm(ScamTerms, pterm) {
+	if containsTerm(ipLoggerDomains, pterm) || containsTerm(scamTerms, pterm) {
 		return
 	}
 	t.Fatalf("MatchFloorPrescan(%q) returned foreign term %q", text, pterm)

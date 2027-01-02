@@ -58,7 +58,7 @@ func TestReplyTokensResolveInChatReplies(t *testing.T) {
 	}{
 		{"time.time", TimeOfDay(engine.Deps{Log: zap.NewNop()}), "!time", `{"timezone":"America/Toronto","message":"{time} {date} {timezone} {user}"}`, ""},
 		{"queue.join", Queue(queueDeps(&fakeQueue{open: true})), "!join", "", ""},
-		{"queue.next", Queue(queueDeps(&fakeQueue{open: true, line: []string{"alice"}})), "!queue next", "", "moderator"},
+		{"queue.next", Queue(queueDeps(&fakeQueue{open: true, line: waiting("alice")})), "!queue next", "", "moderator"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.ns, func(t *testing.T) {

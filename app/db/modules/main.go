@@ -6,12 +6,12 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"time"
 
 	"ItsBagelBot/internal/analytics"
 	catalog "ItsBagelBot/internal/domain/analytics"
 
 	modulesrpc "ItsBagelBot/internal/domain/rpc/modules"
-	"ItsBagelBot/pkg/codec"
 
 	"ItsBagelBot/app/db/modules/ent"
 	// Without the ent runtime import every write fails.
@@ -20,9 +20,8 @@ import (
 	"ItsBagelBot/app/db/modules/rpc"
 	"ItsBagelBot/internal/domain/cooldownmarker"
 	"ItsBagelBot/internal/domain/event/data"
-	"ItsBagelBot/internal/domain/validate"
-	"ItsBagelBot/internal/moderation"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/bus/consumers"
 	"ItsBagelBot/pkg/env/conf"
 	"ItsBagelBot/pkg/svcboot"
 	"ItsBagelBot/pkg/svcboot/databoot"
@@ -39,8 +38,6 @@ const (
 )
 
 func main() {
-	validate.CheckFloor = moderation.CheckFloor
-
 	core, done := svcboot.NewCore(serviceName)
 	defer done()
 	log := core.Log
@@ -117,22 +114,13 @@ func consumeEvents(ctx context.Context, w eventsWiring) {
 }
 
 func deleteUser(w eventsWiring) func(*bus.Message) error {
-	return func(msg *bus.Message) error {
-		var dto data.UserDeletedDTO
-		if err := codec.Unmarshal(msg.Payload, &dto); err != nil {
-			return nil
-		}
-		if err := validate.UserID(dto.UserID); err != nil {
-			return nil
-		}
-		ctx := msg.Context()
-		userID := dto.UserID
-		if err := w.repo.DeleteAccount(ctx, userID, dto.AccountCreatedAt); err != nil {
+	return consumers.OnAccountDeleted(serviceName, w.log, func(ctx context.Context, dto data.UserDeletedDTO, _ time.Time) error {
+		if err := w.repo.DeleteAccount(ctx, dto.UserID, dto.AccountCreatedAt); err != nil {
 			return err
 		}
-		w.quotes.Announce(ctx, userID)
+		w.quotes.Announce(ctx, dto.UserID)
 		return nil
-	}
+	})
 }
 
 type rpcWiring struct {

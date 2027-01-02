@@ -11,6 +11,7 @@ import (
 
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/pkg/bus"
+
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )

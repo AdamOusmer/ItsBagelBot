@@ -92,6 +92,7 @@ type Users struct {
 	analytics     *analytics.Recorder
 	adminAuth     *adminauth.Client
 	deviceSigner  *tokensign.Signer
+	botUserID     string
 }
 
 func (r *Users) SetAdminAuth(client *adminauth.Client) { r.adminAuth = client }
@@ -113,6 +114,7 @@ type UsersConfig struct {
 	Pub          bus.Publisher
 	App          *newrelic.Application
 	Log          *zap.Logger
+	BotUserID    string
 }
 
 func NewUsers(cfg UsersConfig) *Users {
@@ -133,6 +135,7 @@ func NewUsers(cfg UsersConfig) *Users {
 		invalidations: h,
 		app:           app,
 		log:           log,
+		botUserID:     cfg.BotUserID,
 	}
 
 	r.preferences = r.newPreferenceGroup()
@@ -297,6 +300,9 @@ func (r *Users) SetPageHidden(ctx context.Context, id uint64, page PublicPage, h
 }
 
 func (r *Users) Delete(ctx context.Context, id uint64) error {
+	if err := r.GuardBotGrant(id); err != nil {
+		return err
+	}
 	row, err := db.WithQuery(ctx, func(ctx context.Context) (*ent.User, error) { return r.client.User.Get(ctx, id) })
 	if err != nil {
 		return err
@@ -313,6 +319,8 @@ func (r *Users) erase(ctx context.Context, id uint64, createdAt time.Time) error
 		r.log.Warn("device grant revoke on erasure failed", zap.Uint64("user_id", id), zap.Error(err))
 	}
 	deleted := data.UserDeletedDTO{UserID: id, AccountCreatedAt: createdAt.UnixMicro()}
+	var delegations []*ent.Delegation
+	var login string
 
 	if err := db.WithExec(ctx, func(ctx context.Context) error {
 		return db.WithTx(ctx, r.client, func(tx *ent.Tx) error {
@@ -320,25 +328,32 @@ func (r *Users) erase(ctx context.Context, id uint64, createdAt time.Time) error
 			if err != nil {
 				return err
 			}
+			login = row.Username
 			erasure, err := tx.LifecycleErasure.Create().SetUserID(id).SetAccountCreatedAt(deleted.AccountCreatedAt).SetLifecycle(lifecycleView(row)).Save(ctx)
 			if err != nil {
 				return err
 			}
 			deleted.DeletedAt = erasure.DeletedAt
-			return eraseAccountRow(ctx, tx, id, createdAt)
+			delegations, err = eraseAccountRow(ctx, tx, id, createdAt)
+			return err
 		})
 	}); err != nil {
 		return err
 	}
 
 	r.views.Invalidate(cache.UserKey(userKeyPrefix, id))
+	r.invalidateDelegations(id, delegations)
+	r.invalidations.Publish(invalidate.ScopeRename, id, strings.ToLower(login))
 	r.analytics.Count(catalog.Lifecycle, "account_deleted")
 
 	return r.publishDeletions(ctx, []data.UserDeletedDTO{deleted})
 }
 
-func eraseAccountRow(ctx context.Context, tx *ent.Tx, id uint64, createdAt time.Time) error {
-	return tx.User.DeleteOneID(id).Where(user.CreatedAtEQ(createdAt)).Exec(ctx)
+func eraseAccountRow(ctx context.Context, tx *ent.Tx, id uint64, createdAt time.Time) ([]*ent.Delegation, error) {
+	if err := tx.User.DeleteOneID(id).Where(user.CreatedAtEQ(createdAt)).Exec(ctx); err != nil {
+		return nil, err
+	}
+	return eraseDelegations(ctx, tx, id)
 }
 
 func (r *Users) publishDeleted(ctx context.Context, deleted data.UserDeletedDTO) error {
@@ -361,6 +376,16 @@ func (r *Users) Close(ctx context.Context) {
 	r.stats.Close()
 }
 
+var ErrBotGrant = errors.New("the bot's Twitch grant changes only through bot authorization")
+
+// Every channel depends on this one grant: replacing, revoking or deleting it takes the bot down everywhere.
+func (r *Users) GuardBotGrant(id uint64) error {
+	if strconv.FormatUint(id, 10) == r.botUserID {
+		return ErrBotGrant
+	}
+	return nil
+}
+
 type TokenWrite struct {
 	UserID        uint64
 	Type          tokens.Type
@@ -370,6 +395,7 @@ type TokenWrite struct {
 	ExpiresAt     *time.Time
 	Scopes        []string
 	ReplaceScopes bool
+	AllowBot      bool
 }
 
 func (w TokenWrite) validate() error {
@@ -391,7 +417,17 @@ type sealedToken struct {
 	refresh domaincrypto.SecureEnvelope
 }
 
+func (r *Users) guardTokenWrite(write TokenWrite) error {
+	if write.AllowBot {
+		return nil
+	}
+	return r.GuardBotGrant(write.UserID)
+}
+
 func (r *Users) UpsertToken(ctx context.Context, write TokenWrite) error {
+	if err := r.guardTokenWrite(write); err != nil {
+		return err
+	}
 	if err := write.validate(); err != nil {
 		return err
 	}

@@ -8,11 +8,10 @@
   import { giveawaySummary, MAX_PRIZE_MONTHS } from '@bagel/kit/giveaway';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
-  import Grid from '@bagel/ui/svelte/Grid.svelte';
-  import Input from '@bagel/ui/svelte/Input.svelte';
+  import Scroller from '@bagel/ui/svelte/Scroller.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
+  import Input from '@bagel/ui/svelte/Input.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import TextLink from '@bagel/ui/svelte/TextLink.svelte';
   import { giveawayNotice, type GiveawayActionPayload } from '#lib/giveaway-workflow';
@@ -57,10 +56,9 @@
   };
 </script>
 
-<section id="giveaway-draft" class="draft" tabindex="-1" aria-labelledby="giveaway-draft-label">
-  <Grid min="25rem" gap={6}>
+<Scroller fill padding="var(--bb-space-4)">
+  <Stack gap={5}>
     <Stack as="article" gap={3}>
-      <CardHead variant="list" headingId="giveaway-draft-label" title={t('admin.giveaways.newTitle')} headingLevel={2} />
       <Text size="sm" tone="muted">{t('admin.giveaways.oneEntry')}</Text>
 
       <form method="POST" action="?/preview" use:enhance={submit} aria-busy={Boolean(busy)} style="--field-mb: 0">
@@ -121,14 +119,10 @@
       </div>
     </Stack>
     <PoolPreview {preview} />
-  </Grid>
-</section>
+  </Stack>
+</Scroller>
 
 <style>
-  .draft {
-    scroll-margin-block-start: 5rem;
-  }
-
   .prize-fields,
   .draft-actions {
     display: grid;

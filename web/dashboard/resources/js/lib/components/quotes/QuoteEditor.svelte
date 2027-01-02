@@ -6,6 +6,7 @@
   import Text from '@bagel/ui/svelte/Text.svelte';
   import Textarea from '@bagel/ui/svelte/Textarea.svelte';
   import { getI18n } from '@bagel/kit';
+  import { QUOTE_TEXT_MAX } from '@bagel/kit/validation';
 
   let {
     draft = $bindable<{ text: string; quoteDate: string }>(),
@@ -18,7 +19,6 @@
   } = $props();
 
   const { t } = getI18n();
-  const MAX = 450;
 
   let touched = $state({ text: false, day: false });
   const textError = $derived(
@@ -36,7 +36,7 @@
     <Textarea
       name="text"
       placeholder={t('quotes.addPlaceholder')}
-      maxlength={MAX}
+      maxlength={QUOTE_TEXT_MAX}
       required
       invalid={!!textError}
       aria-invalid={textError ? 'true' : undefined}
@@ -45,7 +45,7 @@
       bind:value={draft.text}
       onblur={() => (touched.text = true)}
     />
-    <span class="counter"><Text as="small" size="xs" tone="muted">{draft.text.length}/{MAX}</Text></span>
+    <span class="counter"><Text as="small" size="xs" tone="muted">{draft.text.length}/{QUOTE_TEXT_MAX}</Text></span>
   </Field>
 
   <Field

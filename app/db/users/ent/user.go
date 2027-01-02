@@ -69,6 +69,8 @@ type User struct {
 	SubscriptionCancelPending bool `json:"subscription_cancel_pending,omitempty"`
 	// SubscriptionPaymentFailed holds the value of the "subscription_payment_failed" field.
 	SubscriptionPaymentFailed bool `json:"subscription_payment_failed,omitempty"`
+	// StaffPaidUntil holds the value of the "staff_paid_until" field.
+	StaffPaidUntil *time.Time `json:"staff_paid_until,omitempty"`
 	// BillingEventAt holds the value of the "billing_event_at" field.
 	BillingEventAt *time.Time `json:"billing_event_at,omitempty"`
 	// BillingEventID holds the value of the "billing_event_id" field.
@@ -218,7 +220,7 @@ func (*User) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullInt64)
 		case user.FieldUsername, user.FieldDisplayName, user.FieldEmail, user.FieldLifecycleState, user.FieldStatus, user.FieldLocale, user.FieldCreatorCode, user.FieldSubscriptionSource, user.FieldSubscriptionRef, user.FieldBillingEventID, user.FieldTermsVersion, user.FieldMarketingStatus:
 			values[i] = new(sql.NullString)
-		case user.FieldDormantAfter, user.FieldLifecycleDueAt, user.FieldNoticeDueAt, user.FieldSubscriptionExpiresAt, user.FieldBillingEventAt, user.FieldMarketingStatusAt, user.FieldCreatedAt, user.FieldUpdatedAt:
+		case user.FieldDormantAfter, user.FieldLifecycleDueAt, user.FieldNoticeDueAt, user.FieldSubscriptionExpiresAt, user.FieldStaffPaidUntil, user.FieldBillingEventAt, user.FieldMarketingStatusAt, user.FieldCreatedAt, user.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -398,6 +400,13 @@ func (_m *User) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field subscription_payment_failed", values[i])
 			} else if value.Valid {
 				_m.SubscriptionPaymentFailed = value.Bool
+			}
+		case user.FieldStaffPaidUntil:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field staff_paid_until", values[i])
+			} else if value.Valid {
+				_m.StaffPaidUntil = new(time.Time)
+				*_m.StaffPaidUntil = value.Time
 			}
 		case user.FieldBillingEventAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -640,6 +649,11 @@ func (_m *User) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("subscription_payment_failed=")
 	builder.WriteString(fmt.Sprintf("%v", _m.SubscriptionPaymentFailed))
+	builder.WriteString(", ")
+	if v := _m.StaffPaidUntil; v != nil {
+		builder.WriteString("staff_paid_until=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
 	builder.WriteString(", ")
 	if v := _m.BillingEventAt; v != nil {
 		builder.WriteString("billing_event_at=")

@@ -18,6 +18,7 @@ import (
 	"ItsBagelBot/web/dashboard/handlers/overlaypage"
 	"ItsBagelBot/web/dashboard/handlers/overlays"
 	"ItsBagelBot/web/dashboard/handlers/overview"
+	"ItsBagelBot/web/dashboard/handlers/playqueue"
 	"ItsBagelBot/web/dashboard/handlers/public"
 	"ItsBagelBot/web/dashboard/handlers/settings"
 	"ItsBagelBot/web/dashboard/handlers/songqueue"
@@ -27,12 +28,13 @@ import (
 
 type Feature func(r *routing.Router, s *services.Services)
 
-var AppFeatures = []Feature{
+var appFeatures = []Feature{
 	overview.Register,
 	commands.Register,
 	automations.Register,
 	counters.Register,
 	loyalty.Register,
+	playqueue.Register,
 	channelpoints.Register,
 	songqueue.RegisterApp,
 	voice.Register,
@@ -47,6 +49,7 @@ var APIFeatures = []Feature{
 	overview.RegisterAPI,
 	counters.RegisterAPI,
 	loyalty.RegisterAPI,
+	playqueue.RegisterAPI,
 	songqueue.RegisterAPI,
 	billing.RegisterAPI,
 	settings.RegisterAPI,

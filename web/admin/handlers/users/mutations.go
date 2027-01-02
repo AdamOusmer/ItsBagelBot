@@ -5,16 +5,19 @@ package users
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"go.laravel.com/web"
 
+	"ItsBagelBot/internal/domain/account"
 	"ItsBagelBot/pkg/importer"
+
+	"ItsBagelBot/web/console/platform/session"
 
 	"ItsBagelBot/web/admin/access"
 	"ItsBagelBot/web/admin/actions"
@@ -29,9 +32,8 @@ const (
 )
 
 var (
-	grantStatuses = []string{"free", "paid", "vip"}
-	datePattern   = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
-	usagePattern  = regexp.MustCompile(`^(?:[0-9]{1,2}|100)$`)
+	datePattern  = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
+	usagePattern = regexp.MustCompile(`^(?:[0-9]{1,2}|100)$`)
 
 	grantEmailNotice = map[services.GrantEmailOutcome]string{
 		"sent":     "admin.users.grantEmail.sent",
@@ -49,8 +51,24 @@ const (
 	enrollAfter
 )
 
+var errTermsPending = errors.New("the owner has not accepted the terms yet")
+
+func requireOnboarded(ctx context.Context, svc *services.Services, ref services.UserRef) error {
+	subject, err := svc.UserLookup(ctx, ref.ActorID, ref.UserID, true)
+	if err != nil {
+		return err
+	}
+	if !subject.Onboarded {
+		return errTermsPending
+	}
+	return nil
+}
+
 func needsEnrollment(subject *user) bool {
-	return subject != nil && subject.IsActive && !subject.Banned
+	if subject == nil || !subject.Onboarded {
+		return false
+	}
+	return subject.IsActive && !subject.Banned
 }
 
 func withEnrollment(mode syncMode, run runner) runner {
@@ -114,18 +132,26 @@ func flag(spec flagSpec) mutation[bool] {
 	}
 }
 
+func activate(ctx context.Context, svc *services.Services, ref services.UserRef) (*user, error) {
+	if err := requireOnboarded(ctx, svc, ref); err != nil {
+		return nil, err
+	}
+	return svc.UserSetActive(ctx, ref, true)
+}
+
+func deactivate(ctx context.Context, svc *services.Services, ref services.UserRef) (*user, error) {
+	return svc.UserSetActive(ctx, ref, false)
+}
+
 var activeMutation = mutation[bool]{
 	audit:  "set_active",
 	parse:  parseActive,
 	detail: strconv.FormatBool,
 	run: func(ctx context.Context, svc *services.Services, ref services.UserRef, active bool) (*user, error) {
-		mode := unenrollFirst
 		if active {
-			mode = enrollAfter
+			return withEnrollment(enrollAfter, activate)(ctx, svc, ref)
 		}
-		return withEnrollment(mode, func(ctx context.Context, svc *services.Services, ref services.UserRef) (*user, error) {
-			return svc.UserSetActive(ctx, ref, active)
-		})(ctx, svc, ref)
+		return withEnrollment(unenrollFirst, deactivate)(ctx, svc, ref)
 	},
 	notice: func(r *web.Request, subject *user, _ bool) string {
 		state := "false"
@@ -170,15 +196,15 @@ func parsePaidGrant(form map[string]string, now time.Time) (*statusGrant, *actio
 	if notify {
 		detail += " email=requested"
 	}
-	return &statusGrant{status: "paid", expiresAt: end.Format(isoMillis), detail: detail, notify: notify}, nil
+	return &statusGrant{status: string(account.Paid), expiresAt: end.Format(isoMillis), detail: detail, notify: notify}, nil
 }
 
 func parseStatus(form map[string]string) (*statusGrant, *actions.Refusal) {
 	status := strings.TrimSpace(form["status"])
-	if !slices.Contains(grantStatuses, status) {
+	if _, known := account.ParseStatus(status); !known {
 		return nil, actions.BadRequest("invalid status")
 	}
-	if status != "paid" {
+	if status != string(account.Paid) {
 		return &statusGrant{status: status, detail: "status=" + status}, nil
 	}
 	return parsePaidGrant(form, time.Now().UTC())
@@ -325,8 +351,12 @@ var actionTable = map[string]handler{
 	"impersonate": withTarget(access.UsersImpersonate, impersonate),
 	"delete": userAction(access.UsersDelete, fixed(fixedSpec{
 		audit: "delete", notice: resultKey + "userDeleted",
-		run: withEnrollment(unenrollFirst, func(ctx context.Context, svc *services.Services, ref services.UserRef) (*user, error) {
-			return nil, svc.UserDelete(ctx, ref)
-		}),
+		run: func(ctx context.Context, svc *services.Services, ref services.UserRef) (*user, error) {
+			if err := svc.UserDelete(ctx, ref); err != nil {
+				return nil, err
+			}
+			svc.Revocations.RevokeAll(ctx, ref.UserID, session.TTL)
+			return nil, nil
+		},
 	})),
 }

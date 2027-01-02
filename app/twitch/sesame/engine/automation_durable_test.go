@@ -17,6 +17,7 @@ import (
 	automationrpc "ItsBagelBot/internal/domain/rpc/automation"
 	automationsrpc "ItsBagelBot/internal/domain/rpc/automations"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/idempotency"
 
 	"github.com/stretchr/testify/assert"
@@ -198,6 +199,17 @@ func TestDurableKeepsArgsLocalsAndEventAcrossTakeover(t *testing.T) {
 	rig.kill(0)
 	rig.awaitRecord(t, runID)
 	assert.Equal(t, []string{"alpha! alpha alpha"}, rig.texts(t))
+}
+
+func TestDurableKeepsTheMentionTargetAcrossTakeover(t *testing.T) {
+	rig := newDurableRig(t, queueRigOptions{}, prank(delayMS(300), awardMention()))
+	env := mentionEnv("!prank", "555", "First")
+	env.BroadcasterUserID = strconv.FormatUint(rig.bid, 10)
+	process(t, rig.replicas[0], env)
+	rig.kill(0)
+
+	require.Eventually(t, func() bool { return rig.loyalty.adjustCount() == 1 }, durableTestSettle, time.Millisecond)
+	assert.Equal(t, []BalanceAdjustment{{BroadcasterID: rig.bid, ViewerID: 555, ViewerLogin: "first", Value: 5}}, rig.loyalty.adjusts)
 }
 
 func TestDurableLoopResumesRemainingIterations(t *testing.T) {
@@ -510,7 +522,7 @@ func downRig(t *testing.T, store DurableStore, autos ...automation.Automation) (
 	pub, runs := &fakePublisher{}, &autoRunLog{}
 	timing := durableTestTiming
 	d := Deps{
-		Proj: fakeReader{modules: map[string]projection.ModuleView{AutomationsModuleName: on()}}, Live: liveAlways{}, Cooldown: NoopCooldown{}, Pub: pub, Log: zap.New(core), Loyalty: &autoLoyalty{},
+		Proj: fakeReader{modules: map[string]projection.ModuleView{catalog.ModAutomations: on()}}, Live: liveAlways{}, Cooldown: NoopCooldown{}, Pub: pub, Log: zap.New(core), Loyalty: &autoLoyalty{},
 		Automations: AutomationDeps{Source: autoSource{list: autos}, Runs: runs, Durable: store, durableTiming: timing},
 	}
 	p := NewPipeline(d, NewRegistry(zap.NewNop()), Config{OutgressPremium: premiumSubj, OutgressStandard: standardSubj})

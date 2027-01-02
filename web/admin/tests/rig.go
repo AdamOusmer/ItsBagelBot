@@ -25,9 +25,9 @@ type Rig struct {
 	Role   adminauth.Role
 }
 
-func NewRig(t *testing.T, role adminauth.Role, edit func(*session.Session)) *Rig {
+func NewRig(t *testing.T, role adminauth.Role, edit func(*session.Session), with ...laraveltest.Option) *Rig {
 	t.Helper()
-	client, conn := NewWithNATS(t)
+	client, conn := NewWithNATS(t, with...)
 	client = client.WithoutRedirects()
 	uid := consoletest.UniqueID()
 	now := time.Now().Unix()

@@ -8,6 +8,7 @@ import (
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/modulevars"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 	"context"
 	"errors"
@@ -32,17 +33,15 @@ func withVariables(d engine.Deps, m module.Module) module.Module {
 
 func moduleVariableReaders(d engine.Deps, name string) map[string]variableRead {
 	switch name {
-	case "valorant":
+	case catalog.ModValorant:
 		return valorantVariableReaders(d)
-	case "clashroyale":
+	case catalog.ModClashroyale:
 		return clashVariableReaders(d)
-	case "fortnite":
+	case catalog.ModFortnite:
 		return fortniteVariableReaders(d)
-	case "codm":
-		return codmVariableReaders(d)
-	case "mcsr":
+	case catalog.ModMcsr:
 		return mcsrVariableReaders(d)
-	case "urchin":
+	case catalog.ModUrchin:
 		return urchinVariableReaders(d)
 	default:
 		return localVariableReaders(d, name)
@@ -70,7 +69,7 @@ func gossipVariables[C any, R any](d engine.Deps, route engine.GossipRoute,
 			return nil, nil
 		}
 		var reply R
-		if err := d.Gossip.Call(ctx, route, req, &reply); err != nil {
+		if err := d.Gossip.Call(ctx, route, withStreamStart(ctx, d, req), &reply); err != nil {
 			return nil, err
 		}
 		return gossipVariablePalette(c, route, &reply, palette)
@@ -89,9 +88,9 @@ func variableStatsCall[C any](c *module.Context) (statsCall[C], error) {
 
 func variableRequestHasTarget(endpoint string, request gossiprpc.Request) bool {
 	switch endpoint {
-	case "shop", "leaderboard":
+	case gossiprpc.EndpointShop, gossiprpc.EndpointLeaderboard:
 		return true
-	case "versus":
+	case gossiprpc.EndpointVersus:
 		return request.Account != "" && request.AccountB != ""
 	default:
 		return request.Account != ""
@@ -140,7 +139,7 @@ func gossipVariablePalette[R any](c *module.Context, route engine.GossipRoute, r
 		return values, nil
 	}
 	retainVariableIdentity(values)
-	if state.Unranked && route.Provider == "valorant" {
+	if state.Unranked && route.Provider == gossiprpc.ProviderValorant {
 		values["tier"] = "Unranked"
 	}
 	return values, nil

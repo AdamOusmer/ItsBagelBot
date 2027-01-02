@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
@@ -96,7 +97,7 @@ type invocation struct {
 
 func (i invocation) envelope() lane.Envelope {
 	return lane.Envelope{
-		Type:              chatType,
+		Type:              eventsub.ChatMessage,
 		Lane:              "standard",
 		Text:              cmp.Or(i.text, "!hello"),
 		BroadcasterUserID: strconv.FormatUint(cmp.Or(i.channel, 123), 10),
@@ -240,7 +241,7 @@ func TestValkeyCommandCooldownAcrossReplicas(t *testing.T) {
 		keys := []string{CommandCooldownKey(channel, "hello")}
 		for v := range 3 {
 			viewerCtx := &module.Context{Env: invocation{channel: channel, viewer: strconv.Itoa(v)}.envelope(), BroadcasterID: channel}
-			keys = append(keys, gateRule{name: "hello"}.viewerCooldownKey(viewerCtx))
+			keys = append(keys, ViewerCooldownKey(viewerCtx, "hello"))
 		}
 		client.Do(ctx, client.B().Del().Key(keys...).Build())
 	})

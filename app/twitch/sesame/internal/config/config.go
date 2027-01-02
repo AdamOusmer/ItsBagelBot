@@ -39,7 +39,6 @@ type Config struct {
 	ProjectionLiveSubject string
 	SpecialUserIDs        string
 	AutoRefundChannel     string
-	CheckinChannelID      string
 	BotUserID             string
 
 	PrivateFailureText bool
@@ -61,6 +60,7 @@ type Config struct {
 	LeaderboardBaseURL      string
 	QueueBaseURL            string
 	GossipRPCPrefix         string
+	CheckSongRollout        bool
 	LoyaltyRPCPrefix        string
 	OutgressRPCPrefix       string
 }
@@ -94,9 +94,8 @@ func Load() *Config {
 		SpecialUserIDs: env.Get("TWITCH_SPECIAL_USER_IDS", ""),
 
 		AutoRefundChannel: env.Get("TWITCH_AUTOREFUND_CHANNEL", ""),
-		CheckinChannelID:  env.Get("TWITCH_CHECKIN_CHANNEL_ID", ""),
 
-		BotUserID: env.Get("TWITCH_BOT_USER_ID", ""),
+		BotUserID: conf.BotUserID(),
 
 		PrivateFailureText: env.Get("SESAME_PRIVATE_FAILURE_TEXT", "false") == "true",
 		ShieldEnabled:      env.Get("SESAME_NUKE_SHIELD", "false") == "true",
@@ -118,7 +117,8 @@ func Load() *Config {
 		LeaderboardBaseURL: strings.TrimRight(env.Get("SESAME_LEADERBOARD_BASE_URL", "https://leaderboard.itsbagelbot.com"), "/"),
 		QueueBaseURL:       strings.TrimRight(env.Get("SESAME_QUEUE_BASE_URL", "https://queue.itsbagelbot.com"), "/"),
 
-		GossipRPCPrefix: conf.GossipPrefix.Get(),
+		CheckSongRollout: env.GetBool("CHECK_SONG_ROLLOUT", false),
+		GossipRPCPrefix:  conf.GossipPrefix.Get(),
 
 		LoyaltyRPCPrefix: conf.LoyaltyPrefix.Get(),
 

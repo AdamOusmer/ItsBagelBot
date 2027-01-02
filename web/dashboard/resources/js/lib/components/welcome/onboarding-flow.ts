@@ -2,7 +2,7 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import { LOCALES, type Locale } from '@bagel/kit/i18n';
-import { SETUP_FEATURES, isSetupFeature, type SetupFeature } from '#lib/onboarding-features';
+import { SETUP_FEATURES, isLinkFeature, isSetupFeature, type SetupFeature } from '#lib/onboarding-features';
 import { SPOTIFY_SCREENS } from '#lib/components/spotify/spotify-setup';
 
 export type Setup = 'start-new' | 'integrate' | 'import' | 'quiet';
@@ -28,6 +28,7 @@ export const PHASE_LABELS = Object.freeze({
   basics: 'onboarding.phaseBasics',
   features: 'onboarding.phaseFeatures',
   setup: 'onboarding.phaseSetup',
+  spotify: 'onboarding.featureSpotify',
   done: 'onboarding.phaseDone'
 });
 
@@ -44,17 +45,21 @@ export const FEATURE_KEYS = Object.freeze({
 
 const basics = (id: StepId): FlowStep => ({ id, phase: 'basics' });
 
-function featureSteps(feature: SetupFeature): FlowStep[] {
-  if (feature !== 'songqueue') return [{ id: `link:${feature}`, phase: 'setup' }];
-  return SPOTIFY_SCREENS.map((screen) => ({ id: `spotify:${screen}`, phase: 'setup' }));
-}
+const spotifySteps = SPOTIFY_SCREENS.map((screen): FlowStep => ({ id: `spotify:${screen}`, phase: 'spotify' }));
 
 export function flowSteps(state: FlowState): FlowStep[] {
   const asked = [state.askTerms && basics('consent'), state.askEmails && basics('emails'), state.askReplay && basics('improve')];
   const head = [basics('hello'), ...asked.filter((step): step is FlowStep => !!step), basics('type')];
   if (state.setup === 'import') return head;
-  const picked = SETUP_FEATURES.filter((f) => state.picked.includes(f));
-  return [...head, { id: 'features', phase: 'features' }, ...picked.flatMap(featureSteps), { id: 'finish', phase: 'done' }];
+  const links = SETUP_FEATURES.filter(isLinkFeature).filter((f) => state.picked.includes(f));
+  const wantsSpotify = state.picked.includes('songqueue');
+  return [
+    ...head,
+    { id: 'features', phase: 'features' },
+    ...links.map((f): FlowStep => ({ id: `link:${f}`, phase: 'setup' })),
+    { id: 'finish', phase: wantsSpotify ? 'setup' : 'done' },
+    ...(wantsSpotify ? spotifySteps : [])
+  ];
 }
 
 export const featureOf = (stepId: string): SetupFeature | null => {
@@ -68,6 +73,7 @@ export type SavedTour = {
   picked: SetupFeature[];
   done: SetupFeature[];
   skipped: SetupFeature[];
+  setupSaved: boolean;
   locale: Locale;
 };
 
@@ -77,5 +83,13 @@ export function parseTour(raw: string | null): SavedTour | null {
   const v = JSON.parse(raw ?? 'null') as Partial<SavedTour> | null;
   if (!v || typeof v.step !== 'string') return null;
   if (!SETUPS.includes(v.setup as Setup) || !LOCALES.includes(v.locale as Locale)) return null;
-  return { step: v.step, setup: v.setup as Setup, picked: features(v.picked), done: features(v.done), skipped: features(v.skipped), locale: v.locale as Locale };
+  return {
+    step: v.step,
+    setup: v.setup as Setup,
+    picked: features(v.picked),
+    done: features(v.done),
+    skipped: features(v.skipped),
+    setupSaved: v.setupSaved === true,
+    locale: v.locale as Locale
+  };
 }

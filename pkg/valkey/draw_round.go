@@ -305,7 +305,6 @@ func (k RoundKeys) Shift(ctx context.Context, client valkey_go.Client, s PhaseSh
 type DrawSchedule struct {
 	RoundID, Revision string
 	After, TTL        time.Duration
-	Parked            bool
 	Retry             bool
 }
 
@@ -320,18 +319,14 @@ if ttl > 0 then
 end
 local now = now_ms()
 local refusal_at = tonumber(redis.call('HGET', KEYS[1], 'refusal_at'))
-if ARGV[5] == 'true' then
-  if not refusal_at then return redis.call('ZREM', KEYS[2], ARGV[1]) end
-  return redis.call('ZADD', KEYS[2], math.max(now + 1, refusal_at), ARGV[1])
-end
 local next = now + tonumber(ARGV[3])
-if refusal_at and ARGV[6] ~= 'true' then next = math.min(next, math.max(now + 1, refusal_at)) end
+if refusal_at and ARGV[5] ~= 'true' then next = math.min(next, math.max(now + 1, refusal_at)) end
 return redis.call('ZADD', KEYS[2], next, ARGV[1])
 `)
 
 func (k RoundKeys) Schedule(ctx context.Context, client valkey_go.Client, s DrawSchedule) error {
 	args := []string{s.RoundID, s.Revision, strconv.FormatInt(s.After.Milliseconds(), 10),
-		strconv.FormatInt(s.TTL.Milliseconds(), 10), strconv.FormatBool(s.Parked), strconv.FormatBool(s.Retry)}
+		strconv.FormatInt(s.TTL.Milliseconds(), 10), strconv.FormatBool(s.Retry)}
 	keys := []string{k.Round, k.Due, drawOptionalKey(k.Entries, k.Round), drawOptionalKey(k.Labels, k.Round),
 		drawOptionalKey(k.Slots, k.Round), drawOptionalKey(k.Active, k.Round), drawOptionalKey(k.Refused, k.Round),
 		drawOptionalKey(k.RefusalPending, k.Round), drawOptionalKey(k.Joinable, k.Round)}

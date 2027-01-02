@@ -10,11 +10,11 @@
   import Icon from '@bagel/ui/svelte/Icon.svelte';
   import type { IconName } from '@bagel/ui/lib/icons';
   import { getI18n } from '@bagel/kit/i18n/context';
-  import { clockFace, type ActivityFeed, type ActivityKind } from '#lib/overview-live';
+  import { momentFace, type ActivityFeed, type ActivityKind } from '#lib/overview-live';
 
   const { t, locale } = getI18n();
 
-  let { feed, stale = false }: { feed: ActivityFeed; stale?: boolean } = $props();
+  let { feed, now, stale = false }: { feed: ActivityFeed; now: number; stale?: boolean } = $props();
 
   const KIND_LABEL: Record<ActivityKind, string> = {
     command: 'overview.kindCommand',
@@ -69,7 +69,7 @@
             <Icon name={symbols[row.kind]} size={17} />
           </span>
           <span class="ov-log__text" title={row.meta}>{row.text}</span>
-          <span class="ov-log__time">{clockFace(row.at, locale)}</span>
+          <span class="ov-log__time">{momentFace(row.at, now, locale)}</span>
         </li>
       {/each}
     </ul>

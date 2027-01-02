@@ -2,15 +2,16 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
+  import { navigating } from '$app/state';
   import { goto } from '$app/navigation';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { POWERED_STYLES, SONG_STYLES, defaultSongsConfig, defaultPoweredConfig, type SongStyle } from '@bagel/kit/overlays';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
   import Grid from '@bagel/ui/svelte/Grid.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
+  import PageNotice from '#lib/components/shared/PageNotice.svelte';
   import SpotifySetup from '#lib/components/spotify/SpotifySetup.svelte';
   import { spotifyFeedback } from '#lib/components/spotify/spotify-setup';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
@@ -21,22 +22,25 @@
   import { toast } from '@bagel/ui/svelte/toast';
   import { postAction } from '#lib/client-actions.svelte';
   import type { OverlayView } from '#lib/wire/overlays';
-  import { editorUrl, getOverlayLinks, getOverlayDraft, matchingDraft, studioPreviewUrl, type StudioConfig } from '#lib/routes/overlays/links';
+  import { editorUrl, getOverlayLinks, getOverlayDraft, matchingDraft, type StudioConfig } from '#lib/routes/overlays/links';
+  import { layouts, mcsrConfig } from '#lib/routes/overlays/mcsr';
   import StyleCatalog from '#lib/routes/overlays/StyleCatalog.svelte';
   import { SITE_LOGO } from '@bagel/kit/site-links';
   import WidgetArt from '@bagel/ui/drawings/WidgetArt.svelte';
   import DashboardAurora from '@bagel/ui/drawings/DashboardAurora.svelte';
   import type { SystemSettings } from '#lib/wire/overlays';
 
-  let { target, previewOrigin, isPremium, category, spotify, selectedStyle, displayName = '' }: {
-    category: 'widgets' | 'spotify' | 'support';
+  let { target, previewOrigin, isPremium, alpha, unavailable, category, spotify, selectedStyle, displayName = '' }: {
+    category: 'widgets' | 'spotify' | 'mcsr' | 'support';
     selectedStyle?: SongStyle;
     displayName?: string;
     spotify?: { connected: boolean; needsReconnect: boolean; app: { present: boolean; clientId: string };
-      redirectUri: string; errorSlug: string; connectWarning: string };
+      redirectUri: string; errorSlug: string };
     target: SystemSettings | null;
     previewOrigin: string;
     isPremium: boolean;
+    alpha: boolean;
+    unavailable: boolean;
   } = $props();
   const { t } = getI18n();
   let busy = $state(false);
@@ -45,17 +49,24 @@
   const categories = $derived([
     { id: 'widgets', label: t('overlays.libraryWidgets'), href: '/overlays/browse', line: t('overlays.subtitle') },
     { id: 'spotify', label: 'Spotify', href: '/overlays/browse/spotify', line: t('overlays.songsBanner.line'), count: SONG_STYLES.length },
+    { id: 'mcsr', label: 'MCSR Ranked', href: '/overlays/browse/mcsr', line: t('overlays.mcsr.description'), count: layouts.length },
     { id: 'support', label: t('overlays.librarySupport'), href: '/overlays/browse/support', line: t('overlays.banner.line'), count: POWERED_STYLES.length }
-  ]);
+  ].filter(item => item.id !== 'mcsr' || alpha));
   const active = $derived(categories.find(c => c.id === category)!);
   const title = $derived(t(target ? 'overlays.changeStyle' : 'overlays.songBrowse'));
-  const tabs = $derived(categories.map(c => ({ href: c.href, label: c.label, count: c.count, current: c.id === category })));
+  const tabs = $derived(categories.map(({ href, label, count, id }) => ({
+    href, label, count, current: id === category, pending: href === navigating.to?.url.pathname
+  })));
   const choices = $derived(tabs.map(({ href, label }) => ({ value: href, label })));
   const searchable = $derived(category !== 'widgets');
-  const editor = $derived(target ? editorUrl(category === 'support' ? 'powered' : 'songqueue', target.id) : '/overlays/hub');
+  const editor = $derived(target ? editorUrl(category === 'mcsr' ? 'mcsr' : category === 'support' ? 'powered' : 'songqueue', target.id) : '/overlays/hub');
   const links = getOverlayLinks();
   const draft = getOverlayDraft();
   const current = $derived.by(() => {
+    if (category === 'mcsr') {
+      const pending = target && matchingDraft(draft.current, target);
+      return pending ?? mcsrConfig(target?.widget?.settings);
+    }
     const support = category === 'support';
     if (!target) return support ? defaultPoweredConfig() : defaultSongsConfig();
     return matchingDraft(draft.current, target) ?? (support ? target.config : target.songs);
@@ -90,6 +101,7 @@
 
   async function choose(next: StudioConfig) {
     if (!target) {
+      if ('kind' in next) return add(next.kind, next.style);
       if ('directions' in next) return add('powered', next.style);
       if (!connected) return goto('/overlays/browse/spotify?style=' + next.style);
       return add('songqueue', next.style);
@@ -98,34 +110,43 @@
     await goto(editor, { replace: true });
   }
 
+  const entryStyle = '--card-bg: transparent; --card-shadow: none; --card-shadow-raised: none; --card-radius: 0';
 </script>
+
+{#snippet entry(id: string, label: string, line: string)}
+  <div class="caption">
+    <WidgetArt logo={SITE_LOGO.standard} music={id === 'spotify'} ranked={id === 'mcsr'} pet={id === 'pet'} />
+    <div class="copy">
+      <Heading as="h2" level={5}><bb-fit>{label}</bb-fit></Heading>
+      <Text size="sm" tone="muted">{line}</Text>
+    </div>
+    <span class="forward"><Icon name="chevron" size={18} /></span>
+  </div>
+{/snippet}
 
 <svelte:head><title>{title}</title></svelte:head>
 {#if selectedStyle && spotify}
   {@const style = selectedStyle}
   <SpotifySetup name={displayName} {connected} overlay={{ style, busy, finish: () => run(() => add('songqueue', style)) }}
     setup={{ app: spotify.app, redirectUri: spotify.redirectUri, handoffUrl: '',
-      ...spotifyFeedback(spotify.errorSlug, spotify.connectWarning, t) }} />
+      ...spotifyFeedback(spotify.errorSlug, t) }} />
 {:else}
-{#key category}
-<section class="screen active library">
-  <DashboardAurora />
-  <PageHead compact {title} description={active.line}>
-    {#snippet trailing()}
-      {#if target}
+<div class="library" class:change-style={!!target}>
+  {#if target}
+    <DashboardAurora />
+    <PageHead compact {title} description={active.line}>
+      {#snippet trailing()}
         <Button variant="secondary" disabled={busy} onclick={() => goto(editor, { replace: true })}>{t('common.cancel')}</Button>
-      {:else}
-        <ButtonLink variant="secondary" href="/overlays/hub"><Icon name="arrowLeft" size={14} /><bb-fit>{t('overlays.yours')}</bb-fit></ButtonLink>
-      {/if}
-    {/snippet}
-  </PageHead>
+      {/snippet}
+    </PageHead>
+  {/if}
   <div class="dock">
     <div class="bar">
       <div class="lead">
         {#if target}
           <div class="current">
             <Heading variant="label" level={6} as="span">{t('overlays.songStyle')}</Heading>
-            <Heading level={6} as="span"><bb-fit>{t(`overlays.songStyleOption.${current.style ?? 'classic'}`)}</bb-fit></Heading>
+            <Heading level={6} as="span"><bb-fit>{'kind' in current ? t('overlays.mcsr.' + current.style) : t(`overlays.songStyleOption.${current.style ?? 'classic'}`)}</bb-fit></Heading>
           </div>
         {:else}
           <div class="tabs">
@@ -144,33 +165,37 @@
       {/if}
     </div>
   </div>
+  {#if unavailable}
+    <PageNotice tone="warning" gap="24px">{t('overlays.unavailable')}</PageNotice>
+  {/if}
   {#if category === 'widgets'}
     <Grid min="24.25rem" gap={6}>
       {#each categories.slice(1) as c}
-        <Card as="a" href={c.href} flush style="--card-bg: transparent; --card-shadow: none; --card-shadow-raised: none; --card-radius: 0">
-          <div class="caption">
-            <WidgetArt logo={SITE_LOGO.standard} music={c.id === 'spotify'} />
-            <div class="copy">
-              <Heading as="h2" level={5}><bb-fit>{c.label}</bb-fit></Heading>
-              <Text size="sm" tone="muted">{c.line}</Text>
-            </div>
-            <span class="forward"><Icon name="chevron" size={18} /></span>
-          </div>
+        <Card as="a" href={c.href} flush style={entryStyle}>
+          {@render entry(c.id, c.label, c.line)}
         </Card>
       {/each}
+      {#if alpha}
+        <Card as="button" type="button" flush disabled={busy} onclick={() => run(() => add('pet'))}
+          style={entryStyle + '; border: 0; padding: 0; color: inherit; font: inherit; text-align: start; cursor: pointer'}>
+          {@render entry('pet', t('overlays.pet.title'), t('overlays.pet.description'))}
+        </Card>
+      {/if}
     </Grid>
   {:else}
-    <StyleCatalog config={current} {previewOrigin} adding={!target} {busy} query={search}
-      premium={isPremium} onPick={(next) => run(() => choose(next))} />
+    {#key category}
+      <StyleCatalog config={current} {previewOrigin} adding={!target} {busy} query={search}
+        premium={isPremium} onPick={(next) => run(() => choose(next))} />
+    {/key}
   {/if}
-</section>
-{/key}
+</div>
 {/if}
 
 <style>
-  :global(#main-content:has(.library)) { container-type: inline-size; }
-  .library { --bb-muted: #cbd3d7; isolation: isolate; position: relative; padding-top: clamp(24px, 4cqw, 62px); }
-  .dock { container-type: inline-size; margin-block: clamp(36px, 5cqw, 80px) 24px; }
+  :global(#main-content:has(.change-style)) { container-type: inline-size; }
+  .change-style { --bb-muted: #cbd3d7; isolation: isolate; position: relative; padding-top: clamp(24px, 4cqw, 62px); }
+  .dock { container-type: inline-size; margin-bottom: 24px; }
+  .change-style .dock { margin-top: clamp(36px, 5cqw, 80px); }
   .bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
   .lead { flex: 1; }
   .picker { display: none; }

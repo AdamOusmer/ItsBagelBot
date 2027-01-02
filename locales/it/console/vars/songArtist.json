@@ -1,0 +1,5 @@
+{
+  "name": "Artista del brano",
+  "hint": "solo il nome dell'artista, la seconda metà di {song}",
+  "desc": "Solo il nome dell'artista, la seconda metà di {song}. Se non suona nulla, restituisce vuoto. Richiede il modulo Richieste brani."
+}

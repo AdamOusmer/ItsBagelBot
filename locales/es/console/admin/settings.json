@@ -2,5 +2,8 @@
   "title": "Ajustes",
   "language": "Idioma",
   "languageHint": "Elige el idioma del panel de administración.",
-  "languageSaveError": "No se pudo cambiar el idioma."
+  "languageSaveError": "No se pudo cambiar el idioma.",
+  "botHint": "Abre el enlace en un navegador con la sesión de Twitch del bot iniciada.",
+  "botCopy": "Copiar enlace",
+  "botConnect": "Conectar bot"
 }

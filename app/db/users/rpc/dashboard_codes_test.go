@@ -65,6 +65,7 @@ func TestStateGetReplyCodes(t *testing.T) {
 		{"missing account is not_found", "state_get", state("1002"), domainrpc.CodeNotFound},
 		{"unknown login is not_found", "login_resolve", login("nobody"), domainrpc.CodeNotFound},
 		{"malformed login is invalid", "login_resolve", login("no spaces"), domainrpc.CodeInvalid},
+		{"an absent grant has no refusal", "grant_has", usersrpc.GrantHasRequest{BroadcasterUserID: "1001"}, domainrpc.CodeOK},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -77,5 +78,6 @@ func TestStateGetReplyCodes(t *testing.T) {
 	t.Run("database failure is a transient code", func(t *testing.T) {
 		require.Contains(t, transient, call("state_get", state("1003")).Code)
 		require.Contains(t, transient, call("login_resolve", login("mavey")).Code)
+		require.Contains(t, transient, call("grant_has", usersrpc.GrantHasRequest{BroadcasterUserID: "1001"}).Code)
 	})
 }

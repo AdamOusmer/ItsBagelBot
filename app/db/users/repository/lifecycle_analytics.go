@@ -6,6 +6,7 @@ package repository
 import (
 	catalog "ItsBagelBot/internal/domain/analytics"
 	"ItsBagelBot/internal/domain/lifecycle"
+	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 )
 
 type lifecycleEdge struct {
@@ -34,7 +35,7 @@ var lifecycleEdges = []lifecycleEdge{
 	}},
 }
 
-var migrationActions = map[string]bool{"seed": true, "seed_ack": true, "seed_blocked": true}
+var migrationActions = map[usersrpc.LifecycleAction]bool{usersrpc.LifecycleSeed: true, usersrpc.LifecycleSeedAck: true, usersrpc.LifecycleSeedBlocked: true}
 
 func (r *Users) recordLifecycle(m lifecycleMutation) {
 	r.recordDesiredEnabled(m)

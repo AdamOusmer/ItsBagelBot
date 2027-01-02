@@ -1,0 +1,32 @@
+{
+  "stageOf": "Fase {n} di {total}",
+  "follow": "Segui live",
+  "about": {
+    "preflight": "Controlla che i controlli obbligatori passino sul commit da rilasciare.",
+    "merge_prs": "Unisce ogni pull request selezionata una volta superati i controlli, aggiornando prima i branch obsoleti.",
+    "changelog": "Apre e unisce una pull request che aggiunge il file changelog di questa versione a main.",
+    "tag": "Crea il tag di versione sul commit del changelog. Tutto ciò che non è su main viene rifiutato.",
+    "release": "Pubblica la release GitHub per il tag, usando i punti salienti del changelog come note.",
+    "build": "Attende il completamento del workflow delle immagini su GitHub e segue i job di compilazione di ogni immagine.",
+    "digests": "Recupera ogni immagine compilata e controlla che abbia entrambe le architetture, il commit giusto e la provenienza.",
+    "pin_pr": "Apre e unisce una pull request che fissa i manifest di main ai nuovi digest delle immagini.",
+    "promote": "Sposta il branch di deploy al commit fissato. Flux aggiorna il cluster da lì."
+  },
+  "state": {
+    "pending": "Parte quando le fasi precedenti terminano.",
+    "running": "In esecuzione ora.",
+    "waiting": "In pausa finché qualcosa fuori dall'esecuzione non è pronto.",
+    "succeeded": "Fatto.",
+    "failed": "Fermata qui. Nulla dopo è stato eseguito.",
+    "skipped": "Non necessaria per questa esecuzione.",
+    "cancelled": "Annullata prima di terminare."
+  },
+  "nowBuilding": "Compilazione",
+  "nowOf": "{n} di {total}",
+  "nowAllBuilt": "Tutte le {total} immagini compilate",
+  "jobs": "{done} di {total} job completati",
+  "openJob": "Apri job",
+  "noStages": "Nessuna fase ancora",
+  "noStagesBody": "Le fasi compaiono qui appena inizia l'esecuzione.",
+  "loadFailed": "Impossibile caricare questa esecuzione."
+}

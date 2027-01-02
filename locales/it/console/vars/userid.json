@@ -1,0 +1,5 @@
+{
+  "name": "ID dello spettatore",
+  "hint": "l'ID utente Twitch di chi ha eseguito il comando",
+  "desc": "L'ID utente Twitch dello spettatore. Non cambia mai, nemmeno dopo un cambio nome."
+}

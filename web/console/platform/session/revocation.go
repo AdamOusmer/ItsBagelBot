@@ -23,6 +23,9 @@ const (
 	readCacheTTL      = 2 * time.Second
 	readCacheMax      = 10_000
 	localRevokeTTL    = 10 * time.Second
+
+	streamLifetime      = 5 * time.Minute
+	streamCheckInterval = 5 * time.Second
 )
 
 type stamped[T any] struct {
@@ -158,6 +161,36 @@ func revokedBy(found valkey.Revocation, s Session) bool {
 }
 
 func (r *Revocations) IsRevoked(ctx context.Context, s Session) bool {
+	if r.accountRevoked(ctx, s) {
+		return true
+	}
+	if !s.Impersonating() {
+		return false
+	}
+	s.UserID = s.ImpersonatorID
+	return r.accountRevoked(ctx, s)
+}
+
+func (r *Revocations) StreamContext(ctx context.Context, s Session) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithTimeout(ctx, streamLifetime)
+	go func() {
+		ticker := time.NewTicker(streamCheckInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				if r.IsRevoked(ctx, s) {
+					cancel()
+				}
+			}
+		}
+	}()
+	return ctx, cancel
+}
+
+func (r *Revocations) accountRevoked(ctx context.Context, s Session) bool {
 	if r.revokedHere(s, time.Now()) {
 		return true
 	}

@@ -100,9 +100,10 @@ export function goveeGroupErrors(draft: GoveeDraft): GoveeGroupErrors {
   };
 }
 
-export function goveeFormFields(draft: GoveeDraft): Record<string, string> {
+export function goveeFormFields(draft: GoveeDraft, rewardId: string): Record<string, string> {
   return {
     ...rewardCoreFormFields(draft, namespaceGoveeReply),
+    reward_id: rewardId,
     allow_off: draft.allowOff ? 'on' : '',
     allow_offline: draft.liveOnly ? '' : 'on'
   };
@@ -110,8 +111,7 @@ export function goveeFormFields(draft: GoveeDraft): Record<string, string> {
 
 export function goveeGroupFormFields(draft: GoveeDraft, rewardId: string): Record<string, string> {
   return {
-    ...goveeFormFields(draft),
-    reward_id: rewardId,
+    ...goveeFormFields(draft, rewardId),
     name: draft.name.trim(),
     lights: JSON.stringify(draft.lights)
   };

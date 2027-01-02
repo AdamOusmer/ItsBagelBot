@@ -14,6 +14,7 @@ type messageKey string
 
 var keys = map[string]messageKey{
 	"This account already has Premium coverage. Subscribing again is blocked while the current prize or plan is being reconciled.": "serverErrors.premiumAlreadyHeld",
+	"This account has a Tebex subscription that may still charge. Open Manage subscription to check or cancel it.":                 "serverErrors.subscriptionStillRunning",
 	"Too many test runs. Each one calls the real API. Wait about 10 seconds and try again.":                                        "serverErrors.fetchRate",
 	"Fix the highlighted fields first.":                        "serverErrors.fixFields",
 	"The fetch service did not answer. Try again in a moment.": "serverErrors.fetchService",

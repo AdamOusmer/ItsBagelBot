@@ -20,11 +20,14 @@ import (
 	"ItsBagelBot/internal/testnats"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/codec"
+	"ItsBagelBot/pkg/env/conf"
 
 	"github.com/nats-io/nats.go"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
+
+var defaultUsersAuthSubject = conf.AdminAuthPrefix.Default() + ".check"
 
 func TestGiveawayRPCCampaignLifecycle(t *testing.T) {
 	f := newGiveawayRPCFixture(t, giveawayengine.Config{NewAwardsEnabled: true})

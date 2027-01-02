@@ -9,7 +9,9 @@ import (
 	"regexp"
 	"slices"
 
+	"ItsBagelBot/internal/domain/account"
 	"ItsBagelBot/internal/domain/consent"
+	"ItsBagelBot/internal/domain/perm"
 	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
 )
 
@@ -272,20 +274,20 @@ var enums = map[Kind][]string{
 	KindPreset:    {"start-new", "integrate", "quiet", "import", "songs"},
 	KindToggle:    {"on", "off"},
 	KindChange:    {"created", "deleted"},
-	KindTier:      {"free", "paid", "vip"},
-	KindSource:    {"tebex", "admin", "giveaway", "vip"},
+	KindTier:      {string(account.Free), string(account.Paid), string(account.VIP)},
+	KindSource:    {string(account.SourceTebex), string(account.SourceAdmin), string(account.SourceGiveaway), "vip"},
 	KindBilling:   {"activate", "cancel_requested", "cancel_aborted", "revoke", "payment_failed", "expired"},
 	KindPage:      {"commands", "leaderboard", "songqueue"},
 	KindState:     {"on", "off"},
 	KindLink:      {"spotify", "govee", "fetch_key"},
 	KindActive:    {"active", "inactive"},
-	KindPerm:      {"everyone", "sub", "vip", "mod", "lead_mod", "broadcaster"},
+	KindPerm:      perm.Names(),
 	KindFlag:      {"online_only", "aliased", "cooldown", "counter"},
 	KindTrigger:   {"command", "event", "timer", "reward", "manual", "countdown"},
 	KindOutcome:   {"ok", "skipped", "partial", "failed", "limited"},
 	KindAge:       {"d0", "d1", "d2_6", "d7_13", "d14_29", "d30p"},
 	KindBlock:     {"perm", "offline", "cooldown"},
-	KindSong:      {"queued", "off", "perm", "offline", "not_found", "queue_full", "player_refused"},
+	KindSong:      {"queued", "off", "perm", "offline", "not_found", "queue_full", "player_refused", "blocked", "banned"},
 	KindFetch:     {"ok", "denied", "limited", "upstream_error", "timeout", "bad_def", "error"},
 	KindSend:      {"chat", "helix"},
 	KindDrop:      {"auth", "rejected", "exhausted", "chat_dropped"},
@@ -327,8 +329,8 @@ var enums = map[Kind][]string{
 		string(consent.AddressChanged),
 	},
 	KindSuppression:    {string(consent.SuppressUnsubscribe), string(consent.SuppressComplaint), string(consent.SuppressHardBounce)},
-	KindOverlaySection: names(overlaysrpc.UsageSections),
-	KindOverlayKind:    names(overlaysrpc.UsageKinds),
+	KindOverlaySection: names(overlaysrpc.UsageSections()),
+	KindOverlayKind:    names(overlaysrpc.UsageKinds()),
 }
 
 func names[T ~string](values []T) []string {

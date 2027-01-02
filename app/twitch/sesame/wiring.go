@@ -5,20 +5,22 @@ package main
 
 import (
 	"context"
-	"time"
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/engine/draw"
-	"ItsBagelBot/app/twitch/sesame/engine/songwatch"
 	"ItsBagelBot/app/twitch/sesame/internal/config"
 	"ItsBagelBot/app/twitch/sesame/internal/consumer"
 	"ItsBagelBot/app/twitch/sesame/modules"
 	"ItsBagelBot/internal/analytics"
 	"ItsBagelBot/internal/channelruntime"
+	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/idempotency"
+	"ItsBagelBot/pkg/playqueue"
 	"ItsBagelBot/pkg/ratelimit"
+	"ItsBagelBot/pkg/songqueue"
 	pkgvalkey "ItsBagelBot/pkg/valkey"
 
 	"github.com/nats-io/nats.go"
@@ -80,9 +82,10 @@ func buildDeps(w wireCtx, rt engineRuntime) engine.Deps {
 	accountsRPC := engine.NewAccountAgeRPC(in.nc, cfg.OutgressRPCPrefix)
 	followage := engine.NewFollowageRPC(in.nc, cfg.OutgressRPCPrefix)
 	winners := engine.NewGiveawayWinnersRPC(in.nc, cfg.ModulesRPCPrefix)
-	checker := engine.NewEligibility(rt.loyalty, followage, accountsRPC, winners)
+	checker := engine.NewEligibility(rt.loyalty, followage, accountsRPC,
+		engine.RecentWinners{Live: draw.NewLiveReader(in.vc), Stored: winners})
 	recipeState := engine.NewRecipeStateRPC(in.nc, cfg.ModulesRPCPrefix)
-	songs := engine.NewValkeySongQueueStore(in.vc, 24*time.Hour, log)
+	songs := w.songClient()
 	return engine.Deps{
 		AutomationHook: &engine.AutomationHook{},
 		Analytics:      rt.analytics,
@@ -117,9 +120,10 @@ func buildDeps(w wireCtx, rt engineRuntime) engine.Deps {
 		ChannelCounts:  engine.NewChannelCountsRPC(in.nc, cfg.OutgressRPCPrefix),
 		Viewers:        engine.NewViewerRPC(in.nc, cfg.OutgressRPCPrefix, rt.chatters, log),
 		Log:            log,
-		Queue:          engine.NewValkeyQueueStore(in.vc, 24*time.Hour, log),
+		Queue:          playqueue.NewStore(in.vc),
 		SongQueue:      songs,
-		SongWatch:      newSongWatch(w, gossipRPC, songs, rt.proj),
+		SongWatch:      songs,
+		SongOffers:     engine.NewValkeySongOffers(in.vc),
 		Draw:           newDraw(w, rt, drawPorts{verifier: checker, winners: winners}),
 		Eligibility:    checker,
 		Duel:           rt.duel,
@@ -131,6 +135,7 @@ func buildDeps(w wireCtx, rt engineRuntime) engine.Deps {
 		LoyaltyTick:        rt.tick,
 		Stats:              rt.stats,
 		StandingsSnapshots: rt.loyalty,
+		StreamHistory:      rt.loyalty,
 
 		Personality: engine.NewValkeyPersonality(in.vc, engine.NewPersonalityRPC(in.nc, cfg.ModulesRPCPrefix), log),
 
@@ -234,16 +239,47 @@ func watchExpiry[T interface{ StartExpiryWatcher(context.Context) }](w wireCtx, 
 	return store
 }
 
-func newSongWatch(w wireCtx, gossip engine.GossipCaller, songs engine.SongQueueStore, proj projection.Reader) *songwatch.Watch {
-	log := w.log.Named("songwatch")
-	pages := &songPages{log: log}
-	observer := &engine.SpotifyQueueObserver{Proj: proj, Gossip: gossip, Songs: songs, Pages: pages, Valkey: w.in.vc, Now: time.Now}
-	pages.watch = songwatch.New(w.in.vc, observer.Observe, log)
-	go pages.watch.Run(w.ctx)
-	if externalConnectors {
-		go w.connectSongPages(pages)
+func (w wireCtx) songClient() songqueue.Client {
+	return songqueue.Client{NC: w.in.nc, Subject: w.cfg.GossipRPCPrefix + "." + gossiprpc.SpotifyRequests}
+}
+
+func registerSongRPC(w wireCtx, d engine.Deps, app *newrelic.Application) error {
+	output := engine.AnnouncementConfig{Runtime: newRuntime(w), Proj: d.Proj, Pub: w.in.pub, OutgressStandardSubject: w.cfg.OutgressStandardSubject, OutgressPremiumSubject: w.cfg.OutgressPremiumSubject}
+	err := bus.Serve(bus.RPCWiring{NC: w.in.nc, Queue: queueGroup, App: app, Log: w.log}, songqueue.ChannelSubject, func(ctx context.Context, r songqueue.ChannelRequest) songqueue.ChannelReply {
+		var reply songqueue.ChannelReply
+		var err error
+		switch {
+		case r.Probe:
+			reply.Ready = true
+		case r.Channel == 0:
+			reply.Error = "invalid channel"
+		case r.Payment != nil:
+			err = output.ResolveSong(ctx, r.Channel, *r.Payment)
+		default:
+			reply, err = songPolicy(ctx, d, r)
+		}
+		if err != nil {
+			reply.Error = "song channel unavailable"
+		}
+		return reply
+	})
+	if err != nil || !w.cfg.CheckSongRollout {
+		return err
 	}
-	return pages.watch
+	return w.songClient().CheckRollout(w.ctx)
+}
+
+func songPolicy(ctx context.Context, d engine.Deps, r songqueue.ChannelRequest) (songqueue.ChannelReply, error) {
+	view, state, err := (engine.ModuleLookup{Proj: d.Proj, BroadcasterID: r.Channel, Name: catalog.ModSongqueue, Absent: engine.ModuleOff}).Resolve(ctx)
+	if err != nil {
+		return songqueue.ChannelReply{}, err
+	}
+	reply := songqueue.ChannelReply{Enabled: state == engine.ModuleOn}
+	reply.ChatRequests = reply.Enabled && modules.SongRequestsEnabled(view.Configs)
+	if r.Live && reply.Enabled {
+		reply.Live, err = d.Live.IsLive(ctx, r.Channel)
+	}
+	return reply, err
 }
 
 type drawPorts struct {
@@ -317,7 +353,6 @@ func newPipeline(deps engine.Deps, registry *engine.Registry, cfg *config.Config
 		CountUses:         true,
 		ShieldEnabled:     cfg.ShieldEnabled,
 		AutoRefundChannel: cfg.AutoRefundChannel,
-		CheckinChannelID:  cfg.CheckinChannelID,
 	})
 }
 
@@ -352,6 +387,10 @@ func registerVoiceTestRPC(w wireCtx, deps engine.Deps, app *newrelic.Application
 func registerRaffleStatusRPC(w wireCtx, deps engine.Deps, app *newrelic.Application) error {
 	status := engine.RaffleStatusRPC{Draw: deps.Draw, Watch: deps.LoyaltyTick, Log: w.log}
 	return status.Subscribe(bus.RPCWiring{NC: w.in.nc, Queue: queueGroup, App: app, Log: w.log})
+}
+
+func registerQueueRPC(w wireCtx, deps engine.Deps, app *newrelic.Application) error {
+	return modules.SubscribeQueueRPC(bus.RPCWiring{NC: w.in.nc, Queue: queueGroup, App: app, Log: w.log}, deps, announcementConfig(w, deps.Proj))
 }
 
 func registerGiveawayRPC(w wireCtx, deps engine.Deps, standings engine.GiveawayBalanceCounter, app *newrelic.Application) error {

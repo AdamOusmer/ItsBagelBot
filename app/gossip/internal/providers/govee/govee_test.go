@@ -4,8 +4,10 @@
 package govee_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strconv"
@@ -20,6 +22,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zapcore"
 )
 
 type fakeKeys struct {
@@ -97,6 +101,39 @@ func TestDevicesFreshBypassesCache(t *testing.T) {
 
 	providertest.Call[gossiprpc.GoveeDevicesReply](t, p, "devices", gossiprpc.Request{ChannelID: "2", Fresh: true})
 	assert.Equal(t, 2, upstream.Hits())
+}
+
+func TestDevicesChecksAKeySentWithTheRequest(t *testing.T) {
+	const sent = "sent-key"
+	for _, tc := range []struct {
+		name     string
+		upstream providertest.Reply
+		want     gossiprpc.GoveeDevicesReply
+	}{
+		{"accepted", providertest.Reply{Status: http.StatusOK, Body: `{"code":200,"data":[{"sku":"H5075","device":"33:44:55","deviceName":"Thermometer"}]}`},
+			gossiprpc.GoveeDevicesReply{Devices: []gossiprpc.GoveeDevice{{Device: "33:44:55", SKU: "H5075", Name: "Thermometer"}}}},
+		{"rejected", providertest.Reply{Status: http.StatusUnauthorized, Body: `{}`},
+			gossiprpc.GoveeDevicesReply{Error: "Govee did not accept this API key", KeyRejected: true}},
+		{"Govee fails", providertest.Reply{Status: http.StatusInternalServerError, Body: `{}`},
+			gossiprpc.GoveeDevicesReply{Error: "device lookup failed"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var logs bytes.Buffer
+			store := providertest.NewMemStore()
+			deps := providertest.Deps(store)
+			deps.GoveeKeys = fakeKeys{key: "stored-key"}
+			deps.Log = zap.New(zapcore.NewCore(zapcore.NewJSONEncoder(zap.NewProductionEncoderConfig()), zapcore.AddSync(&logs), zap.DebugLevel))
+			p := govee.New(govee.Config{BaseURL: providertest.Upstream(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				assert.Equal(t, sent, r.Header.Get("Govee-API-Key"))
+				providertest.Respond(tc.upstream.Status, tc.upstream.Body)(w, r)
+			}))}, deps)
+
+			reply := providertest.Call[gossiprpc.GoveeDevicesReply](t, p, "devices", gossiprpc.Request{ChannelID: "2", GoveeKey: sent, Fresh: true})
+
+			assert.Equal(t, tc.want, reply)
+			assert.NotContains(t, fmt.Sprintf("%s %s", logs.String(), store.Snapshot()), sent)
+		})
+	}
 }
 
 func TestControlLooks(t *testing.T) {

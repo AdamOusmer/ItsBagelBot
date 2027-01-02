@@ -8,7 +8,11 @@
   "masterAria": "Toggle song requests",
   "masterFail": "Could not save the toggle.",
   "masterHintOff": "Requests are paused. Neither path queues until you enable the module.",
-  "masterHintOn": "!sr and the reward are live. Requests queue while you stream.",
+  "masterHintOn": "Choose how viewers can add songs under Requests.",
+  "sections": {
+    "requests": "Requests",
+    "limits": "Limits"
+  },
   "masterLabel": "Enable song requests",
   "saveChanges": "Save changes",
   "saving": "Saving…",

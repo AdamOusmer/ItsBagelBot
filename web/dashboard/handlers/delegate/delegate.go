@@ -55,10 +55,9 @@ func Enter(r *web.Request) *web.Response {
 
 func Exit(r *web.Request) *web.Response {
 	if current := session.Current(r); current != nil && !session.HasOwnerAccess(current) {
-		own := session.Session{
-			UserID: current.UserID, Login: current.Login, DisplayName: current.DisplayName, Role: session.RoleStreamer,
-			Scopes: current.Scopes, SID: current.SID, IssuedAt: current.IssuedAt, ExpiresAt: current.ExpiresAt,
-		}
+		own := *current
+		own.Role = session.RoleStreamer
+		own.DelegateOf, own.DelegateLogin, own.Sections = "", "", nil
 		session.Put(r, own)
 	}
 	return web.Redirect("/")

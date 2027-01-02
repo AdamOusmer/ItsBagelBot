@@ -1,0 +1,5 @@
+{
+  "name": "Persone in chat",
+  "hint": "quante persone hanno scritto in chat di recente",
+  "desc": "Quante persone hanno scritto in chat di recente. Conta gli utenti che il bot ha visto scrivere, non tutti quelli con la pagina aperta; un canale silenzioso restituisce 0."
+}

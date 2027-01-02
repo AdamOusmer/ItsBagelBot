@@ -11,9 +11,11 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/automation"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	automationrpc "ItsBagelBot/internal/domain/rpc/automation"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 
 	"go.uber.org/zap"
@@ -76,7 +78,7 @@ func newFlowRigWith(tb testing.TB, mod func(*AutomationHook) module.Module, text
 	runs := &countingRunLog{}
 	src := newCompiledSource(list)
 	d := Deps{
-		Proj:     fakeReader{modules: map[string]projection.ModuleView{AutomationsModuleName: on()}},
+		Proj:     fakeReader{modules: map[string]projection.ModuleView{catalog.ModAutomations: on()}},
 		Live:     liveAlways{},
 		Cooldown: NoopCooldown{},
 		Pub:      discardPublisher{},
@@ -96,7 +98,7 @@ func newFlowRigWith(tb testing.TB, mod func(*AutomationHook) module.Module, text
 func flowChatMessage(tb testing.TB, text string) *bus.Message {
 	tb.Helper()
 	body, err := codec.Marshal(map[string]any{
-		"type":                chatType,
+		"type":                eventsub.ChatMessage,
 		"lane":                "standard",
 		"broadcaster_user_id": "123",
 		"chatter_user_id":     "999",

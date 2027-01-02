@@ -19,6 +19,7 @@ import (
 	"ItsBagelBot/internal/testdb"
 	"ItsBagelBot/internal/testnats"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/bus/bustest"
 	"ItsBagelBot/pkg/codec"
 
 	entsql "entgo.io/ent/dialect/sql"
@@ -42,6 +43,9 @@ func newStateHarness(t *testing.T) *stateHarness {
 	nc := testnats.Connect(t)
 	require.NoError(t, SubscribeRecipeState(bus.RPCWiring{NC: nc, Log: zap.NewNop()}, repository.NewRecipeState(client), "mods"))
 	require.NoError(t, SubscribeCountdown(bus.RPCWiring{NC: nc, Log: zap.NewNop()}, repository.NewRecipeState(client), "mods"))
+	quotes := repository.NewQuotes(client, bustest.NewPublisher(), zap.NewNop())
+	t.Cleanup(quotes.Close)
+	require.NoError(t, SubscribeQuotes(bus.RPCWiring{NC: nc, Log: zap.NewNop()}, quotes, "mods.quote"))
 	return &stateHarness{nc: nc}
 }
 

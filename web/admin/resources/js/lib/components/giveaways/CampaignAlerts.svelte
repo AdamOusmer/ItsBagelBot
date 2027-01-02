@@ -4,7 +4,6 @@
   import { getI18n } from '@bagel/kit/i18n/context';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
-  import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
   import Fact from '@bagel/ui/svelte/Fact.svelte';
   import FactList from '@bagel/ui/svelte/FactList.svelte';
   import SkeletonStack from '@bagel/ui/svelte/SkeletonStack.svelte';
@@ -24,12 +23,12 @@
   <CardHead variant="list" title={t('admin.giveaways.alerts')} headingLevel={2} />
   <div class="alert-window">
     {#await alerts}
-      <div role="status" aria-busy="true" aria-label={t('common.loading')}><SkeletonStack rows={2} height="5rem" /></div>
+      <div role="status" aria-busy="true" aria-label={t('common.loading')}><SkeletonStack rows={1} height="2.5rem" /></div>
     {:then rows}
       {#if !rows}
         <AlertBanner tone="danger" flush>{t('admin.giveaways.alertsUnavailable')}</AlertBanner>
       {:else if rows.length === 0}
-        <EmptyState title={t('admin.giveaways.noAlerts')} />
+        <Text size="sm" tone="muted">{t('admin.giveaways.noAlerts')}</Text>
       {:else}
         <Stack as="ul" gap={3} class="bb-list">
           {#each rows as alert (alert.id)}
@@ -50,6 +49,6 @@
 
 <style>
   .alert-window {
-    min-block-size: 11rem;
+    min-block-size: 2.5rem;
   }
 </style>

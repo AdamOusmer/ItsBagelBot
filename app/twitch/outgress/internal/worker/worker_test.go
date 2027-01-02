@@ -75,6 +75,30 @@ func TestCloudBotChatActionsUseAppToken(t *testing.T) {
 	}
 }
 
+func TestHelixActionRoutes(t *testing.T) {
+	actions := testActions()
+	routes := []struct{ kind, route string }{
+		{outgress.TypeChat, "POST /helix/chat/messages app"},
+		{outgress.TypeAnnounce, "POST /helix/chat/announcements app"},
+		{outgress.TypeShoutout, "POST /helix/chat/shoutouts app"},
+		{outgress.TypePin, "PUT /helix/chat/pins app"},
+		{outgress.TypeBan, "POST /helix/moderation/bans bot"},
+		{outgress.TypeTimeout, "POST /helix/moderation/bans bot"},
+		{outgress.TypeUnban, "DELETE /helix/moderation/bans bot"},
+		{outgress.TypeShieldMode, "PUT /helix/moderation/shield_mode bot"},
+		{outgress.TypeDelete, "DELETE /helix/moderation/chat bot"},
+		{outgress.TypeWarn, "POST /helix/moderation/warnings bot"},
+		{outgress.TypeAd, "POST /helix/channels/commercial broadcaster"},
+		{outgress.TypeCommercial, "POST /helix/channels/commercial broadcaster"},
+		{outgress.TypeClip, "POST /helix/clips broadcaster"},
+		{outgress.TypeStreamMarker, "POST /helix/streams/markers broadcaster"},
+	}
+	for _, tc := range routes {
+		act, _ := actions.Lookup(tc.kind)
+		assert.Equal(t, tc.route, act.Method+" "+act.Endpoint+" "+act.As, tc.kind)
+	}
+}
+
 func testActions() action.Registry {
 	return New(Config{Log: zap.NewNop()}).actions
 }

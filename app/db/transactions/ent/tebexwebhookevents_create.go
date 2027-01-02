@@ -71,6 +71,48 @@ func (_c *TebexWebhookEventsCreate) SetNillableUserID(v *uint64) *TebexWebhookEv
 	return _c
 }
 
+// SetCoversUntil sets the "covers_until" field.
+func (_c *TebexWebhookEventsCreate) SetCoversUntil(v time.Time) *TebexWebhookEventsCreate {
+	_c.mutation.SetCoversUntil(v)
+	return _c
+}
+
+// SetNillableCoversUntil sets the "covers_until" field if the given value is not nil.
+func (_c *TebexWebhookEventsCreate) SetNillableCoversUntil(v *time.Time) *TebexWebhookEventsCreate {
+	if v != nil {
+		_c.SetCoversUntil(*v)
+	}
+	return _c
+}
+
+// SetRecurringReference sets the "recurring_reference" field.
+func (_c *TebexWebhookEventsCreate) SetRecurringReference(v string) *TebexWebhookEventsCreate {
+	_c.mutation.SetRecurringReference(v)
+	return _c
+}
+
+// SetNillableRecurringReference sets the "recurring_reference" field if the given value is not nil.
+func (_c *TebexWebhookEventsCreate) SetNillableRecurringReference(v *string) *TebexWebhookEventsCreate {
+	if v != nil {
+		_c.SetRecurringReference(*v)
+	}
+	return _c
+}
+
+// SetOccurredAt sets the "occurred_at" field.
+func (_c *TebexWebhookEventsCreate) SetOccurredAt(v time.Time) *TebexWebhookEventsCreate {
+	_c.mutation.SetOccurredAt(v)
+	return _c
+}
+
+// SetNillableOccurredAt sets the "occurred_at" field if the given value is not nil.
+func (_c *TebexWebhookEventsCreate) SetNillableOccurredAt(v *time.Time) *TebexWebhookEventsCreate {
+	if v != nil {
+		_c.SetOccurredAt(*v)
+	}
+	return _c
+}
+
 // SetError sets the "error" field.
 func (_c *TebexWebhookEventsCreate) SetError(v string) *TebexWebhookEventsCreate {
 	_c.mutation.SetError(v)
@@ -254,6 +296,18 @@ func (_c *TebexWebhookEventsCreate) createSpec() (*TebexWebhookEvents, *sqlgraph
 		_spec.SetField(tebexwebhookevents.FieldUserID, field.TypeUint64, value)
 		_node.UserID = value
 	}
+	if value, ok := _c.mutation.CoversUntil(); ok {
+		_spec.SetField(tebexwebhookevents.FieldCoversUntil, field.TypeTime, value)
+		_node.CoversUntil = &value
+	}
+	if value, ok := _c.mutation.RecurringReference(); ok {
+		_spec.SetField(tebexwebhookevents.FieldRecurringReference, field.TypeString, value)
+		_node.RecurringReference = value
+	}
+	if value, ok := _c.mutation.OccurredAt(); ok {
+		_spec.SetField(tebexwebhookevents.FieldOccurredAt, field.TypeTime, value)
+		_node.OccurredAt = &value
+	}
 	if value, ok := _c.mutation.Error(); ok {
 		_spec.SetField(tebexwebhookevents.FieldError, field.TypeString, value)
 		_node.Error = value
@@ -369,6 +423,60 @@ func (u *TebexWebhookEventsUpsert) AddUserID(v uint64) *TebexWebhookEventsUpsert
 // ClearUserID clears the value of the "user_id" field.
 func (u *TebexWebhookEventsUpsert) ClearUserID() *TebexWebhookEventsUpsert {
 	u.SetNull(tebexwebhookevents.FieldUserID)
+	return u
+}
+
+// SetCoversUntil sets the "covers_until" field.
+func (u *TebexWebhookEventsUpsert) SetCoversUntil(v time.Time) *TebexWebhookEventsUpsert {
+	u.Set(tebexwebhookevents.FieldCoversUntil, v)
+	return u
+}
+
+// UpdateCoversUntil sets the "covers_until" field to the value that was provided on create.
+func (u *TebexWebhookEventsUpsert) UpdateCoversUntil() *TebexWebhookEventsUpsert {
+	u.SetExcluded(tebexwebhookevents.FieldCoversUntil)
+	return u
+}
+
+// ClearCoversUntil clears the value of the "covers_until" field.
+func (u *TebexWebhookEventsUpsert) ClearCoversUntil() *TebexWebhookEventsUpsert {
+	u.SetNull(tebexwebhookevents.FieldCoversUntil)
+	return u
+}
+
+// SetRecurringReference sets the "recurring_reference" field.
+func (u *TebexWebhookEventsUpsert) SetRecurringReference(v string) *TebexWebhookEventsUpsert {
+	u.Set(tebexwebhookevents.FieldRecurringReference, v)
+	return u
+}
+
+// UpdateRecurringReference sets the "recurring_reference" field to the value that was provided on create.
+func (u *TebexWebhookEventsUpsert) UpdateRecurringReference() *TebexWebhookEventsUpsert {
+	u.SetExcluded(tebexwebhookevents.FieldRecurringReference)
+	return u
+}
+
+// ClearRecurringReference clears the value of the "recurring_reference" field.
+func (u *TebexWebhookEventsUpsert) ClearRecurringReference() *TebexWebhookEventsUpsert {
+	u.SetNull(tebexwebhookevents.FieldRecurringReference)
+	return u
+}
+
+// SetOccurredAt sets the "occurred_at" field.
+func (u *TebexWebhookEventsUpsert) SetOccurredAt(v time.Time) *TebexWebhookEventsUpsert {
+	u.Set(tebexwebhookevents.FieldOccurredAt, v)
+	return u
+}
+
+// UpdateOccurredAt sets the "occurred_at" field to the value that was provided on create.
+func (u *TebexWebhookEventsUpsert) UpdateOccurredAt() *TebexWebhookEventsUpsert {
+	u.SetExcluded(tebexwebhookevents.FieldOccurredAt)
+	return u
+}
+
+// ClearOccurredAt clears the value of the "occurred_at" field.
+func (u *TebexWebhookEventsUpsert) ClearOccurredAt() *TebexWebhookEventsUpsert {
+	u.SetNull(tebexwebhookevents.FieldOccurredAt)
 	return u
 }
 
@@ -516,6 +624,69 @@ func (u *TebexWebhookEventsUpsertOne) UpdateUserID() *TebexWebhookEventsUpsertOn
 func (u *TebexWebhookEventsUpsertOne) ClearUserID() *TebexWebhookEventsUpsertOne {
 	return u.Update(func(s *TebexWebhookEventsUpsert) {
 		s.ClearUserID()
+	})
+}
+
+// SetCoversUntil sets the "covers_until" field.
+func (u *TebexWebhookEventsUpsertOne) SetCoversUntil(v time.Time) *TebexWebhookEventsUpsertOne {
+	return u.Update(func(s *TebexWebhookEventsUpsert) {
+		s.SetCoversUntil(v)
+	})
+}
+
+// UpdateCoversUntil sets the "covers_until" field to the value that was provided on create.
+func (u *TebexWebhookEventsUpsertOne) UpdateCoversUntil() *TebexWebhookEventsUpsertOne {
+	return u.Update(func(s *TebexWebhookEventsUpsert) {
+		s.UpdateCoversUntil()
+	})
+}
+
+// ClearCoversUntil clears the value of the "covers_until" field.
+func (u *TebexWebhookEventsUpsertOne) ClearCoversUntil() *TebexWebhookEventsUpsertOne {
+	return u.Update(func(s *TebexWebhookEventsUpsert) {
+		s.ClearCoversUntil()
+	})
+}
+
+// SetRecurringReference sets the "recurring_reference" field.
+func (u *TebexWebhookEventsUpsertOne) SetRecurringReference(v string) *TebexWebhookEventsUpsertOne {
+	return u.Update(func(s *TebexWebhookEventsUpsert) {
+		s.SetRecurringReference(v)
+	})
+}
+
+// UpdateRecurringReference sets the "recurring_reference" field to the value that was provided on create.
+func (u *TebexWebhookEventsUpsertOne) UpdateRecurringReference() *TebexWebhookEventsUpsertOne {
+	return u.Update(func(s *TebexWebhookEventsUpsert) {
+		s.UpdateRecurringReference()
+	})
+}
+
+// ClearRecurringReference clears the value of the "recurring_reference" field.
+func (u *TebexWebhookEventsUpsertOne) ClearRecurringReference() *TebexWebhookEventsUpsertOne {
+	return u.Update(func(s *TebexWebhookEventsUpsert) {
+		s.ClearRecurringReference()
+	})
+}
+
+// SetOccurredAt sets the "occurred_at" field.
+func (u *TebexWebhookEventsUpsertOne) SetOccurredAt(v time.Time) *TebexWebhookEventsUpsertOne {
+	return u.Update(func(s *TebexWebhookEventsUpsert) {
+		s.SetOccurredAt(v)
+	})
+}
+
+// UpdateOccurredAt sets the "occurred_at" field to the value that was provided on create.
+func (u *TebexWebhookEventsUpsertOne) UpdateOccurredAt() *TebexWebhookEventsUpsertOne {
+	return u.Update(func(s *TebexWebhookEventsUpsert) {
+		s.UpdateOccurredAt()
+	})
+}
+
+// ClearOccurredAt clears the value of the "occurred_at" field.
+func (u *TebexWebhookEventsUpsertOne) ClearOccurredAt() *TebexWebhookEventsUpsertOne {
+	return u.Update(func(s *TebexWebhookEventsUpsert) {
+		s.ClearOccurredAt()
 	})
 }
 
@@ -835,6 +1006,69 @@ func (u *TebexWebhookEventsUpsertBulk) UpdateUserID() *TebexWebhookEventsUpsertB
 func (u *TebexWebhookEventsUpsertBulk) ClearUserID() *TebexWebhookEventsUpsertBulk {
 	return u.Update(func(s *TebexWebhookEventsUpsert) {
 		s.ClearUserID()
+	})
+}
+
+// SetCoversUntil sets the "covers_until" field.
+func (u *TebexWebhookEventsUpsertBulk) SetCoversUntil(v time.Time) *TebexWebhookEventsUpsertBulk {
+	return u.Update(func(s *TebexWebhookEventsUpsert) {
+		s.SetCoversUntil(v)
+	})
+}
+
+// UpdateCoversUntil sets the "covers_until" field to the value that was provided on create.
+func (u *TebexWebhookEventsUpsertBulk) UpdateCoversUntil() *TebexWebhookEventsUpsertBulk {
+	return u.Update(func(s *TebexWebhookEventsUpsert) {
+		s.UpdateCoversUntil()
+	})
+}
+
+// ClearCoversUntil clears the value of the "covers_until" field.
+func (u *TebexWebhookEventsUpsertBulk) ClearCoversUntil() *TebexWebhookEventsUpsertBulk {
+	return u.Update(func(s *TebexWebhookEventsUpsert) {
+		s.ClearCoversUntil()
+	})
+}
+
+// SetRecurringReference sets the "recurring_reference" field.
+func (u *TebexWebhookEventsUpsertBulk) SetRecurringReference(v string) *TebexWebhookEventsUpsertBulk {
+	return u.Update(func(s *TebexWebhookEventsUpsert) {
+		s.SetRecurringReference(v)
+	})
+}
+
+// UpdateRecurringReference sets the "recurring_reference" field to the value that was provided on create.
+func (u *TebexWebhookEventsUpsertBulk) UpdateRecurringReference() *TebexWebhookEventsUpsertBulk {
+	return u.Update(func(s *TebexWebhookEventsUpsert) {
+		s.UpdateRecurringReference()
+	})
+}
+
+// ClearRecurringReference clears the value of the "recurring_reference" field.
+func (u *TebexWebhookEventsUpsertBulk) ClearRecurringReference() *TebexWebhookEventsUpsertBulk {
+	return u.Update(func(s *TebexWebhookEventsUpsert) {
+		s.ClearRecurringReference()
+	})
+}
+
+// SetOccurredAt sets the "occurred_at" field.
+func (u *TebexWebhookEventsUpsertBulk) SetOccurredAt(v time.Time) *TebexWebhookEventsUpsertBulk {
+	return u.Update(func(s *TebexWebhookEventsUpsert) {
+		s.SetOccurredAt(v)
+	})
+}
+
+// UpdateOccurredAt sets the "occurred_at" field to the value that was provided on create.
+func (u *TebexWebhookEventsUpsertBulk) UpdateOccurredAt() *TebexWebhookEventsUpsertBulk {
+	return u.Update(func(s *TebexWebhookEventsUpsert) {
+		s.UpdateOccurredAt()
+	})
+}
+
+// ClearOccurredAt clears the value of the "occurred_at" field.
+func (u *TebexWebhookEventsUpsertBulk) ClearOccurredAt() *TebexWebhookEventsUpsertBulk {
+	return u.Update(func(s *TebexWebhookEventsUpsert) {
+		s.ClearOccurredAt()
 	})
 }
 

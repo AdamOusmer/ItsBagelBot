@@ -1,0 +1,7 @@
+{
+  "passed": "Passato",
+  "skipped": "Saltato",
+  "issue": "Da correggere",
+  "failed": "Fallito",
+  "untested": "Non testato"
+}

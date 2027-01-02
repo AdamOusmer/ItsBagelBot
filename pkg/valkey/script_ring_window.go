@@ -10,19 +10,23 @@ local handled = ARGV[2]
 local ttl = ARGV[3]
 local width = tonumber(ARGV[4])
 
-local anchor = tonumber(redis.call('HGET', key, 'a'))
+local slot = tostring(epoch % width)
+local current = redis.call('HMGET', key, 'a', slot)
+local anchor = tonumber(current[1])
+local write = {}
 if not anchor then
     anchor = epoch
-    redis.call('HSET', key, 'a', anchor)
+    write = {'a', anchor}
 end
 
 local delta = epoch - anchor
-local slot = tostring(epoch % width)
 local count = tonumber(ARGV[5])
-local existing = redis.call('HGET', key, slot)
+local existing = current[2]
+local fresh = true
 if existing then
     local sep1 = string.find(existing, ':')
     if sep1 and tonumber(string.sub(existing, 1, sep1 - 1)) == delta then
+        fresh = false
         local sep2 = string.find(existing, ':', sep1 + 1)
         count = tonumber(string.sub(existing, sep1 + 1, sep2 - 1)) + count
         if handled ~= '1' then
@@ -31,8 +35,10 @@ if existing then
     end
 end
 
-redis.call('HSET', key, slot, delta .. ':' .. count .. ':' .. handled)
-redis.call('EXPIRE', key, ttl)
+write[#write + 1] = slot
+write[#write + 1] = delta .. ':' .. count .. ':' .. handled
+redis.call('HSET', key, unpack(write))
+if fresh then redis.call('EXPIRE', key, ttl) end
 return count
 `)
 

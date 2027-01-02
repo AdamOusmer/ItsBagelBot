@@ -7,59 +7,65 @@ import (
 	"time"
 )
 
+type accountStanding struct {
+	serviceBanned bool
+	onboarded     bool
+}
+
 type lifecycleTransition struct {
+	accountStanding
 	state            *lifecycle.State
 	request          usersrpc.LifecycleRequest
 	now              time.Time
-	serviceBanned    bool
 	beforeGeneration int64
 }
 
-var lifecycleActions = map[string]func(*lifecycleTransition) (bool, error){
-	"seed_ack":           (*lifecycleTransition).acknowledgeSeed,
-	"seed":               (*lifecycleTransition).seed,
-	"seed_blocked":       (*lifecycleTransition).seedBlocked,
-	"enable":             (*lifecycleTransition).enable,
-	"disable":            (*lifecycleTransition).disable,
-	"subscription_owned": (*lifecycleTransition).recordSubscriptions,
-	"verified_unban":     (*lifecycleTransition).verifyUnban,
-	"ban":                (*lifecycleTransition).observeModeration,
-	"unban":              (*lifecycleTransition).observeModeration,
-	"timeout":            (*lifecycleTransition).observeModeration,
-	"grant_missing":      (*lifecycleTransition).loseGrant,
-	"grant_restored":     (*lifecycleTransition).restoreGrant,
-	"engage":             (*lifecycleTransition).engage,
-	"dormancy_claim":     (*lifecycleTransition).claimDormancy,
-	"dormancy_probe":     (*lifecycleTransition).probeDormancy,
-	"dormancy_live":      (*lifecycleTransition).postponeLiveDormancy,
-	"dormancy_defer":     (*lifecycleTransition).deferDormancy,
-	"dormancy":           (*lifecycleTransition).enterDormancy,
-	"retry":              (*lifecycleTransition).ownerRetry,
-	"enroll_retry":       (*lifecycleTransition).retryEnrollment,
-	"scope_missing":      (*lifecycleTransition).observeScopeMissing,
-	"degraded_retry":     (*lifecycleTransition).retryDegraded,
-	"grant_saved":        (*lifecycleTransition).resumeAfterReconnect,
-	"claim":              (*lifecycleTransition).claimRecovery,
-	"recovery_success":   (*lifecycleTransition).completeRecovery,
-	"recovery_failed":    (*lifecycleTransition).completeRecovery,
-	"control_claim":      (*lifecycleTransition).claimControlRepair,
-	"control_success":    (*lifecycleTransition).completeControlRepair,
-	"control_failed":     (*lifecycleTransition).completeControlRepair,
-	"cleanup_claim":      (*lifecycleTransition).claimCleanup,
-	"cleanup_success":    (*lifecycleTransition).completeCleanup,
-	"cleanup_failed":     (*lifecycleTransition).completeCleanup,
-	"notice_ack":         (*lifecycleTransition).acknowledgeNotice,
-	"notice_claim":       (*lifecycleTransition).claimNotice,
-	"retraction_ack":     (*lifecycleTransition).acknowledgeRetraction,
-	"timeout_expired":    (*lifecycleTransition).expireTimeout,
+var lifecycleActions = map[usersrpc.LifecycleAction]func(*lifecycleTransition) (bool, error){
+	usersrpc.LifecycleSeedAck:           (*lifecycleTransition).acknowledgeSeed,
+	usersrpc.LifecycleSeed:              (*lifecycleTransition).seed,
+	usersrpc.LifecycleSeedBlocked:       (*lifecycleTransition).seedBlocked,
+	usersrpc.LifecycleEnable:            (*lifecycleTransition).enable,
+	usersrpc.LifecycleDisable:           (*lifecycleTransition).disable,
+	usersrpc.LifecycleSubscriptionOwned: (*lifecycleTransition).recordSubscriptions,
+	usersrpc.LifecycleVerifiedUnban:     (*lifecycleTransition).verifyUnban,
+	usersrpc.LifecycleBan:               (*lifecycleTransition).observeModeration,
+	usersrpc.LifecycleUnban:             (*lifecycleTransition).observeModeration,
+	usersrpc.LifecycleTimeout:           (*lifecycleTransition).observeModeration,
+	usersrpc.LifecycleGrantMissing:      (*lifecycleTransition).loseGrant,
+	usersrpc.LifecycleGrantRestored:     (*lifecycleTransition).restoreGrant,
+	usersrpc.LifecycleEngage:            (*lifecycleTransition).engage,
+	usersrpc.LifecycleDormancyClaim:     (*lifecycleTransition).claimDormancy,
+	usersrpc.LifecycleDormancyProbe:     (*lifecycleTransition).probeDormancy,
+	usersrpc.LifecycleDormancyLive:      (*lifecycleTransition).postponeLiveDormancy,
+	usersrpc.LifecycleDormancyDefer:     (*lifecycleTransition).deferDormancy,
+	usersrpc.LifecycleDormancy:          (*lifecycleTransition).enterDormancy,
+	usersrpc.LifecycleRetry:             (*lifecycleTransition).ownerRetry,
+	usersrpc.LifecycleEnrollRetry:       (*lifecycleTransition).retryEnrollment,
+	usersrpc.LifecycleScopeMissing:      (*lifecycleTransition).observeScopeMissing,
+	usersrpc.LifecycleDegradedRetry:     (*lifecycleTransition).retryDegraded,
+	usersrpc.LifecycleGrantSaved:        (*lifecycleTransition).resumeAfterReconnect,
+	usersrpc.LifecycleOnboarded:         (*lifecycleTransition).resumeAfterOnboarding,
+	usersrpc.LifecycleClaim:             (*lifecycleTransition).claimRecovery,
+	usersrpc.LifecycleRecoverySuccess:   (*lifecycleTransition).completeRecovery,
+	usersrpc.LifecycleRecoveryFailed:    (*lifecycleTransition).completeRecovery,
+	usersrpc.LifecycleControlClaim:      (*lifecycleTransition).claimControlRepair,
+	usersrpc.LifecycleControlSuccess:    (*lifecycleTransition).completeControlRepair,
+	usersrpc.LifecycleControlFailed:     (*lifecycleTransition).completeControlRepair,
+	usersrpc.LifecycleCleanupClaim:      (*lifecycleTransition).claimCleanup,
+	usersrpc.LifecycleCleanupSuccess:    (*lifecycleTransition).completeCleanup,
+	usersrpc.LifecycleCleanupFailed:     (*lifecycleTransition).completeCleanup,
+	usersrpc.LifecycleNoticeAck:         (*lifecycleTransition).acknowledgeNotice,
+	usersrpc.LifecycleNoticeClaim:       (*lifecycleTransition).claimNotice,
+	usersrpc.LifecycleRetractionAck:     (*lifecycleTransition).acknowledgeRetraction,
+	usersrpc.LifecycleTimeoutExpired:    (*lifecycleTransition).expireTimeout,
 }
 
-func transitionLifecycle(s *lifecycle.State, r usersrpc.LifecycleRequest, now time.Time, serviceBanned bool) (bool, error) {
+func transitionLifecycle(s *lifecycle.State, r usersrpc.LifecycleRequest, now time.Time, account accountStanding) (bool, error) {
 	apply, found := lifecycleActions[r.Action]
 	if !found {
 		return false, errors.New("unknown lifecycle action")
 	}
-	return apply(&lifecycleTransition{state: s, request: r, now: now, serviceBanned: serviceBanned, beforeGeneration: s.AdmissionGeneration})
+	return apply(&lifecycleTransition{accountStanding: account, state: s, request: r, now: now, beforeGeneration: s.AdmissionGeneration})
 }
 func (t *lifecycleTransition) bump() { t.state.AdmissionGeneration = t.beforeGeneration + 1 }
 func (t *lifecycleTransition) incident(reason string) {
@@ -109,10 +115,29 @@ func (t *lifecycleTransition) recover() {
 	s := t.state
 	s.NormalCleanupAt = time.Time{}
 	s.NormalCleanupAttempts = 0
+	s.Attempts = 0
+	if !t.onboarded {
+		t.activate()
+		return
+	}
 	s.RuntimeState = lifecycle.Recovering
 	s.OperationID = lifecycleIdentity()
-	s.Attempts = 0
 	s.NextAttemptAt = t.now
+	t.bump()
+}
+func (t *lifecycleTransition) activate() {
+	s := t.state
+	s.GrantHealth = lifecycle.GrantHealthy
+	s.RuntimeState = lifecycle.Active
+	s.LastEngagedAt = t.now
+	s.OperationID = ""
+	s.NextAttemptAt = time.Time{}
+	s.DegradedRetries = 0
+	t.retractIncident()
+	s.IncidentID = ""
+	s.IncidentReason = ""
+	s.IncidentAnnounced = false
+	s.LastFailure = ""
 	t.bump()
 }
 

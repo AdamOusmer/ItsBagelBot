@@ -257,10 +257,10 @@ func (c *publicationClaim) record(log *zap.Logger, id int, err error) {
 		c.sent = append(c.sent, id)
 	case errors.Is(err, invalidPublication):
 		c.quarantine = append(c.quarantine, id)
-		log.Error("quarantined invalid command change", zap.Int("id", id), zap.Error(err))
+		log.Error("quarantined invalid command change", zap.Int("change_id", id), zap.Error(err))
 	default:
 		c.retry = append(c.retry, id)
-		log.Warn("command change pending delivery", zap.Int("id", id), zap.Error(err))
+		log.Warn("command change pending delivery", zap.Int("change_id", id), zap.Error(err))
 	}
 }
 

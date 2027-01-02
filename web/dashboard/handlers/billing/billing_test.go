@@ -7,7 +7,6 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
-	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -17,23 +16,12 @@ import (
 	"go.laravel.com/laraveltest"
 
 	"ItsBagelBot/web/console/consoletest"
+	"ItsBagelBot/web/console/kit"
 	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/console/platform/session"
-	"ItsBagelBot/web/dashboard/handlers/billing"
-	"ItsBagelBot/web/dashboard/routes"
 	"ItsBagelBot/web/dashboard/services"
 	"ItsBagelBot/web/dashboard/tests"
 )
-
-func init() {
-	want := reflect.ValueOf(billing.Register).Pointer()
-	for _, feature := range routes.AppFeatures {
-		if reflect.ValueOf(feature).Pointer() == want {
-			return
-		}
-	}
-	routes.AppFeatures = append(routes.AppFeatures, billing.Register)
-}
 
 const (
 	checkoutLink = `"checkout_url":"https://checkout.example/basket"`
@@ -80,7 +68,7 @@ func (g *rig) stubState(t *testing.T, stateReply string, prizes bool, basket str
 	g.AnswerState(t, stateReply)
 	awards := `{}`
 	if prizes {
-		awards = `{"awards":[{"id":"a1","state":"scheduled","prize_months":1,"retry_count":0}]}`
+		awards = `{"awards":[{"id":"a1","state":"needs_review","prize_months":1,"retry_count":0}]}`
 	}
 	g.answer(t, "rpc.transactions.giveaways.mine", awards)
 	if basket != "" {
@@ -131,6 +119,7 @@ var checkoutCases = []checkoutCase{
 	{name: "gift redirects", action: "gift", plan: "gift", basket: basketOK, form: map[string]string{"recipient": "recipient"}, result: "redirected", http: 303},
 	{name: "gift without recipient", action: "gift", plan: "gift", basket: basketOK, form: map[string]string{"recipient": ""}, result: "rejected", http: 400},
 	{name: "gift bad recipient", action: "gift", plan: "gift", basket: basketOK, form: map[string]string{"recipient": "bad recipient"}, result: "rejected", http: 400},
+	{name: "gift recipient with two ats", action: "gift", plan: "gift", basket: basketOK, form: map[string]string{"recipient": "@@recipient"}, result: "rejected", http: 400},
 	{name: "gift note with link", action: "gift", plan: "gift", basket: basketOK, form: map[string]string{"recipient": "recipient", "message": "https://example.com"}, result: "rejected", http: 400},
 	{name: "gift refused", action: "gift", plan: "gift", basket: refusal("conflict", "refused"), form: map[string]string{"recipient": "recipient"}, result: "rejected", http: 409},
 	{name: "gift provider unavailable", action: "gift", plan: "gift", basket: refusal("unavailable", "provider down"), form: map[string]string{"recipient": "recipient"}, result: "unavailable", http: 409},
@@ -163,6 +152,23 @@ func TestCheckoutActions(t *testing.T) {
 	}
 }
 
+func TestRefusedSubscribeExplainsWhy(t *testing.T) {
+	covered := refusal("conflict", "that account already has premium coverage")
+	for _, c := range []struct{ name, state, basket, message string }{
+		{"stored agreement", `{"status":"free","subscription_ref":"tbx-r-1"}`, covered, "subscriptionStillRunning"},
+		{"other coverage", `{"status":"free"}`, covered, "premiumAlreadyHeld"},
+		{"provider down beside a stored agreement", `{"status":"free","subscription_ref":"tbx-r-1"}`, refusal("unavailable", "provider down"), "subscriptionsUnavailable"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			g := newRig(t, nil)
+			g.stubState(t, c.state, false, c.basket)
+			want := g.svc.Catalog.Translate(kit.DefaultLocale, "serverErrors."+c.message, nil)
+			g.client.PostJSON("/billing?/subscribe", map[string]string{"plan": "monthly"}).
+				AssertStatus(503).AssertJSON(map[string]any{"error": want})
+		})
+	}
+}
+
 func TestStaleCheckoutDoesNotOpenABasket(t *testing.T) {
 	g := newRig(t, nil)
 	g.stub(t, "free", false, basketOK)
@@ -179,6 +185,18 @@ func TestRedirectsGoToTheBasket(t *testing.T) {
 	g := newRig(t, nil)
 	g.stub(t, "free", false, basketOK)
 	g.client.PostJSON("/billing?/subscribe", map[string]string{"plan": "monthly"}).AssertRedirect("https://checkout.example/basket")
+}
+
+func TestDeliveredPrizeLeavesCheckoutOpenOnAFreeAccount(t *testing.T) {
+	for _, state := range []string{"scheduled", "active"} {
+		t.Run(state, func(t *testing.T) {
+			g := newRig(t, nil)
+			g.AnswerState(t, `{"status":"free","active":true}`)
+			g.answer(t, "rpc.transactions.giveaways.mine", fmt.Sprintf(`{"awards":[{"id":"a1","state":%q,"prize_months":1}]}`, state))
+			g.answer(t, g.svc.Config.Subjects.Transactions+".basket_create", basketOK)
+			g.client.PostJSON("/billing?/subscribe", map[string]string{"plan": "single"}).AssertRedirect("https://checkout.example/basket")
+		})
+	}
 }
 
 func TestStaffViewAsOpensCheckoutForTheViewedAccount(t *testing.T) {
@@ -221,6 +239,8 @@ func TestCancelNeedsATebexSubscription(t *testing.T) {
 	}{
 		{"free account", `{"status":"free"}`, 409},
 		{"admin grant", `{"status":"paid","source":"admin"}`, 409},
+		{"admin grant beside a running agreement", `{"status":"paid","source":"admin","subscription_ref":"tbx-r-1"}`, 303},
+		{"free account beside a running agreement", `{"status":"free","subscription_ref":"tbx-r-1"}`, 303},
 		{"tebex subscriber", `{"status":"paid","source":"tebex"}`, 303},
 	}
 	for _, c := range cases {
@@ -250,7 +270,7 @@ func TestBillingPageProps(t *testing.T) {
 	g.stub(t, "paid", true, "")
 	g.client.Get("/billing?subscribe=1").AssertOK().AssertInertia("Billing").
 		AssertProp("account.status", "paid").AssertProp("degraded", false).
-		AssertProp("autostart", true).AssertProp("prizes.0.state", "scheduled")
+		AssertProp("autostart", true).AssertProp("prizes.0.state", "needs_review")
 }
 
 func TestBillingPageShowsTheTrialOffer(t *testing.T) {
@@ -316,6 +336,28 @@ func TestSubStateReportsConnectionAndLifecycle(t *testing.T) {
 	g.client.GetJSON("/substate").AssertOK().AssertJSON(map[string]any{
 		"state": "ok", "error": "", "checkedAt": "2026-01-02T03:04:05Z", "lifecycle": nil, "lifecycleRevision": 4, "accountCreatedAt": 1700,
 	})
+}
+
+func TestSubStateReportsRecentBlockedReplies(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		isMod bool
+		age   time.Duration
+		want  string
+	}{
+		{"recent", false, time.Hour, "followers_only_mode"},
+		{"bot is a moderator", true, time.Hour, ""},
+		{"older than a day", false, 25 * time.Hour, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			g := newRig(t, nil)
+			g.AnswerState(t, `{"status":"free"}`)
+			g.answer(t, g.svc.Config.Subjects.OutgressRPC+".channel.get", fmt.Sprintf(
+				`{"found":true,"channel":{"sub_state":"ok","is_mod":%t,"chat_drop_code":"followers_only_mode","chat_dropped_at":%q}}`,
+				c.isMod, time.Now().Add(-c.age).Format(time.RFC3339)))
+			g.client.GetJSON("/substate").AssertOK().AssertJSON(map[string]any{"chatDrop": c.want})
+		})
+	}
 }
 
 func TestSubStateWithoutBackends(t *testing.T) {

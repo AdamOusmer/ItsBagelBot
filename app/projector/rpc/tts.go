@@ -8,25 +8,20 @@ import (
 	"errors"
 	"strconv"
 
-	"github.com/nats-io/nats.go"
-
 	"ItsBagelBot/internal/domain/event/data"
 	domainrpc "ItsBagelBot/internal/domain/rpc"
 	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
-	projectionrpc "ItsBagelBot/internal/domain/rpc/projection"
 	"ItsBagelBot/internal/domain/voiceplan"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
 )
 
 type ttsRPC struct {
-	nc           *nats.Conn
-	store        *projection.Store
-	usersSubject string
+	userReader
 }
 
 func SubscribeTts(w bus.RPCWiring, store *projection.Store, usersSubject string) error {
-	s := ttsRPC{nc: w.NC, store: store, usersSubject: usersSubject}
+	s := ttsRPC{userReader{nc: w.NC, store: store, subject: usersSubject}}
 	w = w.Within(poweredReplyTimeout)
 	return errors.Join(
 		bus.Serve(w, overlaysrpc.TtsResolveSubject, s.resolve),
@@ -46,7 +41,7 @@ func (s ttsRPC) resolve(ctx context.Context, req overlaysrpc.TtsResolveRequest) 
 	if !found {
 		return ttsNotFound()
 	}
-	u, err := s.user(ctx, o.UserID)
+	u, err := s.voiceUser(ctx, o.UserID)
 	if err != nil {
 		return overlaysrpc.TtsResolveReply{Refusal: domainrpc.Fail(err)}
 	}
@@ -61,7 +56,7 @@ func ttsNotFound() overlaysrpc.TtsResolveReply {
 }
 
 func (s ttsRPC) check(ctx context.Context, req overlaysrpc.TtsCheckRequest) overlaysrpc.TtsCheckReply {
-	u, err := s.user(ctx, req.UserID)
+	u, err := s.voiceUser(ctx, req.UserID)
 	if err != nil || !hasVoicePlan(u) {
 		return overlaysrpc.TtsCheckReply{}
 	}
@@ -71,7 +66,7 @@ func (s ttsRPC) check(ctx context.Context, req overlaysrpc.TtsCheckRequest) over
 }
 
 func (s ttsRPC) settings(ctx context.Context, _ overlaysrpc.TtsUserRequest, id uint64) (overlaysrpc.TtsSettingsReply, error) {
-	u, err := s.user(ctx, id)
+	u, err := s.voiceUser(ctx, id)
 	if err != nil || !hasVoicePlan(u) {
 		return overlaysrpc.TtsSettingsReply{}, err
 	}
@@ -123,27 +118,12 @@ func (s ttsRPC) load(ctx context.Context, lookup ttsLookup) (overlaysrpc.TtsOver
 	return lookup.read(ctx)
 }
 
-func (s ttsRPC) user(ctx context.Context, id uint64) (projection.User, error) {
-	u, found, err := s.store.GetUserRuntime(ctx, id)
-	if err != nil {
+func (s ttsRPC) voiceUser(ctx context.Context, id uint64) (projection.User, error) {
+	u, err := s.user(ctx, id)
+	if err != nil || u.VoicePlan != "" {
 		return u, err
 	}
-	if found && u.VoicePlan != "" {
-		return u, nil
-	}
-	reply, err := bus.RequestJSONTimeout[projectionrpc.UserReply](ctx, s.nc, s.usersSubject,
-		projectionrpc.Request{UserID: strconv.FormatUint(id, 10)}, poweredOwnerTimeout)
-	if bus.NotFoundReply(err) {
-		return projection.User{}, nil
-	}
-	if err != nil {
-		return projection.User{}, err
-	}
-	if err := s.store.SetUser(ctx, id, projection.UserFromReply(reply)); err != nil {
-		return projection.User{}, err
-	}
-	u, _, err = s.store.GetUserRuntime(ctx, id)
-	return u, err
+	return s.fetch(ctx, id)
 }
 
 func eligibleTtsUser(u projection.User, o overlaysrpc.TtsOverlay) bool {

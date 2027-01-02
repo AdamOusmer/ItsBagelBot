@@ -22,6 +22,12 @@ const (
 	FieldTransactionID = "transaction_id"
 	// FieldUserID holds the string denoting the user_id field in the database.
 	FieldUserID = "user_id"
+	// FieldCoversUntil holds the string denoting the covers_until field in the database.
+	FieldCoversUntil = "covers_until"
+	// FieldRecurringReference holds the string denoting the recurring_reference field in the database.
+	FieldRecurringReference = "recurring_reference"
+	// FieldOccurredAt holds the string denoting the occurred_at field in the database.
+	FieldOccurredAt = "occurred_at"
 	// FieldError holds the string denoting the error field in the database.
 	FieldError = "error"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
@@ -39,6 +45,9 @@ var Columns = []string{
 	FieldStatus,
 	FieldTransactionID,
 	FieldUserID,
+	FieldCoversUntil,
+	FieldRecurringReference,
+	FieldOccurredAt,
 	FieldError,
 	FieldCreatedAt,
 	FieldUpdatedAt,
@@ -123,6 +132,21 @@ func ByTransactionID(opts ...sql.OrderTermOption) OrderOption {
 // ByUserID orders the results by the user_id field.
 func ByUserID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldUserID, opts...).ToFunc()
+}
+
+// ByCoversUntil orders the results by the covers_until field.
+func ByCoversUntil(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldCoversUntil, opts...).ToFunc()
+}
+
+// ByRecurringReference orders the results by the recurring_reference field.
+func ByRecurringReference(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRecurringReference, opts...).ToFunc()
+}
+
+// ByOccurredAt orders the results by the occurred_at field.
+func ByOccurredAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldOccurredAt, opts...).ToFunc()
 }
 
 // ByError orders the results by the error field.

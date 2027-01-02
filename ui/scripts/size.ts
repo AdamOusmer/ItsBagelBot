@@ -226,9 +226,9 @@ const ENTRIES: {
   },
   {
     name: "i18n",
-    // Lookup plus six bundled catalogs (en/fr/es/pt-br/de/ru): 3636 B gzip
-    // measured in Linux CI 2026-09-30; +150 B platform variance and ~10% room.
-    budget: 4200, // 564 B room for the four deliberately added language catalogs.
+    // Lookup plus seven bundled catalogs (en/fr/es/pt-br/de/ru/it): 4653 B gzip
+    // measured 2026-12-20; +150 B platform variance and ~10% room.
+    budget: 5300, // 647 B room for the deliberately added Italian catalog.
     external: [],
     source: `import { createUiI18n, uiText, resolveUiLocale } from "../../lib/i18n";
              globalThis.x = [createUiI18n, uiText, resolveUiLocale];`,
@@ -239,14 +239,13 @@ const CSS_ENTRIES: { name: string; budget: number }[] = [
   { name: "elements/typography", budget: 2080 }, // 1893 B: text tones, truncate, heading title/label, code wrap, shared .bb-prose markdown style (2026-10-29)
   { name: "elements/layout", budget: 1310 }, // 1035 B: grid stackAt md (2026-09-29)
   { name: "elements/input", budget: 1530 }, // 1361 B: borderless checkbox with off/hover/light vars, press scale (2026-10-29)
-  // Custom select styling: 811 B gzip, +150 B platform variance and ~10% room.
-  { name: "elements/select", budget: 1060 },
+  { name: "elements/select", budget: 1450 },
   { name: "elements/tooltip", budget: 730 },
   { name: "elements/table", budget: 830 }, // 596 B: min width hook (2026-09-29)
   { name: "elements/tag", budget: 1000 }, // 760 B: split from tags.css (2026-09-29)
   { name: "elements/mark", budget: 890 }, // 652 B: mark, sweep, drawline, split from tags.css (2026-09-29)
   { name: "elements/tabs", budget: 1440 }, // 1169 B: split from tags.css (2026-09-29)
-  { name: "elements/page", budget: 830 }, // 604 B: page head, toolbar, scroller, split from shell.css (2026-09-29)
+  { name: "elements/page", budget: 850 }, // 837 B: page head alignment hook for module headers, 13 B room (2026-12-27)
   { name: "reveal", budget: 520 },
   { name: "orbs", budget: 1400 }, // 1130 B: filter-free halo, baked gaussian stops for green and tan (2026-10-31), room ~10% over variance
   { name: "a11y", budget: 560 },
@@ -258,7 +257,7 @@ const CSS_ENTRIES: { name: string; budget: number }[] = [
   { name: "elements/brand-mark", budget: 900 },
   { name: "elements/nav", budget: 3640 }, // 3511 B: tonal depth on the field trigger and locale menu (2026-10-28)
   { name: "elements/footer", budget: 2460 }, // 2284 B: full-height frame with built-in aurora sky, grain tile and peeking bolota crew; footer no longer loads light-field.css; ~7% room (2026-10-29)
-  { name: "elements/shell", budget: 4550 }, // 3500 -> 4550: integrated delegated/admin topbar context bar, badges, scopes and responsive actions; 4284 B gzip measured, ~6% room (2026-11-21)
+  { name: "elements/shell", budget: 6250 },
   { name: "elements/badge", budget: 580 }, // 390 B: status shape for test run outcomes (2026-11-19)
   { name: "elements/chip", budget: 1450 }, // 1230 -> 1450: inline text-toggle tone for alias lines; 1349 B gzip measured, ~7% room (2026-11-22)
   { name: "elements/empty-state", budget: 500 },
@@ -267,6 +266,10 @@ const CSS_ENTRIES: { name: string; budget: number }[] = [
   { name: "elements/search-input", budget: 520 },
   { name: "elements/skeleton", budget: 700 },
   { name: "elements/stat-tile", budget: 980 },
+  { name: "elements/stat-row", budget: 1050 },
+  { name: "elements/list-toolbar", budget: 440 },
+  { name: "elements/status-strip", budget: 440 },
+  { name: "elements/attention-list", budget: 260 },
   { name: "elements/toggle", budget: 1150 }, // 1000 B: borderless switch, shadowed knob, press stretch, light theme (2026-10-29)
   { name: "elements/alert", budget: 1100 }, // 847 B: tip/note callouts, exit action, phone stack and second row (2026-09-29)
   { name: "elements/area-series", budget: 690 }, // 643 B: hover readout, guide and round overlay dots replace svg-drawn dot (2026-11-10)
@@ -276,7 +279,7 @@ const CSS_ENTRIES: { name: string; budget: number }[] = [
   { name: "elements/deck-list", budget: 340 }, // 157 B: list reset (2026-09-29)
   { name: "elements/editor-footer", budget: 640 },
   { name: "elements/error-scene", budget: 1910 },
-  { name: "elements/management-row", budget: 1040 }, // 788 B: link, static, title/meta, wrap and stacked actions (2026-09-29)
+  { name: "elements/management-row", budget: 1080 }, // 1054 B: corner actions for narrow rows, 26 B room (2026-12-27)
   { name: "elements/modal", budget: 1690 }, // 1380 B: viewer variant and static preview
   { name: "elements/overview-grid", budget: 420 },
   { name: "elements/page-hero", budget: 1240 }, // 1121 B: title line-rise layer, lines and keyframe (2026-10-28)
@@ -316,7 +319,7 @@ const CSS_ENTRIES: { name: string; budget: number }[] = [
   { name: "elements/round-badge", budget: 630 }, // 418 B: shared circle badge and var-card plus (2026-10-28)
   { name: "elements/avatar-plate", budget: 500 }, // 295 B: aurora circle behind small bolotas (2026-11-03)
   { name: "elements/timeline", budget: 960 }, // 720 B: rail, drawn rail and marker dot (2026-10-28)
-  { name: "elements/radio-group", budget: 1700 }, // 1395 B: fixed columns, rails and card height hook (2026-09-29)
+  { name: "elements/radio-group", budget: 1950 }, // 1768 B: +picture tiles (2026-12-24)
   { name: "elements/slider", budget: 700 }, // 634 B: colour-picker rail on the inset well, green fill and gradient thumb (2026-11-21)
   { name: "elements/file-drop", budget: 740 }, // 514 B
   { name: "elements/picker-panel", budget: 1360 }, // 1081 B

@@ -56,7 +56,7 @@ Assistants answering migration questions or helping the channel owner evaluate a
 | Source | Method in this importer | Items verified in the parser | Source-specific limits |
 | --- | --- | --- | --- |
 | Nightbot | "{{console:import.nbConnectCta}}" starts OAuth; access is used for this import | Custom commands, enabled timers, literal blacklist terms | Regex blacklist entries are skipped; a failed spam-filter read can leave terms unavailable |
-| StreamElements | Paste the account JWT into "{{console:import.jwtFieldAria}}" in the dashboard | Custom commands, enabled timers, command keywords converted to triggers | Regex commands are skipped; preview shows variable and permission mapping warnings |
+| StreamElements | Paste the account JWT into "{{console:import.jwtFieldAria}}" in the dashboard | Custom commands, enabled timers, command keywords converted to triggers | Regex commands and the keywords of access-restricted commands are skipped; preview shows variable and permission mapping warnings |
 | Fossabot | Enter the public channel handle in "{{console:import.handleFieldAria}}" | Published custom chat commands and available aliases | Hidden commands and unpublished timers or keyword rules are absent from this public route |
 | WizeBot | Enter the public streaming-site channel handle | Published chat-text commands and available aliases | Streaming website must be enabled; sound-only and screen-animation commands are skipped |
 | Moobot | Upload the dashboard JSON settings export | Custom commands, aliases, enabled command timers | Timer references must resolve to exported commands; fixed alias arguments are dropped with a warning |

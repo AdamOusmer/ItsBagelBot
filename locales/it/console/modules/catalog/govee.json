@@ -1,0 +1,13 @@
+{
+  "label": "Luci Govee",
+  "tagline": "Lascia che gli spettatori cambino colore alle tue luci Govee con i punti canale.",
+  "description": "Gli spettatori riscattano una ricompensa punti canale, scrivono un colore (un nome come \"blue\" o un codice hex come #00ccff) e il bot accende e imposta la tua luce Govee. Solo in live: i riscatti offline vengono rimborsati automaticamente. Per ottenere la tua chiave API Govee: nell'app Govee Home vai su Profile → Settings → \"Apply for API Key\" e compila il breve modulo. Govee di solito invia la chiave via email. Se non arriva, controlla la cartella spam. Poi su questa pagina: incolla la chiave (la salviamo crittografata e non la mostriamo più), scegli la luce da controllare e crea la ricompensa.",
+  "replies": {
+    "reply": {
+      "label": "Risposta di conferma",
+      "tagline": "Ciò che il bot pubblica dopo aver cambiato le luci.",
+      "event": "al riscatto",
+      "defaultMessage": "@{user} ha impostato le luci su {color}!"
+    }
+  }
+}

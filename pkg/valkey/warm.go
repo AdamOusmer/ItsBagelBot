@@ -13,8 +13,8 @@ import (
 
 const (
 	readWarmupTimeout = 3 * time.Second
-	readWarmupWorkers = 8
-	readWarmupProbes  = 512
+	readWarmupWorkers = 4
+	readWarmupProbes  = 64
 	readWarmupKey     = "settings:__sesame_read_warmup__"
 )
 
@@ -22,14 +22,8 @@ const (
 // read-only work. Services opt in at startup; clients without a local route
 // are unchanged. A failure is safe to log and continue serving normally.
 //
-// valkey-go v1.0.77 opens only slot zero at construction, and independently
-// selects a random multiplex connection for each keyed Do. Its public API
-// cannot select those connections; Dedicated uses a different pool and PING
-// only selects slot zero. These separate HGETs therefore provide probabilistic
-// coverage: for 32 connections, the chance any remains untouched after 512
-// successful probes is at most 32*(31/32)^512 (<0.000003). DoMulti would select
-// one connection for an entire batch, so must not replace these individual Do
-// calls. The reserved, non-user key needs no creation or cleanup.
+// Each Do picks a random multiplexed connection, so separate probes are needed:
+// DoMulti would warm a single connection.
 func WarmReads(ctx context.Context, client vk.Client) error {
 	routed, ok := client.(*Client)
 	if !ok || routed.local == nil {

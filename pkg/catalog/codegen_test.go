@@ -37,6 +37,7 @@ type tsModuleDef struct {
 	Parent           string                `json:"parent,omitempty"`
 	Href             string                `json:"href,omitempty"`
 	DelegateSections []string              `json:"delegateSections,omitempty"`
+	OwnerOnly        bool                  `json:"ownerOnly,omitempty"`
 }
 
 type tsGiveawayLimits struct {
@@ -97,6 +98,7 @@ func toTSModule(d catalog.ModuleDef) tsModuleDef {
 		Parent:           d.Parent,
 		Href:             d.Href,
 		DelegateSections: d.DelegateSections,
+		OwnerOnly:        d.OwnerOnly,
 	}
 }
 
@@ -124,7 +126,7 @@ func buildConstantsTS() ([]byte, error) {
 	fmt.Fprintf(&out, "export const MOD = %s as const;\n\n", modJSON)
 	fmt.Fprintf(&out, "export const FREEZE_MAX_MINUTES = %d as const;\n\n", catalog.FreezeMaxMinutes)
 
-	l := catalog.GiveawayLimits
+	l := catalog.GiveawayLimits()
 	limitsJSON, err := marshalTSValue(tsGiveawayLimits{
 		MaxPoints:                 l.MaxPoints,
 		MaxWatchHours:             l.MaxWatchHours,

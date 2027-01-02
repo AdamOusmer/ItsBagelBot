@@ -3,16 +3,25 @@
 
 package gossiprpc
 
-import "ItsBagelBot/pkg/codec"
+import (
+	"slices"
+	"time"
+
+	"ItsBagelBot/pkg/codec"
+)
 
 type Request struct {
 	Account   string `json:"account"`
 	ChannelID string `json:"channel_id,omitempty"`
 	IsPremium bool   `json:"is_premium,omitempty"`
 
+	StreamStartedAt time.Time `json:"stream_started_at,omitzero"`
+
 	SpotifyApp  *SpotifyApp `json:"spotify_app,omitempty"`
 	Code        string      `json:"code,omitempty"`
 	RedirectURI string      `json:"redirect_uri,omitempty"`
+
+	GoveeKey string `json:"govee_key,omitempty"`
 
 	Device     string `json:"device,omitempty"`
 	SKU        string `json:"sku,omitempty"`
@@ -33,6 +42,7 @@ type Request struct {
 	ArtistID string `json:"artist_id,omitempty"`
 	Limit    int    `json:"limit,omitempty"`
 	Progress bool   `json:"progress,omitempty"`
+	Pending  string `json:"-"`
 
 	AccountType string `json:"account_type,omitempty"`
 	TimeWindow  string `json:"time_window,omitempty"`
@@ -147,17 +157,6 @@ type McsrSnapshotReply struct {
 	Error    string `json:"error,omitempty"`
 }
 
-type CODMProfileReply struct {
-	Player    string `json:"player"`
-	Level     int    `json:"level"`
-	Rank      string `json:"rank"`
-	RankClass int    `json:"rank_class"`
-	Rating    int    `json:"rating"`
-	Country   string `json:"country"`
-	ShortID   string `json:"short_id,omitempty"`
-	Error     string `json:"error,omitempty"`
-}
-
 type FortniteModeStats struct {
 	Wins    int64   `json:"wins"`
 	Matches int64   `json:"matches"`
@@ -267,7 +266,10 @@ type SpotifyTrack struct {
 	ID         string   `json:"id"`
 	Name       string   `json:"name"`
 	Artists    []string `json:"artists"`
+	ArtistIDs  []string `json:"artist_ids,omitempty"`
 	Album      string   `json:"album"`
+	AlbumID    string   `json:"album_id,omitempty"`
+	Explicit   bool     `json:"explicit,omitempty"`
 	DurationMS int64    `json:"duration_ms"`
 	ImageURL   string   `json:"image_url,omitempty"`
 	URL        string   `json:"url,omitempty"`
@@ -275,6 +277,7 @@ type SpotifyTrack struct {
 
 type SpotifySearchReply struct {
 	Tracks     []SpotifyTrack `json:"tracks"`
+	Closest    *SpotifyTrack  `json:"closest,omitempty"`
 	ResolvedAs string         `json:"resolved_as,omitempty"`
 	Error      string         `json:"error,omitempty"`
 }
@@ -316,6 +319,21 @@ type SpotifyQueueReply struct {
 	Unchanged    bool           `json:"unchanged,omitempty"`
 	RetryAfterMS int64          `json:"retry_after_ms,omitempty"`
 	Error        string         `json:"error,omitempty"`
+
+	Source *SpotifyPlayerSource `json:"-"`
+}
+
+func (r SpotifyQueueReply) StillNext(track string) bool {
+	if r.Current == nil || r.Current.ID == track {
+		return false
+	}
+	return slices.ContainsFunc(r.UpNext, func(t SpotifyTrack) bool { return t.ID == track })
+}
+
+type SpotifyPlayerSource struct {
+	Device  string
+	Context string
+	Shuffle bool
 }
 
 type SpotifyApp struct {
@@ -327,21 +345,27 @@ type SpotifyExchangeReply struct {
 	AppAccepted  bool     `json:"app_accepted,omitempty"`
 	RefreshToken string   `json:"refresh_token,omitempty"`
 	Scopes       []string `json:"scopes,omitempty"`
-	Warning      string   `json:"warning,omitempty"`
 	Error        string   `json:"error,omitempty"`
 }
 
 type SpotifyPlayerReply struct {
-	Error string `json:"error,omitempty"`
-	Code  string `json:"code,omitempty"`
+	PreviousID   string `json:"previous_id,omitempty"`
+	RetryAfterMS int64  `json:"retry_after_ms,omitempty"`
+	Error        string `json:"error,omitempty"`
+	Code         string `json:"code,omitempty"`
 }
 
 const (
 	SpotifyCodeInvalidClient = "invalid_client"
+	SpotifyCodeNotSent       = "spotify_not_sent"
+	SpotifyCodeWriteRefused  = "spotify_write_refused"
+	SpotifyCodeThrottled     = "spotify_throttled"
 	SpotifyCodeNoDevice      = "no_device"
 	SpotifyCodePremium       = "premium"
 	SpotifyCodeScope         = "scope"
 	SpotifyCodeReauth        = "reauth"
+	SpotifyCodeOwnerPremium  = "owner_premium"
+	SpotifyCodeNotRegistered = "not_registered"
 )
 
 type McsrSessionReply struct {

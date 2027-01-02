@@ -8,7 +8,7 @@
   import { actionPayload, adminToastFailure } from '@bagel/kit';
   import { getI18n } from '@bagel/kit/i18n/context';
   import type { DeployRun } from '#lib/deploys/types';
-  import { approvalStage, cancellable, failedStage, offered } from './view';
+  import { cancellable, failedStage, offered } from './view';
 
   let { run, onrun }: { run: DeployRun; onrun: (run: DeployRun) => void } = $props();
 
@@ -17,7 +17,7 @@
 
   type Verb = {
     id: string;
-    action: '?/resume' | '?/cancel' | '?/approve';
+    action: '?/resume' | '?/cancel';
     label: string;
     fields: Record<string, string>;
     variant: 'primary' | 'secondary' | 'ghost';
@@ -25,21 +25,12 @@
   };
 
   const acts = $derived(offered(run));
-  const approval = $derived(approvalStage(run));
   const stoppedAt = $derived(failedStage(run)?.id ?? '');
   const rollbackTo = $derived(run.outputs.live_version ?? '');
   const canCancel = $derived(cancellable(run, acts));
   const canRollback = $derived(acts.has('rollback') && rollbackTo !== '');
 
   const verbs = $derived<Verb[]>([
-    {
-      id: 'approve',
-      action: '?/approve',
-      label: t('admin.deploys.act.approve'),
-      fields: { run_id: run.id, stage: approval?.id ?? '' },
-      variant: 'primary',
-      available: approval !== undefined
-    },
     {
       id: 'resume',
       action: '?/resume',

@@ -44,7 +44,7 @@ func (c *gatedProjectionReads) Do(ctx context.Context, cmd valkey.Completed) val
 
 func seedChannel(f *fakeValkey) {
 	for _, kv := range []fakeField{
-		{"status", "premium"}, {"active", "1"}, {"locale", "fr"}, {modulesMarkerField, "1"},
+		{"status", "paid"}, {"active", "1"}, {"locale", "fr"}, {modulesMarkerField, "1"},
 		{"module:timers:enabled", "1"}, {"module:timers:revision", "7"},
 	} {
 		f.seed("settings:81", kv)
@@ -67,7 +67,7 @@ func TestLoadChannelColdReadUsesOneFilteredSnapshot(t *testing.T) {
 	reads.started = make(chan string, 4)
 	mods, user, err := c.LoadChannel(t.Context(), 81, true)
 	require.NoError(t, err)
-	require.Equal(t, User{Status: "premium", IsActive: true, Locale: "fr"}, user)
+	require.Equal(t, User{Status: "paid", IsActive: true, Locale: "fr"}, user)
 	require.Equal(t, map[string]ModuleView{"timers": {Name: "timers", IsEnabled: true, Revision: 7}}, mods)
 	require.Len(t, reads.started, 1)
 	require.Equal(t, "EVAL_RO", <-reads.started)

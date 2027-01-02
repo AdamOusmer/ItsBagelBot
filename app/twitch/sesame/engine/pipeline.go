@@ -12,9 +12,11 @@ import (
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/analytics"
 	"ItsBagelBot/internal/channelruntime"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/idempotency"
 
@@ -30,7 +32,6 @@ type Config struct {
 	ShieldEnabled bool
 
 	AutoRefundChannel string
-	CheckinChannelID  string
 }
 
 type Pipeline struct {
@@ -43,7 +44,7 @@ type Pipeline struct {
 	localeLookup func(context.Context, uint64) (string, error)
 	registry     *Registry
 
-	live          IsLiveChecker
+	live          LiveStore
 	cooldown      CooldownStore
 	uses          *useReporter
 	loyalty       LoyaltyStore
@@ -75,7 +76,6 @@ type Pipeline struct {
 
 	special           *SpecialSet
 	autoRefundChannel string
-	checkinChannelID  string
 
 	observers []*observerLane
 
@@ -123,7 +123,7 @@ func NewPipeline(d Deps, registry *Registry, cfg Config) *Pipeline {
 		botUserID:         parseBotUserID(cfg.BotID),
 		outgressPremium:   cfg.OutgressPremium,
 		outgressStandard:  cfg.OutgressStandard,
-		automationsBeta:   moduleBeta(registry, AutomationsModuleName),
+		automationsBeta:   moduleBeta(registry, catalog.ModAutomations),
 		shieldEnabled:     cfg.ShieldEnabled,
 		raidGate:          newRaidCooldown(time.Minute),
 		emotes:            d.Emotes,
@@ -131,7 +131,6 @@ func NewPipeline(d Deps, registry *Registry, cfg Config) *Pipeline {
 		nuke:              d.Nuke,
 		special:           d.Special,
 		autoRefundChannel: cfg.AutoRefundChannel,
-		checkinChannelID:  cfg.CheckinChannelID,
 		chatLineCounter:   d.ChatLines,
 		automations:       withAutomationDefaults(d.Automations),
 		analytics:         d.Analytics,
@@ -176,8 +175,6 @@ func (p *Pipeline) Close() {
 	}
 }
 
-const chatType = "channel.chat.message"
-
 func (p *Pipeline) Process(msg *bus.Message) (err error) {
 	start := time.Now()
 	defer func() { stageTotal.Observe(time.Since(start), err != nil) }()
@@ -192,7 +189,7 @@ func (p *Pipeline) Process(msg *bus.Message) (err error) {
 		return bus.Poison(err)
 	}
 	switch env.Type {
-	case "channel.cheer", "channel.subscription.message":
+	case eventsub.ChannelCheer, eventsub.ChannelSubMessage:
 		ctx = bus.WithOriginTrace(ctx, msg.Metadata)
 	}
 	if !p.completionNeeded {
@@ -221,7 +218,7 @@ func (p *Pipeline) processAcknowledged(ctx context.Context, env *lane.Envelope) 
 }
 
 func (p *Pipeline) captureFailure(ctx context.Context, env *lane.Envelope, err error) {
-	if env.Type != chatType || env.Text == "" {
+	if env.Type != eventsub.ChatMessage || env.Text == "" {
 		return
 	}
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
@@ -261,7 +258,7 @@ type decodedMetrics struct {
 
 func decodedMetricsFor(env *lane.Envelope, broadcasterID uint64) decodedMetrics {
 	m := decodedMetrics{target: broadcasterID, change: decodedDelta(env)}
-	if env.Origin == "trial" {
+	if env.Trial() {
 		m.target, m.trialID, m.trial = 0, env.BroadcasterUserID, env.MessageCount()
 	}
 	return m
@@ -278,14 +275,14 @@ func (p *Pipeline) countDecodedMetrics(ctx context.Context, m decodedMetrics) {
 
 func decodedDelta(env *lane.Envelope) delta {
 	n := counterDelta(env.MessageCount())
-	if env.Type == chatType {
+	if env.Type == eventsub.ChatMessage {
 		return chatDelta(n)
 	}
 	return eventDelta(n)
 }
 
 func (p *Pipeline) processByOrigin(ctx context.Context, env *lane.Envelope, broadcasterID uint64) error {
-	if env.Origin == "trial" {
+	if env.Trial() {
 		return p.processTrial(ctx, env, broadcasterID)
 	}
 	sample := startStage(ctx, stageAdmission)
@@ -326,6 +323,7 @@ func (p *Pipeline) processByOrigin(ctx context.Context, env *lane.Envelope, broa
 	p.recordActivity(ctx, mctx, emission, started)
 
 	p.recordProcessedEffect(ctx, mctx, admission.AccountCreatedAt, emission.accepted)
+	p.recordRedemption(ctx, mctx)
 
 	p.notifyObservers(ctx, emission, started)
 
@@ -334,7 +332,7 @@ func (p *Pipeline) processByOrigin(ctx context.Context, env *lane.Envelope, broa
 }
 
 func (p *Pipeline) feedChatGate(ctx context.Context, mctx *module.Context, plan *chatPlan) {
-	if p.chatLineCounter == nil || mctx.Env.Type != chatType {
+	if p.chatLineCounter == nil || mctx.Env.Type != eventsub.ChatMessage {
 		return
 	}
 	var cfg timerChatConfig
@@ -404,7 +402,7 @@ func tracePipelineResult(ctx context.Context, err error) {
 }
 
 func (p *Pipeline) eligible(env *lane.Envelope) bool {
-	isChat := env.Type == chatType
+	isChat := env.Type == eventsub.ChatMessage
 	if p.isOwnChat(env, isChat) {
 		return false
 	}
@@ -423,15 +421,13 @@ func (p *Pipeline) leaseContext(env *lane.Envelope, broadcasterID uint64) *modul
 
 func (p *Pipeline) runStages(ctx context.Context, emission *emitState, views map[string]projection.ModuleView, emit module.Emit) string {
 	mctx := emission.mctx
-	if mctx.Env.Origin != "trial" && p.refundSpecialRedemption(mctx, emit) {
+	if !mctx.Env.Trial() && p.refundSpecialRedemption(mctx, emit) {
 		return "refunded"
 	}
 	if emission.err != nil {
 		return decisionOf(mctx)
 	}
-	if p.dispatchChat(ctx, mctx, emission.intent, emit) {
-		return "checkin_sync"
-	}
+	p.dispatchChat(ctx, mctx, emission.intent, emit)
 	if emission.err == nil {
 		p.runHandlers(ctx, views, emission, emit)
 	}
@@ -445,20 +441,16 @@ func (p *Pipeline) runStages(ctx context.Context, emission *emitState, views map
 	return decisionOf(mctx)
 }
 
-func (p *Pipeline) dispatchChat(ctx context.Context, mctx *module.Context, intent commandIntent, emit module.Emit) bool {
-	if mctx.Env.Type != chatType || len(mctx.Env.Senders) != 0 {
-		return false
-	}
-	if p.syncCheckin(ctx, mctx, intent.plan.views) {
-		return true
+func (p *Pipeline) dispatchChat(ctx context.Context, mctx *module.Context, intent commandIntent, emit module.Emit) {
+	if mctx.Env.Type != eventsub.ChatMessage || len(mctx.Env.Senders) != 0 {
+		return
 	}
 	if intent.name == "" {
-		return false
+		return
 	}
 	stage := startStage(ctx, stageDispatch)
 	p.dispatch(ctx, mctx, intent, emit)
 	endStageForError(stage, mctx.Failure, "error")
-	return false
 }
 
 func (p *Pipeline) isOwnChat(env *lane.Envelope, isChat bool) bool {

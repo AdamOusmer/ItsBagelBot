@@ -4,10 +4,10 @@ import { expect, test } from 'bun:test';
 import { STATIC_LOCALES, staticText } from './static';
 import { localeOptions } from '../site-links';
 
-test('the six locales use native names and registered switcher choices', () => {
-  expect(STATIC_LOCALES).toEqual(['de', 'en', 'es', 'fr', 'pt-br', 'ru']);
+test('the seven locales use native names and registered switcher choices', () => {
+  expect(STATIC_LOCALES).toEqual(['de', 'en', 'es', 'fr', 'it', 'pt-br', 'ru']);
   const options = localeOptions(STATIC_LOCALES, 'pt-br', new URL('https://dashboard.itsbagelbot.com/settings?tab=profile'), (code) => staticText(code, 'lang.name'));
-  expect(options.map((option) => option.title)).toEqual(['Deutsch', 'English', 'Español', 'Français', 'Português (Brasil)', 'Русский']);
+  expect(options.map((option) => option.title)).toEqual(['Deutsch', 'English', 'Español', 'Français', 'Italiano', 'Português (Brasil)', 'Русский']);
   expect(options.find((option) => option.current)?.code).toBe('pt-br');
   for (const option of options) {
     const url = new URL(option.href, 'https://dashboard.itsbagelbot.com');
@@ -17,7 +17,7 @@ test('the six locales use native names and registered switcher choices', () => {
     expect(option.flag).toBeDefined();
   }
 });
-test.each(['es', 'pt-br', 'de', 'ru'])('%s serves translated console metadata', (locale) => {
+test.each(['es', 'it', 'pt-br', 'de', 'ru'])('%s serves translated console metadata', (locale) => {
   expect(staticText(locale, 'vars.user.name')).not.toBe(staticText('en', 'vars.user.name'));
   expect(staticText(locale, 'vars.user.name')).not.toBe('vars.user.name');
 });

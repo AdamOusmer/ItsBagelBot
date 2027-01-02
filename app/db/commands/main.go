@@ -15,11 +15,8 @@ import (
 	"ItsBagelBot/internal/analytics"
 	"ItsBagelBot/internal/domain/event/data"
 	commandsrpc "ItsBagelBot/internal/domain/rpc/commands"
-	"ItsBagelBot/internal/domain/validate"
-	"ItsBagelBot/internal/moderation"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/bus/consumers"
-	"ItsBagelBot/pkg/env"
 	"ItsBagelBot/pkg/env/conf"
 	"ItsBagelBot/pkg/health"
 	"ItsBagelBot/pkg/svcboot"
@@ -74,8 +71,6 @@ func deleteAllForUser(repo *repository.Commands, fetches *repository.Fetches, lo
 }
 
 func main() {
-	validate.CheckFloor = moderation.CheckFloor
-
 	core, done := svcboot.NewCore(serviceName)
 	defer done()
 	log := core.Log
@@ -150,7 +145,7 @@ func subscribeRPC(wiring rpc.Wiring, log *zap.Logger) {
 		log.Fatal("failed to subscribe projection rpc", zap.Error(err))
 	}
 
-	fetchesProjectionSubject := env.Get("NATS_INTERNAL_PROJECTION_COMMANDS_FETCHES_SUBJECT", "rpc.internal.projection.commands.fetches.get")
+	fetchesProjectionSubject := conf.ProjectionFetchesSubject.Get()
 	if err := rpc.SubscribeFetchProjection(wiring, fetchesProjectionSubject); err != nil {
 		log.Fatal("failed to subscribe fetches projection rpc", zap.Error(err))
 	}

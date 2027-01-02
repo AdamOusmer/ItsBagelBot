@@ -12,6 +12,7 @@ const (
 	FrameCredits        Frame = "credits"
 	FrameCreditsReplace Frame = "credits_replace"
 	FrameSongs          Frame = "songs"
+	FrameRanked         Frame = "mcsr"
 )
 
 type FrameData interface {
@@ -61,3 +62,21 @@ func (f SongFrame) PlayingID() string {
 	}
 	return f.Current.ID
 }
+
+type RankedResult struct {
+	Outcome string `json:"outcome"`
+	Change  int    `json:"change"`
+}
+
+type RankedFrame struct {
+	Active    bool           `json:"active"`
+	Elo       int            `json:"elo"`
+	EloChange int            `json:"elo_change"`
+	Wins      int            `json:"wins"`
+	Loses     int            `json:"loses"`
+	Played    int            `json:"played"`
+	Recent    []RankedResult `json:"recent"`
+	Best      int64          `json:"best_ms"`
+}
+
+func (RankedFrame) frameType() Frame { return FrameRanked }

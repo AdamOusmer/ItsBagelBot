@@ -13,6 +13,7 @@ import (
 	"ItsBagelBot/app/db/loyalty/ent/freeze"
 	"ItsBagelBot/app/db/loyalty/ent/freezebalance"
 	"ItsBagelBot/app/db/loyalty/ent/snapshot"
+	"ItsBagelBot/app/db/loyalty/ent/streamsession"
 	"ItsBagelBot/app/db/loyalty/ent/watchoperation"
 	"ItsBagelBot/app/db/loyalty/ent/watchretention"
 	"ItsBagelBot/app/db/loyalty/ent/watchviewer"
@@ -95,6 +96,7 @@ func checkColumn(t, c string) error {
 			freeze.Table:         freeze.ValidColumn,
 			freezebalance.Table:  freezebalance.ValidColumn,
 			snapshot.Table:       snapshot.ValidColumn,
+			streamsession.Table:  streamsession.ValidColumn,
 			watchoperation.Table: watchoperation.ValidColumn,
 			watchretention.Table: watchretention.ValidColumn,
 			watchviewer.Table:    watchviewer.ValidColumn,

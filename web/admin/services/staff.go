@@ -20,6 +20,7 @@ type StaffTarget struct {
 	Login       string
 	DisplayName string
 	Role        adminauth.Role
+	Restore     bool
 }
 
 type Roster struct {
@@ -27,7 +28,7 @@ type Roster struct {
 	Degraded bool                     `json:"degraded"`
 }
 
-var staffKey = fabric.Key[[]usersrpc.AdminAcctView]{Prefix: "staff", Policy: fabric.PolicyAdminPage}
+var staffKey = fabric.Key[[]usersrpc.AdminAcctView]{Prefix: string(familyStaff), Policy: fabric.PolicyAdminPage}
 
 func (s *Services) staffRoster(ctx context.Context) ([]usersrpc.AdminAcctView, error) {
 	return fabric.Read(ctx, s.Fabric, staffKey, "list", func(ctx context.Context) ([]usersrpc.AdminAcctView, error) {
@@ -64,6 +65,7 @@ func (s *Services) StaffUpsert(ctx context.Context, actorID string, target Staff
 		Login:       target.Login,
 		DisplayName: target.DisplayName,
 		Role:        string(target.Role),
+		Restore:     target.Restore,
 	}, rpc.WriteTimeout)
 	if err != nil {
 		return nil, err

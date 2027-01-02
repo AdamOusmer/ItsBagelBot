@@ -20,6 +20,7 @@
   "unknownBuiltin": "Unknown built-in command.",
   "subscriptionsUnavailable": "Checkout could not open right now. Nothing was charged. Wait a minute, then try again.",
   "subscriptionManagementUnavailable": "Subscription management could not open right now. Your plan has not changed. Try again later.",
+  "subscriptionStillRunning": "This account has a Tebex subscription that may still charge. Open Manage subscription to check or cancel it.",
   "billingOwnerOnly": "You do not have access to manage billing.",
   "giftUsername": "Enter the Twitch username to gift to.",
   "giftUsernameShape": "That does not look like a Twitch username.",

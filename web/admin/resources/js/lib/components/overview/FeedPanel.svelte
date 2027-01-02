@@ -1,11 +1,10 @@
 <script lang="ts">
-	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
-	// Proprietary. No license granted. See LICENSE.md.
-	import '@bagel/ui/styles/elements/feed.css';
-  import Section from '@bagel/ui/svelte/Section.svelte';
+  // Copyright (c) 2026 Adam Ousmer. All rights reserved.
+  // Proprietary. No license granted. See LICENSE.md.
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
-  import StatTile from '@bagel/ui/svelte/StatTile.svelte';
+  import StatRow from '@bagel/ui/svelte/StatRow.svelte';
+  import Text from '@bagel/ui/svelte/Text.svelte';
   import { formatCounterValue } from '@bagel/kit/validation';
   import { getI18n } from '@bagel/kit/i18n/context';
   import type { FeedBoard } from '#lib/wire/overview';
@@ -17,50 +16,48 @@
   const count = (raw: string) => formatCounterValue(raw, locale);
 </script>
 
-<Section size="flush">
-  <CardHead title={t('admin.overview.feedTitle')} headingLevel={2} />
+<section aria-labelledby="overview-feed">
+  <CardHead title={t('admin.overview.feedTitle')} headingLevel={2} headingId="overview-feed" variant="list" />
 
   {#if !ok}
     <EmptyState title={t('admin.overview.feedUnavailable')} />
   {:else}
-    <StatTile
-      label={t('admin.overview.feedTotal')}
-      value={count(board.total)}
-      delta={t('admin.overview.feedRanked', { count: count(board.ranked) })}
-      flat
-      inline
-      static
-      fitCopy
+    <StatRow
+      bare
+      stats={[{
+        label: t('admin.overview.feedTotal'),
+        value: count(board.total),
+        note: t('admin.overview.feedRanked', { count: count(board.ranked) })
+      }]}
     />
-
     {#if board.entries.length}
-        <ol class="bb-node-list board">
-          {#each board.entries as entry, i (entry.id)}
-            <li class="bb-node-list__row">
-              <span class="rank">{i + 1}</span>
-              <span class="bb-node-list__name entry">{entry.name || t('admin.overview.feedUnnamed')}</span>
-              <span class="bb-node-list__trail">{count(entry.count)}</span>
-            </li>
-          {/each}
-        </ol>
+      <ol>
+        {#each board.entries as entry, i (entry.id)}
+          <li>
+            <Text as="span" size="sm" tone="muted">{i + 1}</Text>
+            <Text as="span" size="sm" truncate>{entry.name || t('admin.overview.feedUnnamed')}</Text>
+            <Text as="span" size="sm" tone="muted">{count(entry.count)}</Text>
+          </li>
+        {/each}
+      </ol>
     {:else}
       <EmptyState title={t('admin.overview.feedEmpty')} />
     {/if}
   {/if}
-</Section>
+</section>
 
 <style>
-  .board {
-    list-style: none;
+  ol {
+    margin: var(--bb-space-4) 0 0;
     padding: 0;
-    margin: var(--bb-space-3) 0 0;
+    list-style: none;
     font-variant-numeric: tabular-nums;
   }
-  .entry { min-inline-size: 0; overflow-wrap: anywhere; }
-  .rank {
-    min-width: 1.5em;
-    font-family: var(--bb-font-mono);
-    font-size: var(--bb-text-xs);
-    color: var(--bb-tan-light);
+  li {
+    display: grid;
+    grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--bb-space-2);
+    min-block-size: 40px;
   }
 </style>

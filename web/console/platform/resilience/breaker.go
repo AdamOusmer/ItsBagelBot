@@ -62,7 +62,7 @@ func Do[T any](ctx context.Context, b *Breaker, timeout time.Duration, op func(c
 	if !b.admit() {
 		return zero, errOpen
 	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
 	defer cancel()
 	value, err := op(ctx)
 	b.record(err)

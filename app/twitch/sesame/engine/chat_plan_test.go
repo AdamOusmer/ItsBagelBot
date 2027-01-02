@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/projection"
 
 	"github.com/stretchr/testify/require"
@@ -34,7 +35,7 @@ func TestChatPlanFollowsSnapshotAndChecksLanePerMessage(t *testing.T) {
 	reader := &chatPlanReader{}
 	var configs []string
 	m := module.NewModule("planned", module.KindOptIn).Beta()
-	m.On(chatType, func(_ context.Context, c *module.Context, _ module.Emit) error {
+	m.On(eventsub.ChatMessage, func(_ context.Context, c *module.Context, _ module.Emit) error {
 		configs = append(configs, string(c.Config))
 		return nil
 	})
@@ -59,7 +60,7 @@ func TestChatPlanKeepsHandlersLocalToRegistry(t *testing.T) {
 	var handled []int
 	for i := range 2 {
 		m := module.NewModule("planned", module.KindOptIn)
-		m.On(chatType, func(context.Context, *module.Context, module.Emit) error {
+		m.On(eventsub.ChatMessage, func(context.Context, *module.Context, module.Emit) error {
 			handled = append(handled, i)
 			return nil
 		})

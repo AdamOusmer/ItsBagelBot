@@ -3,21 +3,33 @@
 
 export type StreamMeta = {
   live: boolean;
-  known: boolean;
   title: string;
   gameName: string;
   startedAt: string | null;
-  endedAt: string | null;
-  viewers: number;
-  peakViewers: number;
-  lastDurationMin: number;
+  viewers: number | null;
+  ok: boolean;
+};
+
+export type StreamRecord = {
+  startedAt: string;
+  endedAt: string;
+  messages: number;
+  answered: number;
+  redemptions: number;
+  points: number;
+};
+
+export type StreamHistory = {
+  currentStartedAt: string | null;
+  recent: StreamRecord[];
+  month: { streams: number; minutes: number; messages: number; answered: number; redemptions: number; points: number };
   ok: boolean;
 };
 
 export type StreamCounters = {
   messages: string;
   answered: string;
-  modActions: string;
+  redemptions: string;
   ok: boolean;
 };
 
@@ -58,20 +70,20 @@ export type AnsweredTonight = { commands: AnsweredCommand[]; ok: boolean };
 export function degradedStreamMeta(): StreamMeta {
   return {
     live: false,
-    known: false,
     title: '',
     gameName: '',
     startedAt: null,
-    endedAt: null,
-    viewers: 0,
-    peakViewers: 0,
-    lastDurationMin: 0,
+    viewers: null,
     ok: false
   };
 }
 
+export function degradedStreamHistory(): StreamHistory {
+  return { currentStartedAt: null, recent: [], month: { streams: 0, minutes: 0, messages: 0, answered: 0, redemptions: 0, points: 0 }, ok: false };
+}
+
 export function degradedStreamCounters(): StreamCounters {
-  return { messages: '0', answered: '0', modActions: '0', ok: false };
+  return { messages: '0', answered: '0', redemptions: '0', ok: false };
 }
 
 export function degradedChatVolume(): ChatVolume {
@@ -108,15 +120,34 @@ export function minutesSince(iso: string | null, now: number): number {
   return Math.max(0, Math.floor((now - then) / 60_000));
 }
 
-export function clockFace(iso: string | null, locale?: string): string {
+const CLOCK: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' };
+const DAY: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };
+
+export function momentFace(iso: string | null, now: number, locale?: string): string {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(d);
+  const today = d.toDateString() === new Date(now).toDateString();
+  return new Intl.DateTimeFormat(locale, today ? CLOCK : { ...DAY, ...CLOCK }).format(d);
+}
+
+const streamTime = (locale?: string) => new Intl.DateTimeFormat(locale, { weekday: 'short', ...DAY, ...CLOCK });
+
+export function streamSpan(stream: StreamRecord, locale?: string): string {
+  return streamTime(locale).formatRange(new Date(stream.startedAt), new Date(stream.endedAt));
+}
+
+export function streamStart(stream: StreamRecord, locale?: string): string {
+  return streamTime(locale).format(new Date(stream.startedAt));
+}
+
+export function streamLength(stream: StreamRecord): string {
+  return formatDuration(minutesSince(stream.startedAt, Date.parse(stream.endedAt)));
 }
 
 export type LiveSnapshot = {
   stream: StreamMeta;
+  history: StreamHistory;
   counters: StreamCounters;
   volume: ChatVolume;
   feed: ActivityFeed;
@@ -127,7 +158,7 @@ export type LiveLanes = Partial<LiveSnapshot>;
 
 export const LIVE_STALE_MS = 15_000;
 
-export const LIVE_LANES = ['stream', 'counters', 'volume', 'feed', 'answered'] as const satisfies readonly (keyof LiveSnapshot)[];
+export const LIVE_LANES = ['stream', 'history', 'counters', 'volume', 'feed', 'answered'] as const satisfies readonly (keyof LiveSnapshot)[];
 export type LiveLane = (typeof LIVE_LANES)[number];
 
 export type LiveState = { live: LiveLanes; healthy: LiveLane[] };
@@ -153,6 +184,7 @@ function mergeLive(prev: LiveLanes, next: LiveSnapshot, healthy: LiveLane[]): Li
   return merged as LiveLanes;
 }
 
-export function isFreshChannel(meta: StreamMeta, commands: { ok: boolean; top: unknown[] }): boolean {
-  return meta.ok && !meta.known && commands.ok && commands.top.length === 0;
+export function isFreshChannel(meta: StreamMeta, history: StreamHistory, commands: { ok: boolean; top: unknown[] }): boolean {
+  const neverStreamed = meta.ok && !meta.live && history.ok && history.recent.length === 0;
+  return neverStreamed && commands.ok && commands.top.length === 0;
 }

@@ -7,6 +7,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"ItsBagelBot/internal/domain/rpc/projection"
@@ -15,6 +17,7 @@ import (
 
 	"ItsBagelBot/web/console/kit"
 	"ItsBagelBot/web/console/platform/rpc"
+	"ItsBagelBot/web/dashboard/services"
 )
 
 const (
@@ -42,8 +45,9 @@ type Quote struct {
 }
 
 type ModulePatch struct {
-	Name    string
-	Configs map[string]any
+	Name     string
+	Revision int
+	Configs  map[string]any
 }
 
 type UserID string
@@ -150,12 +154,6 @@ func (e Engine) Commit(ctx context.Context, userID string, req CommitRequest) (i
 }
 
 func (c *commit) run(ctx context.Context) error {
-	if needsCollisionLookup(c.manifest) && !c.overwrite {
-		c.skipCollisions(ctx)
-	}
-	if len(c.manifest.Commands) > 0 {
-		c.skipRecipeNames(ctx)
-	}
 	steps := []func(context.Context) error{c.commitCommands, c.commitTimersAndTriggers, c.commitQuotes}
 	for _, step := range steps {
 		if err := step(ctx); err != nil {
@@ -165,24 +163,41 @@ func (c *commit) run(ctx context.Context) error {
 	return nil
 }
 
-func (c *commit) skipRecipeNames(ctx context.Context) {
-	left, err := c.store.RecipeLeftNames(ctx, c.userID)
-	if err != nil {
-		return
+func (c *commit) skipTakenNames(ctx context.Context) error {
+	if err := c.skipCollisions(ctx); err != nil {
+		return err
 	}
-	for name := range left {
-		c.skipCommands[name] = true
-	}
+	return c.skipRecipeNames(ctx)
 }
 
-func (c *commit) skipCollisions(ctx context.Context) {
+func (c *commit) skipRecipeNames(ctx context.Context) error {
+	if len(c.manifest.Commands) == 0 {
+		return nil
+	}
+	left, err := c.store.RecipeLeftNames(ctx, c.userID)
+	if err != nil {
+		return err
+	}
+	taken := importer.FindCollisions(slices.Collect(maps.Keys(left)), &importer.Manifest{Commands: c.manifest.Commands})
+	c.skip(slices.DeleteFunc(taken, func(ref importer.CollisionRef) bool { return c.skipCommands[ref.Name] }))
+	return nil
+}
+
+func (c *commit) skipCollisions(ctx context.Context) error {
+	if c.overwrite || !needsCollisionLookup(c.manifest) {
+		return nil
+	}
 	names, err := c.store.CommandNames(ctx, c.userID)
 	if err != nil {
-		c.diags = append(c.diags, importer.WarnDiag(-1, importer.CodeCollisionLookupFailed, errText(err)))
-		return
+		return err
 	}
-	c.collisions = importer.FindCollisions(names, &c.manifest)
-	for _, ref := range c.collisions {
+	c.skip(importer.FindCollisions(names, &c.manifest))
+	return nil
+}
+
+func (c *commit) skip(refs []importer.CollisionRef) {
+	c.collisions = append(c.collisions, refs...)
+	for _, ref := range refs {
 		if ref.Kind == "command" {
 			c.skipCommands[ref.Name] = true
 		}
@@ -216,12 +231,26 @@ func (c *commit) failRow(row rowRef, reason importer.FailedReason, err error) er
 	return nil
 }
 
+func (c *commit) pendingCommands() []int {
+	return slices.DeleteFunc(c.eligible("commands", len(c.manifest.Commands)), func(idx int) bool {
+		return c.skipCommands[importer.NormalizeName(c.manifest.Commands[idx].Name)]
+	})
+}
+
+func (c *commit) failPendingCommands() {
+	for _, idx := range c.pendingCommands() {
+		c.failures = append(c.failures, importer.FailedItem{Kind: importer.FailedCommand, Name: importer.NormalizeName(c.manifest.Commands[idx].Name), Reason: importer.ReasonModule})
+	}
+}
+
 func (c *commit) commitCommands(ctx context.Context) error {
-	for idx, cmd := range c.manifest.Commands {
-		if c.failed.Has("commands", idx) || c.skipCommands[importer.NormalizeName(cmd.Name)] {
-			continue
-		}
-		if err := c.upsertOne(ctx, idx, cmd); err != nil {
+	if err := c.skipTakenNames(ctx); err != nil {
+		c.diags = append(c.diags, importer.ErrDiag(-1, importer.CodeCollisionLookupFailed, errText(err)))
+		c.failPendingCommands()
+		return nil
+	}
+	for _, idx := range c.pendingCommands() {
+		if err := c.upsertOne(ctx, idx, c.manifest.Commands[idx]); err != nil {
 			return err
 		}
 	}
@@ -256,6 +285,11 @@ func (c *commit) blob(name string) map[string]any {
 		}
 	}
 	return map[string]any{}
+}
+
+func (c *commit) patchModule(ctx context.Context, name string, configs map[string]any) error {
+	_, revision := services.ModuleEditState(services.ModuleRow(c.modules, name))
+	return c.store.PatchModule(ctx, c.userID, ModulePatch{Name: name, Revision: revision, Configs: configs})
 }
 
 func (c *commit) eligible(collection string, count int) []int {

@@ -6,5 +6,8 @@
   "viewingPost": " (admin {admin})",
   "leaveShared": "Sair do compartilhado",
   "endView": "Encerrar visão",
-  "exit": "Sair"
+  "exit": "Sair",
+  "sharedAccess": "Acesso compartilhado",
+  "actingAs": "Visualizando como {login}",
+  "signedIn": "Conectado como {login}"
 }

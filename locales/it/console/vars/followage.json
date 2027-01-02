@@ -1,0 +1,5 @@
+{
+  "name": "Tempo di follow",
+  "hint": "da quanto tempo segue il canale (modulo Followage)",
+  "desc": "Da quanto tempo lo spettatore ti segue, nello stesso formato di !followage. {followage:MikanMeerkat} chiede di qualcun altro, e chi non ti segue restituisce un valore vuoto. Richiede il modulo Followage."
+}

@@ -24,10 +24,11 @@
 
   const { t, locale } = getI18n();
   const numbers = new Intl.NumberFormat(locale);
-  const meta = $derived(lane ? t('admin.lanes.rowMeta', {
-    consumer: lane.consumer,
-    subject: lane.subject || '-'
-  }) : '');
+  const meta = $derived.by(() => {
+    if (!lane) return '';
+    if (lane.display === lane.consumer) return lane.subject || '';
+    return lane.subject ? t('admin.lanes.rowMeta', { consumer: lane.consumer, subject: lane.subject }) : lane.consumer;
+  });
   const metrics = $derived.by(() => {
     if (!lane) return [];
     return [
@@ -61,7 +62,7 @@
           <StatusDot tone={laneTone(lane)} flat />
           <span class="nameplate">
             <span class="name" title={lane.display}>{lane.display}</span>
-            <Text as="span" size="xs" tone="muted" mono truncate title={meta}>{meta}</Text>
+            {#if meta}<Text as="span" size="xs" tone="muted" mono truncate title={meta}>{meta}</Text>{/if}
           </span>
         </span>
         <span class="metrics">
@@ -77,18 +78,20 @@
           {/each}
         </span>
         <span class="marks">
-          <StatePill tone={lane.ephemeral ? 'paid' : 'free'}>
-            <span class="badge-label">
-              <bb-fit><span data-fit>{t(lane.ephemeral ? 'admin.lanes.ephemeral' : 'admin.lanes.durable')}</span></bb-fit>
-            </span>
-          </StatePill>
-          <span class="orphan" class:visible={lane.orphan} aria-hidden={!lane.orphan}>
+          {#if lane.ephemeral}
+            <StatePill tone="paid">
+              <span class="badge-label">
+                <bb-fit><span data-fit>{t('admin.lanes.ephemeral')}</span></bb-fit>
+              </span>
+            </StatePill>
+          {/if}
+          {#if lane.orphan}
             <StatePill tone="banned">
               <span class="badge-label">
                 <bb-fit><span data-fit>{t('admin.lanes.orphan')}</span></bb-fit>
               </span>
             </StatePill>
-          </span>
+          {/if}
         </span>
       {:else}
         <span class="identity">
@@ -137,7 +140,7 @@
   .nameplate {
     display: grid;
     flex: 1;
-    grid-template-rows: repeat(2, 16px);
+    grid-auto-rows: 16px;
     align-items: center;
     min-inline-size: 0;
   }
@@ -203,14 +206,9 @@
     text-align: center;
   }
 
-  .orphan {
-    display: flex;
-    opacity: 0;
-    transition: opacity var(--bb-dur-fast) ease;
-  }
-
-  .orphan.visible {
-    opacity: 1;
+  @container lane-directory (width >= 54rem) {
+    .metric { grid-template-rows: 16px; align-content: center; }
+    .metric :global(.metric-label) { display: none; }
   }
 
   @container lane-directory (width < 54rem) {
@@ -227,13 +225,8 @@
 
   @container lane-directory (width < 28rem) {
     .row {
-      grid-template-areas: "identity" "marks" "metrics";
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: 32px 20px calc(64px + var(--bb-space-2));
-    }
-
-    .marks {
-      justify-content: start;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: 32px calc(64px + var(--bb-space-2));
     }
 
     .metrics {

@@ -4,7 +4,6 @@
 package modules
 
 import (
-	"cmp"
 	"context"
 
 	"ItsBagelBot/app/twitch/sesame/engine"
@@ -32,7 +31,7 @@ func publishSession(ctx context.Context, d engine.Deps, channel uint64, event ch
 	if d.ChannelCounts != nil {
 		counts, err := d.ChannelCounts.Lookup(ctx, event.ChannelID)
 		if err != nil {
-			cmp.Or(d.Log, zap.NewNop()).Warn("session counts unavailable", zap.String("channel_id", event.ChannelID), zap.Error(err))
+			moduleLog(d).Warn("session counts unavailable", zap.String("channel_id", event.ChannelID), zap.Error(err))
 		}
 		stampCounts(&event, counts)
 	}

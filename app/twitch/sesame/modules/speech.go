@@ -57,5 +57,5 @@ func (opts speechOptions) request(ctx context.Context, c *module.Context, kind v
 }
 
 func speechAvailable(c *module.Context) bool {
-	return c.Env.Origin != "trial" && cmp.Or(c.Env.EventID, c.Env.MsgID) != ""
+	return !c.Env.Trial() && cmp.Or(c.Env.EventID, c.Env.MsgID) != ""
 }

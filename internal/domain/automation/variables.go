@@ -103,7 +103,7 @@ func checkVarCondition(c chk, p VarCondition) {
 	c.varRef(p.VarRef)
 	c.oneOf("op", p.Op, varConditionOps)
 	if p.UsesValue() {
-		c.text("value", p.Value, compareRight(p.Op))
+		c.text("value", p.Value, CompareOp(p.Op).rightSpan())
 	}
 }
 
@@ -126,9 +126,9 @@ func (v VarComparison) Passes() bool {
 	case varOpNotExists:
 		return !v.Exists
 	case CompareContains, CompareStarts:
-		return ComparePasses(v.Op, string(v.Current), string(v.Value), false)
+		return CompareCondition{Left: string(v.Current), Op: v.Op, Right: string(v.Value)}.Passes()
 	}
-	return orderOp(v.Op).holds(v.Current.compare(v.Value))
+	return CompareOp(v.Op).Holds(v.Current.compare(v.Value))
 }
 
 func (v VariableValue) compare(other VariableValue) int {
@@ -138,26 +138,6 @@ func (v VariableValue) compare(other VariableValue) int {
 		return cmp.Compare(a, b)
 	}
 	return strings.Compare(string(v), string(other))
-}
-
-type orderOp string
-
-func (op orderOp) holds(order int) bool {
-	switch op {
-	case CompareEQ:
-		return order == 0
-	case CompareNE:
-		return order != 0
-	case CompareGT:
-		return order > 0
-	case CompareGTE:
-		return order >= 0
-	case CompareLT:
-		return order < 0
-	case CompareLTE:
-		return order <= 0
-	}
-	return false
 }
 
 // Add applies var_add to a stored value; anything non-numeric counts as 0. It reports false on overflow.

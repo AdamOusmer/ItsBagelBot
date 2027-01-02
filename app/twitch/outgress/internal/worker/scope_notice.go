@@ -78,7 +78,7 @@ func (w *Worker) sendClaimedScopeNotice(ctx context.Context, target scopeNoticeT
 	ctx = context.WithValue(ctx, chatDeliveryKey{}, &delivery)
 	err := w.sendBotChat(ctx, target.broadcasterID, text, target.fence)
 	log := monitor.TxnLogger(ctx, w.log).With(zap.String("broadcaster_id", target.broadcasterID),
-		zap.String("scope_set_version", twitchauth.SetVersion))
+		zap.String("scope_set_version", twitchauth.SetVersion()))
 	if err != nil || !delivery.sent {
 		log.Warn("Twitch scope notice send failed after claiming", zap.Error(err))
 		return

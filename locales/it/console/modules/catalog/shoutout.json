@@ -1,0 +1,19 @@
+{
+  "label": "Shoutout automatico",
+  "tagline": "Accogli i raid in arrivo con uno shoutout automatico.",
+  "description": "Quando un altro canale fa raid, il bot pubblica uno shoutout indirizzando la tua chat verso il raider. Attiva il modulo e personalizza il messaggio di shoutout.",
+  "settings": {
+    "native_shoutout": {
+      "label": "Invia anche lo shoutout di Twitch",
+      "help": "Invia lo /shoutout nativo di Twitch al raider insieme al messaggio in chat, mostrando la sua categoria attuale e la scheda profilo. Spento di default."
+    }
+  },
+  "replies": {
+    "shoutout": {
+      "label": "Shoutout raid",
+      "tagline": "Shoutout automatico in chat quando ricevi un raid",
+      "event": "al raid",
+      "defaultMessage": "Grande shoutout a {raider} per il raid con {viewers} spettatori! Passate dal canale: twitch.tv/{raider.login}"
+    }
+  }
+}

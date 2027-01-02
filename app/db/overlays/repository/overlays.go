@@ -186,18 +186,24 @@ func (r *Overlays) DeleteAccount(ctx context.Context, userID uint64, cutoff time
 	if err := r.deleteFeedTotals(ctx, userID, cutoff); err != nil {
 		return err
 	}
-	row, err := r.row(ctx, poweredoverlay.UserID(userID), poweredoverlay.CreatedAtLTE(cutoff))
-	if errors.Is(err, ErrNotFound) {
+	return db.WithExec(ctx, func(ctx context.Context) error {
+		return r.deletePowered(ctx, r.client.PoweredOverlay, poweredoverlay.UserID(userID), poweredoverlay.CreatedAtLTE(cutoff))
+	})
+}
+
+func (r *Overlays) deletePowered(ctx context.Context, rows *ent.PoweredOverlayClient, where ...predicate.PoweredOverlay) error {
+	row, err := rows.Query().Where(where...).Only(ctx)
+	if ent.IsNotFound(err) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
 	last := overlayOf(row)
-	if err := r.announce(ctx, data.PoweredOverlayChangedDTO{UserID: userID, PreviousToken: row.Token, Deleted: true, Overlay: &last}); err != nil {
+	if err := r.announce(ctx, data.PoweredOverlayChangedDTO{UserID: row.UserID, PreviousToken: row.Token, Deleted: true, Overlay: &last}); err != nil {
 		return err
 	}
-	_, err = db.WithQuery(ctx, r.client.PoweredOverlay.Delete().Where(poweredoverlay.ID(row.ID)).Exec)
+	_, err = rows.Delete().Where(poweredoverlay.ID(row.ID)).Exec(ctx)
 	return err
 }
 

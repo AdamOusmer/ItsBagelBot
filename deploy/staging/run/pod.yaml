@@ -10,6 +10,7 @@ spec:
   priorityClassName: bagel-staging
   nodeSelector: {role: node}
   serviceAccountName: staging
+  imagePullSecrets: [{name: ghcr-pull}]
   automountServiceAccountToken: false
   enableServiceLinks: false
   restartPolicy: Never

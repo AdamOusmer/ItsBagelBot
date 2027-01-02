@@ -12,11 +12,12 @@ import (
 const (
 	AdminPrefix          = "rpc.admin.giveaways"
 	MineSubject          = "rpc.transactions.giveaways.mine"
-	UsersPoolSubject     = "rpc.internal.users.giveaway.pool"
-	UsersCoverageSubject = "rpc.internal.users.giveaway.coverage"
-	UsersPrepareSubject  = "rpc.internal.users.giveaway.prepare"
-	UsersCommitSubject   = "rpc.internal.users.giveaway.commit"
-	UsersCancelSubject   = "rpc.internal.users.giveaway.cancel"
+	UsersPrefix          = "rpc.internal.users.giveaway"
+	UsersPoolSubject     = UsersPrefix + ".pool"
+	UsersCoverageSubject = UsersPrefix + ".coverage"
+	UsersPrepareSubject  = UsersPrefix + ".prepare"
+	UsersCommitSubject   = UsersPrefix + ".commit"
+	UsersCancelSubject   = UsersPrefix + ".cancel"
 	VerbCreate           = "create"
 	VerbList             = "list"
 	VerbPreview          = "preview"
@@ -52,6 +53,14 @@ const (
 	AwardVoided      AwardState = "voided"
 )
 
+func UndeliveredAwardStates() []string {
+	return []string{string(AwardSelected), string(AwardPreparing), string(AwardNeedsReview)}
+}
+
+func OpenAwardStates() []string {
+	return append(UndeliveredAwardStates(), string(AwardScheduled), string(AwardActive))
+}
+
 type BillingState string
 
 const (
@@ -71,6 +80,7 @@ const (
 	EmailFailed         EmailState = "failed"
 	EmailUncertain      EmailState = "uncertain"
 	EmailMissingContact EmailState = "missing_contact"
+	EmailNeedsReview    EmailState = "needs_review"
 )
 
 type Mutation struct {

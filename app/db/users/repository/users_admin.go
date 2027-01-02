@@ -15,6 +15,7 @@ import (
 	"ItsBagelBot/app/db/users/ent/predicate"
 	"ItsBagelBot/app/db/users/ent/tokens"
 	"ItsBagelBot/app/db/users/ent/user"
+	"ItsBagelBot/internal/domain/account"
 	"ItsBagelBot/pkg/db"
 
 	entsql "entgo.io/ent/dialect/sql"
@@ -129,7 +130,7 @@ func AdminStatePredicate(state string) (predicate.User, bool) {
 		return user.BannedEQ(true), true
 	case "inactive":
 		return user.And(user.BannedEQ(false), user.IsActiveEQ(false)), true
-	case "vip", "paid", "free":
+	case string(account.VIP), string(account.Paid), string(account.Free):
 		return user.And(
 			user.BannedEQ(false),
 			user.IsActiveEQ(true),
@@ -261,6 +262,9 @@ func (r *Users) HasToken(ctx context.Context, userID uint64, t tokens.Type, p to
 }
 
 func (r *Users) ClearToken(ctx context.Context, userID uint64, t tokens.Type, p tokens.Platform) error {
+	if err := r.GuardBotGrant(userID); err != nil {
+		return err
+	}
 	return db.WithExec(ctx, func(ctx context.Context) error {
 		_, err := r.client.Tokens.Delete().
 			Where(
@@ -274,6 +278,9 @@ func (r *Users) ClearToken(ctx context.Context, userID uint64, t tokens.Type, p 
 }
 
 func (r *Users) ResetTokens(ctx context.Context, userID uint64) error {
+	if err := r.GuardBotGrant(userID); err != nil {
+		return err
+	}
 	return db.WithExec(ctx, func(ctx context.Context) error {
 		_, err := r.client.Tokens.Delete().
 			Where(tokens.HasUserWith(user.IDEQ(userID))).

@@ -149,6 +149,24 @@ function applyMultiplicative(op: MathOp, a: bigint, b: bigint): bigint | null {
   return fit(a / b);
 }
 
+const RANDOM_RANGE = /^(\+?\d+)-([+-]?\d+)(?::([^]))?$/u;
+
+export function randomInRange(payload: string, pick: (low: bigint, high: bigint) => bigint): string | null {
+  const range = payload.match(RANDOM_RANGE);
+  if (range === null) return null;
+  const low = BigInt(range[1]);
+  const high = BigInt(range[2]);
+  if (!isRandomRange(low, high)) return null;
+  const value = pick(low, high).toString();
+  const separator = range[3];
+  return separator === undefined ? value : value.replace(/\B(?=(\d{3})+(?!\d))/g, () => separator);
+}
+
+function isRandomRange(low: bigint, high: bigint): boolean {
+  if (high < low) return false;
+  return high <= INT64_MAX && high - low < INT64_MAX;
+}
+
 const encoder = new TextEncoder();
 
 function byteLength(s: string): number {

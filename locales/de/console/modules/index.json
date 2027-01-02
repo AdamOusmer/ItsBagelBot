@@ -25,7 +25,7 @@
   "catPoints": "Punkte",
   "catPointsHint": "Treuepunkte, Zähler und Spiele mit Punkteeinsatz.",
   "catStats": "Statistiken",
-  "catStatsHint": "Statistikbefehle für dein Spiel: Fortnite, Valorant, Minecraft, Call of Duty: Mobile und mehr.",
+  "catStatsHint": "Statistikbefehle für dein Spiel: Fortnite, Valorant, Minecraft, Clash Royale und mehr.",
   "categories": "Kategorien",
   "categoriesAria": "Modulkategorien",
   "closeEditor": "Schließen",
@@ -133,7 +133,6 @@
   "replyFilterNone": "Keine passenden Antworten.",
   "statusFilterLabel": "Nach Status filtern",
   "filterAll": "Alle",
-  "filterOn": "Ein",
   "lockedHint": "Nur Premium. Für Änderungen ist ein Upgrade erforderlich.",
   "voiceEvent": {
     "tts": "TTS",

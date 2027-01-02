@@ -8,6 +8,15 @@ export function actionPayload<T = ActionOk>(result: unknown): T | undefined {
   return r?.type === 'success' || r?.type === 'failure' ? r.data : undefined;
 }
 
+const SERVER_ERROR = 500;
+
+type ActionReply = { type: string; status?: number; data?: Record<string, unknown> };
+
+export function failureText({ type, status = SERVER_ERROR, data }: ActionReply, fallback: string): string {
+  const reason = type === 'failure' && status < SERVER_ERROR ? data?.error : undefined;
+  return typeof reason === 'string' ? reason : fallback;
+}
+
 export function toastFailure(
   toast: (kind: 'danger', text: string) => unknown
 ): (payload: ActionOk | null | undefined, fallback: string) => void {

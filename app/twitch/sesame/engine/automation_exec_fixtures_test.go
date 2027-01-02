@@ -83,11 +83,11 @@ func (l *autoLoyalty) BalanceAdjustViewer(_ context.Context, a BalanceAdjustment
 	return loyaltyrpc.Balance{}, true, nil
 }
 
-func (l *autoLoyalty) CounterBump(_ context.Context, b CounterBump) (int64, error) {
+func (l *autoLoyalty) CounterBump(_ context.Context, b CounterBump) (int64, bool, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.bumps = append(l.bumps, b)
-	return b.Delta, nil
+	return b.Delta, true, nil
 }
 
 func (l *autoLoyalty) CounterSet(_ context.Context, set CounterAssignment) (bool, error) {
@@ -144,7 +144,7 @@ func (g *autoGossip) Call(_ context.Context, route GossipRoute, req gossiprpc.Re
 	defer g.mu.Unlock()
 	g.route, g.req = route, req
 	g.calls++
-	if route.Provider == goveeProvider {
+	if route.Provider == "govee" {
 		g.goveeCalls = append(g.goveeCalls, goveeCall{at: time.Now(), route: route, req: req})
 	}
 	time.Sleep(g.slow)

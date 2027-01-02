@@ -35,7 +35,7 @@ type rpcLookup struct {
 var rpcLookups = []rpcLookup{
 	{
 		name: "user", subject: rpcSubjects.Users,
-		found:  `{"status":"premium","is_active":true}`,
+		found:  `{"status":"paid","is_active":true}`,
 		absent: absentUserReply,
 		lookup: func(ctx context.Context, c *Client) (bool, error) {
 			u, err := c.User(ctx, 7)
@@ -105,6 +105,23 @@ func TestClientCachesAbsentResults(t *testing.T) {
 	}
 }
 
+func TestClientCommandPrefersItsNameOverAnAlias(t *testing.T) {
+	for _, tc := range []struct{ name, reply, want string }{
+		{"a command named like an earlier alias", `{"commands":[{"name":"hello","aliases":["hey"]},{"name":"hey"}]}`, "hey"},
+		{"an alias no command is named after", `{"commands":[{"name":"hello","aliases":["hey"]}]}`, "hello"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, nc := rpcTestClient(t)
+			bustest.Respond(t, nc, rpcSubjects.Commands, tc.reply)
+
+			cmd, found, err := c.Command(context.Background(), 7, "hey")
+			require.NoError(t, err)
+			require.True(t, found)
+			require.Equal(t, tc.want, cmd.Name)
+		})
+	}
+}
+
 func TestClientAbsentUserIsStandard(t *testing.T) {
 	c, nc := rpcTestClient(t)
 	bustest.Respond(t, nc, rpcSubjects.Users, absentUserReply)
@@ -116,7 +133,7 @@ func TestClientAbsentUserIsStandard(t *testing.T) {
 
 func TestLoadChannelServesStandardUserWithoutCachingRPCError(t *testing.T) {
 	c, nc := rpcTestClient(t)
-	served := bustest.Respond(t, nc, rpcSubjects.Users, failedReply, `{"status":"premium","is_active":true,"locale":"fr"}`)
+	served := bustest.Respond(t, nc, rpcSubjects.Users, failedReply, `{"status":"paid","is_active":true,"locale":"fr"}`)
 	ctx := context.Background()
 
 	_, user, err := c.LoadChannel(ctx, 7, false)

@@ -6,6 +6,7 @@ defmodule Ingress.Nats.PublisherPool do
 
   alias Ingress.Config
   alias Ingress.Config.Publish, as: PublishConfig
+  alias Ingress.Nats.Connections
 
   @spec start_link(term()) :: Supervisor.on_start()
   def start_link(_opts), do: Supervisor.start_link(__MODULE__, [], name: __MODULE__)
@@ -48,6 +49,7 @@ defmodule Ingress.Nats.PublisherPool do
           []
       end
 
-    [{:gnat_bus, fn -> Platform.Nats.stop(:gnat_bus) end} | pool]
+    bus = Connections.bus()
+    [{bus, fn -> Platform.Nats.stop(bus) end} | pool]
   end
 end

@@ -95,7 +95,7 @@
 {/snippet}
 
 <Stack as="section" gap={2}>
-  <Heading id={heading} level={3} variant="label">{t('admin.users.connectionTitle')}</Heading>
+  <Heading id={heading} level={6} as="h3" variant="title">{t('admin.users.connectionTitle')}</Heading>
   <Stack gap={1} aria-live="polite" aria-busy={subState === null}>
     {@render status(serving.tone, t(serving.label))}
     {@render status(token.tone, t(token.label))}

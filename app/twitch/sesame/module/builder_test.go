@@ -167,6 +167,19 @@ func TestFromCatalogSeedsModuleAndCommands(t *testing.T) {
 	}, specsOf(mod.Commands))
 }
 
+func TestFromCatalogKeepsTheTrialAllowance(t *testing.T) {
+	allowed := func(moduleKey, name string, others ...string) bool {
+		m := module.FromCatalog(moduleKey)
+		for _, command := range append([]string{name}, others...) {
+			m.Command(command).Run(noopRun)
+		}
+		return m.Build().Commands[0].TrialReadOnly
+	}
+
+	assert.True(t, allowed("clip", "clip"))
+	assert.False(t, allowed("songqueue", "sr", "song", "skip", "clear", "remove", "srlist"))
+}
+
 func TestFromCatalogRejectsUnknownEntries(t *testing.T) {
 	tests := []struct {
 		name string

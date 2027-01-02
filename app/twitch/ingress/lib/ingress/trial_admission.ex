@@ -102,7 +102,7 @@ defmodule Ingress.TrialAdmission do
   defp count_failed(ids) do
     ids
     |> Enum.frequencies()
-    |> Enum.map(fn {id, n} -> {"trial:channel:" <> id, "failed", n} end)
+    |> Enum.map(fn {id, n} -> {Trials.channel_key(id), "failed", n} end)
     |> then(&Platform.Valkey.hash_increments(TrialValkey, &1))
 
     :ok

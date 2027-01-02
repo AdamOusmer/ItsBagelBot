@@ -416,3 +416,30 @@ func TestLiveCounterRetryAndLateSeedRespectAccountDeletion(t *testing.T) {
 	got, _ := b.totals()
 	require.Zero(t, got[b.board])
 }
+
+func TestLiveCountersIsolateOneFailureInALargeBatch(t *testing.T) {
+	const users, broken = 20, 13
+	when := time.Now().Add(time.Minute)
+	fixtures := make([]liveFixture, users)
+	batches := make([]LiveBatch, users)
+	want := make([]int64, users)
+	for i := range fixtures {
+		f := newLiveFixture(t)
+		f.seed(10)
+		delta := int64(i + 1)
+		want[i] = 10 + delta
+		if i == broken {
+			delta, want[i] = -11, 10
+		}
+		fixtures[i] = f
+		batches[i] = LiveBatch{UserID: f.user, MsgID: f.member() + "-large", StoredAt: when, Deltas: f.values(delta)}
+	}
+	outcomes, err := fixtures[0].store.ApplyLiveCounters(fixtures[0].ctx, batches)
+	require.Error(t, err)
+	require.Len(t, outcomes, users)
+	for i, f := range fixtures {
+		totals, _ := f.totals()
+		score, _ := f.boardScore(f.member())
+		require.Equal(t, []int64{want[i], want[i]}, []int64{totals[f.board], score}, "user %d", i)
+	}
+}

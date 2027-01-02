@@ -18,6 +18,7 @@ import (
 	"ItsBagelBot/app/db/transactions/repository"
 	"ItsBagelBot/app/db/transactions/tebex"
 	domainrpc "ItsBagelBot/internal/domain/rpc"
+	"ItsBagelBot/internal/domain/rpc/giveaways"
 	transactionsrpc "ItsBagelBot/internal/domain/rpc/transactions"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"ItsBagelBot/internal/testdb"
@@ -104,6 +105,12 @@ type checkoutBasketCase struct {
 	wantCalls     int
 }
 
+func saveAward(t *testing.T, db *ent.Client, userID uint64, state giveaways.AwardState) {
+	t.Helper()
+	_, err := db.GiveawayAward.Create().SetID("award").SetGiveawayID("campaign").SetDrawID("draw").SetUserID(userID).SetOrdinal(1).SetPrizeMonths(1).SetIntervalRule("calendar-month").SetState(string(state)).Save(t.Context())
+	require.NoError(t, err)
+}
+
 func checkoutBasketGuard(t *testing.T, db *ent.Client, tc checkoutBasketCase) (*CheckoutGuard, <-chan bool) {
 	t.Helper()
 	ctx := context.Background()
@@ -112,10 +119,9 @@ func checkoutBasketGuard(t *testing.T, db *ent.Client, tc checkoutBasketCase) (*
 		lease, err := db.GiveawayUserLease.Get(ctx, "user:7")
 		coverageChecks <- id == 7 && err == nil && lease.LeaseUntil.After(time.Now())
 		return tc.coverage.Coverage(ctx, id)
-	}))
+	}), fakeAgreements{"tbx-r-7": {Status: "Active"}})
 	if tc.award {
-		_, err := db.GiveawayAward.Create().SetID("award").SetGiveawayID("campaign").SetDrawID("draw").SetUserID(7).SetOrdinal(1).SetPrizeMonths(1).SetIntervalRule("calendar-month").Save(ctx)
-		require.NoError(t, err)
+		saveAward(t, db, 7, giveaways.AwardSelected)
 	}
 	if tc.heldLease {
 		release, err := guard.Lease.AcquireUserLease(ctx, 7)
@@ -150,6 +156,7 @@ func TestCheckoutRPCBasketLeaseLifecycle(t *testing.T) {
 		{name: "eligible buyer", wantCalls: 2},
 		{name: "package addition fails", providerFails: true, wantCode: domainrpc.CodeUnavailable, wantError: "checkout is unavailable right now", wantCalls: 2},
 		{name: "pending award", award: true, wantCode: domainrpc.CodeConflict, wantError: errAlreadyPremium.Error()},
+		{name: "running agreement", coverage: storedAgreement("tbx-r-7"), wantCode: domainrpc.CodeConflict, wantError: errAlreadyPremium.Error()},
 		{name: "coverage unavailable", coverage: fakeCoverage{err: errors.New("users down")}, wantCode: domainrpc.CodeUnavailable, wantError: "could not verify premium coverage"},
 		{name: "checkout in progress", heldLease: true, wantCode: domainrpc.CodeConflict, wantError: errCheckoutInProgress.Error()},
 	} {
@@ -204,7 +211,7 @@ func newCheckoutHarness(t *testing.T, leaseUser uint64, lookup func(usersrpc.Adm
 			return lookup(req)
 		}))
 	}
-	require.NoError(t, SubscribeCheckout(wiring, client, CheckoutConfig{Prefix: "checkout", UserGetSubject: "users.get", Guard: NewCheckoutGuard(db, fakeCoverage{}), History: repository.NewTransactions(db)}))
+	require.NoError(t, SubscribeCheckout(wiring, client, CheckoutConfig{Prefix: "checkout", UserGetSubject: "users.get", Guard: NewCheckoutGuard(db, fakeCoverage{}, nil), History: repository.NewTransactions(db)}))
 	return h
 }
 
@@ -256,7 +263,7 @@ func TestCheckoutStopsWhenTrialEligibilityIsUnknown(t *testing.T) {
 	broken := enttest.Open(t, testdb.Driver, testdb.MemDSN(testdb.Name(t.Name()+"-history")))
 	require.NoError(t, broken.Close())
 	client, calls := checkoutProvider(t, h.db, 7, false)
-	require.NoError(t, SubscribeCheckout(bus.RPCWiring{NC: h.nc, Log: zap.NewNop()}, client, CheckoutConfig{Prefix: "broken", Guard: NewCheckoutGuard(h.db, fakeCoverage{}), History: repository.NewTransactions(broken)}))
+	require.NoError(t, SubscribeCheckout(bus.RPCWiring{NC: h.nc, Log: zap.NewNop()}, client, CheckoutConfig{Prefix: "broken", Guard: NewCheckoutGuard(h.db, fakeCoverage{}, nil), History: repository.NewTransactions(broken)}))
 	reply, err := bus.RequestJSONTimeout[transactionsrpc.BasketCreateReply](t.Context(), h.nc, "broken.basket_create", transactionsrpc.BasketCreateRequest{UserID: "7", PackageType: "subscription"}, 3*time.Second)
 	require.ErrorContains(t, err, "checkout is unavailable right now")
 	require.Empty(t, reply.CheckoutURL)
@@ -335,6 +342,29 @@ func TestCheckoutRPCGiftRecipientAndAttribution(t *testing.T) {
 			count, err := h.db.GiveawayUserLease.Query().Count(t.Context())
 			require.NoError(t, err)
 			require.Equal(t, 1, count, "gift lease must belong to recipient, not buyer")
+		})
+	}
+}
+
+func TestCheckoutRPCWaitsOnlyForUndeliveredPrizes(t *testing.T) {
+	for _, tc := range []struct {
+		state     giveaways.AwardState
+		wantError string
+	}{
+		{giveaways.AwardSelected, errAlreadyPremium.Error()},
+		{giveaways.AwardPreparing, errAlreadyPremium.Error()},
+		{giveaways.AwardNeedsReview, errAlreadyPremium.Error()},
+		{giveaways.AwardScheduled, ""},
+		{giveaways.AwardActive, ""},
+		{giveaways.AwardCompleted, ""},
+	} {
+		t.Run(string(tc.state), func(t *testing.T) {
+			h := newCheckoutHarness(t, 9, eligibleRecipient)
+			saveAward(t, h.db, 9, tc.state)
+			purchase := requestBasket(t, h.nc, transactionsrpc.BasketCreateRequest{UserID: "9", PackageType: "single"})
+			require.Equal(t, tc.wantError, purchase.Error)
+			gift := requestBasket(t, h.nc, transactionsrpc.BasketCreateRequest{UserID: "7", RecipientUsername: "recipient", PackageType: "single"})
+			require.Equal(t, tc.wantError, gift.Error)
 		})
 	}
 }

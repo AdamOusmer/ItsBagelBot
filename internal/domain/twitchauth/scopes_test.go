@@ -42,7 +42,7 @@ func TestGap(t *testing.T) {
 }
 
 func TestSetVersionIsPinned(t *testing.T) {
-	if got, want := twitchauth.SetVersion, "bb64e312d9ada33e"; got != want {
+	if got, want := twitchauth.SetVersion(), "bb64e312d9ada33e"; got != want {
 		t.Fatalf("SetVersion = %q, want %q", got, want)
 	}
 }

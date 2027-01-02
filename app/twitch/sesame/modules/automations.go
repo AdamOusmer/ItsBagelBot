@@ -6,10 +6,11 @@ package modules
 import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/pkg/catalog"
 )
 
 func Automations(d engine.Deps) module.Module {
-	m := module.FromCatalog("automations")
+	m := module.FromCatalog(catalog.ModAutomations)
 	d.AutomationHook.Register(m)
 	return m.Build()
 }

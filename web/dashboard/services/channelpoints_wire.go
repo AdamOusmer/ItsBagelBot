@@ -168,7 +168,7 @@ type RewardSaveDraft struct {
 }
 
 type RewardFlags struct {
-	Disabled      bool
+	Shown         *bool
 	SkipUserInput bool
 }
 
@@ -194,7 +194,7 @@ func rewardWire(save RewardSave) *manage.Reward {
 	}
 	return &manage.Reward{
 		ID: string(save.ExistingID), Title: save.Draft.Title, Cost: wholeInt(save.Draft.Cost), Prompt: save.Prompt,
-		BackgroundColor: save.Draft.Color, IsEnabled: !save.Flags.Disabled, IsUserInputRequired: !save.Flags.SkipUserInput,
+		BackgroundColor: save.Draft.Color, IsEnabled: save.Flags.Shown == nil || *save.Flags.Shown, IsUserInputRequired: !save.Flags.SkipUserInput,
 		MaxPerStream: 1, MaxPerUserPerStream: 1, GlobalCooldownEnabled: cooldown > 0, GlobalCooldownSeconds: cooldown,
 	}
 }
@@ -218,7 +218,11 @@ func (s *Services) SaveRewardFlow(ctx context.Context, userID string, save Rewar
 	if save.ExistingID != "" {
 		verb = rewardUpdate
 	}
-	remote, failure, err := s.remoteReward(ctx, verb, rewardRequest(userID, save.ExistingID, rewardWire(save)))
+	wire, failure, err := s.linkedRewardWire(ctx, userID, save)
+	if err != nil || failure != nil {
+		return failure, err
+	}
+	remote, failure, err := s.remoteReward(ctx, verb, rewardRequest(userID, save.ExistingID, wire))
 	if err != nil || failure != nil {
 		return failure, err
 	}

@@ -7,6 +7,7 @@ package devruntime
 
 import (
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -73,12 +74,12 @@ func seedNotifications() []object {
 		{
 			"id": 2, "scope": "broadcast", "title": "Scheduled maintenance tonight",
 			"body":  "The bot will restart briefly around midnight UTC. Commands may pause for a few seconds.",
-			"level": "warning", "created_by_login": ownerLogin, "created_at": ago(2 * time.Hour), "read": false,
+			"level": "warning", "created_by_login": "", "created_at": ago(2 * time.Hour), "read": false,
 		},
 		{
 			"id": 1, "scope": "direct", "title": "Welcome aboard",
 			"body":  "Thanks for joining ItsBagelBot, let us know if you run into anything.",
-			"level": "info", "created_by_login": ownerLogin, "created_at": ago(26 * time.Hour), "read": true,
+			"level": "info", "created_by_login": "", "created_at": ago(26 * time.Hour), "read": true,
 		},
 	}
 }
@@ -132,10 +133,15 @@ func counterEntries(name string) []object {
 	if name == "redeems" {
 		command = "hydrate"
 	}
-	return []object{
+	rows := []object{
 		{"viewer_id": "503", "viewer_login": "sesame_sam", "viewer_name": "Sesame_Sam", "command": command, "value": "23"},
 		{"viewer_id": "102", "viewer_login": "bagel_fan", "viewer_name": "Bagel_Fan", "command": command, "value": "9"},
 	}
+	for i := range 58 {
+		login := "viewer_" + strconv.Itoa(i+1)
+		rows = append(rows, object{"viewer_id": strconv.Itoa(9000 + i), "viewer_login": login, "viewer_name": login, "command": command, "value": "1"})
+	}
+	return rows
 }
 
 func seedCommands() []object {
@@ -206,8 +212,15 @@ func seedModuleConfigs() map[string]object {
 				"enabled": true, "rewardId": "demo-reward", "onRedeem": "fulfill", "replyMessage": "@{user} queued {track}!", "allowOffline": false,
 				"reward": object{"rewardId": "demo-reward", "title": "Play a song", "cost": 500, "color": "#1db954", "cooldown": 0},
 			},
+			"rules":         object{"maxPerArtist": 2, "maxMinutes": 8, "refuseExplicit": false, "refuseDuplicates": true},
+			"blocklist":     []object{{"k": "artist", "id": "0demoartist00000000001", "n": "The Proofers"}},
+			"bannedViewers": []object{{"id": "900001", "n": "sleepyotter"}},
 		},
 		"loyalty": object{"pointsName": "bagels"},
+		"queue": object{
+			"rewardId": "queue-front",
+			"blocked":  []object{{"id": "900001", "n": "sleepyotter"}},
+		},
 		"channelpoints": object{"rewards": []object{
 			demoReward("demo-1", "Say hi", 100, object{"message": "{user} says hi!"}),
 			demoReward("hydrate", "Hydrate", 100, object{"counter": "redeems"}),
@@ -216,6 +229,13 @@ func seedModuleConfigs() map[string]object {
 				"maxPerStreamEnabled": true, "maxPerStream": 1,
 			}),
 		}},
+	}
+}
+
+func demoTracks() []object {
+	return []object{
+		{"id": "0demotrack000000000001", "name": "Rise Slowly", "artists": []string{"The Proofers"}, "artist_ids": []string{"0demoartist00000000001"}, "album": "First Batch", "album_id": "0demoalbum000000000001"},
+		{"id": "0demotrack000000000002", "name": "Oven Light", "artists": []string{"Night Bakery"}, "artist_ids": []string{"0demoartist00000000002"}, "album": "Late Shift", "album_id": "0demoalbum000000000002"},
 	}
 }
 
@@ -297,12 +317,37 @@ func voiceAllowance() object {
 	}
 }
 
-func streamInfo() object {
+func demoLive() bool { return os.Getenv("DEMO_STREAM") != "offline" }
+
+func streamState() object {
+	return object{"broadcaster_id": ownerID, "live": demoLive(), "known": true}
+}
+
+func streamDetails() object {
 	return object{
-		"broadcaster_id": ownerID, "title": "Rain World: blind run, day three", "game_name": "Rain World",
-		"viewer_count": 1284, "peak_viewers": 1610, "started_at": ago(222 * time.Minute),
-		"ended_at": "0001-01-01T00:00:00Z", "live": true, "known": true,
+		"user_found": true, "live": demoLive(), "title": "Rain World: blind run, day three", "game_name": "Rain World",
+		"viewer_count": 1284, "started_at": ago(222 * time.Minute),
 	}
+}
+
+var pastStreams = []struct{ daysAgo, minutes, messages, answered, redemptions, points int }{
+	{1, 245, 11420, 188, 34, 28500}, {2, 190, 8210, 131, 19, 14200}, {4, 312, 14980, 240, 52, 61000}, {5, 75, 2140, 36, 3, 1500},
+	{8, 268, 12105, 177, 27, 22750}, {11, 221, 9034, 149, 18, 12400}, {13, 184, 7712, 118, 11, 7300}, {40, 150, 5120, 80, 6, 3000},
+}
+
+func streamHistory() object {
+	streams := []object{}
+	if demoLive() {
+		streams = append(streams, object{"started_at_ms": time.Now().Add(-222 * time.Minute).UnixMilli()})
+	}
+	for _, past := range pastStreams {
+		started := time.Now().Add(-time.Duration(past.daysAgo) * 24 * time.Hour)
+		streams = append(streams, object{
+			"started_at_ms": started.UnixMilli(), "ended_at_ms": started.Add(time.Duration(past.minutes) * time.Minute).UnixMilli(),
+			"messages": past.messages, "answered": past.answered, "redemptions": past.redemptions, "points": past.points,
+		})
+	}
+	return object{"streams": streams}
 }
 
 func systemLink(slug string, rotations int) string {

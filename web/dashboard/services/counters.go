@@ -46,6 +46,18 @@ type CounterEntryView struct {
 	Value       string `json:"value"`
 }
 
+type CounterEntryQuery struct {
+	Name   string
+	Search string
+	Limit  int
+	Offset int
+}
+
+type CounterEntryPage struct {
+	Rows  []CounterEntryView
+	Total int64
+}
+
 type CounterTarget struct {
 	ViewerID    string
 	Command     string
@@ -176,22 +188,22 @@ func (s *Services) DeleteCounterEntry(ctx context.Context, userID twitchID, name
 	return reply.Found, err
 }
 
-func (s *Services) CounterEntries(ctx context.Context, userID twitchID, name string, limit int) ([]CounterEntryView, error) {
-	reply, err := callLoyalty[loyaltyrpc.Reply](ctx, s, loyaltyrpc.VerbCounterEntries, rpc.Call{Body: loyaltyrpc.Request{UserID: userID, Name: name, Limit: limit}})
+func (s *Services) CounterEntries(ctx context.Context, userID twitchID, q CounterEntryQuery) (CounterEntryPage, error) {
+	reply, err := callLoyalty[loyaltyrpc.Reply](ctx, s, loyaltyrpc.VerbCounterEntries, rpc.Call{Body: loyaltyrpc.Request{UserID: userID, Name: q.Name, Limit: q.Limit, Offset: q.Offset, Query: q.Search}})
 	if err != nil {
-		return nil, err
+		return CounterEntryPage{}, err
 	}
 	out := make([]CounterEntryView, 0, len(reply.Entries))
 	for _, entry := range reply.Entries {
 		value, err := counterText(entry.Value)
 		if err != nil {
-			return nil, err
+			return CounterEntryPage{}, err
 		}
 		out = append(out, CounterEntryView{
 			ViewerID: entry.ViewerID, ViewerLogin: entry.ViewerLogin, ViewerName: entry.ViewerName, Command: entry.Command, Value: value,
 		})
 	}
-	return out, nil
+	return CounterEntryPage{Rows: out, Total: reply.Total}, nil
 }
 
 func (s *Services) ImportCounterEntries(ctx context.Context, req loyaltyrpc.Request) (map[string]string, error) {

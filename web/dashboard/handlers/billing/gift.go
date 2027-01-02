@@ -5,7 +5,6 @@ package billing
 
 import (
 	"net/http"
-	"regexp"
 	"strings"
 
 	"go.laravel.com/web"
@@ -21,8 +20,6 @@ import (
 
 const maxGiftMessage = 280
 
-var loginShape = regexp.MustCompile(`(?i)^[a-z0-9_]{1,25}$`)
-
 type giftInput struct{ recipient, message string }
 
 type giftCheck struct {
@@ -33,7 +30,7 @@ type giftCheck struct {
 var giftChecks = []giftCheck{
 	{func(g giftInput) bool { return g.recipient == "" }, "Enter the Twitch username to gift to."},
 	{func(g giftInput) bool {
-		return !loginShape.MatchString(strings.ToLower(strings.TrimLeft(g.recipient, "@")))
+		return validate.Login(validate.NormalizeLogin(g.recipient)) != nil
 	}, "That does not look like a Twitch username."},
 	{func(g giftInput) bool { return g.message != "" && validate.ContainsLink(g.message) }, "Gift notes can't contain links or web addresses. Please remove it and try again."},
 }

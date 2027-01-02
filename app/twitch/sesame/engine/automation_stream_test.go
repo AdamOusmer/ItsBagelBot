@@ -5,10 +5,13 @@ package engine
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"ItsBagelBot/internal/domain/automation"
 	automationrpc "ItsBagelBot/internal/domain/rpc/automation"
+	"ItsBagelBot/internal/moderation"
+	"ItsBagelBot/pkg/tmpl"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -55,6 +58,49 @@ func TestAutomationStreamControlActions(t *testing.T) {
 			rec := fx.run(t, "main", "req-"+tc.name, args)
 			assert.Equal(t, automationrpc.OutcomeOK, rec.Outcome, statuses(rec))
 			assert.Equal(t, []string{tc.want}, fx.described(t))
+		})
+	}
+}
+
+func TestAutomationTextIsCheckedAsDelivered(t *testing.T) {
+	slur := moderation.EmbeddedLexicon().Terms(moderation.CatHate)[0]
+	asked := "chat, " + slur + "?"
+	wordAtLimit := func(limit int) string { return strings.Repeat("a", limit-1-len(slur)) + " " + slur + "x" }
+	announce := act("announce", obj{"text": "{arg:a}"})
+	whisper := act("whisper", obj{"login": "target", "text": "{arg:a}"})
+	pollTitle := act("poll", obj{"title": "{arg:a}", "choices": []string{"yes", "no"}, "seconds": 60})
+	pollChoice := act("poll", obj{"title": "Pick", "choices": []string{"yes", "{arg:a}"}, "seconds": 60})
+	predictionTitle := act("prediction", obj{"title": "{arg:a}", "outcomes": []string{"yes", "no"}, "seconds": 60})
+	predictionOutcome := act("prediction", obj{"title": "Pick", "outcomes": []string{"yes", "{arg:a}"}, "seconds": 60})
+	cases := []struct {
+		name   string
+		action automation.Action
+		text   string
+		status string
+		want   []string
+	}{
+		{"an ordinary long announcement is cut to the limit", announce, strings.Repeat("é", 501), "announce:sent:", []string{`announce {"message":"` + strings.Repeat("é", 500) + `"}`}},
+		{"an announcement whose cut text carries floor content is suppressed", announce, wordAtLimit(500), "announce:skipped:empty", nil},
+		{"an ordinary long whisper is cut to the limit", whisper, strings.Repeat("é", 501), "whisper:sent:", []string{`whisper to=target {"message":"` + strings.Repeat("é", 500) + `"}`}},
+		{"a whisper whose cut text carries floor content is suppressed", whisper, wordAtLimit(500), "whisper:skipped:empty", nil},
+		{"an ordinary long poll title is cut to the limit", pollTitle, " " + strings.Repeat("é", 61), "poll:sent:", []string{`poll_create {"title":"` + strings.Repeat("é", 60) + `","choices":["yes","no"],"duration":60}`}},
+		{"a poll title carrying floor content is suppressed", pollTitle, asked, "poll:skipped:empty", nil},
+		{"a poll title whose cut text carries floor content is suppressed", pollTitle, wordAtLimit(60), "poll:skipped:empty", nil},
+		{"an ordinary long poll choice is cut to the limit", pollChoice, strings.Repeat("é", 26), "poll:sent:", []string{`poll_create {"title":"Pick","choices":["yes","` + strings.Repeat("é", 25) + `"],"duration":60}`}},
+		{"a poll choice carrying floor content is suppressed", pollChoice, asked, "poll:skipped:empty", nil},
+		{"a poll choice whose cut text carries floor content is suppressed", pollChoice, wordAtLimit(25), "poll:skipped:empty", nil},
+		{"an ordinary long prediction title is cut to the limit", predictionTitle, " " + strings.Repeat("é", 46), "prediction:sent:", []string{`prediction_create {"title":"` + strings.Repeat("é", 45) + `","outcomes":["yes","no"],"window":60}`}},
+		{"a prediction title carrying floor content is suppressed", predictionTitle, asked, "prediction:skipped:empty", nil},
+		{"a prediction title whose cut text carries floor content is suppressed", predictionTitle, wordAtLimit(45), "prediction:skipped:empty", nil},
+		{"a prediction outcome carrying floor content is suppressed", predictionOutcome, asked, "prediction:skipped:empty", nil},
+		{"a prediction outcome whose cut text carries floor content is suppressed", predictionOutcome, wordAtLimit(25), "prediction:skipped:empty", nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			fx := newAutoFixture(manual("main", tc.action))
+			rec := fx.run(t, "main", "req-"+tc.name, map[string]string{"a": tc.text})
+			assert.Equal(t, tc.status, statusDetail(rec, 0))
+			assert.Equal(t, tc.want, fx.described(t))
 		})
 	}
 }
@@ -114,6 +160,22 @@ func TestProcessAutomationRaidTriggerStreamActions(t *testing.T) {
 			require.Len(t, runs.recs, 1)
 			assert.Equal(t, []string{"0:" + tc.detail}, statuses(runs.recs[0]))
 			assert.Equal(t, tc.message, fx.described(t))
+		})
+	}
+}
+
+func TestAutomationClipReplyLeavesOnlyTheOwnersTokens(t *testing.T) {
+	const typed = "!hi {choice:/announce hi}"
+	cases := []struct{ reply, line, want string }{
+		{"{args} {clip:url}", typed, tmpl.LiteralBrace + "choice:/announce hi} {clip:url}"},
+		{"{args}", typed, tmpl.LiteralBrace + "choice:/announce hi}"},
+		{"{args|nobody} {clip:title|a clip}", "!hi", "nobody {clip:title|a clip}"},
+		{" {choice:/pin go,/pin go} {clip:url} ", "!hi", "/pin go {clip:url}"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.reply, func(t *testing.T) {
+			want := `clip {"clipper":"Viewer","reply":"` + tc.want + `"}`
+			assert.Equal(t, []string{want}, expandedAction(t, act("clip", obj{"reply": tc.reply}), tc.line))
 		})
 	}
 }

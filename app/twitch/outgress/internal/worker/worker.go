@@ -17,7 +17,6 @@ import (
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/internal/domain/rpc/manage"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
-	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/cache"
 	"ItsBagelBot/pkg/monitor"
@@ -29,16 +28,6 @@ import (
 
 	"go.uber.org/zap"
 )
-
-var (
-	nodeRegion string
-	nodeName   string
-)
-
-func SetNodeIdentity(region, host string) {
-	nodeRegion = region
-	nodeName = host
-}
 
 type Lane int
 
@@ -81,6 +70,8 @@ type Worker struct {
 	actions     action.Registry
 	userIDs     *cache.Cache[string]
 	staleDrops  atomic.Uint64
+	region      string
+	host        string
 
 	modVerifier *ModVerifier
 	reauth      *ReauthNotifier
@@ -88,12 +79,12 @@ type Worker struct {
 
 	loadBroadcasterToken func(context.Context, string) (twitch.StoredToken, error)
 
-	live       *LiveWriter
-	streamInfo *projection.Store
+	live *LiveWriter
 
 	rewardSnapshots *RewardSnapshots
 
-	grants grantRegistry
+	grants     grantRegistry
+	chatHealth chatHealthStore
 
 	clipVerify  chan struct{}
 	tokenWarm   chan struct{}
@@ -114,10 +105,13 @@ type Config struct {
 	Lane        Lane
 	Batch       BatchStore
 	UserIDs     *cache.Cache[string]
+	Region      string
+	Host        string
 
 	LoadBroadcasterToken func(context.Context, string) (twitch.StoredToken, error)
 
 	RewardSnapshots *RewardSnapshots
+	ChatHealth      chatHealthStore
 }
 
 func New(cfg Config) *Worker {
@@ -133,6 +127,7 @@ func New(cfg Config) *Worker {
 	w := &Worker{
 		runtime: cfg.Runtime, lifecycleNC: cfg.LifecycleNC,
 		grants:     grants,
+		chatHealth: cfg.ChatHealth,
 		log:        cfg.Log,
 		blocked:    cfg.Blocked,
 		limiter:    cfg.Limiter,
@@ -144,6 +139,8 @@ func New(cfg Config) *Worker {
 		lane:       cfg.Lane,
 		batch:      cfg.Batch,
 		userIDs:    userIDs,
+		region:     cfg.Region,
+		host:       cfg.Host,
 		clipVerify: make(chan struct{}, clipVerifySlots),
 		tokenWarm:  make(chan struct{}, tokenWarmSlots),
 
@@ -157,8 +154,6 @@ func New(cfg Config) *Worker {
 }
 
 func (w *Worker) SetLiveWriter(lw *LiveWriter) { w.live = lw }
-
-func (w *Worker) SetStreamInfoStore(s *projection.Store) { w.streamInfo = s }
 
 func (w *Worker) SetModVerifier(v *ModVerifier) { w.modVerifier = v }
 

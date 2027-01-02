@@ -58,7 +58,7 @@ func (b *Builder) Client(base string, headers map[string]string, timeout time.Du
 		lane = core.LaneDirect
 	}
 	b.clients = append(b.clients, clientSpec{lane: lane})
-	return core.ProviderClient(lane, base, headers, timeout)
+	return b.deps.Egress.ProviderClient(lane, base, headers, timeout)
 }
 
 func (b *Builder) logClientTally() {

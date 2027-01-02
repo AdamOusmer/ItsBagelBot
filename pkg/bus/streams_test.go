@@ -18,16 +18,15 @@ import (
 )
 
 func fleetStreamSpecs() []StreamSpec {
-	specs := append([]StreamSpec{}, DataStreams...)
-	specs = append(specs, OutgressStream, OutgressSystemStream)
+	specs := append(dataStreams(), OutgressStream, OutgressSystemStream)
 	return append(specs, feedStreams...)
 }
 
 func ingressStreamSpec(t *testing.T) StreamSpec {
 	t.Helper()
-	for i := range DataStreams {
-		if DataStreams[i].Name == "TWITCH_INGRESS" {
-			return DataStreams[i]
+	for _, spec := range dataStreams() {
+		if spec.Name == "TWITCH_INGRESS" {
+			return spec
 		}
 	}
 	t.Fatal("TWITCH_INGRESS stream spec missing")

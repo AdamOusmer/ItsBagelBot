@@ -17,16 +17,9 @@ import (
 )
 
 const (
-	streamTitleField       = "stream:title"
-	streamGameField        = "stream:game"
-	streamViewersField     = "stream:viewers"
-	streamPeakViewersField = "stream:peak_viewers"
-	streamStartedAtField   = "stream:started_at"
-	streamEndedAtField     = "stream:ended_at"
-
-	streamCtrMessagesField  = "streamctr:messages"
-	streamCtrAnsweredField  = "streamctr:answered"
-	streamCtrModActionField = "streamctr:mod_actions"
+	streamCtrMessagesField    = "streamctr:messages"
+	streamCtrAnsweredField    = "streamctr:answered"
+	streamCtrRedemptionsField = "streamctr:redemptions"
 
 	streamLiveField            = "live"
 	streamLiveVersionField     = "live_ver"
@@ -114,85 +107,10 @@ func (v *Store) SetStreamLive(ctx context.Context, userID uint64, next StreamLiv
 	return StreamLiveFold{Applied: prior >= 0, WasLive: prior == 1}, nil
 }
 
-type StreamInfo struct {
-	Title       string
-	GameName    string
-	ViewerCount int
-	PeakViewers int
-	StartedAt   time.Time
-	EndedAt     time.Time
-}
-
-func (v *Store) SetStreamInfo(ctx context.Context, userID string, info StreamInfo) error {
-	defer segment(ctx, "HSET")()
-
-	key, err := streamUserKey(userID)
-	if err != nil {
-		return err
-	}
-
-	return v.pipelineWithTTL(ctx, key, DefaultTTL,
-		pkg_valkey.HSetCmd(v.client, key,
-			pkg_valkey.HashFieldValue{Field: streamTitleField, Value: info.Title},
-			pkg_valkey.HashFieldValue{Field: streamGameField, Value: info.GameName},
-			pkg_valkey.HashFieldValue{Field: streamViewersField, Value: strconv.Itoa(info.ViewerCount)},
-			pkg_valkey.HashFieldValue{Field: streamPeakViewersField, Value: strconv.Itoa(info.PeakViewers)},
-			pkg_valkey.HashFieldValue{Field: streamStartedAtField, Value: info.StartedAt.Format(time.RFC3339)},
-			pkg_valkey.HashFieldValue{Field: streamEndedAtField, Value: info.EndedAt.Format(time.RFC3339)},
-		),
-	)
-}
-
-func (v *Store) GetStreamInfo(ctx context.Context, userID string) (StreamInfo, bool, error) {
-	defer segment(ctx, "HGET")()
-
-	key, err := streamUserKey(userID)
-	if err != nil {
-		return StreamInfo{}, false, err
-	}
-
-	res := pkg_valkey.ExecMulti(ctx, v.client,
-		pkg_valkey.HGetCmd(v.client, key, streamTitleField),
-		pkg_valkey.HGetCmd(v.client, key, streamGameField),
-		pkg_valkey.HGetCmd(v.client, key, streamViewersField),
-		pkg_valkey.HGetCmd(v.client, key, streamPeakViewersField),
-		pkg_valkey.HGetCmd(v.client, key, streamStartedAtField),
-		pkg_valkey.HGetCmd(v.client, key, streamEndedAtField),
-	)
-
-	title, err := res[0].ToString()
-	if err != nil {
-		if valkey.IsValkeyNil(err) {
-			return StreamInfo{}, false, nil
-		}
-		return StreamInfo{}, false, err
-	}
-
-	game, _ := res[1].ToString()
-	viewers, _ := res[2].ToString()
-	peak, _ := res[3].ToString()
-	startedAt, _ := res[4].ToString()
-	endedAt, _ := res[5].ToString()
-
-	viewerCount, _ := strconv.Atoi(viewers)
-	peakViewers, _ := strconv.Atoi(peak)
-	started, _ := time.Parse(time.RFC3339, startedAt)
-	ended, _ := time.Parse(time.RFC3339, endedAt)
-
-	return StreamInfo{
-		Title:       title,
-		GameName:    game,
-		ViewerCount: viewerCount,
-		PeakViewers: peakViewers,
-		StartedAt:   started,
-		EndedAt:     ended,
-	}, true, nil
-}
-
 type StreamCounters struct {
-	Messages   int64
-	Answered   int64
-	ModActions int64
+	Messages    int64
+	Answered    int64
+	Redemptions int64
 }
 
 func (v *Store) SetStreamCounterBaseline(ctx context.Context, userID string, b StreamCounters) error {
@@ -207,7 +125,7 @@ func (v *Store) SetStreamCounterBaseline(ctx context.Context, userID string, b S
 		pkg_valkey.HSetCmd(v.client, key,
 			pkg_valkey.HashFieldValue{Field: streamCtrMessagesField, Value: strconv.FormatInt(b.Messages, 10)},
 			pkg_valkey.HashFieldValue{Field: streamCtrAnsweredField, Value: strconv.FormatInt(b.Answered, 10)},
-			pkg_valkey.HashFieldValue{Field: streamCtrModActionField, Value: strconv.FormatInt(b.ModActions, 10)},
+			pkg_valkey.HashFieldValue{Field: streamCtrRedemptionsField, Value: strconv.FormatInt(b.Redemptions, 10)},
 		),
 	)
 }
@@ -223,25 +141,17 @@ func (v *Store) GetStreamCounterBaseline(ctx context.Context, userID string) (St
 	res := pkg_valkey.ExecMulti(ctx, v.primary,
 		pkg_valkey.HGetCmd(v.primary, key, streamCtrMessagesField),
 		pkg_valkey.HGetCmd(v.primary, key, streamCtrAnsweredField),
-		pkg_valkey.HGetCmd(v.primary, key, streamCtrModActionField),
+		pkg_valkey.HGetCmd(v.primary, key, streamCtrRedemptionsField),
 	)
 
-	messages, err := res[0].ToString()
-	if err != nil {
-		if valkey.IsValkeyNil(err) {
-			return StreamCounters{}, false, nil
-		}
-		return StreamCounters{}, false, err
+	var ints optionalInts
+	messages, found := ints.read(res[0])
+	answered, _ := ints.read(res[1])
+	redemptions, _ := ints.read(res[2])
+	if ints.err != nil || !found {
+		return StreamCounters{}, false, ints.err
 	}
-
-	answered, _ := res[1].ToString()
-	modActions, _ := res[2].ToString()
-
-	msgs, _ := strconv.ParseInt(messages, 10, 64)
-	ans, _ := strconv.ParseInt(answered, 10, 64)
-	mods, _ := strconv.ParseInt(modActions, 10, 64)
-
-	return StreamCounters{Messages: msgs, Answered: ans, ModActions: mods}, true, nil
+	return StreamCounters{Messages: messages, Answered: answered, Redemptions: redemptions}, true, nil
 }
 
 // StreamBaselinePending survives a lifecycle read failure after accepting online.
@@ -259,6 +169,6 @@ func (v *Store) DiscardStreamBaseline(ctx context.Context, id uint64, version in
 }
 func (v *Store) SetStreamCounterBaselineForVersion(ctx context.Context, id uint64, version int64, b StreamCounters) error {
 	keys := []string{cache.UserKey(settingsKeyPrefix, id), livekey.VerKey(id)}
-	args := []string{strconv.FormatInt(version, 10), strconv.FormatInt(b.Messages, 10), strconv.FormatInt(b.Answered, 10), strconv.FormatInt(b.ModActions, 10)}
+	args := []string{strconv.FormatInt(version, 10), strconv.FormatInt(b.Messages, 10), strconv.FormatInt(b.Answered, 10), strconv.FormatInt(b.Redemptions, 10)}
 	return pkg_valkey.RunVersionFoldCommitPending(ctx, v.primary, keys, args).Error()
 }

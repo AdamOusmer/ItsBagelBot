@@ -40,7 +40,8 @@ const FAMILY = {
   Well: 'Layout', Window: 'Layout', JsonTree: 'Data', SwapStack: 'Layout',
   IconTile: 'Data', MarkBadge: 'Data', ActionBar: 'Navigation',
   RoundBadge: 'Feedback', Timeline: 'Data', TimelineItem: 'Data', AvatarPlate: 'Data',
-  EditorStage: 'Layout', Bolota: 'Data', CanvasCard: 'Data', OverlayCanvas: 'Data',
+  EditorStage: 'Layout', Bolota: 'Data', CanvasCard: 'Data', OverlayCanvas: 'Data', StatRow: 'Data',
+  ListToolbar: 'Navigation', StatusStrip: 'Feedback', AttentionList: 'Feedback',
 };
 
 const ADAPTER_NOTE = {
@@ -64,6 +65,10 @@ const ADAPTER_NOTE = {
   EditorStage: 'Svelte only: floating chrome driven by pan/zoom and viewport state (sheet mode, grip, bound element refs) that only a client has.',
   Dock: 'Astro renders the group buttons only; the group menus open from the Svelte adapter.',
   OverlayCanvas: 'Svelte only: pointer drag, resize handles and snapping guides run against live client state; a static page has nothing to drag.',
+  StatRow: 'Svelte only: the summary line under a console page head, whose values load after the page.',
+  ListToolbar: 'Svelte only: live search, filters and tabs above a console list.',
+  StatusStrip: 'Svelte only: the overview status line, which loads after the page.',
+  AttentionList: 'Svelte only: open issues on a console overview, read from live data.',
 };
 
 const KEYBOARD = {

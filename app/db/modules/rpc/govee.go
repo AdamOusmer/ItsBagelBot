@@ -12,7 +12,6 @@ import (
 	"ItsBagelBot/app/db/modules/repository"
 	goveerpc "ItsBagelBot/internal/domain/rpc/govee"
 	"ItsBagelBot/pkg/bus"
-	"ItsBagelBot/pkg/env"
 	"ItsBagelBot/pkg/env/conf"
 )
 
@@ -21,7 +20,7 @@ func wireGovee(w bus.RPCWiring, creds *repository.GoveeCreds) error {
 	if creds == nil {
 		return nil
 	}
-	dash := env.Get("NATS_MODULES_GOVEE_SUBJECT_PREFIX", "rpc.modules.govee")
+	dash := conf.GoveeSettingsPrefix.Get()
 	internal := conf.GoveeKeyPrefix.Get()
 	g := &goveeRPC{creds: creds, log: w.Log}
 

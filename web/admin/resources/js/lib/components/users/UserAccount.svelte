@@ -25,12 +25,12 @@
 
 {#snippet flagSection(title: string, hint: string, action: string, current: boolean | undefined, labelOn: string, labelOff: string)}
   <Stack as="section" gap={2}>
-    <Heading level={3} variant="label">{title}</Heading>
+    <Heading level={6} as="h3" variant="title">{title}</Heading>
     <Text size="xs" tone="muted">{hint}</Text>
     <form method="POST" action="?/{action}" use:enhance>
       <input type="hidden" name="user_id" value={user.id} />
       <input type="hidden" name="active" value={current ? 'false' : 'true'} />
-      <Button variant="ghost" type="submit" disabled={locked} busy={busy === action}>
+      <Button variant="secondary" type="submit" disabled={locked} busy={busy === action}>
         <bb-fit><span data-fit>{current ? labelOn : labelOff}</span></bb-fit>
       </Button>
     </form>
@@ -47,7 +47,7 @@
 
 {#if canGrant}
   <Stack as="section" gap={2}>
-    <Heading level={3} variant="label">{t('admin.users.creatorTitle')}</Heading>
+    <Heading level={6} as="h3" variant="title">{t('admin.users.creatorTitle')}</Heading>
     <form class="code-form" method="POST" action="?/setCreatorCode" use:enhance={creatorSubmit}>
       <input type="hidden" name="user_id" value={user.id} />
       <Input
@@ -59,7 +59,7 @@
         aria-label={t('admin.users.creatorTitle')}
         value={user.creator_code ?? ''}
       />
-      <Button variant="ghost" type="submit" busy={busy === 'creator'} disabled={locked} block>
+      <Button variant="secondary" type="submit" busy={busy === 'creator'} disabled={locked} block>
         <bb-fit><span data-fit>{t('admin.users.creatorSave')}</span></bb-fit>
       </Button>
     </form>

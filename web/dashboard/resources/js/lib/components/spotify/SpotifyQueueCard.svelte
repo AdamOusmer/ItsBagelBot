@@ -1,6 +1,8 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import { SvelteSet } from 'svelte/reactivity';
+  import Checkbox from '@bagel/ui/svelte/Checkbox.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import ProgressBar from '@bagel/ui/svelte/ProgressBar.svelte';
   import RecordArt from '@bagel/ui/drawings/RecordArt.svelte';
@@ -8,7 +10,7 @@
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { getI18n } from '@bagel/kit';
-  import type { QueueView } from '#lib/wire/songqueue';
+  import type { BannedViewer, QueueRow, QueueView, SongBlock, SongListEdit } from '#lib/wire/songqueue';
   import { spotifyTrackHref } from '#lib/songqueue-snapshot';
 
   const TICK_MS = 1000;
@@ -22,6 +24,9 @@
     redeemEnabled,
     onRefresh,
     onSkip,
+    onRemove,
+    onEdit,
+    editing,
     onEnableSr
   }: {
     queue: QueueView | null;
@@ -32,6 +37,9 @@
     redeemEnabled: boolean;
     onRefresh: () => void;
     onSkip: () => void;
+    onRemove: (requests: string[]) => void;
+    onEdit: (edit: SongListEdit) => void;
+    editing: boolean;
     onEnableSr: () => void;
   } = $props();
 
@@ -68,14 +76,39 @@
     return { fraction: position / progress.durationMs, text: `${elapsed} / ${duration}`, aria: t('spotify.queue.progressLabel', { elapsed, duration }) };
   });
 
-  const upRows = $derived.by(() => {
-    const seen = new Map<string, number>();
-    return (queue?.up ?? []).map((row) => {
-      const n = (seen.get(row.tid) ?? 0) + 1;
-      seen.set(row.tid, n);
-      return { ...row, key: `${row.tid}#${n}` };
-    });
+  const selected = new SvelteSet<string>();
+  const upRows = $derived(queue?.up ?? []);
+  const requests = $derived(upRows.filter((row) => row.delivery === 'waiting' || row.delivery === 'review').map((row) => row.requestId));
+  const status = $derived({
+    waiting: t('spotify.queue.waiting'),
+    checking: t('spotify.queue.checking'),
+    review: t('spotify.queue.review'),
+    sent: t('spotify.queue.sent'),
+    '': ''
   });
+  const checked = $derived(requests.filter((id) => selected.has(id)));
+
+  const songBlocks = (rows: QueueRow[]): SongBlock[] => [
+    ...new Map(rows.filter((row) => row.tid).map((row) => [row.tid, { k: 'track' as const, id: row.tid, n: row.title }])).values()
+  ];
+  const checkedRows = $derived(upRows.filter((row) => checked.includes(row.requestId)));
+  const checkedSongs = $derived(songBlocks(checkedRows));
+  const checkedViewers = $derived<BannedViewer[]>([
+    ...new Map(checkedRows.filter((row) => row.requesterId).map((row) => [row.requesterId, { id: row.requesterId, n: row.requester }])).values()
+  ]);
+  const currentSong = $derived(queue?.current ? songBlocks([queue.current]) : []);
+
+  $effect(() => {
+    const eligible = new Set(requests);
+    for (const id of selected) {
+      if (!eligible.has(id)) selected.delete(id);
+    }
+  });
+
+  function toggle(id: string, on: boolean) {
+    if (on) selected.add(id);
+    else selected.delete(id);
+  }
 
   const emptyBody = $derived(
     srEnabled && redeemEnabled
@@ -89,7 +122,7 @@
   const isEmpty = $derived(!queue?.current && upRows.length === 0);
 </script>
 
-{#snippet track(row: { tid: string; title: string; artists: string; requester: string })}
+{#snippet track(row: { tid: string; title: string; artists: string; requester: string; delivery: QueueView['up'][number]['delivery'] })}
   {@const href = spotifyTrackHref(row.tid)}
   <span class="identity">
     {#if href}
@@ -99,9 +132,12 @@
     {/if}
     {#if row.artists}<Text as="span" size="sm" tone="muted">{row.artists}</Text>{/if}
   </span>
-  {#if row.requester}
-    <span class="requester"><Text as="span" size="sm" tone="muted">{t('spotify.queue.askedBy')}</Text> {row.requester}</span>
-  {/if}
+  <span class="requester">
+    {#if row.requester}<Text as="span" size="sm" tone="muted">{t('spotify.queue.askedBy')}</Text> {row.requester}{/if}
+    {#if row.delivery}
+      <span class="delivery"><bb-fit><span data-fit="">{status[row.delivery]}</span></bb-fit></span>
+    {/if}
+  </span>
 {/snippet}
 
 <section class="player" aria-label={t('spotify.queue.title')}>
@@ -123,20 +159,44 @@
           {/if}
           <div class="transport">
             <Button size="sm" variant="secondary" type="button" busy={skipping} onclick={onSkip}>{t('spotify.queue.skip')}</Button>
+            <Button size="sm" variant="ghost" type="button" disabled={editing || !currentSong.length} onclick={() => onEdit({ action: 'block', entries: currentSong })}>{t('spotify.rules.blockCurrent')}</Button>
             {#if progressLabel}<Text as="span" size="xs" mono tone="muted">{progressLabel.text}</Text>{/if}
           </div>
         </div>
       </div>
     {/if}
     {#if upRows.length}
-      <ol class="queue-list">
-        {#each upRows as row, i (row.key)}
-          <li class="song">
-            <span class="index" aria-hidden="true">{secondsFormat.format(i + 1)}</span>
-            {@render track(row)}
-          </li>
-        {/each}
-      </ol>
+      <div class="upcoming">
+        <div class="request-actions">
+          <Button block size="sm" variant="secondary" disabled={!checked.length || skipping} onclick={() => onRemove(checked)}>
+            <bb-fit><span data-fit="">{t('spotify.queue.removeSelected', { count: checked.length })}</span></bb-fit>
+          </Button>
+          <Button block size="sm" variant="ghost" tone="danger" disabled={!requests.length || skipping} onclick={() => onRemove(requests)}>
+            <bb-fit><span data-fit="">{t('spotify.queue.clearAll')}</span></bb-fit>
+          </Button>
+          <Button block size="sm" variant="secondary" disabled={!checkedSongs.length || editing} onclick={() => onEdit({ action: 'block', entries: checkedSongs })}>
+            <bb-fit><span data-fit="">{t('spotify.rules.blockSelected', { count: checkedSongs.length })}</span></bb-fit>
+          </Button>
+          <Button block size="sm" variant="secondary" disabled={!checkedViewers.length || editing} onclick={() => onEdit({ action: 'ban', entries: checkedViewers })}>
+            <bb-fit><span data-fit="">{t('spotify.rules.banSelected', { count: checkedViewers.length })}</span></bb-fit>
+          </Button>
+        </div>
+        <ol class="queue-list">
+          {#each upRows as row, i (row.requestId)}
+            <li class="song">
+              <Checkbox
+                disabled={row.delivery !== 'waiting' && row.delivery !== 'review'}
+                checked={checked.includes(row.requestId)}
+                aria-label={t('spotify.queue.select', { position: i + 1, title: row.title })}
+                onchange={(event) => toggle(row.requestId, event.currentTarget.checked)}
+              >
+                <span class="index" aria-hidden="true">{secondsFormat.format(i + 1)}</span>
+              </Checkbox>
+              {@render track(row)}
+            </li>
+          {/each}
+        </ol>
+      </div>
     {:else if isEmpty}
       <div class="empty">
         <div class="art"><RecordArt /></div>
@@ -156,18 +216,21 @@
   .queue-source { width: 88px; height: 24px; }
   .queue-stamp { margin-left: auto; }
   .lineup { display: grid; margin-top: 22px; gap: 28px; align-items: center; overflow-wrap: anywhere; }
-  .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--song-gap); }
+  .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--shell-gap); }
   .queue-now { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 22px; align-items: center; }
   .details { display: grid; gap: 10px; max-width: 440px; }
   .identity { display: grid; gap: 4px; font: 600 15px/1.35 var(--bb-font-body); }
   .details .identity { font: 500 clamp(22px, 2.3cqw, 30px)/1.16 var(--bb-font-display); }
   .queue-link { color: inherit; text-decoration: underline transparent; text-underline-offset: 3px; }
   .queue-link:hover, .queue-link:focus-visible { text-decoration-color: currentColor; }
-  .requester { font-size: 14px; }
+  .requester { min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+  .delivery { display: block; color: var(--bb-muted); font-size: 12px; }
   .transport { font-variant-numeric: tabular-nums; gap: 12px; }
-  .queue-list { margin: 0; padding: 0; list-style: none; display: grid; }
-  .song { display: grid; grid-template-columns: 2ch minmax(0, 1fr) minmax(90px, 40%); align-items: center; gap: 18px; padding-block: 16px; }
-  .song + .song { border-top: var(--song-rule); }
+  .upcoming { min-width: 0; }
+  .request-actions { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 8px; }
+  .queue-list { max-height: min(52vh, 36rem); overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0; list-style: none; display: grid; }
+  .song { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(80px, 35%); align-items: center; gap: 18px; padding-block: 16px; }
+  .song + .song { border-top: var(--shell-rule); }
   .song .requester { text-align: end; }
   .index { color: var(--bb-muted); font: 500 13px var(--bb-font-mono); }
   .empty { justify-content: center; }
@@ -179,7 +242,8 @@
     .art { zoom: .58; }
     .queue-head { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
     .queue-stamp { margin: 0; }
-    .song { gap: 12px; }
+    .song { gap: 4px 12px; grid-template-columns: auto minmax(0, 1fr); }
+    .song .requester { grid-column: 2; text-align: start; }
     .transport { gap: 6px; }
   }
 </style>

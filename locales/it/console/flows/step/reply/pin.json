@@ -1,0 +1,11 @@
+{
+  "label": "Fissa messaggio",
+  "summary": "Pubblica un messaggio e fissalo in alto",
+  "line": "Fissa: {text}",
+  "keywords": "fissa fissato evidenzia chat messaggio",
+  "field": {
+    "text": {
+      "label": "Messaggio"
+    }
+  }
+}

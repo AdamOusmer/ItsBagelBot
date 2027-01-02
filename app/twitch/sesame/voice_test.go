@@ -10,8 +10,12 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/internal/config"
+	"ItsBagelBot/app/twitch/sesame/internal/voice"
 	"ItsBagelBot/app/twitch/sesame/modules"
 	"ItsBagelBot/internal/domain/event/lane"
+	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
+	"ItsBagelBot/internal/domain/voiceplan"
+	"ItsBagelBot/internal/moderation"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/bus/bustest"
@@ -49,6 +53,24 @@ func TestPipelineContinuesAfterTTSProvisioningFailure(t *testing.T) {
 	skipped := logs.FilterMessage("voice alert skipped").All()
 	require.Len(t, skipped, 1)
 	require.Equal(t, "unavailable", skipped[0].ContextMap()["reason"])
+}
+
+func TestWiredVoiceRefusesBlockedViewers(t *testing.T) {
+	nc := bustest.NATS(t)
+	wiring := bus.RPCWiring{NC: nc, Queue: "test-voice", Log: zap.NewNop()}
+	require.NoError(t, bus.Serve(wiring, overlaysrpc.TtsSettingsSubject, func(context.Context, overlaysrpc.TtsUserRequest) overlaysrpc.TtsSettingsReply {
+		return overlaysrpc.TtsSettingsReply{BlockedViewers: []string{"7"}}
+	}))
+	wired := &pendingVoice{}
+	wired.publisher.Store(&voice.Publisher{RPC: nc})
+	speech := engine.Deps{AlertVoice: wired}.Speech()
+
+	for viewer, want := range map[string]bool{"7": false, "8": true} {
+		subject := engine.SpeechSubject{BroadcasterID: 2, ViewerID: viewer, Source: voiceplan.SourceViewer}
+		_, allowed, err := speech.Screen(t.Context(), subject, moderation.SpeechInput{Message: "hello"})
+		require.NoError(t, err)
+		require.Equal(t, want, allowed, viewer)
+	}
 }
 
 type voiceTestProjection struct{ projection.Reader }

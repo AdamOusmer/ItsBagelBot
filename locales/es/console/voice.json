@@ -1,4 +1,13 @@
 {
+  "sections": {
+    "setup": "Ajustes",
+    "alerts": "Alertas",
+    "chat": "Chat",
+    "safety": "Seguridad",
+    "limits": "Límites de alertas",
+    "chatLimits": "Tiempos de espera y longitud del mensaje",
+    "style": "Voz y estilo"
+  },
   "usageTitle": "Uso mensual",
   "usage": "{used} de {limit}",
   "settingsTitle": "Ajustes de voz",
@@ -10,8 +19,6 @@
   "planPremium": "Premium",
   "planGiveaway": "Premium de sorteo",
   "planAdmin": "Acceso concedido por el equipo",
-  "enable": "Usar voz Premium para las alertas",
-  "fallback": "Las alertas usan la voz local gratuita si esta opción está desactivada o se agotan tus minutos.",
   "choose": "Voz predeterminada",
   "lockedTitle": "TTS en la nube",
   "lockedTag": "Solo con Premium",
@@ -39,7 +46,7 @@
   "testNoOverlay": "No hay ningún overlay de OBS conectado. Añade el enlace como fuente de navegador en OBS y vuelve a intentarlo.",
   "testNoMinutes": "No te quedan minutos de voz Premium.",
   "testRateLimited": "Espera 10 segundos entre alertas de prueba.",
-  "testDisabled": "La voz Premium está desactivada o no está disponible.",
+  "testDisabled": "La voz Premium no está disponible.",
   "testFailed": "No se pudo enviar la alerta de prueba. Inténtalo de nuevo.",
   "liveOnly": "Solo en directo",
   "minBits": "Bits mínimos",

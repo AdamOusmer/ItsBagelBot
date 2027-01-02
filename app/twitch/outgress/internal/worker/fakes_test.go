@@ -176,7 +176,9 @@ func pipelineWorker(tb testing.TB, rt http.RoundTripper, opts ...workerOption) *
 	for _, opt := range opts {
 		opt(&cfg)
 	}
-	return New(cfg)
+	w := New(cfg)
+	tb.Cleanup(w.userIDs.Close)
+	return w
 }
 
 type testMessage struct {

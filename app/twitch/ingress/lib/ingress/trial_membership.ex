@@ -43,7 +43,7 @@ defmodule Ingress.TrialMembership do
 
   defp members(rows) do
     for row <- rows,
-        row.state not in ["removed", "promoted"],
+        not Trials.terminal?(row.state),
         into: %{},
         do: {row.broadcaster_id, %{generation: row.generation}}
   end

@@ -22,7 +22,7 @@ func engagementServices(t *testing.T, replies map[string]string) *services.Servi
 	for subject, reply := range replies {
 		bustest.Respond(t, nc, subject, reply)
 	}
-	return &services.Services{RPC: rpc.NewClient(nc), Config: services.Config{Subjects: services.Subjects{Loyalty: "rpc.loyalty"}}}
+	return &services.Services{RPC: rpc.NewClient(nc), Config: services.Config{Subjects: services.Subjects{Loyalty: "rpc.loyalty", Marketing: "rpc.admin.marketing"}}}
 }
 
 func TestBotCounterList(t *testing.T) {

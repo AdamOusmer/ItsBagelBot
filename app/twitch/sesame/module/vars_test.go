@@ -45,6 +45,21 @@ func TestExpandResolvesTokensThroughTheReplacer(t *testing.T) {
 	}
 }
 
+func TestPaletteKeepsSlashVerbsForTheTemplate(t *testing.T) {
+	palette := module.KV("input", "/pin x", "count", "2:/pin x", "options", "|/pin x,/pin x", "blank", "/")
+	tests := []struct{ in, want string }{
+		{"{input}", "pin x"},
+		{"{blank}/{input}", "pin x"},
+		{"/announce {input}", "/announce pin x"},
+		{"{repeat:{count}}", "pin x /pin x"},
+		{"{choice:{options}}", "pin x"},
+		{"{choice:/pin x,/pin x}", "/pin x"},
+	}
+	for _, tt := range tests {
+		assert.Equal(t, tt.want, palette.ExpandString(tt.in), tt.in)
+	}
+}
+
 func TestExpandDynamicTokensAreCaseInsensitive(t *testing.T) {
 	assert.Equal(t, "5", module.ExpandString("{Random:5-5}", tmpl.Dynamic))
 }
@@ -102,8 +117,8 @@ func TestPaletteWithLocaleWordsCountdownInFrench(t *testing.T) {
 }
 
 func TestNamespacedPalettesRetainLegacyAndPureFallback(t *testing.T) {
-	const text = "{valorant:tier} {tier} {VALORANT:RR} {valorant:missing|empty} {codm:tier} {random:5-5} {choice:KeepCase}"
-	const want = "Immortal Immortal 67 {valorant:missing|empty} {codm:tier} 5 KeepCase"
+	const text = "{valorant:tier} {tier} {VALORANT:RR} {valorant:missing|empty} {fortnite:tier} {random:5-5} {choice:KeepCase}"
+	const want = "Immortal Immortal 67 {valorant:missing|empty} {fortnite:tier} 5 KeepCase"
 	type reply struct{ tier string }
 	palette := module.KV("tier", "Immortal", "rr", "67").WithNamespace("valorant").WithLocale(module.Locale("fr"))
 	tokens := module.TokenExpander[reply]{"tier": func(r *reply) string { return r.tier }, "rr": func(*reply) string { return "67" }}

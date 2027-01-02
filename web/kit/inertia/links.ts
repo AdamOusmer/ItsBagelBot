@@ -63,7 +63,7 @@ function onClick(event: MouseEvent): void {
   event.preventDefault();
   router.visit(url.href, {
     replace: anchor.hasAttribute('data-sveltekit-replacestate'),
-    preserveScroll: anchor.hasAttribute('data-sveltekit-noscroll'),
+    preserveScroll: anchor.closest('[data-sveltekit-noscroll]') !== null,
     preserveState: samePage
   });
 }

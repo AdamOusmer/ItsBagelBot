@@ -7,7 +7,6 @@ import (
 	"context"
 	"net/http"
 	"strconv"
-	"strings"
 	"sync"
 
 	"go.laravel.com/inertia"
@@ -17,7 +16,9 @@ import (
 	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
 	"ItsBagelBot/internal/domain/rpc/projection"
 	sesamerpc "ItsBagelBot/internal/domain/rpc/sesame"
+	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/internal/domain/voiceplan"
+	"ItsBagelBot/pkg/catalog"
 
 	"ItsBagelBot/web/console/kit"
 	"ItsBagelBot/web/console/platform/forms"
@@ -31,8 +32,8 @@ import (
 
 const (
 	allowanceOK  = "ok"
-	alertsModule = "alerts"
-	ttsModule    = "tts"
+	alertsModule = catalog.ModAlerts
+	ttsModule    = catalog.ModTTS
 )
 
 func Register(r *routing.Router, _ *services.Services) {
@@ -400,7 +401,7 @@ func blockOutcome(c call, audit string, refusal string, err error) *web.Response
 }
 
 func blockViewer(c call) *web.Response {
-	login := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(c.fields()["viewer"]), "@"))
+	login := validate.NormalizeLogin(c.fields()["viewer"])
 	refusal, err := blockByName(c, login)
 	return blockOutcome(c, "voice:block", refusal, err)
 }

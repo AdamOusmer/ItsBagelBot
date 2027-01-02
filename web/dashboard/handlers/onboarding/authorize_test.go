@@ -77,6 +77,12 @@ func TestAuthorizeSendsAGoodLinkThroughLogin(t *testing.T) {
 	}
 }
 
+func TestAuthorizePageNamesTheSignedInLogin(t *testing.T) {
+	g := tests.NewRig(t, nil)
+	g.AnswerState(t, `{"status":"free","active":true}`)
+	g.Client.Get(authorizePath+"?"+authorizeValues(nil).Encode()).AssertOK().AssertProp("login", "streamer")
+}
+
 func TestAuthorizePageCleansTheDeviceName(t *testing.T) {
 	cases := map[string]string{
 		"A\x00B\x1fC\x7fD":       "ABCD",

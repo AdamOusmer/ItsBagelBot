@@ -6,11 +6,11 @@
   const stars = Array.from({ length: 118 }, (_, i) => ({
     x: (i * 277 + 59) % 1200, y: (i * i * 17 + i * 3 + 29) % 515, r: .55 + (i % 4) * .3
   }));
-  let { full = false }: { full?: boolean } = $props();
+  let { full = false, still = false }: { full?: boolean; still?: boolean } = $props();
 </script>
 
 <div class="sky" class:full aria-hidden="true">
-  <div class="lights"><StudioScene auroraOnly /></div>
+  <div class="lights"><StudioScene auroraOnly {still} /></div>
   <svg class="stars" viewBox="0 0 1200 515" preserveAspectRatio="xMidYMin slice">
     {#each stars as star}
       <circle cx={star.x} cy={star.y} r={star.r} />

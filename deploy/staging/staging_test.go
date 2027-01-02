@@ -25,12 +25,13 @@ type container struct {
 
 type pod struct {
 	Spec struct {
-		Priority    string      `yaml:"priorityClassName"`
-		Restart     string      `yaml:"restartPolicy"`
-		Deadline    int         `yaml:"activeDeadlineSeconds"`
-		Credentials *bool       `yaml:"automountServiceAccountToken"`
-		Init        []container `yaml:"initContainers"`
-		Containers  []container
+		Priority         string                  `yaml:"priorityClassName"`
+		Restart          string                  `yaml:"restartPolicy"`
+		Deadline         int                     `yaml:"activeDeadlineSeconds"`
+		ImagePullSecrets []struct{ Name string } `yaml:"imagePullSecrets"`
+		Credentials      *bool                   `yaml:"automountServiceAccountToken"`
+		Init             []container             `yaml:"initContainers"`
+		Containers       []container
 	}
 }
 
@@ -82,6 +83,14 @@ func TestDisposablePod(t *testing.T) {
 	}
 	require.ElementsMatch(t, []string{"commands", "modules", "loyalty", "users", "projector", "sesame"}, names)
 	checkQuota(t, append(s.Init, s.Containers...))
+}
+
+func TestStagingPullSecret(t *testing.T) {
+	var p pod
+	load(t, "run/pod.yaml", &p)
+	refs := p.Spec.ImagePullSecrets
+	require.Len(t, refs, 1)
+	require.Equal(t, "ghcr-pull", refs[0].Name)
 }
 
 func checkStorage(t *testing.T, c container) {

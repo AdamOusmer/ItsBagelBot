@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"ItsBagelBot/internal/utils"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/health"
 
@@ -103,7 +104,7 @@ func (s *CoreSubscription) run() {
 		}
 		wait := delay + rand.N(delay)
 		s.log.Warn("retrying core subscription", zap.Error(err), zap.Duration("retry_in", wait))
-		sleepOrDone(s.ctx, wait)
+		_ = utils.Sleep(s.ctx, wait)
 		delay = min(2*delay, 5*time.Second)
 	}
 }
@@ -133,7 +134,7 @@ func (s *CoreSubscription) readWindow(sub *nats.Subscription) error {
 	case nats.CONNECTED:
 		return s.receive(sub)
 	default:
-		sleepOrDone(s.ctx, 100*time.Millisecond)
+		_ = utils.Sleep(s.ctx, 100*time.Millisecond)
 		return s.ctx.Err()
 	}
 }
@@ -149,7 +150,7 @@ func (s *CoreSubscription) receive(sub *nats.Subscription) error {
 	}
 	if err != nil {
 		s.log.Warn("retrying core subscription flush", zap.Error(err))
-		sleepOrDone(s.ctx, 100*time.Millisecond)
+		_ = utils.Sleep(s.ctx, 100*time.Millisecond)
 		return nil
 	}
 	if errors.Is(s.nc.LastError(), nats.ErrMaxSubscriptionsExceeded) {

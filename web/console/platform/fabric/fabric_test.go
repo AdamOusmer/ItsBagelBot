@@ -88,7 +88,7 @@ func TestApplyRunsRenameAndFreezeHooks(t *testing.T) {
 
 func TestSilentScopesSkipObservers(t *testing.T) {
 	f := seeded()
-	var seen []string
+	var seen []invalidate.Scope
 	f.OnApplied(func(e fabric.Applied) { seen = append(seen, e.Scope) })
 	f.Apply(bus.InvalidationMessage{Scope: "live", BroadcasterID: "1"})
 	f.Apply(bus.InvalidationMessage{Scope: "fetches", BroadcasterID: "1"})
@@ -172,7 +172,7 @@ func TestWatchScopesCoalescesAfterEviction(t *testing.T) {
 	defer done()
 	loaded(f, "users:stats")
 	loaded(f, "unrelated:1")
-	apply := func(scope string) { f.Apply(bus.InvalidationMessage{Scope: scope, BroadcasterID: "42"}) }
+	apply := func(scope invalidate.Scope) { f.Apply(bus.InvalidationMessage{Scope: scope, BroadcasterID: "42"}) }
 	apply(invalidate.ScopeStatus)
 	if len(changes) != 1 || len(other) != 0 {
 		t.Fatal("wrong subscriber notified")

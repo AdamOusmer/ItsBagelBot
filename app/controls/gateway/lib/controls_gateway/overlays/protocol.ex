@@ -13,6 +13,7 @@ defmodule ControlsGateway.Overlays.Protocol do
   @heartbeat_ms @contract["heartbeat_ms"]
   @commands @contract["commands"]
   @state_frames @contract["feed"] -- ["chat"]
+  @templates @contract["templates"]
 
   defmodule Alert do
     @enforce_keys [:event_id, :kind, :ack, :expires_at, :data]
@@ -35,6 +36,10 @@ defmodule ControlsGateway.Overlays.Protocol do
           | {:alert, Alert.t(), pos_integer()}
 
   def heartbeat_ms, do: @heartbeat_ms
+
+  def template?(template), do: Map.has_key?(@templates, template)
+
+  def state_frame(template), do: @templates[template]
 
   @spec encode(event()) :: iodata()
   def encode({:ready, state}), do: frame(:ready, ready_data(state))
@@ -72,16 +77,20 @@ defmodule ControlsGateway.Overlays.Protocol do
     end
   end
 
-  @spec state(binary()) :: {:ok, iodata()} | :error
-  def state(body) do
+  @spec state(binary(), String.t()) :: {:ok, iodata()} | :other | :error
+  def state(body, template) do
+    expected = state_frame(template)
+
     case Jason.decode(body) do
       {:ok, %{"type" => type, "data" => %{} = data}} when type in @state_frames ->
-        {:ok, frame(type, data)}
+        if type == expected, do: {:ok, frame(type, data)}, else: :other
 
       _ ->
         :error
     end
   end
+
+  def pet(acts), do: frame("pet", %{acts: acts})
 
   def support(body) do
     case Jason.decode(body) do

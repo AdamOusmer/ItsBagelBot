@@ -1,0 +1,84 @@
+{
+  "accountage": {
+    "label": "Età account",
+    "summary": "Mostra da quanto tempo esiste un account Twitch.",
+    "usage": [
+      "!accountage",
+      "!accountage <utente>"
+    ]
+  },
+  "followage": {
+    "label": "Tempo di follow",
+    "summary": "Mostra da quanto tempo uno spettatore segue il canale.",
+    "usage": [
+      "!followage",
+      "!followage <utente>"
+    ]
+  },
+  "uptime": {
+    "label": "Durata live",
+    "summary": "Mostra da quanto tempo è in diretta lo stream attuale.",
+    "usage": [
+      "!uptime"
+    ]
+  },
+  "clip": {
+    "label": "Clip",
+    "summary": "Crea una clip degli ultimi istanti dello stream e pubblica il link.",
+    "usage": [
+      "!clip",
+      "!clip <titolo>"
+    ]
+  },
+  "title": {
+    "label": "Titolo",
+    "summary": "Mostra o imposta il titolo dello stream.",
+    "usage": [
+      "!title",
+      "!title <titolo>",
+      "!settitle <titolo>"
+    ]
+  },
+  "game": {
+    "label": "Gioco",
+    "summary": "Mostra o imposta la categoria dello stream.",
+    "usage": [
+      "!game",
+      "!game <nome>",
+      "!setgame <nome>"
+    ]
+  },
+  "tags": {
+    "label": "Tag",
+    "summary": "Mostra o imposta i tag dello stream.",
+    "usage": [
+      "!tags",
+      "!tags <tag1, tag2>",
+      "!settags <tag1, tag2>"
+    ]
+  },
+  "commercial": {
+    "label": "Pubblicità",
+    "summary": "Avvia una pausa pubblicitaria durante lo stream in diretta.",
+    "usage": [
+      "!commercial",
+      "!commercial 60",
+      "!ad 90"
+    ]
+  },
+  "marker": {
+    "label": "Marcatore",
+    "summary": "Aggiunge un marcatore sulla diretta in corso.",
+    "usage": [
+      "!marker",
+      "!marker <descrizione>"
+    ]
+  },
+  "tts": {
+    "label": "Sintesi vocale",
+    "summary": "Legge ad alta voce un messaggio dello spettatore in stream.",
+    "usage": [
+      "!tts <messaggio>"
+    ]
+  }
+}

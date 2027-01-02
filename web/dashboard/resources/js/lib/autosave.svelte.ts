@@ -8,7 +8,9 @@ import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
 
 export type SaveOutcome = 'saved' | 'conflict' | 'failed';
 type WriteOutcome = SaveOutcome | 'dropped';
-type SaveReply = ActionOk & { rev?: number; conflict?: boolean };
+type FieldKey = string;
+type Revision = number;
+type SaveReply =ActionOk & { rev?: number; conflict?: boolean };
 
 const SAVED_RESET_MS = 3000;
 const ERROR_RESET_MS = 4000;
@@ -44,7 +46,7 @@ export class Autosave {
     this.#detail = options.detail ?? (() => undefined);
   }
 
-  #setStatus(key: string, state: SaveState, resetAfterMs?: number) {
+  #setStatus(key: FieldKey,state: SaveState, resetAfterMs?: number) {
     clearTimeout(this.#resets.get(key));
     this.#resets.delete(key);
     this.status = { ...this.status, [key]: state };
@@ -53,11 +55,11 @@ export class Autosave {
     }
   }
 
-  async #write(fields: Record<string, string>): Promise<WriteOutcome> {
+  async #write(path: string, fields: Record<string, string>): Promise<WriteOutcome> {
     const body = new FormData();
     for (const [name, value] of Object.entries(fields)) body.set(name, value);
     body.set('expected_rev', String(this.revision));
-    const payload = await postAction<SaveReply>(this.#action, body);
+    const payload = await postAction<SaveReply>(this.#action, body, path);
     if (payload?.ok) {
       if (typeof payload.rev === 'number') this.revision = payload.rev;
       return 'saved';
@@ -75,7 +77,7 @@ export class Autosave {
     return (payload && this.#detail(payload)) || this.#text.failed();
   }
 
-  #settle(key: string, ticket: number, outcome: WriteOutcome): SaveOutcome {
+  #settle(key: FieldKey,ticket: number, outcome: WriteOutcome): SaveOutcome {
     if (this.#latest.get(key) === ticket) {
       if (outcome === 'saved') this.#setStatus(key, 'saved', SAVED_RESET_MS);
       else if (outcome === 'dropped') this.#setStatus(key, 'idle');
@@ -84,22 +86,22 @@ export class Autosave {
     return outcome === 'dropped' ? 'conflict' : outcome;
   }
 
-  #enqueue(key: string, fields: Record<string, string>): { ticket: number; outcome: Promise<SaveOutcome> } {
+  #enqueue(key: FieldKey,fields: Record<string, string>, path = location.pathname): { ticket: number; outcome: Promise<SaveOutcome> } {
     const ticket = ++this.#sequence;
     this.#latest.set(key, ticket);
     this.#setStatus(key, 'saving');
     const generation = this.#generation;
     const result = this.#chain.then((): Promise<WriteOutcome> | WriteOutcome =>
-      generation === this.#generation ? this.#write(fields) : 'dropped');
+      generation === this.#generation ? this.#write(path, fields) : 'dropped');
     this.#chain = result.catch(() => {});
     return { ticket, outcome: result.then((outcome) => this.#settle(key, ticket, outcome)) };
   }
 
-  save(key: string, fields: Record<string, string>): Promise<SaveOutcome> {
+  save(key: FieldKey,fields: Record<string, string>): Promise<SaveOutcome> {
     return this.#enqueue(key, fields).outcome;
   }
 
-  async change(key: string, edit: { value: string; before: string; apply: (value: string) => void }): Promise<SaveOutcome> {
+  async change(key: FieldKey,edit: { value: string; before: string; apply: (value: string) => void }): Promise<SaveOutcome> {
     if (!this.#confirmed.has(key)) this.#confirmed.set(key, edit.before);
     edit.apply(edit.value);
     const generation = this.#generation;
@@ -114,15 +116,17 @@ export class Autosave {
     return settled;
   }
 
-  schedule(key: string, fields: Record<string, string> | null, delayMs = DEFAULT_DEBOUNCE_MS, settled?: (outcome: SaveOutcome) => void): void {
+  schedule(key: FieldKey,fields: Record<string, string> | null, delayMs = DEFAULT_DEBOUNCE_MS, settled?: (outcome: SaveOutcome) => void): void {
     clearTimeout(this.#pending.get(key)?.timer);
     if (!fields) {
       this.#pending.delete(key);
       return;
     }
+    // Taken now: after Back the timer runs on another page, whose save action would blank that page's settings.
+    const path = location.pathname;
     const run = () => {
       this.#pending.delete(key);
-      this.#chain = this.save(key, fields).then(settled).catch(() => {});
+      this.#chain = this.#enqueue(key, fields, path).outcome.then(settled).catch(() => {});
     };
     this.#pending.set(key, { run, timer: setTimeout(run, delayMs) });
   }
@@ -135,7 +139,14 @@ export class Autosave {
     await this.#chain;
   }
 
-  reset(revision: number): void {
+  adopt(revision: Revision, load: () => void): void {
+    const busy = this.#pending.size > 0 || Object.values(this.status).includes('saving');
+    if (busy || revision <= this.revision) return;
+    this.reset(revision);
+    load();
+  }
+
+  reset(revision: Revision): void {
     this.#generation += 1;
     for (const { timer } of this.#pending.values()) clearTimeout(timer);
     this.#pending.clear();

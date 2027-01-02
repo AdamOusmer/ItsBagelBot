@@ -3,7 +3,7 @@
 
 package invalidate
 
-type Scope = string
+type Scope string
 
 const LoyaltyFreezeMarker = "freeze"
 

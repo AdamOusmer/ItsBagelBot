@@ -1,0 +1,5 @@
+{
+  "name": "Un'emote casuale",
+  "hint": "un codice emote scelto a caso da quei set globali",
+  "desc": "Un codice emote estratto a caso da quelle liste. Due nella stessa risposta sono due estrazioni separate. Se il bot non ha ancora caricato alcun codice, restituisce vuoto."
+}

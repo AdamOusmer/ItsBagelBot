@@ -1,0 +1,10 @@
+{
+  "working": "Elaborazione…",
+  "loading": "Caricamento",
+  "saving": "Salvataggio…",
+  "saved": "Salvato",
+  "live": "Live",
+  "failed": "Errore",
+  "saveFailed": "Impossibile salvare",
+  "unsaved": "Modifiche non salvate"
+}

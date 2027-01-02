@@ -82,6 +82,7 @@
           </Cluster>
         </div>
       {:else}
+        <input type="hidden" name="restore" value="true" />
         <Field label={t('admin.staff.fieldUserId')} fit>
           <Input id="staff-user-id" name="user_id" fill mono inputmode="numeric" pattern="[0-9]+" required
             placeholder={t('admin.staff.fieldUserIdPlaceholder')} bind:value={draft.userId} disabled={busy} />
@@ -117,7 +118,7 @@
       {#if member}
         <Stack as="section" gap={2} aria-labelledby="staff-access-title">
           <Cluster justify="between" nowrap>
-            <Heading id="staff-access-title" level={3} variant="label">{t('admin.staff.activeLabel')}</Heading>
+            <Heading id="staff-access-title" level={6} as="h3" variant="title">{t('admin.staff.activeLabel')}</Heading>
             <Switch
               bind:checked={() => member?.active ?? false, onAccess}
               label={t('admin.staff.activeLabel')}

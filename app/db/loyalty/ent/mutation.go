@@ -14,6 +14,7 @@ import (
 	"ItsBagelBot/app/db/loyalty/ent/freezebalance"
 	"ItsBagelBot/app/db/loyalty/ent/predicate"
 	"ItsBagelBot/app/db/loyalty/ent/snapshot"
+	"ItsBagelBot/app/db/loyalty/ent/streamsession"
 	"ItsBagelBot/app/db/loyalty/ent/watchoperation"
 	"ItsBagelBot/app/db/loyalty/ent/watchretention"
 	"ItsBagelBot/app/db/loyalty/ent/watchviewer"
@@ -46,6 +47,7 @@ const (
 	TypeFreeze         = "Freeze"
 	TypeFreezeBalance  = "FreezeBalance"
 	TypeSnapshot       = "Snapshot"
+	TypeStreamSession  = "StreamSession"
 	TypeWatchOperation = "WatchOperation"
 	TypeWatchRetention = "WatchRetention"
 	TypeWatchViewer    = "WatchViewer"
@@ -6272,6 +6274,1238 @@ func (m *SnapshotMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *SnapshotMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Snapshot edge %s", name)
+}
+
+// StreamSessionMutation represents an operation that mutates the StreamSession nodes in the graph.
+type StreamSessionMutation struct {
+	config
+	op                    Op
+	typ                   string
+	id                    *int
+	user_id               *uint64
+	adduser_id            *int64
+	started_at_ms         *int64
+	addstarted_at_ms      *int64
+	ended_at_ms           *int64
+	addended_at_ms        *int64
+	messages_before       *int64
+	addmessages_before    *int64
+	answered_before       *int64
+	addanswered_before    *int64
+	redemptions_before    *int64
+	addredemptions_before *int64
+	points_before         *int64
+	addpoints_before      *int64
+	messages              *int64
+	addmessages           *int64
+	answered              *int64
+	addanswered           *int64
+	redemptions           *int64
+	addredemptions        *int64
+	points                *int64
+	addpoints             *int64
+	clearedFields         map[string]struct{}
+	done                  bool
+	oldValue              func(context.Context) (*StreamSession, error)
+	predicates            []predicate.StreamSession
+}
+
+var _ ent.Mutation = (*StreamSessionMutation)(nil)
+
+// streamsessionOption allows management of the mutation configuration using functional options.
+type streamsessionOption func(*StreamSessionMutation)
+
+// newStreamSessionMutation creates new mutation for the StreamSession entity.
+func newStreamSessionMutation(c config, op Op, opts ...streamsessionOption) *StreamSessionMutation {
+	m := &StreamSessionMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeStreamSession,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withStreamSessionID sets the ID field of the mutation.
+func withStreamSessionID(id int) streamsessionOption {
+	return func(m *StreamSessionMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *StreamSession
+		)
+		m.oldValue = func(ctx context.Context) (*StreamSession, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().StreamSession.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withStreamSession sets the old StreamSession of the mutation.
+func withStreamSession(node *StreamSession) streamsessionOption {
+	return func(m *StreamSessionMutation) {
+		m.oldValue = func(context.Context) (*StreamSession, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m StreamSessionMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m StreamSessionMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *StreamSessionMutation) ID() (id int, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *StreamSessionMutation) IDs(ctx context.Context) ([]int, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().StreamSession.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetUserID sets the "user_id" field.
+func (m *StreamSessionMutation) SetUserID(u uint64) {
+	m.user_id = &u
+	m.adduser_id = nil
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *StreamSessionMutation) UserID() (r uint64, exists bool) {
+	v := m.user_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the StreamSession entity.
+// If the StreamSession object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *StreamSessionMutation) OldUserID(ctx context.Context) (v uint64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// AddUserID adds u to the "user_id" field.
+func (m *StreamSessionMutation) AddUserID(u int64) {
+	if m.adduser_id != nil {
+		*m.adduser_id += u
+	} else {
+		m.adduser_id = &u
+	}
+}
+
+// AddedUserID returns the value that was added to the "user_id" field in this mutation.
+func (m *StreamSessionMutation) AddedUserID() (r int64, exists bool) {
+	v := m.adduser_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *StreamSessionMutation) ResetUserID() {
+	m.user_id = nil
+	m.adduser_id = nil
+}
+
+// SetStartedAtMs sets the "started_at_ms" field.
+func (m *StreamSessionMutation) SetStartedAtMs(i int64) {
+	m.started_at_ms = &i
+	m.addstarted_at_ms = nil
+}
+
+// StartedAtMs returns the value of the "started_at_ms" field in the mutation.
+func (m *StreamSessionMutation) StartedAtMs() (r int64, exists bool) {
+	v := m.started_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStartedAtMs returns the old "started_at_ms" field's value of the StreamSession entity.
+// If the StreamSession object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *StreamSessionMutation) OldStartedAtMs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStartedAtMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStartedAtMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStartedAtMs: %w", err)
+	}
+	return oldValue.StartedAtMs, nil
+}
+
+// AddStartedAtMs adds i to the "started_at_ms" field.
+func (m *StreamSessionMutation) AddStartedAtMs(i int64) {
+	if m.addstarted_at_ms != nil {
+		*m.addstarted_at_ms += i
+	} else {
+		m.addstarted_at_ms = &i
+	}
+}
+
+// AddedStartedAtMs returns the value that was added to the "started_at_ms" field in this mutation.
+func (m *StreamSessionMutation) AddedStartedAtMs() (r int64, exists bool) {
+	v := m.addstarted_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetStartedAtMs resets all changes to the "started_at_ms" field.
+func (m *StreamSessionMutation) ResetStartedAtMs() {
+	m.started_at_ms = nil
+	m.addstarted_at_ms = nil
+}
+
+// SetEndedAtMs sets the "ended_at_ms" field.
+func (m *StreamSessionMutation) SetEndedAtMs(i int64) {
+	m.ended_at_ms = &i
+	m.addended_at_ms = nil
+}
+
+// EndedAtMs returns the value of the "ended_at_ms" field in the mutation.
+func (m *StreamSessionMutation) EndedAtMs() (r int64, exists bool) {
+	v := m.ended_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEndedAtMs returns the old "ended_at_ms" field's value of the StreamSession entity.
+// If the StreamSession object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *StreamSessionMutation) OldEndedAtMs(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEndedAtMs is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEndedAtMs requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEndedAtMs: %w", err)
+	}
+	return oldValue.EndedAtMs, nil
+}
+
+// AddEndedAtMs adds i to the "ended_at_ms" field.
+func (m *StreamSessionMutation) AddEndedAtMs(i int64) {
+	if m.addended_at_ms != nil {
+		*m.addended_at_ms += i
+	} else {
+		m.addended_at_ms = &i
+	}
+}
+
+// AddedEndedAtMs returns the value that was added to the "ended_at_ms" field in this mutation.
+func (m *StreamSessionMutation) AddedEndedAtMs() (r int64, exists bool) {
+	v := m.addended_at_ms
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetEndedAtMs resets all changes to the "ended_at_ms" field.
+func (m *StreamSessionMutation) ResetEndedAtMs() {
+	m.ended_at_ms = nil
+	m.addended_at_ms = nil
+}
+
+// SetMessagesBefore sets the "messages_before" field.
+func (m *StreamSessionMutation) SetMessagesBefore(i int64) {
+	m.messages_before = &i
+	m.addmessages_before = nil
+}
+
+// MessagesBefore returns the value of the "messages_before" field in the mutation.
+func (m *StreamSessionMutation) MessagesBefore() (r int64, exists bool) {
+	v := m.messages_before
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMessagesBefore returns the old "messages_before" field's value of the StreamSession entity.
+// If the StreamSession object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *StreamSessionMutation) OldMessagesBefore(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMessagesBefore is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMessagesBefore requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMessagesBefore: %w", err)
+	}
+	return oldValue.MessagesBefore, nil
+}
+
+// AddMessagesBefore adds i to the "messages_before" field.
+func (m *StreamSessionMutation) AddMessagesBefore(i int64) {
+	if m.addmessages_before != nil {
+		*m.addmessages_before += i
+	} else {
+		m.addmessages_before = &i
+	}
+}
+
+// AddedMessagesBefore returns the value that was added to the "messages_before" field in this mutation.
+func (m *StreamSessionMutation) AddedMessagesBefore() (r int64, exists bool) {
+	v := m.addmessages_before
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetMessagesBefore resets all changes to the "messages_before" field.
+func (m *StreamSessionMutation) ResetMessagesBefore() {
+	m.messages_before = nil
+	m.addmessages_before = nil
+}
+
+// SetAnsweredBefore sets the "answered_before" field.
+func (m *StreamSessionMutation) SetAnsweredBefore(i int64) {
+	m.answered_before = &i
+	m.addanswered_before = nil
+}
+
+// AnsweredBefore returns the value of the "answered_before" field in the mutation.
+func (m *StreamSessionMutation) AnsweredBefore() (r int64, exists bool) {
+	v := m.answered_before
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAnsweredBefore returns the old "answered_before" field's value of the StreamSession entity.
+// If the StreamSession object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *StreamSessionMutation) OldAnsweredBefore(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAnsweredBefore is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAnsweredBefore requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAnsweredBefore: %w", err)
+	}
+	return oldValue.AnsweredBefore, nil
+}
+
+// AddAnsweredBefore adds i to the "answered_before" field.
+func (m *StreamSessionMutation) AddAnsweredBefore(i int64) {
+	if m.addanswered_before != nil {
+		*m.addanswered_before += i
+	} else {
+		m.addanswered_before = &i
+	}
+}
+
+// AddedAnsweredBefore returns the value that was added to the "answered_before" field in this mutation.
+func (m *StreamSessionMutation) AddedAnsweredBefore() (r int64, exists bool) {
+	v := m.addanswered_before
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAnsweredBefore resets all changes to the "answered_before" field.
+func (m *StreamSessionMutation) ResetAnsweredBefore() {
+	m.answered_before = nil
+	m.addanswered_before = nil
+}
+
+// SetRedemptionsBefore sets the "redemptions_before" field.
+func (m *StreamSessionMutation) SetRedemptionsBefore(i int64) {
+	m.redemptions_before = &i
+	m.addredemptions_before = nil
+}
+
+// RedemptionsBefore returns the value of the "redemptions_before" field in the mutation.
+func (m *StreamSessionMutation) RedemptionsBefore() (r int64, exists bool) {
+	v := m.redemptions_before
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRedemptionsBefore returns the old "redemptions_before" field's value of the StreamSession entity.
+// If the StreamSession object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *StreamSessionMutation) OldRedemptionsBefore(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRedemptionsBefore is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRedemptionsBefore requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRedemptionsBefore: %w", err)
+	}
+	return oldValue.RedemptionsBefore, nil
+}
+
+// AddRedemptionsBefore adds i to the "redemptions_before" field.
+func (m *StreamSessionMutation) AddRedemptionsBefore(i int64) {
+	if m.addredemptions_before != nil {
+		*m.addredemptions_before += i
+	} else {
+		m.addredemptions_before = &i
+	}
+}
+
+// AddedRedemptionsBefore returns the value that was added to the "redemptions_before" field in this mutation.
+func (m *StreamSessionMutation) AddedRedemptionsBefore() (r int64, exists bool) {
+	v := m.addredemptions_before
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRedemptionsBefore resets all changes to the "redemptions_before" field.
+func (m *StreamSessionMutation) ResetRedemptionsBefore() {
+	m.redemptions_before = nil
+	m.addredemptions_before = nil
+}
+
+// SetPointsBefore sets the "points_before" field.
+func (m *StreamSessionMutation) SetPointsBefore(i int64) {
+	m.points_before = &i
+	m.addpoints_before = nil
+}
+
+// PointsBefore returns the value of the "points_before" field in the mutation.
+func (m *StreamSessionMutation) PointsBefore() (r int64, exists bool) {
+	v := m.points_before
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPointsBefore returns the old "points_before" field's value of the StreamSession entity.
+// If the StreamSession object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *StreamSessionMutation) OldPointsBefore(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPointsBefore is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPointsBefore requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPointsBefore: %w", err)
+	}
+	return oldValue.PointsBefore, nil
+}
+
+// AddPointsBefore adds i to the "points_before" field.
+func (m *StreamSessionMutation) AddPointsBefore(i int64) {
+	if m.addpoints_before != nil {
+		*m.addpoints_before += i
+	} else {
+		m.addpoints_before = &i
+	}
+}
+
+// AddedPointsBefore returns the value that was added to the "points_before" field in this mutation.
+func (m *StreamSessionMutation) AddedPointsBefore() (r int64, exists bool) {
+	v := m.addpoints_before
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPointsBefore resets all changes to the "points_before" field.
+func (m *StreamSessionMutation) ResetPointsBefore() {
+	m.points_before = nil
+	m.addpoints_before = nil
+}
+
+// SetMessages sets the "messages" field.
+func (m *StreamSessionMutation) SetMessages(i int64) {
+	m.messages = &i
+	m.addmessages = nil
+}
+
+// Messages returns the value of the "messages" field in the mutation.
+func (m *StreamSessionMutation) Messages() (r int64, exists bool) {
+	v := m.messages
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMessages returns the old "messages" field's value of the StreamSession entity.
+// If the StreamSession object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *StreamSessionMutation) OldMessages(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMessages is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMessages requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMessages: %w", err)
+	}
+	return oldValue.Messages, nil
+}
+
+// AddMessages adds i to the "messages" field.
+func (m *StreamSessionMutation) AddMessages(i int64) {
+	if m.addmessages != nil {
+		*m.addmessages += i
+	} else {
+		m.addmessages = &i
+	}
+}
+
+// AddedMessages returns the value that was added to the "messages" field in this mutation.
+func (m *StreamSessionMutation) AddedMessages() (r int64, exists bool) {
+	v := m.addmessages
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetMessages resets all changes to the "messages" field.
+func (m *StreamSessionMutation) ResetMessages() {
+	m.messages = nil
+	m.addmessages = nil
+}
+
+// SetAnswered sets the "answered" field.
+func (m *StreamSessionMutation) SetAnswered(i int64) {
+	m.answered = &i
+	m.addanswered = nil
+}
+
+// Answered returns the value of the "answered" field in the mutation.
+func (m *StreamSessionMutation) Answered() (r int64, exists bool) {
+	v := m.answered
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAnswered returns the old "answered" field's value of the StreamSession entity.
+// If the StreamSession object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *StreamSessionMutation) OldAnswered(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAnswered is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAnswered requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAnswered: %w", err)
+	}
+	return oldValue.Answered, nil
+}
+
+// AddAnswered adds i to the "answered" field.
+func (m *StreamSessionMutation) AddAnswered(i int64) {
+	if m.addanswered != nil {
+		*m.addanswered += i
+	} else {
+		m.addanswered = &i
+	}
+}
+
+// AddedAnswered returns the value that was added to the "answered" field in this mutation.
+func (m *StreamSessionMutation) AddedAnswered() (r int64, exists bool) {
+	v := m.addanswered
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetAnswered resets all changes to the "answered" field.
+func (m *StreamSessionMutation) ResetAnswered() {
+	m.answered = nil
+	m.addanswered = nil
+}
+
+// SetRedemptions sets the "redemptions" field.
+func (m *StreamSessionMutation) SetRedemptions(i int64) {
+	m.redemptions = &i
+	m.addredemptions = nil
+}
+
+// Redemptions returns the value of the "redemptions" field in the mutation.
+func (m *StreamSessionMutation) Redemptions() (r int64, exists bool) {
+	v := m.redemptions
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRedemptions returns the old "redemptions" field's value of the StreamSession entity.
+// If the StreamSession object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *StreamSessionMutation) OldRedemptions(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRedemptions is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRedemptions requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRedemptions: %w", err)
+	}
+	return oldValue.Redemptions, nil
+}
+
+// AddRedemptions adds i to the "redemptions" field.
+func (m *StreamSessionMutation) AddRedemptions(i int64) {
+	if m.addredemptions != nil {
+		*m.addredemptions += i
+	} else {
+		m.addredemptions = &i
+	}
+}
+
+// AddedRedemptions returns the value that was added to the "redemptions" field in this mutation.
+func (m *StreamSessionMutation) AddedRedemptions() (r int64, exists bool) {
+	v := m.addredemptions
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRedemptions resets all changes to the "redemptions" field.
+func (m *StreamSessionMutation) ResetRedemptions() {
+	m.redemptions = nil
+	m.addredemptions = nil
+}
+
+// SetPoints sets the "points" field.
+func (m *StreamSessionMutation) SetPoints(i int64) {
+	m.points = &i
+	m.addpoints = nil
+}
+
+// Points returns the value of the "points" field in the mutation.
+func (m *StreamSessionMutation) Points() (r int64, exists bool) {
+	v := m.points
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPoints returns the old "points" field's value of the StreamSession entity.
+// If the StreamSession object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *StreamSessionMutation) OldPoints(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPoints is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPoints requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPoints: %w", err)
+	}
+	return oldValue.Points, nil
+}
+
+// AddPoints adds i to the "points" field.
+func (m *StreamSessionMutation) AddPoints(i int64) {
+	if m.addpoints != nil {
+		*m.addpoints += i
+	} else {
+		m.addpoints = &i
+	}
+}
+
+// AddedPoints returns the value that was added to the "points" field in this mutation.
+func (m *StreamSessionMutation) AddedPoints() (r int64, exists bool) {
+	v := m.addpoints
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetPoints resets all changes to the "points" field.
+func (m *StreamSessionMutation) ResetPoints() {
+	m.points = nil
+	m.addpoints = nil
+}
+
+// Where appends a list predicates to the StreamSessionMutation builder.
+func (m *StreamSessionMutation) Where(ps ...predicate.StreamSession) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the StreamSessionMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *StreamSessionMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.StreamSession, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *StreamSessionMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *StreamSessionMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (StreamSession).
+func (m *StreamSessionMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *StreamSessionMutation) Fields() []string {
+	fields := make([]string, 0, 11)
+	if m.user_id != nil {
+		fields = append(fields, streamsession.FieldUserID)
+	}
+	if m.started_at_ms != nil {
+		fields = append(fields, streamsession.FieldStartedAtMs)
+	}
+	if m.ended_at_ms != nil {
+		fields = append(fields, streamsession.FieldEndedAtMs)
+	}
+	if m.messages_before != nil {
+		fields = append(fields, streamsession.FieldMessagesBefore)
+	}
+	if m.answered_before != nil {
+		fields = append(fields, streamsession.FieldAnsweredBefore)
+	}
+	if m.redemptions_before != nil {
+		fields = append(fields, streamsession.FieldRedemptionsBefore)
+	}
+	if m.points_before != nil {
+		fields = append(fields, streamsession.FieldPointsBefore)
+	}
+	if m.messages != nil {
+		fields = append(fields, streamsession.FieldMessages)
+	}
+	if m.answered != nil {
+		fields = append(fields, streamsession.FieldAnswered)
+	}
+	if m.redemptions != nil {
+		fields = append(fields, streamsession.FieldRedemptions)
+	}
+	if m.points != nil {
+		fields = append(fields, streamsession.FieldPoints)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *StreamSessionMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case streamsession.FieldUserID:
+		return m.UserID()
+	case streamsession.FieldStartedAtMs:
+		return m.StartedAtMs()
+	case streamsession.FieldEndedAtMs:
+		return m.EndedAtMs()
+	case streamsession.FieldMessagesBefore:
+		return m.MessagesBefore()
+	case streamsession.FieldAnsweredBefore:
+		return m.AnsweredBefore()
+	case streamsession.FieldRedemptionsBefore:
+		return m.RedemptionsBefore()
+	case streamsession.FieldPointsBefore:
+		return m.PointsBefore()
+	case streamsession.FieldMessages:
+		return m.Messages()
+	case streamsession.FieldAnswered:
+		return m.Answered()
+	case streamsession.FieldRedemptions:
+		return m.Redemptions()
+	case streamsession.FieldPoints:
+		return m.Points()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *StreamSessionMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case streamsession.FieldUserID:
+		return m.OldUserID(ctx)
+	case streamsession.FieldStartedAtMs:
+		return m.OldStartedAtMs(ctx)
+	case streamsession.FieldEndedAtMs:
+		return m.OldEndedAtMs(ctx)
+	case streamsession.FieldMessagesBefore:
+		return m.OldMessagesBefore(ctx)
+	case streamsession.FieldAnsweredBefore:
+		return m.OldAnsweredBefore(ctx)
+	case streamsession.FieldRedemptionsBefore:
+		return m.OldRedemptionsBefore(ctx)
+	case streamsession.FieldPointsBefore:
+		return m.OldPointsBefore(ctx)
+	case streamsession.FieldMessages:
+		return m.OldMessages(ctx)
+	case streamsession.FieldAnswered:
+		return m.OldAnswered(ctx)
+	case streamsession.FieldRedemptions:
+		return m.OldRedemptions(ctx)
+	case streamsession.FieldPoints:
+		return m.OldPoints(ctx)
+	}
+	return nil, fmt.Errorf("unknown StreamSession field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *StreamSessionMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case streamsession.FieldUserID:
+		v, ok := value.(uint64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case streamsession.FieldStartedAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStartedAtMs(v)
+		return nil
+	case streamsession.FieldEndedAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEndedAtMs(v)
+		return nil
+	case streamsession.FieldMessagesBefore:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMessagesBefore(v)
+		return nil
+	case streamsession.FieldAnsweredBefore:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAnsweredBefore(v)
+		return nil
+	case streamsession.FieldRedemptionsBefore:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRedemptionsBefore(v)
+		return nil
+	case streamsession.FieldPointsBefore:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPointsBefore(v)
+		return nil
+	case streamsession.FieldMessages:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMessages(v)
+		return nil
+	case streamsession.FieldAnswered:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAnswered(v)
+		return nil
+	case streamsession.FieldRedemptions:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRedemptions(v)
+		return nil
+	case streamsession.FieldPoints:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPoints(v)
+		return nil
+	}
+	return fmt.Errorf("unknown StreamSession field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *StreamSessionMutation) AddedFields() []string {
+	var fields []string
+	if m.adduser_id != nil {
+		fields = append(fields, streamsession.FieldUserID)
+	}
+	if m.addstarted_at_ms != nil {
+		fields = append(fields, streamsession.FieldStartedAtMs)
+	}
+	if m.addended_at_ms != nil {
+		fields = append(fields, streamsession.FieldEndedAtMs)
+	}
+	if m.addmessages_before != nil {
+		fields = append(fields, streamsession.FieldMessagesBefore)
+	}
+	if m.addanswered_before != nil {
+		fields = append(fields, streamsession.FieldAnsweredBefore)
+	}
+	if m.addredemptions_before != nil {
+		fields = append(fields, streamsession.FieldRedemptionsBefore)
+	}
+	if m.addpoints_before != nil {
+		fields = append(fields, streamsession.FieldPointsBefore)
+	}
+	if m.addmessages != nil {
+		fields = append(fields, streamsession.FieldMessages)
+	}
+	if m.addanswered != nil {
+		fields = append(fields, streamsession.FieldAnswered)
+	}
+	if m.addredemptions != nil {
+		fields = append(fields, streamsession.FieldRedemptions)
+	}
+	if m.addpoints != nil {
+		fields = append(fields, streamsession.FieldPoints)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *StreamSessionMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case streamsession.FieldUserID:
+		return m.AddedUserID()
+	case streamsession.FieldStartedAtMs:
+		return m.AddedStartedAtMs()
+	case streamsession.FieldEndedAtMs:
+		return m.AddedEndedAtMs()
+	case streamsession.FieldMessagesBefore:
+		return m.AddedMessagesBefore()
+	case streamsession.FieldAnsweredBefore:
+		return m.AddedAnsweredBefore()
+	case streamsession.FieldRedemptionsBefore:
+		return m.AddedRedemptionsBefore()
+	case streamsession.FieldPointsBefore:
+		return m.AddedPointsBefore()
+	case streamsession.FieldMessages:
+		return m.AddedMessages()
+	case streamsession.FieldAnswered:
+		return m.AddedAnswered()
+	case streamsession.FieldRedemptions:
+		return m.AddedRedemptions()
+	case streamsession.FieldPoints:
+		return m.AddedPoints()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *StreamSessionMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case streamsession.FieldUserID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddUserID(v)
+		return nil
+	case streamsession.FieldStartedAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddStartedAtMs(v)
+		return nil
+	case streamsession.FieldEndedAtMs:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddEndedAtMs(v)
+		return nil
+	case streamsession.FieldMessagesBefore:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMessagesBefore(v)
+		return nil
+	case streamsession.FieldAnsweredBefore:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAnsweredBefore(v)
+		return nil
+	case streamsession.FieldRedemptionsBefore:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRedemptionsBefore(v)
+		return nil
+	case streamsession.FieldPointsBefore:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPointsBefore(v)
+		return nil
+	case streamsession.FieldMessages:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMessages(v)
+		return nil
+	case streamsession.FieldAnswered:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddAnswered(v)
+		return nil
+	case streamsession.FieldRedemptions:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRedemptions(v)
+		return nil
+	case streamsession.FieldPoints:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddPoints(v)
+		return nil
+	}
+	return fmt.Errorf("unknown StreamSession numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *StreamSessionMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *StreamSessionMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *StreamSessionMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown StreamSession nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *StreamSessionMutation) ResetField(name string) error {
+	switch name {
+	case streamsession.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case streamsession.FieldStartedAtMs:
+		m.ResetStartedAtMs()
+		return nil
+	case streamsession.FieldEndedAtMs:
+		m.ResetEndedAtMs()
+		return nil
+	case streamsession.FieldMessagesBefore:
+		m.ResetMessagesBefore()
+		return nil
+	case streamsession.FieldAnsweredBefore:
+		m.ResetAnsweredBefore()
+		return nil
+	case streamsession.FieldRedemptionsBefore:
+		m.ResetRedemptionsBefore()
+		return nil
+	case streamsession.FieldPointsBefore:
+		m.ResetPointsBefore()
+		return nil
+	case streamsession.FieldMessages:
+		m.ResetMessages()
+		return nil
+	case streamsession.FieldAnswered:
+		m.ResetAnswered()
+		return nil
+	case streamsession.FieldRedemptions:
+		m.ResetRedemptions()
+		return nil
+	case streamsession.FieldPoints:
+		m.ResetPoints()
+		return nil
+	}
+	return fmt.Errorf("unknown StreamSession field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *StreamSessionMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *StreamSessionMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *StreamSessionMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *StreamSessionMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *StreamSessionMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *StreamSessionMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *StreamSessionMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown StreamSession unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *StreamSessionMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown StreamSession edge %s", name)
 }
 
 // WatchOperationMutation represents an operation that mutates the WatchOperation nodes in the graph.

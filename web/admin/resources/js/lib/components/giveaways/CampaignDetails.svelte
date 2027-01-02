@@ -10,18 +10,17 @@
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
-  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
   import Fact from '@bagel/ui/svelte/Fact.svelte';
   import FactList from '@bagel/ui/svelte/FactList.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
-  import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
   import Divider from '@bagel/ui/svelte/Divider.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
+  import StatRow, { type Stat } from '@bagel/ui/svelte/StatRow.svelte';
   import TextLink from '@bagel/ui/svelte/TextLink.svelte';
   import Badge from '@bagel/ui/svelte/Badge.svelte';
   import {
-    CAMPAIGN_STATUS, freezePoolDigest, giveawayNotice, giveawayPrize, type GiveawayActionPayload
+    CAMPAIGN_STATUS, freezePoolDigest, giveawayNotice, type GiveawayActionPayload
   } from '#lib/giveaway-workflow';
   import type { GiveawayAlertWire, GiveawayDetailWire } from '#lib/wire/giveaways';
   import CampaignAlerts from './CampaignAlerts.svelte';
@@ -60,6 +59,13 @@
     return t('admin.giveaways.protectionWarning');
   });
 
+  const stats = $derived<Stat[]>([
+    { label: t('admin.giveaways.fieldWinners'), value: number.format(giveaway.winnerCount) },
+    { label: t('admin.giveaways.fieldMonths'), value: number.format(giveaway.prizeMonths) },
+    { label: t('admin.giveaways.eligible'), value: eligible === undefined ? '–' : number.format(eligible) },
+    { label: t('admin.giveaways.winnerHistory'), value: number.format(giveaway.winners.length) }
+  ]);
+
   $effect(() => {
     if (payload?.preview) retainedPreview = payload.preview;
   });
@@ -93,44 +99,41 @@
   }
 </script>
 
-<PageHead compact description={giveaway.reason}>
+<TextLink class="back-link" variant="quiet" href="/giveaways" icon="arrowLeft" touch>{t('admin.giveaways.back')}</TextLink>
+
+{#snippet actions()}
+  <div class="campaign-actions">
+    <form class="preview-action" class:available={draft} inert={!draft} method="POST" action="?/preview" use:enhance={submit}>
+      <Button type="submit" variant="secondary" block busy={busy === 'preview'} disabled={!draft || Boolean(busy)}>
+        <bb-fit><span data-fit>{t('admin.giveaways.preview')}</span></bb-fit>
+      </Button>
+    </form>
+    <form class="freeze-action" class:available={draft} inert={!draft} method="POST" action="?/freeze" use:enhance={submit}>
+      <input type="hidden" name="pool_digest" value={poolDigest ?? ''} />
+      <input type="hidden" name="expected_version" value={giveaway.version} />
+      <input type="hidden" name="idempotency_key" value={operationKey('freeze')} />
+      <Button type="submit" block busy={busy === 'freeze'} disabled={!poolDigest || Boolean(busy)}>
+        <bb-fit><span data-fit>{t('admin.giveaways.freeze')}</span></bb-fit>
+      </Button>
+    </form>
+    <form class="draw-action" class:available={frozen} inert={!frozen} method="POST" action="?/draw" bind:this={drawForm} use:enhance={submit}>
+      <input type="hidden" name="expected_version" value={giveaway.version} />
+      <input type="hidden" name="idempotency_key" value={operationKey('draw')} />
+      <Button type="submit" block busy={busy === 'draw'} disabled={!frozen || capabilities.blocked || Boolean(busy)} onclick={requestDraw}>
+        <bb-fit><span data-fit>{t('admin.giveaways.draw')}</span></bb-fit>
+      </Button>
+    </form>
+  </div>
+{/snippet}
+
+<PageHead compact description={giveaway.reason} trailing={draft || frozen ? actions : undefined}>
   <em>{giveaway.title}</em>
+  <span class="campaign-status">
+    <Badge tone={status.tone}>{t(status.label)}</Badge>
+  </span>
 </PageHead>
 
-<PageToolbar class="campaign-toolbar">
-  {#snippet leading()}
-    <Cluster gap={3}>
-      <TextLink variant="quiet" href="/giveaways" icon="arrowLeft" touch>{t('admin.giveaways.back')}</TextLink>
-      <span class="campaign-status">
-        <Badge shape="status" tone={status.tone}><bb-fit><span data-fit>{t(status.label)}</span></bb-fit></Badge>
-      </span>
-    </Cluster>
-  {/snippet}
-  {#snippet trailing()}
-    <div class="campaign-actions">
-      <form class="preview-action" class:available={draft} inert={!draft} method="POST" action="?/preview" use:enhance={submit}>
-        <Button type="submit" variant="secondary" block busy={busy === 'preview'} disabled={!draft || Boolean(busy)}>
-          <bb-fit><span data-fit>{t('admin.giveaways.preview')}</span></bb-fit>
-        </Button>
-      </form>
-      <form class="freeze-action" class:available={draft} inert={!draft} method="POST" action="?/freeze" use:enhance={submit}>
-        <input type="hidden" name="pool_digest" value={poolDigest ?? ''} />
-        <input type="hidden" name="expected_version" value={giveaway.version} />
-        <input type="hidden" name="idempotency_key" value={operationKey('freeze')} />
-        <Button type="submit" block busy={busy === 'freeze'} disabled={!poolDigest || Boolean(busy)}>
-          <bb-fit><span data-fit>{t('admin.giveaways.freeze')}</span></bb-fit>
-        </Button>
-      </form>
-      <form class="draw-action" class:available={frozen} inert={!frozen} method="POST" action="?/draw" bind:this={drawForm} use:enhance={submit}>
-        <input type="hidden" name="expected_version" value={giveaway.version} />
-        <input type="hidden" name="idempotency_key" value={operationKey('draw')} />
-        <Button type="submit" block busy={busy === 'draw'} disabled={!frozen || capabilities.blocked || Boolean(busy)} onclick={requestDraw}>
-          <bb-fit><span data-fit>{t('admin.giveaways.draw')}</span></bb-fit>
-        </Button>
-      </form>
-    </div>
-  {/snippet}
-</PageToolbar>
+<StatRow even {stats} />
 
 <Stack gap={5}>
   <div class="operation-notice" aria-live="polite">
@@ -143,22 +146,27 @@
 
   <Stack as="section" gap={3}>
     <CardHead variant="list" title={t('admin.giveaways.selection')} headingLevel={2} />
-    <Grid min="23rem" gap={3}>
-      <FactList>
-        <Fact term={t('admin.giveaways.award')} fit>{giveawayPrize(giveaway, number, t)}</Fact>
-        <Fact term={t('admin.giveaways.eligible')} fit>{eligible === undefined ? t('admin.giveaways.notAvailable') : number.format(eligible)}</Fact>
-        <Fact term={t('admin.giveaways.selectionMethod')} fit>{t(giveaway.selectionMethod === 'random_draw' ? 'admin.giveaways.randomDraw' : 'admin.giveaways.notAvailable')}</Fact>
-        <Fact term={t('admin.giveaways.drawAlgorithm')} fit mono>{giveaway.algorithmVersion ?? t('admin.giveaways.notAvailable')}</Fact>
-      </FactList>
-      {#if draft}
+    {#if draft}
+      <Grid min="23rem" gap={3}>
+        <FactList>
+          <Fact term={t('admin.giveaways.selectionMethod')} fit>{t(giveaway.selectionMethod === 'random_draw' ? 'admin.giveaways.randomDraw' : 'admin.giveaways.notAvailable')}</Fact>
+          <Fact term={t('admin.giveaways.drawAlgorithm')} fit mono>{giveaway.algorithmVersion ?? t('admin.giveaways.notAvailable')}</Fact>
+        </FactList>
         <FactList>
           {#each poolBreakdown as category (category)}
             <Fact term={t(`admin.giveaways.${category}`)} fit>{reviewedPool ? number.format(reviewedPool.eligible[category]) : t('admin.giveaways.notAvailable')}</Fact>
           {/each}
           <Fact term={t('admin.giveaways.addedBack')} fit>{reviewedPool ? number.format(reviewedPool.included) : t('admin.giveaways.notAvailable')}</Fact>
         </FactList>
-      {/if}
-    </Grid>
+      </Grid>
+    {:else}
+      <div class="selection-facts">
+        <FactList>
+          <Fact term={t('admin.giveaways.selectionMethod')} fit>{t(giveaway.selectionMethod === 'random_draw' ? 'admin.giveaways.randomDraw' : 'admin.giveaways.notAvailable')}</Fact>
+          <Fact term={t('admin.giveaways.drawAlgorithm')} fit mono>{giveaway.algorithmVersion ?? t('admin.giveaways.notAvailable')}</Fact>
+        </FactList>
+      </div>
+    {/if}
   </Stack>
 
   {#if draft || frozen || excluded.length}
@@ -178,13 +186,18 @@
 <ConfirmDialog bind:open={confirmDraw} title={t('admin.giveaways.draw')} body={t('admin.giveaways.drawConfirm')} confirmLabel={t('admin.giveaways.draw')} onConfirm={commitDraw} />
 
 <style>
-  :global(.campaign-toolbar) {
-    flex-wrap: wrap;
+  :global(.back-link) {
+    margin-block-end: var(--bb-space-3);
   }
 
   .campaign-status {
-    display: inline-grid;
-    inline-size: 6.5rem;
+    display: inline-flex;
+    vertical-align: middle;
+    margin-inline-start: var(--bb-space-3);
+  }
+
+  .selection-facts {
+    max-inline-size: 28rem;
   }
 
   .campaign-actions {

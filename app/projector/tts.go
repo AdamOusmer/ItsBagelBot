@@ -45,9 +45,9 @@ func (p *Projector) applyTtsChanged(ctx context.Context, change data.TtsOverlayC
 	if change.Overlay.Configured() {
 		keys = append(keys, string(change.Overlay.TokenHash))
 	}
-	p.invalidations.Publish(invalidate.ScopeOverlays, change.Overlay.UserID, keys...)
+	publishErr := p.invalidations.Publish(invalidate.ScopeOverlays, change.Overlay.UserID, keys...)
 	if !change.Revoked {
-		return nil
+		return publishErr
 	}
-	return bus.PublishCore(ctx, p.nc, overlaysrpc.TtsRevokedPrefix+strconv.FormatUint(change.Overlay.UserID, 10), nil)
+	return errors.Join(publishErr, bus.PublishCore(ctx, p.nc, overlaysrpc.TtsRevokedPrefix+strconv.FormatUint(change.Overlay.UserID, 10), nil))
 }

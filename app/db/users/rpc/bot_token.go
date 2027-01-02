@@ -4,6 +4,7 @@
 package rpc
 
 import (
+	"ItsBagelBot/app/db/users/repository"
 	domainrpc "ItsBagelBot/internal/domain/rpc"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"ItsBagelBot/pkg/codec"
@@ -41,6 +42,8 @@ var botGrantRules = []domainrpc.Rule{
 	domainrpc.Is(errBotGrantRejected, domainrpc.CodeForbidden),
 	domainrpc.Is(errBotGrantUnverified, domainrpc.CodeUnavailable),
 }
+
+var botGrantManaged = domainrpc.Is(repository.ErrBotGrant, domainrpc.CodeForbidden)
 
 type twitchGrant struct {
 	UserID string   `json:"user_id"`
@@ -86,7 +89,7 @@ func (a *adminRPC) botTokenSet(ctx context.Context, req usersrpc.AdminRequest) u
 		monitor.TxnLogger(ctx, a.log).Warn("bot token refused", zap.Error(err))
 		return adminError(domainrpc.Fail(err, botGrantRules...))
 	}
-	return a.tokenSet(ctx, req)
+	return a.storeToken(ctx, req, repository.TokenWrite{AllowBot: true})
 }
 
 func (a *adminRPC) checkBotGrant(ctx context.Context, req usersrpc.AdminRequest) error {

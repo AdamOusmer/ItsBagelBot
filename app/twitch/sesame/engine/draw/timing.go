@@ -17,6 +17,9 @@ func nextSlotDue(data snapshot, now time.Time) time.Time {
 	if at := verifyingNoticeAt(data); !at.IsZero() && hasWorkingSlots(data, now) {
 		next = earlier(next, at)
 	}
+	if !data.round.ClaimPausedAt.IsZero() {
+		next = earlier(next, now.Add(pausePoll))
+	}
 	for _, slot := range data.slots {
 		if at := slotDue(data.round, slot, now); !at.IsZero() {
 			next = earlier(next, at)

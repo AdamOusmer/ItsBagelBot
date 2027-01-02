@@ -30,7 +30,7 @@ runs:
       shell: bash
       env:
         PREFIX: go-image-${{ inputs.name }}-${{ runner.os }}-${{ inputs.go-version }}-
-        SUMS: ${{ hashFiles('go.sum', 'web/*/go.sum') }}
+        SUMS: ${{ hashFiles('go.sum', 'pkg/policy/go.sum', 'web/*/go.sum') }}
       run: |
         mkdir -p ~/go/pkg/mod ~/.cache/go-build
         echo "prefix=$PREFIX" >> "$GITHUB_OUTPUT"
@@ -40,7 +40,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/go/pkg/mod
-        key: go-mod-${{ runner.os }}-${{ hashFiles('go.sum', 'web/*/go.sum') }}
+        key: go-mod-${{ runner.os }}-${{ hashFiles('go.sum', 'pkg/policy/go.sum', 'web/*/go.sum') }}
         restore-keys: go-mod-${{ runner.os }}-
 
     - name: Restore Go build cache

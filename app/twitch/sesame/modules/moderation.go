@@ -8,10 +8,11 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/pkg/catalog"
 )
 
 func Moderation(d engine.Deps) module.Module {
-	m := module.FromCatalog("moderation")
+	m := module.FromCatalog(catalog.ModModeration)
 	m.Command("nuke").Run(func(ctx context.Context, c *module.Context, args string, emit module.Emit) error {
 		if d.Nuke == nil {
 			return nil

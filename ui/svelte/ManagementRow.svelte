@@ -16,6 +16,7 @@
     accent?: boolean;
     wrap?: boolean;
     stackActions?: boolean;
+    cornerActions?: boolean;
     label?: string;
     title?: string;
     meta?: string;
@@ -40,6 +41,7 @@
     accent = false,
     wrap = false,
     stackActions = false,
+    cornerActions = false,
     label,
     title,
     meta,
@@ -66,6 +68,7 @@
       disabled ? 'is-off' : null,
       wrap ? 'bb-row--wrap' : null,
       stackActions ? 'bb-row--stack-actions' : null,
+      cornerActions ? 'bb-row--corner-actions' : null,
       below ? 'bb-row--below' : null,
       className || null,
     ]

@@ -22,6 +22,7 @@ const (
 	codeTimerMessageTruncated     = "timer_message_truncated"
 	codeTimerLineDropped          = "timer_message_line_dropped"
 	codeTriggerInvalidSkipped     = "trigger_invalid_skipped"
+	codeTriggerAccessSkipped      = "trigger_access_skipped"
 	codeTriggerResponseTruncated  = "trigger_response_truncated"
 	codeTriggerResponseLineDrop   = "trigger_response_line_dropped"
 	codeTriggerVariableUnmapped   = "trigger_variable_unmapped"

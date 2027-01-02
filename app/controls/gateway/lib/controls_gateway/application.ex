@@ -4,7 +4,7 @@
 defmodule ControlsGateway.Application do
   use Application
 
-  alias ControlsGateway.{Caches, Config, Drain, HttpServer, Overlays}
+  alias ControlsGateway.{Caches, Config, Drain, HttpServer, Overlays, Pet}
   alias Platform.Nats.{HubFailback, LeafFailback, Planes}
 
   @impl true
@@ -46,6 +46,6 @@ defmodule ControlsGateway.Application do
          connections: fn -> [{hub, fn -> Platform.Nats.stop(hub) end}] end,
          probe_settings: HubFailback.local_probe_settings(hd(nats.jetstream))}
       ] ++
-      Overlays.children() ++ [Caches, HttpServer]
+      Pet.children() ++ Overlays.children() ++ [Caches, HttpServer]
   end
 end

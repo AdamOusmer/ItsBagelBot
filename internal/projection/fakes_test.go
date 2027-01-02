@@ -11,9 +11,11 @@ import (
 	"testing"
 	"time"
 
+	"ItsBagelBot/internal/domain/invalidate"
 	"ItsBagelBot/internal/testnats"
 	"ItsBagelBot/internal/valkeytest"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/codec"
 
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
@@ -42,7 +44,7 @@ func newTestStore(t *testing.T) (*Store, *fakeValkey) {
 	return NewStore(f.Client()), f
 }
 
-type evictFunc func(scope string, userID uint64, keys ...string)
+type evictFunc func(scope invalidate.Scope, userID uint64, keys ...string)
 
 func invalidatedClient(t *testing.T, store *Store) (*Client, evictFunc) {
 	t.Helper()
@@ -54,7 +56,7 @@ func invalidatedClient(t *testing.T, store *Store) (*Client, evictFunc) {
 		Subjects: Subjects{Users: unanswered, Modules: unanswered, Commands: unanswered, Fetches: unanswered},
 	})
 	t.Cleanup(c.Close)
-	return c, func(scope string, userID uint64, keys ...string) {
+	return c, func(scope invalidate.Scope, userID uint64, keys ...string) {
 		t.Helper()
 		h.Publish(scope, userID, keys...)
 		require.NoError(t, nc.Flush())
@@ -116,10 +118,38 @@ func execEVAL(s *valkeytest.Server, args valkeytest.Args) valkeytest.Reply {
 	if strings.Contains(script, "module hydration revision seed") {
 		return execModuleHydrationSeed(s, keys, argv)
 	}
+	if strings.Contains(script, "cjson.decode(current).revision") {
+		return execRevisionedRow(s, keys[0], argv)
+	}
 	if !strings.Contains(script, "HKEYS") || !strings.Contains(script, "HDEL") {
 		return valkeytest.Err("unsupported script in fake")
 	}
 	return valkeytest.Int(deleteByPrefixes(s, keys[0], argv))
+}
+
+func execRevisionedRow(s *valkeytest.Server, key string, argv valkeytest.Args) valkeytest.Reply {
+	current, known := s.Hashes[key][argv[0]]
+	if known && !revisionedRowReplaces(current, argv) {
+		return valkeytest.Int(0)
+	}
+	if s.Hashes[key] == nil {
+		s.Hashes[key] = fakeHash{}
+	}
+	s.Hashes[key][argv[0]] = argv[1]
+	return valkeytest.Int(1)
+}
+
+func revisionedRowReplaces(current string, argv valkeytest.Args) bool {
+	if current == "" || argv[1] == "" {
+		return current != ""
+	}
+	var row struct {
+		Revision int `json:"revision"`
+	}
+	if codec.Unmarshal([]byte(current), &row) != nil {
+		return false
+	}
+	return row.Revision <= argv.Int(2)
 }
 
 func execUserAdmissionWrite(s *valkeytest.Server, keys, argv valkeytest.Args) valkeytest.Reply {

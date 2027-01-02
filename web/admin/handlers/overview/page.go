@@ -21,7 +21,6 @@ func show(s *services.Services) func(*web.Request) *web.Response {
 		can := permissionsOf(admin)
 		props := panelProps(reads{s: s, actorID: admin.ID, days: days}, can)
 		props["days"] = days
-		props["botLink"] = s.Config.Origin + "/auth/bot/login"
 		props["canReadAudit"] = can.audit
 		props["canLinkBot"] = can.bot
 		props["canNotify"] = access.Allows(admin.Role, access.NotificationsSend)

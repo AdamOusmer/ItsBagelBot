@@ -1,0 +1,13 @@
+{
+  "sharedPre": "Accesso condiviso alla dashboard di ",
+  "sharedPost": " ({sections})",
+  "sharedOwner": "Dashboard di {owner}",
+  "viewingPre": "Visualizzazione come ",
+  "viewingPost": " (admin {admin})",
+  "leaveShared": "Esci dalla condivisione",
+  "endView": "Termina vista",
+  "exit": "Esci",
+  "sharedAccess": "Accesso condiviso",
+  "actingAs": "Impersonificazione di {login}",
+  "signedIn": "Accesso effettuato come {login}"
+}

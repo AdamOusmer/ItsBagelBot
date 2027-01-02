@@ -1,8 +1,12 @@
 # Copyright (c) 2026 Adam Ousmer. All rights reserved.
 # Proprietary. No license granted. See LICENSE.md.
 
+Code.require_file("../../../pkg/elixir/policy/paths.exs", __DIR__)
+
 defmodule Ingress.MixProject do
   use Mix.Project
+
+  @policies ~w(window.ex rebalance.ex shard_scaler_policy.ex)
 
   def project do
     [
@@ -10,10 +14,9 @@ defmodule Ingress.MixProject do
       version: "0.1.0",
       elixir: "~> 1.17",
       start_permanent: Mix.env() == :prod,
-      elixirc_paths: elixirc_paths(Mix.env()),
       deps: deps(),
       releases: releases()
-    ]
+    ] ++ Platform.PolicyPaths.project("twitch/ingress", @policies, elixirc_paths(Mix.env()))
   end
 
   def application do
@@ -28,6 +31,7 @@ defmodule Ingress.MixProject do
 
   defp deps do
     [
+      {:platform_chat_contract, path: "../../../pkg/elixir/chat_contract"},
       {:platform_sift, path: "../../../pkg/elixir/sift"},
       {:platform_cowboy, path: "../../../pkg/elixir/cowboy"},
       {:platform_nats, path: "../../../pkg/elixir/nats"},

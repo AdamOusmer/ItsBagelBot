@@ -171,6 +171,7 @@ func authorizeShow(r *web.Request) *web.Response {
 		"refusal": refusalProp(current),
 		"request": parsed.request,
 		"account": map[string]string{"login": current.Login, "displayName": current.DisplayName},
+		"login":   current.Login,
 	})
 }
 

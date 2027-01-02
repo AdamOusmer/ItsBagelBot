@@ -1,0 +1,15 @@
+{
+  "eyebrow": "Integrazioni di gioco",
+  "title": "Statistiche in chat, restando in partita.",
+  "mcTitle": "Statistiche Minecraft.",
+  "fnTitle": "Statistiche e negozio Fortnite.",
+  "valTitle": "Statistiche Valorant.",
+  "crTitle": "Statistiche Clash Royale.",
+  "reqTitle": "Vuoi un altro gioco?",
+  "mcCh": "minecraft · ch 01",
+  "fnCh": "fortnite · ch 02",
+  "valCh": "valorant · ch 03",
+  "crCh": "clash · ch 04",
+  "legalShort": "ItsBagelBot non è affiliato con alcun editore di videogiochi. Le note complete sui marchi si trovano nei {terms}.",
+  "legalTermsLabel": "Termini di servizio"
+}

@@ -10,7 +10,16 @@ import (
 	"ItsBagelBot/pkg/catalog"
 )
 
-var GrantableSections = []string{"commands", "modules", "channelpoints", "billing"}
+type Section string
+
+const (
+	SectionCommands      Section = "commands"
+	SectionModules       Section = "modules"
+	SectionChannelpoints Section = "channelpoints"
+	SectionBilling       Section = "billing"
+)
+
+var GrantableSections = []Section{SectionCommands, SectionModules, SectionChannelpoints, SectionBilling}
 
 type DashboardSection struct {
 	ID        string
@@ -25,10 +34,10 @@ var DashboardSections = []DashboardSection{
 	{ID: "overview", LabelKey: "nav.overview", Href: "/", Match: []string{"/"}, OwnerOnly: true},
 	{ID: "commands", LabelKey: "nav.commands", Href: "/commands", Match: []string{"/commands"}},
 	{ID: "flows", LabelKey: "nav.flows", Href: "/flows", Match: []string{"/flows"}, OwnerOnly: true, Beta: true},
-	{ID: "modules", LabelKey: "nav.modules", Href: "/modules", Match: []string{"/modules", "/counters", "/quotes", "/govee", "/channelpoints", "/timers", "/automations", "/loyalty", "/giveaways"}},
+	{ID: "modules", LabelKey: "nav.modules", Href: "/modules", Match: []string{"/modules", "/counters", "/quotes", "/govee", "/channelpoints", "/timers", "/loyalty", "/giveaways", "/playqueue"}},
 	{ID: "songqueue", LabelKey: "nav.songqueue", Href: "/songqueue", Match: []string{"/songqueue"}},
 	{ID: "voice", LabelKey: "nav.voice", Href: "/voice", Match: []string{"/voice"}, OwnerOnly: true, Beta: true},
-	{ID: "overlays", LabelKey: "nav.overlays", Href: "/overlays", Match: []string{"/overlays"}, OwnerOnly: true, Beta: true},
+	{ID: "overlays", LabelKey: "nav.overlays", Href: "/overlays/hub", Match: []string{"/overlays"}, OwnerOnly: true, Beta: true},
 	{ID: "billing", LabelKey: "nav.billing", Href: "/billing", Match: []string{"/billing"}},
 	{ID: "settings", LabelKey: "nav.settings", Href: "/settings", Match: []string{"/settings", "/access"}, OwnerOnly: true},
 }
@@ -82,7 +91,7 @@ func DelegatesTo(def catalog.ModuleDef, sections []string) bool {
 
 func DelegateAllowedPaths(sections []string) []string {
 	var allowed []string
-	for _, section := range slices.DeleteFunc(slices.Clone(sections), func(s string) bool { return !slices.Contains(GrantableSections, s) }) {
+	for _, section := range slices.DeleteFunc(slices.Clone(sections), func(s string) bool { return !slices.Contains(GrantableSections, Section(s)) }) {
 		allowed = append(allowed, "/"+section)
 	}
 	for _, def := range catalog.Modules() {
@@ -90,7 +99,7 @@ func DelegateAllowedPaths(sections []string) []string {
 			allowed = append(allowed, def.Href)
 		}
 	}
-	if slices.Contains(sections, "commands") {
+	if slices.Contains(sections, string(SectionCommands)) {
 		allowed = append(allowed, "/counters/list")
 	}
 	return allowed

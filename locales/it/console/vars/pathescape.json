@@ -1,0 +1,5 @@
+{
+  "name": "Codifica URL per un percorso",
+  "hint": "codifica il testo per un percorso URL, non per una query",
+  "desc": "Lo stesso, per la parte percorso di un URL, dove uno spazio non diventa un più."
+}

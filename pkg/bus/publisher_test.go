@@ -203,7 +203,7 @@ func BenchmarkPublisherThroughput(b *testing.B) {
 	b.Setenv("NATS_LEAF_URL", "")
 	b.Setenv("NATS_HUB_URL", "")
 	b.Setenv("NATS_HUB_PUBLISH_URL", "")
-	if err := EnsureStreams(context.Background(), url, DataStreams, zap.NewNop()); err != nil {
+	if err := EnsureStreams(context.Background(), url, dataStreams(), zap.NewNop()); err != nil {
 		b.Fatal(err)
 	}
 	pub, err := NewPublisher(url, zap.NewNop())

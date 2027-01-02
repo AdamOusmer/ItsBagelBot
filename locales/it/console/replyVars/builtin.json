@@ -1,0 +1,19 @@
+{
+  "clip": {
+    "clip": {
+      "name": "Link clip",
+      "hint": "Il link della clip appena creata",
+      "desc": "Il link della clip appena creata."
+    },
+    "user": {
+      "name": "Chi ha creato la clip",
+      "hint": "Lo spettatore che ha usato !clip",
+      "desc": "Lo spettatore che ha usato !clip."
+    },
+    "target": {
+      "name": "Titolo clip",
+      "hint": "Il titolo scritto dopo !clip",
+      "desc": "Il titolo scritto dopo !clip."
+    }
+  }
+}

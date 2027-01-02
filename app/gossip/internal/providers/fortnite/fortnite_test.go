@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"ItsBagelBot/app/gossip/internal/core"
 	"ItsBagelBot/app/gossip/internal/provider"
 	"ItsBagelBot/app/gossip/internal/providertest"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
@@ -354,6 +355,7 @@ func TestRequestsThatCannotBeServedAreRejectedBeforeAnyUpstreamCall(t *testing.T
 		{"session_start without a channel", "session_start", gossiprpc.Request{Account: "Ninja"}, "missing account or channel"},
 		{"session_start for a psn account", "session_start", gossiprpc.Request{Account: "Ninja", ChannelID: "42", AccountType: "psn"}, epicOnlyError},
 		{"session without an account", "session", gossiprpc.Request{ChannelID: "1"}, "missing account or channel"},
+		{"session_end without a channel", "session_end", gossiprpc.Request{}, "missing channel"},
 		{"session for an xbox account", "session", gossiprpc.Request{Account: "Ninja", ChannelID: "42", AccountType: "xbl"}, epicOnlyError},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -447,26 +449,31 @@ func TestSessionReportsGainsSinceTheStartSnapshot(t *testing.T) {
 	assert.Positive(t, sess.SinceUnix)
 }
 
-func TestSessionBaselineBelongsToOneAccount(t *testing.T) {
+func TestSessionBaselineBelongsToOneAccountAndStream(t *testing.T) {
+	const baselineAge = 24 * time.Hour
 	for _, tc := range []struct {
 		name         string
 		startAccount string
+		streamStart  time.Time
 		wantSnapshot [2]bool
 	}{
-		{"the first session read starts tracking", "", [2]bool{false, true}},
-		{"a baseline stored for another account is not diffed against", "SomeoneElse", [2]bool{false, true}},
-		{"a baseline stored for the same account is kept", "Ninja", [2]bool{true, true}},
+		{"the first session read starts tracking", "", time.Time{}, [2]bool{false, true}},
+		{"a baseline stored for another account is not diffed against", "SomeoneElse", time.Time{}, [2]bool{false, true}},
+		{"a baseline stored for the same account is kept", "Ninja", time.Time{}, [2]bool{true, true}},
+		{"a baseline from the running stream is kept", "Ninja", time.Now().Add(-baselineAge - time.Hour), [2]bool{true, true}},
+		{"a baseline from an earlier stream is not diffed against", "Ninja", time.Now().Add(-time.Hour), [2]bool{false, true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			up := newStatsUpstream(t, "Ninja", syntheticBlob).alsoKnows("SomeoneElse")
-			p := newTestProvider(t, up, providertest.Forbid(t))
+			p, store := newProviderWithStore(t, up, providertest.Forbid(t))
 			if tc.startAccount != "" {
 				start := providertest.Call[gossiprpc.FortniteSnapshotReply](t, p, "session_start", gossiprpc.Request{Account: tc.startAccount, ChannelID: "77"})
 				require.Empty(t, start.Error)
+				providertest.AgeSession(t, core.NewCache(store), snapshotKey("77"), baselineAge)
 			}
 
 			for i, want := range tc.wantSnapshot {
-				sess := providertest.Call[gossiprpc.FortniteSessionReply](t, p, "session", gossiprpc.Request{Account: "Ninja", ChannelID: "77"})
+				sess := providertest.Call[gossiprpc.FortniteSessionReply](t, p, "session", gossiprpc.Request{Account: "Ninja", ChannelID: "77", StreamStartedAt: tc.streamStart})
 				require.Empty(t, sess.Error)
 				assert.Equal(t, want, sess.HasSnapshot, "read %d", i+1)
 				assert.Equal(t, "Ninja", sess.Player)
@@ -478,17 +485,28 @@ func TestSessionBaselineBelongsToOneAccount(t *testing.T) {
 	}
 }
 
-func TestSessionEndDropsTheBaseline(t *testing.T) {
-	p := newTestProvider(t, newStatsUpstream(t, "Ninja", syntheticBlob), providertest.Forbid(t))
-	req := gossiprpc.Request{Account: "Ninja", ChannelID: "42"}
-	require.Empty(t, providertest.Call[gossiprpc.FortniteSnapshotReply](t, p, "session_start", req).Error)
+func TestSessionEndDropsTheBaselineOfTheFinishedStream(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		age  time.Duration
+		kept bool
+	}{
+		{"a finished stream clears its baseline", 3 * time.Minute, false},
+		{"a late end of the previous stream keeps the new baseline", 2 * time.Minute, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p, store := newProviderWithStore(t, newStatsUpstream(t, "Ninja", syntheticBlob), providertest.Forbid(t))
+			req := gossiprpc.Request{Account: "Ninja", ChannelID: "42"}
+			require.Empty(t, providertest.Call[gossiprpc.FortniteSnapshotReply](t, p, "session_start", req).Error)
+			providertest.AgeSession(t, core.NewCache(store), snapshotKey("42"), tc.age)
 
-	ended := providertest.Call[gossiprpc.FortniteSnapshotReply](t, p, "session_end", req)
-	sess := providertest.Call[gossiprpc.FortniteSessionReply](t, p, "session", req)
+			ended := providertest.Call[gossiprpc.FortniteSnapshotReply](t, p, "session_end", req)
+			sess := providertest.Call[gossiprpc.FortniteSessionReply](t, p, "session", req)
 
-	assert.Empty(t, ended.Error)
-	assert.False(t, sess.HasSnapshot, "an ended session must start tracking afresh")
-	assert.Equal(t, "missing channel", providertest.Call[gossiprpc.FortniteSnapshotReply](t, p, "session_end", gossiprpc.Request{}).Error)
+			assert.Empty(t, ended.Error)
+			assert.Equal(t, tc.kept, sess.HasSnapshot)
+		})
+	}
 }
 
 func TestStatsAndSessionShareOneUpstreamFetch(t *testing.T) {
@@ -543,7 +561,7 @@ func TestSessionSurfacesSharedNegativeEntry(t *testing.T) {
 }
 
 func TestCacheKeysFoldWindowAndAccount(t *testing.T) {
-	up := newStatsUpstream(t, "Ninja", syntheticBlob)
+	up := newStatsUpstream(t, "Ninja", syntheticBlob).alsoKnows("N\u0130nja")
 	p, store := newProviderWithStore(t, up, providertest.Forbid(t))
 
 	for _, req := range []gossiprpc.Request{
@@ -551,14 +569,17 @@ func TestCacheKeysFoldWindowAndAccount(t *testing.T) {
 		{Account: "  NiNjA  ", TimeWindow: " SeAsOn "},
 		{Account: "ninja"},
 		{Account: "ninja", TimeWindow: "career"},
+		{Account: "N\u0130NJA"},
 	} {
 		_ = providertest.Call[gossiprpc.FortniteStatsReply](t, p, "stats", req)
 	}
 
 	assert.Equal(t, []string{
 		"gossip:fortnite:account:ninja",
+		"gossip:fortnite:account:n\u0130nja",
 		"gossip:fortnite:season:start",
 		"gossip:fortnite:stats:lifetime:ninja",
+		"gossip:fortnite:stats:lifetime:n\u0130nja",
 		"gossip:fortnite:stats:season:ninja",
 	}, store.Keys())
 }

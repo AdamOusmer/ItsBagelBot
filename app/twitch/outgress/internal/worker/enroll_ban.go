@@ -11,6 +11,7 @@ import (
 
 	"ItsBagelBot/app/twitch/outgress/internal/twitch"
 	"ItsBagelBot/internal/domain/lifecycle"
+	"ItsBagelBot/internal/domain/rpc/manage"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 
 	"go.uber.org/zap"
@@ -127,7 +128,7 @@ func (w *Worker) askForMissingScopes(ctx context.Context, e enrollment, check ba
 	if err != nil || e.incarnation == 0 {
 		return
 	}
-	changed, err := w.mutateLifecycle(ctx, usersrpc.LifecycleRequest{UserID: uid, AccountCreatedAt: e.incarnation, Action: "scope_missing"})
+	changed, err := w.mutateLifecycle(ctx, usersrpc.LifecycleRequest{UserID: uid, AccountCreatedAt: e.incarnation, Action: usersrpc.LifecycleScopeMissing})
 	if err != nil || !changed.Applied {
 		return
 	}
@@ -141,7 +142,7 @@ func (w *Worker) backOffChatEnrollment(ctx context.Context, e enrollment) bool {
 	if err != nil || e.incarnation == 0 {
 		return false
 	}
-	req := usersrpc.LifecycleRequest{UserID: uid, AccountCreatedAt: e.incarnation, AdmissionGeneration: e.generation, Action: "enroll_retry"}
+	req := usersrpc.LifecycleRequest{UserID: uid, AccountCreatedAt: e.incarnation, AdmissionGeneration: e.generation, Action: usersrpc.LifecycleEnrollRetry}
 	changed, err := w.mutateLifecycle(ctx, req)
 	if err != nil || !changed.Applied {
 		return false
@@ -150,6 +151,6 @@ func (w *Worker) backOffChatEnrollment(ctx context.Context, e enrollment) bool {
 		w.log.Warn("enroll: chat backoff recorded, runtime state not updated",
 			zap.String("broadcaster_id", e.broadcasterID), zap.Error(err))
 	}
-	_ = w.registry.SetSubState(ctx, e.broadcasterID, subStateFailing, "chat authorization refused")
+	_ = w.registry.SetSubState(ctx, e.broadcasterID, manage.SubFailing, "chat authorization refused")
 	return true
 }

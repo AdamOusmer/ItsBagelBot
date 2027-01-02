@@ -68,7 +68,9 @@ func (u *userRPC) list(ctx context.Context, req notificationsrpc.UserListRequest
 		if !isRead {
 			unread++
 		}
-		views = append(views, viewOf(row, isRead))
+		view := viewOf(row, isRead)
+		view.CreatedByLogin = ""
+		views = append(views, view)
 	}
 
 	return notificationsrpc.UserListReply{Notifications: views, UnreadCount: unread}, nil

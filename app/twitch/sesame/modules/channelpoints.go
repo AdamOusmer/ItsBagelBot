@@ -11,24 +11,18 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
 	catalog "ItsBagelBot/internal/domain/analytics"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/outgress"
+	modcatalog "ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/idempotency"
 
 	"go.uber.org/zap"
 )
 
-const channelPointsModuleName = "channelpoints"
-
 const (
 	rewardActionChat  = "chat"
 	rewardActionSpeak = "speak"
-)
-
-const (
-	onRedeemFulfill = "fulfill"
-	onRedeemCancel  = "cancel"
-	onRedeemLeave   = "leave"
 )
 
 const defaultRewardChatTemplate = "{channelpoints:user} redeemed {channelpoints:reward}!"
@@ -51,9 +45,9 @@ type rewardBinding struct {
 }
 
 func ChannelPoints(d engine.Deps) module.Module {
-	m := module.FromCatalog("channelpoints")
+	m := module.FromCatalog(modcatalog.ModChannelpoints)
 
-	m.On(engine.RedemptionAddType, rewardHandler{d: d}.run)
+	m.On(eventsub.RewardRedemption, rewardHandler{d: d}.run)
 	return m.Build()
 }
 
@@ -82,6 +76,7 @@ func (h rewardHandler) run(ctx context.Context, c *module.Context, emit module.E
 	if !ok {
 		return nil
 	}
+	ev.Claim(c)
 	run := rewardActions[binding.Action]
 	if run == nil {
 		run = rewardAward.standard
@@ -96,6 +91,9 @@ func (a rewardAward) standard(ctx context.Context, emit module.Emit) error {
 		result = "ok"
 		counterValue = a.award(ctx)
 	}
+	if a.binding.resolves() {
+		a.c.Redeemed.Settled = true
+	}
 	a.record(ctx, result)
 	emitRewardAction(rewardChatParams{locale: a.c.Locale, binding: a.binding, event: a.ev, counterValue: counterValue}, emit)
 	emitRedemptionResolution(a.binding, a.ev, emit)
@@ -103,8 +101,18 @@ func (a rewardAward) standard(ctx context.Context, emit module.Emit) error {
 }
 
 func (a rewardAward) award(ctx context.Context) string {
+	if a.binding.pays() {
+		a.c.Redeemed.Settled = true
+	}
 	a.grant(ctx)
 	return a.bumpCounter(ctx)
+}
+
+func (b rewardBinding) pays() bool { return b.Points > 0 || b.Counter != "" }
+
+func (b rewardBinding) resolves() bool {
+	_, ok := outgress.RedeemStatus(b.OnRedeem)
+	return ok
 }
 
 type rewardResult string
@@ -170,24 +178,24 @@ func (a rewardAward) bumpCounter(ctx context.Context) string {
 		Command:       ev.Reward.Title,
 		Delta:         1,
 	}
-	var value int64
+	text := ""
 	err := d.Dedup.Effect(ctx, engine.EffectRef{Identity: engine.EventIdentity(&c.Env), Effect: engine.CounterEffect(b.Counter)}, func(ctx context.Context) error {
-		var err error
-		value, err = d.Loyalty.CounterBump(ctx, bump)
+		value, known, err := d.Loyalty.CounterBump(ctx, bump)
+		if known {
+			text = strconv.FormatInt(value, 10)
+		}
 		return err
 	})
 	if err != nil {
 		idempotency.Fail(ctx, err)
-		if d.Log != nil {
-			d.Log.Warn("channelpoints: counter bump failed",
-				c.BID(),
-				zap.String("counter", b.Counter),
-				zap.Error(err),
-			)
-		}
+		moduleLog(d).Warn("channelpoints: counter bump failed",
+			c.BID(),
+			zap.String("counter", b.Counter),
+			zap.Error(err),
+		)
 		return ""
 	}
-	return strconv.FormatInt(value, 10)
+	return text
 }
 
 func findBinding(rewards []rewardBinding, rewardID string) (rewardBinding, bool) {
@@ -216,11 +224,8 @@ func emitRewardAction(p rewardChatParams, emit module.Emit) {
 }
 
 func emitRedemptionResolution(b rewardBinding, ev engine.RedemptionEvent, emit module.Emit) {
-	switch b.OnRedeem {
-	case onRedeemFulfill:
-		emit(ev.Resolve(outgress.RedemptionFulfilled))
-	case onRedeemCancel:
-		emit(ev.Resolve(outgress.RedemptionCanceled))
+	if status, ok := outgress.RedeemStatus(b.OnRedeem); ok {
+		emit(ev.Resolve(status))
 	}
 }
 
@@ -237,7 +242,7 @@ func expandReward(p rewardChatParams) string {
 		"cost", strconv.Itoa(ev.Reward.Cost),
 		"channel", ev.BroadcasterUserLogin,
 	}
-	if p.counterValue != "" {
+	if p.binding.Counter != "" {
 		kv = append(kv, "counter", p.counterValue)
 	}
 	if p.binding.Points > 0 {

@@ -20,9 +20,9 @@ func TestUserDeletionInvalidatesEveryContentScopeAfterProjectionRemoval(t *testi
 	store := projection.NewStore(testValkey(t))
 	h := bus.NewInvalidations(nil, "", nil)
 	p := NewProjector(Deps{Store: store, Invalidations: h, Log: zap.NewNop()})
-	require.NoError(t, store.SetUser(t.Context(), 1001, projection.UserProjection{AccountCreatedAt: 100, Status: "premium", IsActive: true}))
-	want := []string{invalidate.ScopeUserProjection, invalidate.ScopeModules, invalidate.ScopeCommands, invalidate.ScopeFetches, invalidate.ScopeAutomations}
-	var got []string
+	require.NoError(t, store.SetUser(t.Context(), 1001, projection.UserProjection{AccountCreatedAt: 100, Status: "paid", IsActive: true}))
+	want := []invalidate.Scope{invalidate.ScopeUserProjection, invalidate.ScopeModules, invalidate.ScopeCommands, invalidate.ScopeFetches, invalidate.ScopeAutomations}
+	var got []invalidate.Scope
 	for _, scope := range want {
 		h.Watch(scope, func(e cache.Event) {
 			_, found, err := store.GetUserRuntime(t.Context(), e.ID)

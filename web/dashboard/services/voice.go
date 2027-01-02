@@ -24,12 +24,12 @@ func ttsOwner(sess *session.Session) overlaysrpc.TtsUserRequest {
 }
 
 func (s *Services) VoiceAllowance(ctx context.Context, sess *session.Session) (usersrpc.VoiceAllowance, error) {
-	reply, err := rpc.Request[usersrpc.VoiceReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Dashboard + ".voice_get", Body: voiceActor(sess), Timeout: rpc.ReadTimeout})
+	reply, err := rpc.Request[usersrpc.VoiceReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Dashboard + "." + usersrpc.DashboardVerbVoiceGet, Body: voiceActor(sess), Timeout: rpc.ReadTimeout})
 	return reply.VoiceAllowance, err
 }
 
 func (s *Services) VoiceSafetyPausedUntil(ctx context.Context, sess *session.Session) (int64, error) {
-	reply, err := rpc.Request[usersrpc.VoiceSafetyReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Dashboard + ".voice_safety", Body: voiceActor(sess), Timeout: rpc.ReadTimeout})
+	reply, err := rpc.Request[usersrpc.VoiceSafetyReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Dashboard + "." + usersrpc.DashboardVerbVoiceSafety, Body: voiceActor(sess), Timeout: rpc.ReadTimeout})
 	return reply.PausedUntil, err
 }
 

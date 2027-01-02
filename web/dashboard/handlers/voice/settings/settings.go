@@ -119,7 +119,6 @@ func alertFields() []field {
 var (
 	accountFields = []field{
 		{"voice", strictVoice},
-		{"enabled", switchValue},
 		{"max_seconds", inRange(voiceplan.MinClipSeconds, voiceplan.MaxClipSeconds, invalidMaxLen)},
 	}
 	alertSchema   = alertFields()
@@ -169,20 +168,16 @@ func trimmed(values map[string]string) map[string]string {
 
 type AccountPatch struct {
 	Voice      *string
-	Enabled    *bool
 	MaxSeconds *int
 }
 
 func (p AccountPatch) Empty() bool {
-	return p.Voice == nil && p.Enabled == nil && p.MaxSeconds == nil
+	return p.Voice == nil && p.MaxSeconds == nil
 }
 
 func (p AccountPatch) Apply(base overlaysrpc.TtsSettings) overlaysrpc.TtsSettings {
 	if p.Voice != nil {
 		base.Voice = *p.Voice
-	}
-	if p.Enabled != nil {
-		base.Enabled = *p.Enabled
 	}
 	if p.MaxSeconds != nil {
 		base.MaxSeconds = *p.MaxSeconds
@@ -194,10 +189,6 @@ func accountPatch(values map[string]string) AccountPatch {
 	var patch AccountPatch
 	if value, ok := values["voice"]; ok && voiceplan.ValidVoice(value) {
 		patch.Voice = &value
-	}
-	if value, ok := values["enabled"]; ok {
-		enabled := value == "true"
-		patch.Enabled = &enabled
 	}
 	if value, ok := values["max_seconds"]; ok {
 		seconds, _ := unsigned(value)

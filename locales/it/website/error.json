@@ -1,0 +1,16 @@
+{
+  "back": "Torna indietro",
+  "home": "Torna alla home",
+  "aside": "Il forno è ancora caldo. Tutto il resto è esattamente dove l'hai lasciato.",
+  "404.metaTitle": "404: Pagina non trovata | ItsBagelBot",
+  "404.metaDesc": "Questa pagina di ItsBagelBot non è stata trovata.",
+  "404.eyebrow": "Perso tra le briciole",
+  "404.title": "Questa pagina si è allontanata.",
+  "404.desc": "Abbiamo cercato sotto ogni seme di sesamo, ma la pagina che cerchi non è qui.",
+  "500.metaTitle": "500: Qualcosa è andato storto | ItsBagelBot",
+  "500.metaDesc": "ItsBagelBot ha riscontrato un errore imprevisto.",
+  "500.eyebrow": "Un po' troppo cotto",
+  "500.title": "Qualcosa si è ribaltato.",
+  "500.desc": "Una teglia è scivolata dietro le quinte. Dacci un attimo e riprova la pagina.",
+  "500.action": "Torna al sicuro"
+}

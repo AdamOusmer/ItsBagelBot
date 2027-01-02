@@ -132,7 +132,7 @@ func (s *Store) stepRound(ctx context.Context, id RoundID, steps map[Phase]round
 	if err != nil {
 		retry, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
 		defer cancel()
-		err = errors.Join(err, s.scheduleRound(retry, data, valkey.DrawSchedule{After: sweepPoll, Retry: true}))
+		err = errors.Join(err, s.scheduleRound(retry, data, valkey.DrawSchedule{After: sweepPoll, TTL: roundTTL, Retry: true}))
 	}
 	return err
 }
@@ -150,13 +150,12 @@ func (s *Store) advanceRound(ctx context.Context, data snapshot, advance roundAd
 }
 
 func (s *Store) schedule(ctx context.Context, data snapshot, delay time.Duration) error {
-	return s.scheduleRound(ctx, data, valkey.DrawSchedule{After: max(delay, time.Millisecond)})
+	return s.scheduleRound(ctx, data, valkey.DrawSchedule{After: max(delay, time.Millisecond), TTL: roundTTL})
 }
 
 func (s *Store) scheduleRound(ctx context.Context, data snapshot, schedule valkey.DrawSchedule) error {
 	r := data.round
 	schedule.RoundID, schedule.Revision = string(r.ID), data.stored.Round["revision"]
-	schedule.TTL = roundTTL
 	return keysFor(r.Channel, r.ID).Schedule(ctx, s.client, schedule)
 }
 

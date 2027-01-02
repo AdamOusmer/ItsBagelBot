@@ -261,7 +261,11 @@ func TestDashboardStateMasksContactEmailOnRequest(t *testing.T) {
 			req := usersrpc.StateGetRequest{BroadcasterUserID: consentOwnerID, IncludeMaskedEmail: tc.include}
 			state := call[usersrpc.StateGetReply](t, h, dashboardPrefix+".state_get", req)
 			require.Empty(t, state.Error)
-			require.Equal(t, tc.want, state.MaskedEmail)
+			var masked string
+			if state.MaskedEmail != nil {
+				masked = *state.MaskedEmail
+			}
+			require.Equal(t, tc.want, masked)
 		})
 	}
 }

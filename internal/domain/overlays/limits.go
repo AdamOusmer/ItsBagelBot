@@ -74,8 +74,8 @@ func AssetLimitFor(kind AssetType) (AssetLimit, bool) {
 	return limit, ok
 }
 
-func Allowed(kind Kind, alpha bool) bool {
-	return kind == KindSystem || alpha
+func Allowed(kind Kind, template Template, alpha bool) bool {
+	return alpha || (kind == KindSystem && !slices.Contains([]Template{TemplateMCSR, TemplatePet}, template))
 }
 
 func (l AssetLimit) fitsFrame(w, h int) bool {

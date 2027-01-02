@@ -1,0 +1,5 @@
+{
+  "name": "Nome del comando",
+  "hint": "il nome stesso del comando, senza “!”",
+  "desc": "Il nome del comando eseguito, senza \"!\". Tutti i nomi alternativi riportano quello principale."
+}

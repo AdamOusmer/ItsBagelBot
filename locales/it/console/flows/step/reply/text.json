@@ -1,0 +1,82 @@
+{
+  "label": "Modifica testo",
+  "summary": "Pulisci o suddividi un testo",
+  "field": {
+    "op": {
+      "label": "Cosa fare",
+      "option": {
+        "upper": "Converti in maiuscolo",
+        "lower": "Converti in minuscolo",
+        "trim": "Rimuovi spazi",
+        "length": "Conta caratteri",
+        "replace": "Sostituisci",
+        "substring": "Estrai sottostringa",
+        "split_pick": "Dividi e scegline uno",
+        "contains": "Controlla se contiene",
+        "url_encode": "Codifica URL",
+        "count": "Conta elementi"
+      }
+    },
+    "input": {
+      "label": "Testo",
+      "placeholder": "{args}"
+    },
+    "find": {
+      "label": "Trova"
+    },
+    "replaceWith": {
+      "label": "Sostituisci con"
+    },
+    "start": {
+      "label": "Inizia da"
+    },
+    "count": {
+      "label": "Quanti caratteri"
+    },
+    "separator": {
+      "label": "Dividi su"
+    },
+    "pick": {
+      "label": "Scegli quale",
+      "placeholder": "1, oppure random"
+    },
+    "needle": {
+      "label": "Cerca"
+    },
+    "saveAs": {
+      "label": "Salva come",
+      "placeholder": "pulito"
+    },
+    "arg1": {
+      "label": "Primo valore",
+      "replace": {
+        "label": "Trova"
+      },
+      "substring": {
+        "label": "Salta"
+      },
+      "split_pick": {
+        "label": "Dividi su"
+      },
+      "contains": {
+        "label": "Cerca"
+      },
+      "count": {
+        "label": "Dividi su"
+      }
+    },
+    "arg2": {
+      "label": "Secondo valore",
+      "replace": {
+        "label": "Sostituisci con"
+      },
+      "substring": {
+        "label": "Mantieni"
+      },
+      "split_pick": {
+        "label": "Scegli",
+        "placeholder": "1, -1 per l'ultimo, oppure random"
+      }
+    }
+  }
+}

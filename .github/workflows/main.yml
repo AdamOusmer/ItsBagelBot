@@ -113,6 +113,10 @@ jobs:
       - name: Install dependencies
         run: go mod download
 
+      - name: Test reference policies
+        if: matrix.shard == 1
+        run: go -C pkg/policy test -race ./...
+
       # -race detects race conditions (good for a concurrent bot). No -v: a
       # failing test prints its name and output without it, and -v buried that
       # under ~17k lines of passing-test noise.
@@ -162,7 +166,8 @@ jobs:
           set -euo pipefail
           go build -mod=mod -o "$RUNNER_TEMP/ent" entgo.io/ent/cmd/ent
           while read -r schema; do
-            "$RUNNER_TEMP/ent" generate --feature sql/upsert,sql/lock "./$schema"
+            # In parallel, ent resolves imports from files it is still writing and can pick another service's package.
+            GOMAXPROCS=1 "$RUNNER_TEMP/ent" generate --feature sql/upsert,sql/lock "./$schema"
           done < <(find app -type d -path '*/ent/schema' | sort)
           stale=$(git status --porcelain -- ':(glob)app/**/ent/**')
           if [[ -n "$stale" ]]; then
@@ -182,7 +187,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/go/pkg/mod
-          key: go-mod-${{ runner.os }}-${{ hashFiles('go.sum', 'web/*/go.sum') }}
+          key: go-mod-${{ runner.os }}-${{ hashFiles('go.sum', 'pkg/policy/go.sum', 'web/*/go.sum') }}
 
       - name: Save Go build cache
         if: github.event_name == 'push'

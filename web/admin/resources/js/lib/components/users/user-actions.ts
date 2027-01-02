@@ -20,6 +20,14 @@ export type UserActionId =
 
 export type UserActionGroup = 'service' | 'support' | 'danger' | 'voice';
 
+export type UserActionSubject = {
+  user: AdminUserWire;
+  isBot: boolean;
+  can: (key: AccessKey) => boolean;
+};
+
+const ordinaryAccount = ({ isBot }: UserActionSubject) => !isBot;
+
 export type UserActionDef = {
   id: UserActionId;
   action: string;
@@ -27,8 +35,9 @@ export type UserActionDef = {
   group: UserActionGroup;
   label: string;
   danger?: boolean;
+  endsService?: boolean;
   confirm?: { title: string; body: string };
-  shown?: (user: AdminUserWire) => boolean;
+  shown?: (subject: UserActionSubject) => boolean;
   optimistic?: (user: AdminUserWire) => AdminUserWire;
 };
 
@@ -48,7 +57,8 @@ export const USER_ACTIONS: readonly UserActionDef[] = [
     group: 'service',
     label: 'admin.users.ban',
     danger: true,
-    shown: (user) => !user.banned,
+    endsService: true,
+    shown: ({ user }) => !user.banned,
     confirm: { title: 'admin.users.confirmBanTitle', body: 'admin.users.confirmBanBody' },
     optimistic: (user) => ({ ...user, banned: true })
   },
@@ -58,7 +68,7 @@ export const USER_ACTIONS: readonly UserActionDef[] = [
     key: 'users.ban',
     group: 'service',
     label: 'admin.users.unban',
-    shown: (user) => user.banned,
+    shown: ({ user }) => user.banned,
     optimistic: (user) => ({ ...user, banned: false })
   },
   {
@@ -74,6 +84,7 @@ export const USER_ACTIONS: readonly UserActionDef[] = [
     key: 'users.impersonate',
     group: 'support',
     label: 'admin.users.viewAsMint',
+    shown: ({ isBot, can }) => !isBot || can('bot.token'),
     confirm: {
       title: 'admin.users.confirmImpersonateTitle',
       body: 'admin.users.confirmImpersonateBody'
@@ -85,6 +96,7 @@ export const USER_ACTIONS: readonly UserActionDef[] = [
     key: 'users.grant',
     group: 'danger',
     label: 'admin.users.reset',
+    shown: ordinaryAccount,
     confirm: { title: 'admin.users.confirmResetTitle', body: 'admin.users.confirmResetBody' }
   },
   {
@@ -109,6 +121,7 @@ export const USER_ACTIONS: readonly UserActionDef[] = [
     key: 'users.token',
     group: 'danger',
     label: 'admin.users.clearToken',
+    shown: ordinaryAccount,
     confirm: {
       title: 'admin.users.confirmClearTokenTitle',
       body: 'admin.users.confirmClearTokenBody'
@@ -121,6 +134,8 @@ export const USER_ACTIONS: readonly UserActionDef[] = [
     group: 'danger',
     label: 'admin.users.delete',
     danger: true,
+    endsService: true,
+    shown: ordinaryAccount,
     confirm: { title: 'admin.users.confirmDeleteTitle', body: 'admin.users.confirmDeleteBody' }
   }
 ];
@@ -130,12 +145,14 @@ export function actionLabel(action: UserActionDef, user: AdminUserWire): string 
   return action.label;
 }
 
-export function actionsFor(
-  group: UserActionGroup,
-  user: AdminUserWire,
-  can: (key: AccessKey) => boolean
-): UserActionDef[] {
+export function subscriptionLeftBy(action: UserActionDef, user: AdminUserWire) {
+  const { username: login, subscription_ref: reference, subscription_cancel_pending: ending } = user;
+  if (!action.endsService || ending) return null;
+  return reference ? { login, reference } : null;
+}
+
+export function actionsFor(group: UserActionGroup, subject: UserActionSubject): UserActionDef[] {
   return USER_ACTIONS.filter(
-    (action) => action.group === group && can(action.key) && (action.shown?.(user) ?? true)
+    (action) => action.group === group && subject.can(action.key) && (action.shown?.(subject) ?? true)
   );
 }

@@ -1,0 +1,5 @@
+{
+  "name": "Numero di abbonati",
+  "hint": "il tuo numero attuale di abbonati",
+  "desc": "Il tuo numero attuale di abbonati, direttamente da Twitch. Non accetta parametri; conta sempre il tuo canale."
+}

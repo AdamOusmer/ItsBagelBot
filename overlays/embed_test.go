@@ -87,8 +87,8 @@ func styleNames[S ~string](styles []S) []string {
 
 func TestStyleRegistriesMatchTheStyleContracts(t *testing.T) {
 	for kind, contract := range map[string][]string{
-		"songs":   styleNames(overlaysrpc.SongStyles),
-		"powered": styleNames(overlaysrpc.PoweredStyles),
+		"songs":   styleNames(overlaysrpc.SongStyles()),
+		"powered": styleNames(overlaysrpc.PoweredStyles()),
 	} {
 		script := regexp.MustCompile(`^kinds/` + kind + `/styles/([a-z]+)\.js$`)
 		if registered := registeredStyles(t, script); !slices.Equal(registered, contract) {

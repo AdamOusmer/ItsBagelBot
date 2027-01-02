@@ -2,6 +2,7 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
   import { enhance, type SubmitFunction } from '$app/forms';
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
   import ModuleIcon from './ModuleIcon.svelte';
   import ManagementRow from '@bagel/ui/svelte/ManagementRow.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
@@ -40,7 +41,7 @@
       <span class="mrow__icon" class:inactive={!module.enabled}><ModuleIcon id={def.id} /></span>
       <span class="mrow__main">
         <span class="mrow__label">
-          <span class="mrow__name">{name}</span>
+          <span class="mrow__name">{name}<span class="mrow__arrow" aria-hidden="true"><Icon name="chevron" size={14} /></span></span>
           {#if beta}<BetaLabel premium />{/if}
         </span>
         {#if tagline}
@@ -74,16 +75,16 @@
   .mrow__content {
     display: grid;
     grid-template-columns: 24px minmax(0, 1fr);
-    align-items: start;
-    gap: 14px;
+    align-items: center;
+    gap: var(--bb-space-3);
   }
-  .mrow__icon { display: flex; color: var(--bb-tan-light); padding-top: 2px; }
+  .mrow__icon { display: flex; color: var(--bb-tan-light); justify-content: center; }
   .mrow__icon.inactive { color: var(--bb-muted); }
   .mrow__main {
     display: grid;
-    align-content: start;
-    min-height: 52px;
-    gap: 4px;
+    align-content: center;
+    min-height: 48px;
+    gap: 2px;
     overflow-wrap: anywhere;
   }
 
@@ -95,11 +96,24 @@
   }
 
   .mrow__name {
+    position: relative;
+    padding-inline-end: 18px;
     font: 600 15px/1.4 var(--bb-font-body);
-    transition: color var(--bb-dur-fast) ease;
   }
 
-  .mrow__main:hover .mrow__name { color: var(--bb-tan-light); }
+  .mrow__arrow {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    display: flex;
+    color: var(--bb-tan-light);
+    opacity: var(--row-link-reveal, 0);
+    transform: translateY(-50%) rotate(-90deg);
+    transition: opacity var(--bb-dur-fast) ease;
+  }
+  @media (hover: none) {
+    .mrow__arrow { opacity: .65; }
+  }
   .mrow__status { display: grid; place-items: center; width: 12px; }
 
   @media (max-width: 600px) {

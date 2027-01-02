@@ -12,6 +12,7 @@ import (
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"ItsBagelBot/internal/testnats"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/env/conf"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
@@ -32,7 +33,7 @@ func TestAuthorizeUsesAdminServiceRole(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			nc := testnats.Connect(t)
 			received := make(chan usersrpc.AuthRequest, 1)
-			require.NoError(t, bus.Serve(bus.RPCWiring{NC: nc, Log: zap.NewNop()}, adminauth.DefaultAuthPrefix+".check", func(_ context.Context, req usersrpc.AuthRequest) usersrpc.AuthReply { received <- req; return tc.reply }))
+			require.NoError(t, bus.Serve(bus.RPCWiring{NC: nc, Log: zap.NewNop()}, conf.AdminAuthPrefix.Default()+".check", func(_ context.Context, req usersrpc.AuthRequest) usersrpc.AuthReply { received <- req; return tc.reply }))
 			_, err := adminauth.New(nc, adminauth.Config{}).Authorize(t.Context(), "42", adminauth.Admin)
 			require.Equal(t, tc.wantErr, err != nil)
 			require.Equal(t, usersrpc.AuthRequest{UserID: "42"}, <-received)

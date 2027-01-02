@@ -4,8 +4,10 @@
 defmodule Ingress.Application do
   use Application
 
-  alias Ingress.Config
+  alias Ingress.{Config, Subjects, TrialConduit}
   alias Ingress.Config.Admin, as: AdminConfig
+  alias Ingress.Nats.Connections
+  alias Platform.Invalidations
 
   @admin_queue "twitch-ingress-admin"
 
@@ -49,11 +51,11 @@ defmodule Ingress.Application do
       {Cluster.Supervisor, [Config.cluster_topologies(), [name: Ingress.ClusterSupervisor]]},
       {Horde.Registry, [name: Ingress.Registry, keys: :unique, members: :auto]},
       {Horde.DynamicSupervisor, shard_supervisor_options()},
-      {Platform.Nats.SubscriptionRecovery, connections: [:gnat, :gnat_bus]},
-      Platform.Nats.connection_child(:nats_connection, :gnat, Config.nats()),
-      Platform.Nats.connection_child(:nats_bus_connection, :gnat_bus, Config.nats_bus()),
-      # Never :gnat_bus here: it dials the hub, so leaf failback would recycle it forever as displaced.
-      {Platform.Nats.LeafFailback, connections: [:gnat]},
+      {Platform.Nats.SubscriptionRecovery, connections: [Connections.rpc(), Connections.bus()]},
+      Platform.Nats.connection_child(:nats_connection, Connections.rpc(), Config.nats()),
+      Platform.Nats.connection_child(:nats_bus_connection, Connections.bus(), Config.nats_bus()),
+      # Never the bus connection here: it dials the hub, so leaf failback would recycle it forever as displaced.
+      {Platform.Nats.LeafFailback, connections: [Connections.rpc()]},
       {Platform.Nats.HubFailback,
        connections: &Ingress.Nats.PublisherPool.hub_failback_connections/0,
        probe_settings: Platform.Nats.HubFailback.local_probe_settings(hd(Config.nats_bus()))},
@@ -61,14 +63,14 @@ defmodule Ingress.Application do
       # Must start before the Dispatcher and Squash, which publish through it.
       Ingress.Nats.PublisherPool,
       invalidated_cache_child(
-        [name: Ingress.Invalidations, plane: :gnat, prefix: invalidation_prefix()],
-        scope: invalidation_scope()
+        [name: Ingress.Invalidations, plane: Connections.rpc()],
+        scope: Invalidations.scope(:status)
       ),
       Ingress.ChatPresence,
       Ingress.ChatFork.Publisher,
       Platform.Nats.consumer_child(
         :chat_presence_consumer,
-        :gnat_bus,
+        Connections.bus(),
         Ingress.ChatPresence.Feed,
         [%{topic: Ingress.ChatPresence.subject()}]
       ),
@@ -88,13 +90,6 @@ defmodule Ingress.Application do
       start: {Supervisor, :start_link, [children, [strategy: :rest_for_one]]}
     }
   end
-
-  defp invalidation_prefix do
-    [_scope | prefix] = Config.invalidation_subject() |> String.split(".") |> Enum.reverse()
-    prefix |> Enum.reverse() |> Enum.join(".")
-  end
-
-  defp invalidation_scope, do: Config.invalidation_subject() |> String.split(".") |> List.last()
 
   @doc false
   def shard_supervisor_options do
@@ -117,38 +112,42 @@ defmodule Ingress.Application do
       Ingress.TrialValkey,
       Ingress.TrialMembership,
       Ingress.AutomodTrialLane,
-      Ingress.TrialAdmission.Pool,
-      {Ingress.TrialReceiver, slot: 0},
-      {Ingress.TrialReceiver, slot: 1},
-      {Ingress.TrialReceiver, slot: 2},
+      Ingress.TrialAdmission.Pool
+    ] ++
+      Enum.map(TrialConduit.slots(), &{Ingress.TrialReceiver, slot: &1}) ++
+      trial_consumers()
+  end
+
+  defp trial_consumers do
+    [
       Platform.Nats.consumer_child(
         :trial_user_changed_consumer,
-        :gnat_bus,
+        Connections.bus(),
         Ingress.TrialUserChanged,
-        [%{topic: "data.users.changed"}]
+        [%{topic: Subjects.users_changed()}]
       ),
       rpc_consumer_child(
         :trial_list_consumer,
         Ingress.TrialListRpc,
-        "twitch.ingress.admin.trials.list",
+        Subjects.trials_list(),
         queue_group: @admin_queue
       ),
       rpc_consumer_child(
         :trial_add_consumer,
         Ingress.TrialAddRpc,
-        "twitch.ingress.admin.trials.add",
+        Subjects.trials_add(),
         queue_group: @admin_queue
       ),
       rpc_consumer_child(
         :trial_remove_consumer,
         Ingress.TrialRemoveRpc,
-        "twitch.ingress.admin.trials.remove",
+        Subjects.trials_remove(),
         queue_group: @admin_queue
       ),
       rpc_consumer_child(
         :trial_set_enabled_consumer,
         Ingress.TrialSetEnabledRpc,
-        "twitch.ingress.admin.trials.set_enabled",
+        Subjects.trials_set_enabled(),
         queue_group: @admin_queue
       )
     ]
@@ -179,15 +178,9 @@ defmodule Ingress.Application do
     port = String.to_integer(System.get_env("STATUS_PORT", "8080"))
     base = [name: :ingress_status, plug: Ingress.StatusPlug, port: port, num_acceptors: 2]
 
-    case {System.get_env("TLS_CERT_FILE", ""), System.get_env("TLS_KEY_FILE", "")} do
-      {"", ""} ->
-        {Platform.Cowboy.Server, [{:scheme, :http} | base]}
-
-      {cert, key} when cert != "" and key != "" ->
-        {Platform.Cowboy.Server, [{:scheme, :https}, {:certfile, cert}, {:keyfile, key} | base]}
-
-      _half_set ->
-        raise "TLS_CERT_FILE and TLS_KEY_FILE must both be set or both empty"
+    case Platform.Cowboy.Server.tls_from_env() do
+      [] -> {Platform.Cowboy.Server, [{:scheme, :http} | base]}
+      tls -> {Platform.Cowboy.Server, [{:scheme, :https} | tls] ++ base}
     end
   end
 
@@ -198,6 +191,6 @@ defmodule Ingress.Application do
   defp consumer_topics_child(id, module, topics, opts) do
     subscriptions = Enum.map(topics, &Enum.into(opts, %{topic: &1}))
 
-    Platform.Nats.consumer_child(id, :gnat, module, subscriptions)
+    Platform.Nats.consumer_child(id, Connections.rpc(), module, subscriptions)
   end
 end

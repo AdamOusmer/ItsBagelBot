@@ -40,5 +40,6 @@ void createInertiaApp({
     if (!el) return;
     if (el.dataset.serverRendered === 'true') hydrate(App, { target: el, props });
     else mount(App, { target: el, props });
+    document.querySelector('.setup-sky--boot')?.remove();
   }
 });

@@ -26,7 +26,7 @@ const (
 	liveBoardSeedFlag     = "ctr:board-seeded:v2:"
 	liveSeenPrefix        = "ctr:seen:"
 	liveSeededAtField     = "seeded_at"
-	liveSeenTTLSeconds    = "900"
+	liveSeenTTL           = 15 * time.Minute
 )
 
 type LiveOutcome int
@@ -90,30 +90,40 @@ func counterArgs(head []string, values []CounterValue) []string {
 	return args
 }
 
-func (b LiveBatch) applyCall() pkg_valkey.ScriptCall {
-	ordered, boards := boardsFirst(b.Deltas)
-	also := append([]string{liveSeenPrefix + b.MsgID, watchtime.AdmissionKey(b.UserID)}, boards...)
-	args := counterArgs([]string{strconv.FormatUint(b.UserID, 10), strconv.FormatInt(b.StoredAt.UnixMilli(), 10), liveSeenTTLSeconds}, ordered)
-	return pkg_valkey.ScriptCall{Script: pkg_valkey.DecimalLedgerApply, Key: liveCounterKey(b.UserID), Also: also, Args: args}
+func (b LiveBatch) entry() pkg_valkey.LedgerEntry {
+	entry := pkg_valkey.LedgerEntry{
+		Key:       liveCounterKey(b.UserID),
+		Receipt:   liveSeenPrefix + b.MsgID,
+		Admission: watchtime.AdmissionKey(b.UserID),
+		User:      strconv.FormatUint(b.UserID, 10),
+		StoredAt:  b.StoredAt.UnixMilli(),
+		Fields:    make([]pkg_valkey.LedgerField, len(b.Deltas)),
+	}
+	for i, d := range b.Deltas {
+		entry.Fields[i] = pkg_valkey.LedgerField{Name: string(d.Name), Delta: d.Value}
+		if d.Board {
+			entry.Fields[i].Board = liveBoardKey(d.Name)
+		}
+	}
+	return entry
 }
 
 // On partial failure the caller retries the same identities, including already applied batches.
 func (v *Store) ApplyLiveCounters(ctx context.Context, batches []LiveBatch) ([]LiveOutcome, error) {
 	defer segment(ctx, "EVALSHA")()
-	calls := make([]pkg_valkey.ScriptCall, len(batches))
+	entries := make([]pkg_valkey.LedgerEntry, len(batches))
 	for i, b := range batches {
-		calls[i] = b.applyCall()
+		entries[i] = b.entry()
 	}
 	outcomes := make([]LiveOutcome, len(batches))
 	var failed []error
-	for i, result := range pkg_valkey.RunScripts(ctx, v.primary, calls) {
-		code, err := result.AsInt64()
-		if err != nil {
-			failed = append(failed, err)
+	for i, result := range pkg_valkey.ApplyDecimalLedger(ctx, v.primary, liveSeenTTL, entries) {
+		if result.Err != nil {
+			failed = append(failed, result.Err)
 			outcomes[i] = LiveSkipped
 			continue
 		}
-		outcomes[i] = LiveOutcome(code)
+		outcomes[i] = LiveOutcome(result.Outcome)
 	}
 	return outcomes, errors.Join(failed...)
 }

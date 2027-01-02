@@ -1,0 +1,5 @@
+{
+  "name": "Spettatori collegati",
+  "hint": "quante persone stanno guardando ora, 0 quando sei offline",
+  "desc": "Quante persone stanno guardando in questo momento, direttamente da Twitch. Un canale offline restituisce 0. {channel} da solo resta il nome del tuo canale."
+}

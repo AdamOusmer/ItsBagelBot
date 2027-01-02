@@ -92,8 +92,10 @@ func newPlayerProvider(t testing.TB, api http.Handler) provider.Provider {
 const brightsideBody = `{
 	"id": "3n3Ppam7vgaVa1iaRUc9Lp",
 	"name": "Mr. Brightside",
-	"artists": [{"name": "The Killers"}],
+	"artists": [{"id": "killers", "name": "The Killers"}],
+	"explicit": true,
 	"album": {
+		"id": "hotfuss",
 		"name": "Hot Fuss",
 		"images": [
 			{"url": "https://i.scdn.co/image/large"},
@@ -115,13 +117,13 @@ func TestSearchMintsTokenAndParses(t *testing.T) {
 	})
 	p := newTestProvider(t, fakeKeys{key: "rt-1"}, api, mint)
 
-	reply := providertest.Call[gossiprpc.SpotifySearchReply](t, p, "search", gossiprpc.Request{ChannelID: "2", Query: "mr brightside"})
+	reply := providertest.Call[gossiprpc.SpotifySearchReply](t, p, "search", gossiprpc.Request{ChannelID: "2", Query: "The Killers - Mr. Brightside"})
 
 	assert.Equal(t, "Bearer tok-1", gotAuth, "the minted access token must ride the data call")
 	require.Len(t, reply.Tracks, 1)
 	assert.Equal(t, gossiprpc.SpotifyTrack{
 		ID: "3n3Ppam7vgaVa1iaRUc9Lp", Name: "Mr. Brightside", Artists: []string{"The Killers"}, Album: "Hot Fuss",
-		DurationMS: 222000, ImageURL: "https://i.scdn.co/image/large", URL: "https://open.spotify.com/track/3n3Ppam7vgaVa1iaRUc9Lp",
+		ArtistIDs: []string{"killers"}, AlbumID: "hotfuss", Explicit: true, DurationMS: 222000, ImageURL: "https://i.scdn.co/image/large", URL: "https://open.spotify.com/track/3n3Ppam7vgaVa1iaRUc9Lp",
 	}, reply.Tracks[0], "largest art wins")
 }
 
@@ -130,7 +132,7 @@ func TestTokenReusedAcrossCalls(t *testing.T) {
 	p := newTestProvider(t, fakeKeys{key: "rt-1"}, providertest.Respond(http.StatusOK, `{"tracks":{"items":[`+brightsideBody+`]}}`), mint)
 
 	for range 2 {
-		reply := providertest.Call[gossiprpc.SpotifySearchReply](t, p, "search", gossiprpc.Request{ChannelID: "2", Query: "mr brightside"})
+		reply := providertest.Call[gossiprpc.SpotifySearchReply](t, p, "search", gossiprpc.Request{ChannelID: "2", Query: "The Killers - Mr. Brightside"})
 		require.Empty(t, reply.Error)
 	}
 
@@ -152,7 +154,7 @@ func TestRequestsFailBeforeReachingSpotify(t *testing.T) {
 		{"a broadcaster with no Spotify app set up", "nowplaying", fakeKeys{key: "rt-1", noApp: true}, nil,
 			gossiprpc.Request{ChannelID: "2"}, "no Spotify app set up"},
 		{"a dead refresh token", "search", fakeKeys{key: "rt-dead"}, &deadGrant,
-			gossiprpc.Request{ChannelID: "2", Query: "x"}, "set up again"},
+			gossiprpc.Request{ChannelID: "2", Query: "The Killers - Mr. Brightside"}, "set up again"},
 		{"a track id that is not a catalog id", "track", fakeKeys{key: "rt-1"}, nil,
 			gossiprpc.Request{ChannelID: "2", TrackID: "../../accounts"}, "invalid track id"},
 		{"an artist id that is not a catalog id", "artist", fakeKeys{key: "rt-1"}, nil,
@@ -230,7 +232,7 @@ func TestPlayerQueueAttachesProgressOnlyForTheCurrentTrack(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := newPlayerProvider(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path == "/v1/me/player/currently-playing" {
+				if r.URL.Path == playerPath {
 					_, _ = fmt.Fprintf(w, `{"is_playing":true,"progress_ms":42000,"item":{"id":%q}}`, tc.playingID)
 					return
 				}
@@ -276,14 +278,16 @@ func TestExchangeTradesTheAuthorizationCodeForARefreshToken(t *testing.T) {
 			gossiprpc.SpotifyExchangeReply{RefreshToken: "rt-new"}, ""},
 		{"treats consent reuse as success without a new token", fakeKeys{key: "rt-1"}, func(t testing.TB) http.Handler { return newExchangeServer(t, "") }, providertest.Respond(http.StatusOK, `{}`), exchange,
 			gossiprpc.SpotifyExchangeReply{}, ""},
-		{"warns when the account is not registered", fakeKeys{}, func(t testing.TB) http.Handler { return newExchangeServer(t, "rt-new") }, spotify403("User not registered in the Developer Dashboard"), exchange,
-			gossiprpc.SpotifyExchangeReply{RefreshToken: "rt-new", Warning: "not_registered"}, ""},
-		{"warns when Spotify reports the user may not be registered", fakeKeys{}, func(t testing.TB) http.Handler { return newExchangeServer(t, "rt-new") }, spotify403("Check settings on developer.spotify.com/dashboard, the user may not be registered."), exchange,
-			gossiprpc.SpotifyExchangeReply{RefreshToken: "rt-new", Warning: "not_registered"}, ""},
-		{"does not warn when the forbidden response has no message", fakeKeys{}, func(t testing.TB) http.Handler { return newExchangeServer(t, "rt-new") }, spotify403(""), exchange,
+		{"connects a Premium account", fakeKeys{}, func(t testing.TB) http.Handler { return newExchangeServer(t, "rt-new") }, providertest.Respond(http.StatusOK, `{"product":"premium"}`), exchange,
 			gossiprpc.SpotifyExchangeReply{RefreshToken: "rt-new"}, ""},
-		{"warns when the app owner needs Premium", fakeKeys{}, func(t testing.TB) http.Handler { return newExchangeServer(t, "rt-new") }, spotify403("Forbidden"), exchange,
-			gossiprpc.SpotifyExchangeReply{RefreshToken: "rt-new", Warning: "owner_premium"}, ""},
+		{"refuses a free account", fakeKeys{}, func(t testing.TB) http.Handler { return newExchangeServer(t, "rt-new") }, providertest.Respond(http.StatusOK, `{"product":"free"}`), exchange,
+			gossiprpc.SpotifyExchangeReply{}, gossiprpc.SpotifyCodePremium},
+		{"refuses an account that is not registered", fakeKeys{}, func(t testing.TB) http.Handler { return newExchangeServer(t, "rt-new") }, spotify403("User not registered in the Developer Dashboard"), exchange,
+			gossiprpc.SpotifyExchangeReply{}, gossiprpc.SpotifyCodeNotRegistered},
+		{"refuses on Spotify's plain-text unregistered answer", fakeKeys{}, func(t testing.TB) http.Handler { return newExchangeServer(t, "rt-new") }, providertest.Respond(http.StatusForbidden, "Check settings on developer.spotify.com/dashboard, the user may not be registered."), exchange,
+			gossiprpc.SpotifyExchangeReply{}, gossiprpc.SpotifyCodeNotRegistered},
+		{"refuses when the app owner needs Premium", fakeKeys{}, func(t testing.TB) http.Handler { return newExchangeServer(t, "rt-new") }, spotify403("Forbidden"), exchange,
+			gossiprpc.SpotifyExchangeReply{}, gossiprpc.SpotifyCodeOwnerPremium},
 		{"rejected app credentials", fakeKeys{}, func(testing.TB) http.Handler {
 			return providertest.Respond(400, `{"error":"invalid_client","error_description":"Invalid client secret"}`)
 		}, nil, exchange,
@@ -312,7 +316,6 @@ func TestExchangeTradesTheAuthorizationCodeForARefreshToken(t *testing.T) {
 			reply := providertest.Call[gossiprpc.SpotifyExchangeReply](t, p, "exchange", tc.req)
 
 			assert.Equal(t, tc.want.RefreshToken, reply.RefreshToken)
-			assert.Equal(t, tc.want.Warning, reply.Warning)
 			assert.Contains(t, reply.Error, tc.wantErr)
 		})
 	}
@@ -327,7 +330,7 @@ func spotify403(message string) http.HandlerFunc {
 
 func TestQueueRepliesMapSpotifyResponses(t *testing.T) {
 	queue := gossiprpc.Request{ChannelID: "2", TrackID: "3n3Ppam7vgaVa1iaRUc9Lp"}
-	providertest.RunCases(t, newPlayerProvider, "queue", []providertest.Case[gossiprpc.SpotifyPlayerReply]{
+	providertest.RunCases(t, writeHarness, "queue", []providertest.Case[gossiprpc.SpotifyPlayerReply]{
 		{Name: "TestQueueSendsURIAsQueryParam", Req: queue,
 			Upstream: func(w http.ResponseWriter, r *http.Request) {
 				assert.Equal(t, http.MethodPost, r.Method)
@@ -340,6 +343,9 @@ func TestQueueRepliesMapSpotifyResponses(t *testing.T) {
 		{Name: "TestQueueSucceedsOn200WithBody", Req: queue,
 			Upstream: providertest.Respond(http.StatusOK, `{}`),
 			Want:     gossiprpc.SpotifyPlayerReply{}},
+		{Name: "TestQueueThrottled", Req: queue,
+			Upstream: providertest.Respond(http.StatusTooManyRequests, `{"error":{"status":429,"message":"Too many requests"}}`),
+			Want:     gossiprpc.SpotifyPlayerReply{Error: "Spotify is rate limiting requests right now, try again in a moment", Code: gossiprpc.SpotifyCodeThrottled, RetryAfterMS: 30000}},
 		{Name: "TestQueueMapsNoActiveDevice", Req: queue,
 			Upstream: providertest.Respond(http.StatusNotFound, `{"error":{"status":404,"message":"NO_ACTIVE_DEVICE"}}`),
 			Want:     gossiprpc.SpotifyPlayerReply{Error: "no active Spotify device, start playing something first", Code: gossiprpc.SpotifyCodeNoDevice}},
@@ -348,7 +354,7 @@ func TestQueueRepliesMapSpotifyResponses(t *testing.T) {
 			Want:     gossiprpc.SpotifyPlayerReply{Error: "the Spotify connection is missing playback control, reconnect it on the dashboard", Code: gossiprpc.SpotifyCodeScope}},
 		{Name: "TestQueueDoesNotMapUnrecognized403ToReconnect", Req: queue,
 			Upstream: spotify403("User not registered in the Developer Dashboard"),
-			Want:     gossiprpc.SpotifyPlayerReply{Error: "Spotify playback not permitted right now"}},
+			Want:     gossiprpc.SpotifyPlayerReply{Error: "Spotify playback not permitted right now", Code: gossiprpc.SpotifyCodeWriteRefused}},
 		{Name: "TestQueueMissingTrack", Req: gossiprpc.Request{ChannelID: "2"},
 			Upstream: providertest.Forbid(t),
 			Want:     gossiprpc.SpotifyPlayerReply{Error: "missing track"}},
@@ -358,7 +364,7 @@ func TestQueueRepliesMapSpotifyResponses(t *testing.T) {
 func TestNextRepliesMapSpotifyResponses(t *testing.T) {
 	next := gossiprpc.Request{ChannelID: "2"}
 	refusal := func(status int, body string) http.HandlerFunc { return providertest.Respond(status, body) }
-	providertest.RunCases(t, newPlayerProvider, "next", []providertest.Case[gossiprpc.SpotifyPlayerReply]{
+	providertest.RunCases(t, writeHarness, "next", []providertest.Case[gossiprpc.SpotifyPlayerReply]{
 		{Name: "TestNextSkipsWithNoBody", Req: next,
 			Upstream: func(w http.ResponseWriter, r *http.Request) {
 				assert.Equal(t, http.MethodPost, r.Method)
@@ -381,7 +387,7 @@ func TestNextRepliesMapSpotifyResponses(t *testing.T) {
 			Want:     gossiprpc.SpotifyPlayerReply{Error: "your Spotify connection needs to be set up again", Code: gossiprpc.SpotifyCodeReauth}},
 		{Name: "TestNextRefusalCarriesCode: unrecognized", Req: next,
 			Upstream: refusal(http.StatusForbidden, `{"error":{"status":403,"message":"nope"}}`),
-			Want:     gossiprpc.SpotifyPlayerReply{Error: "Spotify playback not permitted right now"}},
+			Want:     gossiprpc.SpotifyPlayerReply{Error: "Spotify playback not permitted right now", Code: gossiprpc.SpotifyCodeWriteRefused}},
 	})
 }
 
@@ -426,7 +432,7 @@ func TestSearchUpstreamErrorsAndCache(t *testing.T) {
 			failure := providertest.Reply{Status: tt.status, Body: `{}`}
 			upstream := providertest.NewSequence(t, failure, failure)
 			p := newPlayerProvider(t, upstream)
-			req := gossiprpc.Request{ChannelID: "2", Query: "hello"}
+			req := gossiprpc.Request{ChannelID: "2", Query: "Artist - hello"}
 			for range 2 {
 				reply := providertest.Call[gossiprpc.SpotifySearchReply](t, p, "search", req)
 				assert.Equal(t, tt.want.message, reply.Error)
@@ -441,12 +447,12 @@ func TestSearchReportsExhaustedLocalBudget(t *testing.T) {
 	deps.SpotifyKeys = fakeKeys{key: "rt-1"}
 	deps.Limiter = ratelimit.New(valkeytest.Spawn(t))
 	mint, _ := newMintServer(t, "tok-1")
-	upstream := providertest.NewSequence(t, providertest.Reply{Body: `{"tracks":{"items":[]}}`})
+	upstream := providertest.NewSequence(t, providertest.Reply{Body: `{"tracks":{"items":[` + brightsideBody + `]}}`})
 	p := New(Config{
 		BaseURL: providertest.Upstream(t, upstream), AccountsURL: providertest.Upstream(t, mint), RateLimit: 1,
 	}, deps)
-	first := providertest.Call[gossiprpc.SpotifySearchReply](t, p, "search", gossiprpc.Request{ChannelID: t.Name(), Query: "first"})
-	next := providertest.Call[gossiprpc.SpotifySearchReply](t, p, "search", gossiprpc.Request{ChannelID: t.Name(), Query: "second"})
+	first := providertest.Call[gossiprpc.SpotifySearchReply](t, p, "search", gossiprpc.Request{ChannelID: t.Name(), Query: "The Killers - Mr. Brightside"})
+	next := providertest.Call[gossiprpc.SpotifySearchReply](t, p, "search", gossiprpc.Request{ChannelID: t.Name(), Query: "The Killers - Human"})
 	assert.Equal(t, []string{"", "Spotify is busy right now, try again in a few seconds"}, []string{first.Error, next.Error})
 	assert.Equal(t, 1, upstream.Hits())
 }
@@ -479,10 +485,10 @@ func TestRefreshTokenCustody(t *testing.T) {
 				tc.custody.fakeKeys = fakeKeys{key: "old-token"}
 				keys = tc.custody
 			}
-			api := providertest.NewSequence(t, providertest.Reply{Body: `{"tracks":{"items":[]}}`})
+			api := providertest.NewSequence(t, providertest.Reply{Body: `{"tracks":{"items":[` + brightsideBody + `]}}`})
 			p := newTestProvider(t, keys, api, providertest.NewSequence(t, tc.mint))
 
-			_ = providertest.Endpoint(t, p, "search")(context.Background(), gossiprpc.Request{ChannelID: "42", Query: "x"})
+			_ = providertest.Endpoint(t, p, "search")(context.Background(), gossiprpc.Request{ChannelID: "42", Query: "The Killers - Mr. Brightside"})
 
 			assert.Equal(t, tc.wantAPIHits, api.Hits())
 			if tc.custody != nil {
@@ -491,4 +497,15 @@ func TestRefreshTokenCustody(t *testing.T) {
 			}
 		})
 	}
+}
+
+func writeHarness(t testing.TB, upstream http.Handler) provider.Provider {
+	mint, _ := newMintServer(t, "tok-1")
+	deps := providertest.Deps(providertest.NewMemStore())
+	deps.SpotifyKeys = fakeKeys{key: "rt-1"}
+	b := provider.NewProvider(providerName, deps).Trusted()
+	p := newAPI(Config{BaseURL: providertest.Upstream(t, upstream), AccountsURL: providertest.Upstream(t, mint)}, deps, b)
+	b.Endpoint("queue").Timeout(nowplayingTimeout).Handle(func(ctx context.Context, req gossiprpc.Request) any { return p.queueTrack(ctx, req) })
+	b.Endpoint("next").Timeout(nowplayingTimeout).Handle(func(ctx context.Context, req gossiprpc.Request) any { return p.next(ctx, req) })
+	return b.Build()
 }

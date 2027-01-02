@@ -18,13 +18,21 @@ func newDevClient(t *testing.T) *laraveltest.Client {
 	t.Helper()
 	env := consoletest.BaseEnv()
 	env["LOCALES_DIR"] = "../../../locales"
-	return laraveltest.New(t, bootstrap.Options(), laraveltest.Env(env)).WithoutRedirects()
+	opts := bootstrap.Options()
+	opts.Env, opts.Config = nil, nil
+	return laraveltest.New(t, opts, laraveltest.Env(env)).WithoutRedirects()
 }
 
 func TestFixtureAccountIsSignedInWithoutBackends(t *testing.T) {
 	client := newDevClient(t)
 	client.Get("/login").AssertRedirect("/")
 	client.Get("/").AssertOK().AssertInertia("Overview")
+}
+
+func TestARemovedGoveeKeyCanBeSavedAgain(t *testing.T) {
+	client := newDevClient(t)
+	client.PostJSON("/govee?/clearKey", map[string]any{}).AssertOK()
+	client.PostJSON("/govee?/saveKey", map[string]any{"key": "typed-key"}).AssertExactJSON(map[string]any{"ok": true})
 }
 
 func TestCommandsPageServesFixtureRows(t *testing.T) {

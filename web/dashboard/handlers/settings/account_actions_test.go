@@ -4,10 +4,14 @@
 package settings_test
 
 import (
+	"context"
 	"net/url"
 	"testing"
 	"time"
 
+	"go.uber.org/zap"
+
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/tests"
 )
 
@@ -63,6 +67,76 @@ func TestAccountActions(t *testing.T) {
 			if audited := waitSeen(g, auditSubject); audited != c.audited {
 				t.Errorf("audited = %t, want %t", audited, c.audited)
 			}
+		})
+	}
+}
+
+func TestRefusedDeletionKeepsTheChannelConnected(t *testing.T) {
+	g := tests.NewRig(t, nil)
+	g.AnswerState(t, `{"status":"free","active":true}`)
+	g.Answer(t, g.Svc.Config.Subjects.Dashboard+".delete_self", `{"error":"account cannot be deleted","code":"forbidden"}`)
+	channelJobs := g.Svc.Config.Subjects.Outgress
+	g.Answer(t, channelJobs, `{}`)
+	client := g.Client.WithHeader("Accept", "application/json").WithHeader("Referer", "/settings")
+	client.Post("/settings?/delete", url.Values{}).AssertStatus(502)
+	if waitSeen(g, channelJobs) {
+		t.Errorf("channel jobs = %q, want none", g.Seen(channelJobs))
+	}
+}
+
+var sessionEndings = map[string]func(*tests.Rig) map[string]string{
+	"signOutEverywhere": deviceRevoked, "delete": accountDeleted,
+}
+
+func TestSessionsEndEvenWhenTheTabCloses(t *testing.T) {
+	for action, answers := range sessionEndings {
+		t.Run(action, func(t *testing.T) {
+			g := tests.NewRig(t, nil)
+			g.AnswerState(t, `{"status":"free","active":true}`)
+			var closeTab context.CancelFunc
+			for subject, reply := range answers(g) {
+				g.AnswerFunc(t, subject, func([]byte) string {
+					closeTab()
+					return reply
+				})
+			}
+			client := g.Client.WithHeader("Accept", "application/json").WithHeader("Referer", "/settings").
+				WithContext(func(ctx context.Context) context.Context {
+					ctx, closeTab = context.WithCancel(ctx)
+					return ctx
+				})
+			client.Post("/settings?/"+action, url.Values{})
+
+			older := session.Session{UserID: g.UID, SID: "sid-older-" + g.UID, IssuedAt: time.Now().Unix() - 60}
+			if !session.NewRevocations(g.Svc.Valkey, zap.NewNop()).IsRevoked(g.Client.Context(), older) {
+				t.Fatal("an older session outlived the request")
+			}
+		})
+	}
+}
+
+func TestEndedAccountsRefuseOlderSessions(t *testing.T) {
+	for action, answers := range sessionEndings {
+		t.Run(action, func(t *testing.T) {
+			var older session.Session
+			g := tests.NewRig(t, func(s *session.Session) {
+				s.IssuedAt -= 60
+				older = *s
+			})
+			g.AnswerState(t, `{"status":"paid","active":true}`)
+			g.Answer(t, g.Svc.Config.Subjects.Dashboard+".voice_get", `{"reason":"no_plan"}`)
+			for subject, reply := range answers(g) {
+				g.Answer(t, subject, reply)
+			}
+			client := g.Client.WithHeader("Accept", "application/json").WithHeader("Referer", "/settings")
+			client.Post("/settings?/"+action, url.Values{})
+
+			older.SID = "sid-older-" + g.UID
+			g.Client.WithSession(map[string]any{session.Key: older}).Get("/voice").AssertRedirect("/login?e=revoked")
+
+			signedInAgain := older
+			signedInAgain.SID, signedInAgain.IssuedAt = "sid-again-"+g.UID, time.Now().Unix()
+			g.Client.WithSession(map[string]any{session.Key: signedInAgain}).Get("/voice").AssertOK()
 		})
 	}
 }

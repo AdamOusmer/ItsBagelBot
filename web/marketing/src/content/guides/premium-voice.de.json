@@ -21,7 +21,7 @@
   "allowance.b1.rows.3.0": "VIP",
   "setup.heading": "Gesprochene Hinweise einrichten",
   "setup.b0.items.0.title": "Premium-Stimme im Dashboard öffnen",
-  "setup.b0.items.0.html": "<p>Melde dich als Kanalinhaber an und öffne <a href=\"https://dashboard.itsbagelbot.com/voice?lang=de\">Premium-Stimme</a>. Aktiviere <b>Premium-Stimme für Hinweise verwenden</b> und speichere die Einstellung.</p>",
+  "setup.b0.items.0.html": "<p>Melde dich als Kanalinhaber an und öffne <a href=\"https://dashboard.itsbagelbot.com/voice?lang=de\">Premium-Stimme</a>. Wähle eine Standardstimme aus.</p>",
   "setup.b0.items.1.title": "Deinen OBS-Link erstellen",
   "setup.b0.items.1.html": "<p>Wähle unter <b>OBS-Browserquelle</b> die Option <b>Link erstellen</b> und kopiere die vollständige URL einschließlich des Teils nach <code>#</code>. Das Dashboard zeigt sie nur einmal an.</p>",
   "setup.b0.items.2.title": "Eine Browserquelle in OBS hinzufügen",

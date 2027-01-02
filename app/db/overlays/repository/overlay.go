@@ -39,6 +39,7 @@ type systemSettings struct {
 
 type systemTemplate struct {
 	name     string
+	single   bool
 	defaults func() systemSettings
 	saved    func(overlaysrpc.OverlaySaveRequest) systemSettings
 }
@@ -53,7 +54,14 @@ func widgetTemplate(kind overlays.WidgetKind, name string) systemTemplate {
 	}
 }
 
+func onePerChannel(t systemTemplate) systemTemplate {
+	t.single = true
+	return t
+}
+
 var systemTemplates = map[overlays.Template]systemTemplate{
+	overlays.TemplatePet:     onePerChannel(widgetTemplate(overlays.WidgetKind(overlays.TemplatePet), "Stream pet")),
+	overlays.TemplateMCSR:    widgetTemplate(overlays.WidgetKind(overlays.TemplateMCSR), "MCSR Ranked"),
 	overlays.TemplateChatbox: widgetTemplate(overlays.WidgetChatbox, "Chatbox"),
 	overlays.TemplatePowered: {
 		name:     "Powered by Bagel",
@@ -144,6 +152,10 @@ func (r *Overlays) OverlayByHash(ctx context.Context, hash overlaysrpc.TokenHash
 	return r.findOverlay(ctx, entoverlay.TokenHash(string(hash)))
 }
 
+func (r *Overlays) OverlayByOwner(ctx context.Context, userID uint64, template overlays.Template) (overlaysrpc.Overlay, error) {
+	return r.findOverlay(ctx, entoverlay.UserID(userID), entoverlay.Template(string(template)))
+}
+
 func (r *Overlays) findOverlay(ctx context.Context, where ...predicate.Overlay) (overlaysrpc.Overlay, error) {
 	row, err := db.WithQuery(ctx, r.client.Overlay.Query().Where(where...).Only)
 	if ent.IsNotFound(err) {
@@ -160,19 +172,30 @@ func templateSettings(req overlaysrpc.OverlayAddTemplateRequest) (systemSettings
 	if !known {
 		return systemSettings{}, ErrUnknownTemplate
 	}
+	if system.single && req.Instance {
+		return systemSettings{}, ErrInvalidConfig
+	}
 	settings := system.defaults()
 	if req.Style == "" {
 		return settings, nil
 	}
-	if !req.Instance || settings.Widget != nil {
+	return settings.styled(req)
+}
+
+func (s systemSettings) styled(req overlaysrpc.OverlayAddTemplateRequest) (systemSettings, error) {
+	switch {
+	case !req.Instance:
 		return systemSettings{}, ErrInvalidConfig
+	case req.Template == string(overlays.TemplateMCSR):
+		s.Widget.Settings["layout"] = string(req.Style)
+	case s.Widget != nil:
+		return systemSettings{}, ErrInvalidConfig
+	case s.Config != nil:
+		s.Config.Style = overlaysrpc.PoweredStyle(req.Style)
+	default:
+		s.Songs.Style = req.Style
 	}
-	if settings.Config != nil {
-		settings.Config.Style = overlaysrpc.PoweredStyle(req.Style)
-	} else {
-		settings.Songs.Style = req.Style
-	}
-	return settings, nil
+	return s, nil
 }
 
 func (r *Overlays) AddTemplate(ctx context.Context, userID uint64, req overlaysrpc.OverlayAddTemplateRequest) (overlaysrpc.Overlay, string, error) {
@@ -204,6 +227,13 @@ func (r *Overlays) AddTemplate(ctx context.Context, userID uint64, req overlaysr
 	return created, token, r.announceOverlay(ctx, data.OverlayChangedDTO{Overlay: created})
 }
 
+func matchesWidget(template string, widget *overlaysrpc.WidgetConfig) bool {
+	if widget == nil {
+		return !slices.Contains([]overlays.Template{overlays.TemplateMCSR, overlays.TemplatePet}, overlays.Template(template))
+	}
+	return widget.Kind == template
+}
+
 func (r *Overlays) SaveOverlay(ctx context.Context, userID uint64, req overlaysrpc.OverlaySaveRequest) (overlaysrpc.Overlay, error) {
 	current, err := r.GetOverlay(ctx, userID, req.ID)
 	if err != nil {
@@ -213,11 +243,11 @@ func (r *Overlays) SaveOverlay(ctx context.Context, userID uint64, req overlaysr
 	if !known {
 		return current, ErrNotConfigurable
 	}
+	if !matchesWidget(current.Template, req.Widget) {
+		return current, ErrInvalidConfig
+	}
 	if current.Revision != req.Revision {
 		return current, ErrRevisionConflict
-	}
-	if req.Widget != nil && req.Widget.Kind != current.Template {
-		return current, ErrInvalidConfig
 	}
 	next := current
 	next.Document, err = systemDocument(overlays.Template(current.Template), system.saved(req), current.Revision+1)
@@ -303,14 +333,27 @@ func keepsAsset(err error) bool {
 }
 
 func (r *Overlays) removeOverlay(ctx context.Context, current overlaysrpc.Overlay) error {
-	n, err := db.WithQuery(ctx, r.client.Overlay.Delete().Where(entoverlay.ID(int(current.ID)), entoverlay.Revision(current.Revision)).Exec)
+	err := db.WithExec(ctx, func(ctx context.Context) error {
+		return db.WithTx(ctx, r.client, func(tx *ent.Tx) error { return r.deleteOverlayRows(ctx, tx, current) })
+	})
+	if err != nil {
+		return err
+	}
+	return r.announceOverlay(ctx, data.OverlayChangedDTO{Overlay: current, Deleted: true})
+}
+
+func (r *Overlays) deleteOverlayRows(ctx context.Context, tx *ent.Tx, current overlaysrpc.Overlay) error {
+	n, err := tx.Overlay.Delete().Where(entoverlay.ID(int(current.ID)), entoverlay.Revision(current.Revision)).Exec(ctx)
 	if err != nil {
 		return err
 	}
 	if n == 0 {
 		return ErrRevisionConflict
 	}
-	return r.announceOverlay(ctx, data.OverlayChangedDTO{Overlay: current, Deleted: true})
+	if current.Template != string(overlays.TemplatePowered) {
+		return nil
+	}
+	return r.deletePowered(ctx, tx.PoweredOverlay, poweredoverlay.UserID(current.UserID))
 }
 
 func (r *Overlays) deleteOverlays(ctx context.Context, userID uint64, cutoff time.Time) error {

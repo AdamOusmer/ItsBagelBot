@@ -25,7 +25,7 @@
   "catPoints": "Puntos",
   "catPointsHint": "Moneda virtual de fidelidad, contadores y juegos que gastan esa moneda.",
   "catStats": "Estadísticas",
-  "catStatsHint": "Comandos de estadísticas para el juego al que juegas: Fortnite, Valorant, Minecraft, Call of Duty: Mobile y más.",
+  "catStatsHint": "Comandos de estadísticas para el juego al que juegas: Fortnite, Valorant, Minecraft, Clash Royale y más.",
   "categories": "Categorías",
   "categoriesAria": "Categorías de módulos",
   "closeEditor": "Cerrar",
@@ -133,7 +133,6 @@
   "replyFilterNone": "Ninguna respuesta coincide.",
   "statusFilterLabel": "Filtrar por estado",
   "filterAll": "Todos",
-  "filterOn": "Activados",
   "lockedHint": "Solo Premium. Mejora tu plan para cambiar esto.",
   "voiceEvent": {
     "tts": "TTS",

@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/web"
 	"go.uber.org/zap"
 
+	"ItsBagelBot/web/console/kit"
 	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/console/platform/rpc"
 	"ItsBagelBot/web/console/platform/session"
@@ -22,7 +23,7 @@ import (
 	"ItsBagelBot/web/dashboard/services"
 )
 
-const section = "modules"
+const section = kit.SectionModules
 
 func Register(r *routing.Router, _ *services.Services) {
 	r.Get("/modules", Index)
@@ -78,7 +79,7 @@ func Index(r *web.Request) *web.Response {
 }
 
 func userToggleable(def catalog.ModuleDef, found bool) bool {
-	return found && def.Toggleable() && def.Parent == ""
+	return found && def.Toggleable() && def.Indexable()
 }
 
 func Action(r *web.Request) *web.Response {

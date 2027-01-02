@@ -43,11 +43,16 @@ func counterRigFor(t *testing.T, def loyaltyrpc.Counter) counterStoreRig {
 	})
 	require.NoError(t, err)
 	require.NoError(t, nc.Flush())
+	return newCounterRig(t, nc, def.Name)
+}
+
+func newCounterRig(t *testing.T, nc *nats.Conn, counter string) counterStoreRig {
+	t.Helper()
 	pub := &rawPublisher{}
 	reporter := NewLoyaltyReporter(pub, zap.NewNop(), false)
 	store := NewValkeyLoyaltyStore(newHotPathTestClient(t), NewLoyaltyRPC(nc, counterRPCPrefix), reporter, nil)
 	rig := counterStoreRig{store: store, reporter: reporter, pub: pub, id: freshChannel()}
-	t.Cleanup(func() { store.CounterInvalidate(context.Background(), rig.id, def.Name) })
+	t.Cleanup(func() { store.CounterInvalidate(context.Background(), rig.id, counter) })
 	return rig
 }
 
@@ -163,7 +168,7 @@ func TestValkeyCounterBumpLandsOnTheTargetItsScopeNames(t *testing.T) {
 			rig := counterRigFor(t, tc.def)
 			ctx := context.Background()
 			for _, step := range tc.bumps {
-				_, err := rig.store.CounterBump(ctx, CounterBump{
+				_, _, err := rig.store.CounterBump(ctx, CounterBump{
 					BroadcasterID: rig.id, Name: tc.def.Name, Viewer: Viewer{ID: step.viewer}, Command: step.command, Delta: step.delta,
 				})
 				require.NoError(t, err)

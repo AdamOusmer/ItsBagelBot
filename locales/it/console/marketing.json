@@ -1,0 +1,10 @@
+{
+  "email": "Email",
+  "switchLabel": "Email di marketing",
+  "none": "Non sei iscritto.",
+  "granted": "Sei iscritto.",
+  "withdrawn": "Hai annullato l'iscrizione.",
+  "unknown": "Le preferenze email non sono momentaneamente disponibili.",
+  "optIn": "ItsBagelBot invia novità di prodotto e offerte. Contattaci via email a {contact}. Puoi annullare l'iscrizione in qualsiasi momento in Impostazioni o da una di queste email.",
+  "saveError": "Impossibile aggiornare la preferenza email. Riprova."
+}

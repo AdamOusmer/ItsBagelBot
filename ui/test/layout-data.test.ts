@@ -117,6 +117,11 @@ describe('FactList and Fact', () => {
       html: '<dl class="bb-facts bb-facts--tiles review"><div>f</div></dl>',
     },
     {
+      name: 'wrapping terms',
+      props: { wrap: true },
+      html: '<dl class="bb-facts bb-facts--wrap"></dl>',
+    },
+    {
       name: 'hidden fact list',
       props: { layout: 'tiles', hidden: true },
       html: '<dl class="bb-facts bb-facts--tiles" hidden></dl>',

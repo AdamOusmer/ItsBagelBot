@@ -41,6 +41,7 @@ RPC reads and synchronous balance/counter management.
 | [repository/counter_import.go](repository/counter_import.go) | `counter.import`: preview and insert-if-absent of viewer counter values. |
 | [repository/queries.go](repository/queries.go) | Balance read/set/add/top and counter management/read APIs. |
 | [repository/balance_credit.go](repository/balance_credit.go) | `balance.credit` and `balance.debit`: keyed mutations and replay receipts under the account fence. |
+| [repository/counter_entries_page.go](repository/counter_entries_page.go) | `counter.entries`: one page of buckets by value, with the total and a viewer or command search. |
 | [repository/transfer.go](repository/transfer.go) | Transactional guarded debit and recipient credit/create. |
 | [repository/balance_adjust.go](repository/balance_adjust.go), [wager.go](repository/wager.go) | Resolved-viewer balance adjustment and atomic wager settlement. |
 | [repository/balance_reset.go](repository/balance_reset.go) | `balance.reset`: one bulk UPDATE zeroing a channel's points, watch seconds kept. |
@@ -50,6 +51,7 @@ RPC reads and synchronous balance/counter management.
 | [repository/counter_persist.go](repository/counter_persist.go) | Trial redirect and recheck, deterministic lock order, retry wrapper. |
 | [repository/counter_transaction.go](repository/counter_transaction.go) | Counter transaction: fence locks, offset lock, effects, offset advance. |
 | [repository/counter_retention.go](repository/counter_retention.go) | Bounded balance-credit and freeze receipt pruning on `MaintainReceipts`. |
+| [repository/stream_sessions.go](repository/stream_sessions.go) | `stream.record` and `stream.list`: one row per stream with bot-measured totals, kept until the account is deleted. Listing returns the newest 200. |
 | [repository/counter_fences.go](repository/counter_fences.go), [counter_rows.go](repository/counter_rows.go) | Ent owner fence locks and counter and bucket reads, inserts and bulk upserts in chunks of 500 rows. |
 | [repository/watchtime.go](repository/watchtime.go), [watchtime_commit.go](repository/watchtime_commit.go) | Ent operation and viewer receipts, per-chunk award commits and account deletion/recreation. |
 | [repository/watchtime_retention.go](repository/watchtime_retention.go) | Monotonic retirement barrier and bounded replay-history pruning. |
@@ -118,6 +120,17 @@ Generated Ent code is not the schema source.
   starting the replacement version. Keep unpaid deliveries pending in the outbox.
   Before rolling back across the boundary, finish every incomplete operation
   with the chunk-aware version.
+- Sesame calls `stream.record` after it accepts a live-state change. The start row
+  keeps the channel counter values of that moment and the end row stores the
+  difference. Rows live as long as the account, so never add viewer identity or
+  data read from Twitch (title, category, viewer count) to this table.
+- An end closes the newest open stream. Twitch can deliver a restarted stream's old
+  end after the new start, so an end within three minutes of the newest start closes
+  the stream before it when that one is still open and started at most 48 hours and
+  three minutes earlier (the longest broadcast plus the same delay). An end never
+  reopens or extends a finished stream.
+- Redemption counters cover rewards that Bagel runs. Sesame counts each one once
+  when it arrives, so a redemption refunded later stays in the total.
 - User change/delete events restore or retire account instances using source
   timestamps. Watchtime health and the grouped event lane are readiness checks.
 

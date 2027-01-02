@@ -2,6 +2,7 @@ package worker
 
 import (
 	"ItsBagelBot/app/twitch/outgress/internal/twitch"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/lifecycle"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"context"
@@ -9,13 +10,15 @@ import (
 	"strconv"
 )
 
-func controlSubscription(kind string) bool { return kind == "channel.ban" || kind == "channel.unban" }
+func controlSubscription(kind string) bool {
+	return kind == eventsub.ChannelBan || kind == eventsub.ChannelUnban
+}
 
 // Stream/update/raid subscriptions can also feed independent consumers. They
 // are not bot-owned cleanup targets merely because they use our conduit.
 func (w *Worker) botOwnedSubscription(sub twitch.EventSubEntry) bool {
 	switch sub.Type {
-	case "stream.online", "stream.offline", "channel.update", "channel.raid":
+	case eventsub.StreamOnline, eventsub.StreamOffline, eventsub.ChannelUpdate, eventsub.ChannelRaid:
 		return false
 	}
 	if (twitch.SubSpec{Type: sub.Type}).BotChat() {
@@ -48,7 +51,7 @@ func (w *Worker) deletionIDs(ctx context.Context, e enrollment) ([]string, error
 	if err != nil {
 		return nil, err
 	}
-	s, err := w.lifecycleRequest(ctx, usersrpc.LifecycleRequest{UserID: uid, Action: "get"})
+	s, err := w.lifecycleRequest(ctx, usersrpc.LifecycleRequest{UserID: uid, Action: usersrpc.LifecycleGet})
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +95,7 @@ func (w *Worker) persistControlHealth(ctx context.Context, e enrollment, healthy
 	if len(reason) > 0 {
 		why = reason[0]
 	}
-	r, err := w.lifecycleRequest(ctx, usersrpc.LifecycleRequest{Reason: why, UserID: uid, AccountCreatedAt: e.incarnation, AdmissionGeneration: e.generation, Action: "subscription_owned", ControlListenersHealthy: &healthy})
+	r, err := w.lifecycleRequest(ctx, usersrpc.LifecycleRequest{Reason: why, UserID: uid, AccountCreatedAt: e.incarnation, AdmissionGeneration: e.generation, Action: usersrpc.LifecycleSubscriptionOwned, ControlListenersHealthy: &healthy})
 	if err == nil && w.runtime != nil {
 		_ = w.runtime.Apply(ctx, uid, r)
 	}
@@ -114,7 +117,7 @@ func (w *Worker) reconcileRecoveryListeners(ctx context.Context, uid uint64, cur
 }
 
 func (w *Worker) reconcileControlRepair(ctx context.Context, item usersrpc.LifecycleWork) error {
-	req := workRequest(item, "control_claim")
+	req := workRequest(item, usersrpc.LifecycleControlClaim)
 	claimed, err := w.lifecycleRequest(ctx, req)
 	if err != nil || !claimed.Applied {
 		return err
@@ -123,18 +126,18 @@ func (w *Worker) reconcileControlRepair(ctx context.Context, item usersrpc.Lifec
 		return err
 	}
 	repairErr := w.reconcileRecoveryListeners(ctx, item.UserID, claimed)
-	req.Action = "control_success"
+	req.Action = usersrpc.LifecycleControlSuccess
 	if repairErr != nil {
-		req.Action = "control_failed"
+		req.Action = usersrpc.LifecycleControlFailed
 	}
 	_, err = w.mutateLifecycle(ctx, req)
 	return err
 }
 
 func (w *Worker) recordControlFailure(ctx context.Context, e enrollment, err error) error {
-	reason := "listener_transient"
+	reason := usersrpc.ReasonListenerTransient
 	if isPermanent(err) {
-		reason = "listener_permission"
+		reason = usersrpc.ReasonListenerPermission
 	}
 	w.persistControlHealth(ctx, e, false, reason)
 	if isPermanent(err) {
@@ -146,7 +149,7 @@ func (w *Worker) verifyControlHealth(ctx context.Context, uid uint64) error {
 	if w.lifecycleNC == nil {
 		return nil
 	}
-	observed, err := w.lifecycleRequest(ctx, usersrpc.LifecycleRequest{UserID: uid, Action: "get"})
+	observed, err := w.lifecycleRequest(ctx, usersrpc.LifecycleRequest{UserID: uid, Action: usersrpc.LifecycleGet})
 	if err != nil {
 		return err
 	}

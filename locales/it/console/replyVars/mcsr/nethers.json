@@ -1,0 +1,22 @@
+{
+  "player": {
+    "name": "Giocatore",
+    "hint": "Il giocatore collegato",
+    "desc": "Il giocatore collegato."
+  },
+  "nethers": {
+    "name": "Nether",
+    "hint": "Ingressi nel Nether in questa sessione",
+    "desc": "Ingressi nel Nether in questa sessione."
+  },
+  "nether": {
+    "name": "Media nether",
+    "hint": "Split medio nether",
+    "desc": "Split medio nether."
+  },
+  "nph": {
+    "name": "Nether/ora",
+    "hint": "Ritmo ingressi nel Nether",
+    "desc": "Ritmo ingressi nel Nether."
+  }
+}

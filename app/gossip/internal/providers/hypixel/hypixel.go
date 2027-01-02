@@ -37,7 +37,7 @@ type Config struct {
 	MojangRateLimit float64
 }
 
-const providerName = "hypixel"
+const providerName = gossiprpc.ProviderHypixel
 
 type api struct {
 	http          *core.HTTPClient
@@ -52,9 +52,9 @@ type api struct {
 func New(cfg Config, d provider.Deps) provider.Provider {
 	b := provider.NewProvider(providerName, d).Trusted()
 	p := newAPI(cfg, d, b)
-	b.Endpoint("uuid").Timeout(handlerTimeout).Handle(p.uuid)
+	b.Endpoint(gossiprpc.EndpointUUID).Timeout(handlerTimeout).Handle(p.uuid)
 	if cfg.APIKey != "" {
-		b.Endpoint("stats").Timeout(handlerTimeout).
+		b.Endpoint(gossiprpc.EndpointStats).Timeout(handlerTimeout).
 			Cached(statsTTL, negativeTTL).
 			Reply(statsErrReply).
 			Budget(p.statsBudget).
@@ -104,8 +104,6 @@ func (p *api) statsBudget(ctx context.Context, req gossiprpc.Request) error {
 	}
 	return p.buckets.Enforce(ctx, p.limiter, req.IsPremium)
 }
-
-func accountKey(account string) string { return strings.ToLower(strings.TrimSpace(account)) }
 
 type playerResponse struct {
 	Success bool `json:"success"`

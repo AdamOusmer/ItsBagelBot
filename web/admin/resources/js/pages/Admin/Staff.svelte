@@ -3,6 +3,7 @@
   // Proprietary. No license granted. See LICENSE.md.
 
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
   import { getAbortSignal, tick, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { enhance, type SubmitFunction } from '$app/forms';
@@ -110,7 +111,7 @@
   const selected = $derived((roster?.staff ?? []).find((member) => String(member.id) === inspector.selectedId));
   const canManageSelected = $derived(selected ? manageable(selected) : false);
   const canEditRole = $derived(creating || (canManageSelected && selected?.role !== 'owner'));
-  const canToggleAccess = $derived(canManageSelected && (selected?.active || selected?.role !== 'owner'));
+  const canToggleAccess = $derived(canManageSelected);
   const validDraft = $derived(draft !== null && draftComplete(draft));
   const editableDraft = $derived(canEditRole && inspector.dirty && validDraft);
   const canSave = $derived(!busy && editableDraft);
@@ -247,15 +248,15 @@
 <section class="screen active">
   <PageHead compact description={t('admin.staff.description')}>
     {t('admin.staff.titlePre')}<em>{t('admin.staff.titleEm')}</em>
+    {#snippet trailing()}
+      <Button variant="primary" disabled={busy} onclick={openNew}>
+        <Icon name="plus" size={16} />
+        {t('admin.staff.add')}
+      </Button>
+    {/snippet}
   </PageHead>
 
-  <StaffToolbar
-    bind:search
-    bind:access
-    {counts}
-    {busy}
-    onAdd={openNew}
-  />
+  <StaffToolbar bind:search bind:access {counts} />
 
   <DeckLayout easeOpen {inspecting} width="380px">
     <DeckList plain>
@@ -350,6 +351,7 @@
   <input type="hidden" name="login" value={selected?.login ?? ''} />
   <input type="hidden" name="display_name" value={selected?.display_name ?? ''} />
   <input type="hidden" name="role" value={selected?.role ?? ''} />
+  <input type="hidden" name="restore" value="true" />
 </form>
 
 <ConfirmDialog

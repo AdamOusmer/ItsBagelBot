@@ -38,7 +38,8 @@
   import { replayWithdrawn, withdrawReplay } from '#lib/session-replay';
   import { SITE } from '@bagel/kit/site-links';
   import { PAGE_ACTION, PAGE_DELAYED, PAGE_HINT, PAGE_HREF, PAGE_LABEL, PAGE_TOAST_OFF, PAGE_TOAST_ON, PUBLIC_PAGES, pageScope, type PublicPage } from '#lib/public-pages';
-  import type { DelegationGrant, DeviceGrantView, NotificationWire } from '#lib/wire/settings';
+  import type { DelegationGrant, DeviceGrantView } from '#lib/wire/settings';
+  import type { NotificationWire } from '@bagel/kit/notifications';
   import type { FetchKeyView } from '#lib/wire/commands';
 
   let data = $props();
@@ -295,6 +296,9 @@
       };
     };
 
+  function refreshGoneGrant(status?: number) {
+    if (status === 404) void invalidateAll();
+  }
   let revokeTarget = $state<DelegationGrant | null>(null);
   let revokeForm = $state<HTMLFormElement | null>(null);
   let revoking = $state(false);
@@ -355,6 +359,7 @@
       return async ({ result, update }) => {
         await update();
         if (result.type === 'success') closeEdit();
+        else if (result.type === 'failure') refreshGoneGrant(result.status);
       };
     }}
   >
@@ -755,7 +760,10 @@
   <form
     method="POST"
     action="?/revoke"
-    use:enhance={busyEnhance((b) => (revoking = b), (type) => type === 'success' && (revokeTarget = null))}
+    use:enhance={busyEnhance((b) => (revoking = b), (type, status) => {
+      if (type !== 'error') revokeTarget = null;
+      refreshGoneGrant(status);
+    })}
     bind:this={revokeForm}
     hidden
   >
@@ -860,6 +868,7 @@
 <DeleteAccountDialog
   open={deleteOpen}
   login={data.login ?? ''}
+  subscriptionRunning={data.subscriptionRunning}
   busy={deleting}
   onCancel={() => (deleteOpen = false)}
   onConfirm={() => deleteForm?.requestSubmit()}

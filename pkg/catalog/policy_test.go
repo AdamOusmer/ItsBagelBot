@@ -16,7 +16,7 @@ import (
 )
 
 func TestGiveawayLimitPins(t *testing.T) {
-	l := catalog.GiveawayLimits
+	l := catalog.GiveawayLimits()
 	pins := []struct {
 		name string
 		got  any
@@ -60,7 +60,7 @@ func TestGiveawayLimitPins(t *testing.T) {
 }
 
 func TestGiveawayRuleNumbersAreDerivedFromTheLimits(t *testing.T) {
-	l := catalog.GiveawayLimits
+	l := catalog.GiveawayLimits()
 	want := []catalog.GiveawayRuleNumber{
 		{Key: "min_points", Max: l.MaxPoints},
 		{Key: "min_watch_seconds", Max: l.MaxWatchHours * 3600},
@@ -198,7 +198,6 @@ var shippedContract = map[string]shippedModule{
 		sc("fn", everyone, stats), sc("fnstats", everyone, stats, "fortnitestats"), sc("fnseason", everyone, stats),
 		sc("fnsession", everyone, stats), sc("fnstore", everyone, stats, "itemshop", "fnshop"),
 	).protectReplay(),
-	"codm": mod(optIn, sc("codm", everyone, stats, "codmprofile", "codmrank")),
 	"clashroyale": mod(optIn,
 		sc("cr", everyone, stats), sc("crstats", everyone, stats, "clashroyale"), sc("crdecks", everyone, stats, "crdeck"),
 		sc("crranked", everyone, stats, "crpol"), sc("crroad", everyone, stats, "crtrophy"),
@@ -219,8 +218,9 @@ var shippedContract = map[string]shippedModule{
 		sc("winner", everyone, short).yields(),
 	),
 	"queue": mod(optIn,
-		sc("queue", everyone, noDelay), sc("join", everyone, noDelay), sc("leave", everyone, noDelay), sc("list", everyone, short, "queuelist"),
-	),
+		sc("queue", everyone, noDelay), sc("join", everyone, noDelay), sc("leave", everyone, noDelay),
+		sc("pos", everyone, noDelay, "position").userCooldown(short), sc("list", everyone, short, "queuelist"),
+	).protectReplay(),
 	"quotes": mod(optIn, sc("quote", everyone, noDelay, "quotes"), sc("quoteadd", everyone, noDelay, "addquote")),
 	"loyalty": mod(optIn,
 		sc("points", everyone, short), sc("setpoints", mods, noDelay), sc("watchtime", everyone, short), sc("leaderboard", everyone, stats, "top"),

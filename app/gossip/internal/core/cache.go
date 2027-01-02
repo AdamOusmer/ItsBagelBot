@@ -17,6 +17,8 @@ import (
 )
 
 type Store interface {
+	Increment(context.Context, string, time.Duration) (int64, error)
+	ExtendCooldown(context.Context, string, time.Duration) error
 	Get(ctx context.Context, key string) ([]byte, bool, error)
 	// val may be a pooled buffer recycled once Set returns; implementations must not retain it.
 	Set(ctx context.Context, key string, val []byte, ttl time.Duration) error
@@ -48,6 +50,14 @@ func (s *ValkeyStore) Get(ctx context.Context, key string) ([]byte, bool, error)
 
 func (s *ValkeyStore) Set(ctx context.Context, key string, val []byte, ttl time.Duration) error {
 	return s.kv.SetBytes(ctx, pkg_valkey.Key{Name: key, TTL: ttl}, codec.Pack(val))
+}
+
+func (s *ValkeyStore) Increment(ctx context.Context, key string, ttl time.Duration) (int64, error) {
+	return pkg_valkey.Incr(ctx, pkg_valkey.Primary(s.c), key, ttl)
+}
+
+func (s *ValkeyStore) ExtendCooldown(ctx context.Context, key string, wait time.Duration) error {
+	return s.kv.ExtendCooldown(ctx, key, wait)
 }
 
 func (s *ValkeyStore) SetNX(ctx context.Context, key string, ttl time.Duration) (bool, error) {
@@ -82,9 +92,18 @@ func Key(provider, endpoint, id string) string {
 func CacheID(parts ...string) string {
 	folded := make([]string, len(parts))
 	for i, part := range parts {
-		folded[i] = strings.ToLower(strings.TrimSpace(part))
+		folded[i] = LowerASCII(strings.TrimSpace(part))
 	}
 	return strings.Join(folded, ":")
+}
+
+func LowerASCII(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= 'A' && r <= 'Z' {
+			return r + ('a' - 'A')
+		}
+		return r
+	}, s)
 }
 
 type cacheEnvelope[T any] struct {
@@ -237,4 +256,36 @@ func (c *Cache) Exists(ctx context.Context, key string) (bool, error) {
 
 func (c *Cache) Claim(ctx context.Context, key string, ttl time.Duration) (bool, error) {
 	return c.store.SetNX(ctx, key, ttl)
+}
+
+func (c *Cache) Increment(ctx context.Context, key string, ttl time.Duration) (int64, error) {
+	stripe := c.stripe(key)
+	stripe.Lock()
+	defer stripe.Unlock()
+	stripe.generation.Add(1)
+	return c.store.Increment(ctx, key, ttl)
+}
+
+func (c *Cache) ExtendCooldown(ctx context.Context, key string, wait time.Duration) error {
+	stripe := c.stripe(key)
+	stripe.Lock()
+	defer stripe.Unlock()
+	stripe.generation.Add(1)
+	return c.store.ExtendCooldown(ctx, key, wait)
+}
+
+type RefreshPolicy struct {
+	Key         string
+	TTL         time.Duration
+	NegativeTTL time.Duration
+	MaxAge      time.Duration
+	Admit       func(context.Context) error
+}
+
+func CachedWithin[T any](ctx context.Context, c *Cache, policy RefreshPolicy, fetch func(context.Context) (T, error)) (T, error) {
+	f := envelopeFlight[T]{ttl: policy.TTL, negativeTTL: policy.NegativeTTL, fetch: fetch}
+	return cacheFlight[T, envelopeFlight[T]]{
+		cache: c, key: policy.Key, admit: policy.Admit, source: f,
+		minFresh: time.Now().Add(policy.TTL - policy.MaxAge).UnixMilli(),
+	}.resolve(ctx)
 }

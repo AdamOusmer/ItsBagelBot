@@ -9,6 +9,7 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/module"
 	catalog "ItsBagelBot/internal/domain/analytics"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/codec"
 
@@ -108,7 +109,7 @@ func (r *Registry) indexCommands(log *zap.Logger, m module.Module) {
 			r.bind(log, m, cmd, alias)
 		}
 		if m.Kind != module.KindCore {
-			r.needViews[chatType] = true
+			r.needViews[eventsub.ChatMessage] = true
 		}
 	}
 }
@@ -201,7 +202,7 @@ func moduleLabel(m module.Module) string {
 }
 
 func moduleBeta(reg *Registry, name string) bool {
-	for _, m := range reg.For(chatType) {
+	for _, m := range reg.For(eventsub.ChatMessage) {
 		if m.Name == name {
 			return m.Beta
 		}

@@ -5,6 +5,7 @@ import type { HTMLAttributes } from 'astro/types';
 
 import '../styles/elements/shell.css';
 import { uiI18n } from './i18n';
+import Icon from './Icon.astro';
 import Brand from './Brand.astro';
 import Button from './Button.astro';
 import ButtonLink from './ButtonLink.astro';
@@ -39,10 +40,21 @@ const {
 } = Astro.props;
 
 const classes = topbarClasses({ showBrand, context, className });
-const avatar = context?.subject ? bolota(context.subject, { size: 28, background: false, title: context.subject }) : '';
+const session = context?.sharedLabel || context?.actingLabel;
+const avatar = context?.subject ? bolota(context.subject, { size: session ? 34 : 28, background: false, title: context.subject }) : '';
 const hasAccount = Astro.slots.has('account');
 ---
 
-<header class={classes} {...rest}>{showBrand && <Brand title={brand.title} sub={brand.sub} href={brand.href} logoSrc={brand.logoSrc} logoAlt={brand.logoAlt} size="sm" logoShape={brand.logoShape} />}{crumbs.length > 0 && <nav class="bb-topbar__crumb" aria-label={crumbLabel}><ol>{crumbs.map((crumb, i) => (
+<header class={classes} {...rest}>{showBrand && !session && <Brand title={brand.title} sub={brand.sub} href={brand.href} logoSrc={brand.logoSrc} logoAlt={brand.logoAlt} size="sm" logoShape={brand.logoShape} />}{crumbs.length > 0 && <nav class="bb-topbar__crumb" aria-label={crumbLabel}><ol>{crumbs.map((crumb, i) => (
   <li class={i === crumbs.length - 1 ? 'is-current' : undefined}>{crumb.href ? <a href={crumb.href}>{crumb.label}</a> : <span aria-current="page">{crumb.label}</span>}</li>
-))}</ol></nav>}<div class="bb-topbar__grow"></div>{context && (<div class="bb-topbar-ctx" role="status" aria-label={context.statusText} title={context.scopesTitle}>{context.subject && (<span class="bb-topbar-ctx__avatar" aria-hidden="true"><Fragment set:html={avatar} /></span><span class="bb-topbar-ctx__text">{context.subjectPre && (<span class="bb-topbar-ctx__affix">{context.subjectPre}</span>)}<strong>{context.subject}</strong>{context.subjectPost && (<span class="bb-topbar-ctx__affix">{context.subjectPost}</span>)}</span>)}</div>)}{context && context.actions.length > 0 && (<div class="bb-topbar-ctx__actions">{context.actions.map((item) => item.formAction ? (<form method="POST" action={item.formAction} class={item.subtle ? 'bb-topbar-ctx__subtle' : undefined}><Button type="submit" variant="secondary" size="sm"><span class="bb-topbar-ctx__label">{item.label}</span>{item.compactLabel && (<span class="bb-topbar-ctx__compact">{item.compactLabel}</span>)}</Button></form>) : (<ButtonLink href={item.href ?? '/'} variant="secondary" size="sm" class={item.subtle ? 'bb-topbar-ctx__subtle' : undefined}><span class="bb-topbar-ctx__label">{item.label}</span>{item.compactLabel && (<span class="bb-topbar-ctx__compact">{item.compactLabel}</span>)}</ButtonLink>))}</div>)}{clock && <span class="bb-topbar__clock" aria-hidden="true">{clockText}</span>}{hasAccount && <div class:list={['bb-topbar__account', railed && 'bb-topbar__account--railed']}><slot name="account" /></div>}<slot name="actions" /></header>
+))}</ol></nav>}<div class="bb-topbar__grow"></div>{context && (<div class="bb-topbar-ctx" role="status" aria-label={context.statusText} title={context.scopesTitle}>{context.subject && (<span class="bb-topbar-ctx__avatar" aria-hidden="true"><Fragment set:html={avatar} /></span><span class="bb-topbar-ctx__text">{session ? (
+  <>
+    <strong>{context.subjectPre}{context.subject}{context.subjectPost}</strong>
+    <span class="bb-topbar-ctx__roles">
+      {context.sharedLabel && <span class="bb-topbar-ctx__shared"><Icon name="users" size={15} />{context.sharedLabel}</span>}
+      {context.actingLabel && <span class="bb-topbar-ctx__acting"><Icon name="moderation" size={15} /><span>{context.actingLabel}</span></span>}
+    </span>
+  </>
+) : (
+  <>{context.subjectPre && <span class="bb-topbar-ctx__affix">{context.subjectPre}</span>}<strong>{context.subject}</strong>{context.subjectPost && <span class="bb-topbar-ctx__affix">{context.subjectPost}</span>}</>
+)}</span>)}</div>)}{context && context.actions.length > 0 && (<div class="bb-topbar-ctx__actions">{context.actions.map((item) => item.formAction ? (<form method="POST" action={item.formAction} class={item.subtle ? 'bb-topbar-ctx__subtle' : undefined}><Button type="submit" variant="secondary" size="sm"><span class="bb-topbar-ctx__label">{item.label}</span>{!session && item.compactLabel && (<span class="bb-topbar-ctx__compact">{item.compactLabel}</span>)}</Button></form>) : (<ButtonLink href={item.href ?? '/'} variant="secondary" size="sm" class={item.subtle ? 'bb-topbar-ctx__subtle' : undefined}><span class="bb-topbar-ctx__label">{item.label}</span>{!session && item.compactLabel && (<span class="bb-topbar-ctx__compact">{item.compactLabel}</span>)}</ButtonLink>))}</div>)}{clock && <span class="bb-topbar__clock" aria-hidden="true">{clockText}</span>}{hasAccount && <div class:list={['bb-topbar__account', railed && 'bb-topbar__account--railed']}><slot name="account" /></div>}<slot name="actions" /></header>

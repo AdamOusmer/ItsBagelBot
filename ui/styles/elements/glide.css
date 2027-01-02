@@ -17,11 +17,12 @@
       rgba(var(--bb-white-pure-rgb), 0.035);
     box-shadow: var(--bb-depth-1);
     opacity: 0;
+    --glide-motion: var(--selection-motion, var(--bb-dur-slow) var(--bb-ease-out-expo));
     transition:
-      top var(--bb-dur-slow) var(--bb-ease-out-expo),
-      left var(--bb-dur-slow) var(--bb-ease-out-expo),
-      width var(--bb-dur-slow) var(--bb-ease-out-expo),
-      height var(--bb-dur-slow) var(--bb-ease-out-expo),
+      top var(--glide-motion),
+      left var(--glide-motion),
+      width var(--glide-motion),
+      height var(--glide-motion),
       opacity var(--bb-dur-fast) ease;
   }
 

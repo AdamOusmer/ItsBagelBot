@@ -1,0 +1,22 @@
+{
+  "lastmatch.decay": "(decadimento)",
+  "lastmatch.draw": "pareggiato",
+  "lastmatch.empty": "nessuna partita trovata",
+  "lastmatch.forfeit": "(resa)",
+  "lastmatch.loss": "perso",
+  "lastmatch.win": "vinto",
+  "leaderboard.empty": "ancora nessuno in classifica",
+  "pace.empty": "nessun ritmo registrato in questa sessione",
+  "pace.nofort": "nessuna fortezza recente registrata",
+  "pb.empty": "nessun record personale ancora (%s)",
+  "pb.window.alltime": "di sempre",
+  "pb.window.daily": "giornaliero",
+  "pb.window.monthly": "mensile",
+  "pb.window.ranked": "ranked",
+  "pb.window.weekly": "settimanale",
+  "race.empty": "nessun tempo inviato per la gara di questa settimana",
+  "race.noplayer": "nessun tempo nella gara di questa settimana",
+  "record.usage": "Uso: !record <giocatore> [giocatore2]",
+  "session.started": "monitoraggio sessione appena iniziato (%s elo), chiedi di nuovo dopo una partita!",
+  "unrated": "non classificato"
+}

@@ -6,6 +6,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -23,19 +24,16 @@ import (
 )
 
 const (
-	loyalCounterChannelPrefix = "loyal:cnt:c:"
-	loyalCounterViewerPrefix  = "loyal:cnt:v:"
-	loyalBalancePrefix        = "loyal:bal:"
-)
-
-const (
 	counterTTL               = 12 * time.Hour
 	balanceTTL               = time.Minute
 	scopeCacheTTL            = 5 * time.Minute
 	scopeCacheCapacity int64 = 4096
 )
 
-var ErrReservedCounter = errors.New("reserved counter name")
+var (
+	ErrReservedCounter = errors.New("reserved counter name")
+	errStoredValue     = errors.New("stored counter value not read")
+)
 
 type ValkeyLoyaltyStore struct {
 	client   valkey.Client
@@ -72,11 +70,11 @@ type counterRef struct {
 }
 
 func (r counterRef) channelKey() string {
-	return cache.PairKey(loyalCounterChannelPrefix, r.broadcasterID, r.name)
+	return pkg_valkey.LoyaltyCounterChannelKey(r.broadcasterID, r.name)
 }
 
 func (r counterRef) viewerKey() string {
-	return cache.PairKey(loyalCounterViewerPrefix, r.broadcasterID, r.name)
+	return pkg_valkey.LoyaltyCounterViewerKey(r.broadcasterID, r.name)
 }
 
 func (r counterRef) scopeKey() string {
@@ -84,7 +82,7 @@ func (r counterRef) scopeKey() string {
 }
 
 func balanceKey(broadcasterID, viewerID uint64) string {
-	return cache.PairKey(loyalBalancePrefix, broadcasterID, strconv.FormatUint(viewerID, 10))
+	return pkg_valkey.LoyaltyBalanceKey(broadcasterID, viewerID)
 }
 
 func (s *ValkeyLoyaltyStore) Earn(e PointEarning) {
@@ -151,24 +149,25 @@ type resolvedBump struct {
 	command  string
 }
 
-func (s *ValkeyLoyaltyStore) CounterBump(ctx context.Context, b CounterBump) (int64, error) {
+func (s *ValkeyLoyaltyStore) CounterBump(ctx context.Context, b CounterBump) (int64, bool, error) {
 	name := NormalizeCounterName(b.Name)
 	if name == "" || b.Delta == 0 {
-		return 0, nil
+		return 0, false, nil
 	}
 	if data.SystemCounter(name) {
-		return 0, ErrReservedCounter
+		return 0, false, ErrReservedCounter
 	}
 	target, err := s.scope(ctx, b.BroadcasterID, name)
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	scope, viewerID, command := bumpTarget(target, b.Viewer.ID, NormalizeCounterName(b.Command))
 	resolved := resolvedBump{scope: scope, viewerID: viewerID, command: command}
 
 	value, err := s.bumpValue(ctx, b, name, resolved)
-	if err != nil {
-		return 0, err
+	known := err == nil
+	if !known && !errors.Is(err, errStoredValue) {
+		return 0, false, err
 	}
 
 	s.reporter.BumpContext(ctx, CounterBumpTarget{
@@ -178,7 +177,7 @@ func (s *ValkeyLoyaltyStore) CounterBump(ctx context.Context, b CounterBump) (in
 		Viewer:        bumpViewer(b.Viewer, viewerID),
 		Command:       command,
 	}, b.Delta)
-	return value, nil
+	return value, known, nil
 }
 
 func (s *ValkeyLoyaltyStore) bumpValue(ctx context.Context, b CounterBump, name string, resolved resolvedBump) (int64, error) {
@@ -199,12 +198,7 @@ func bumpViewer(viewer Viewer, viewerID uint64) Viewer {
 func (s *ValkeyLoyaltyStore) bumpChannel(ctx context.Context, broadcasterID uint64, name string, delta int64) (int64, error) {
 	key := counterRef{broadcasterID, name}.channelKey()
 	counter := pkg_valkey.SeededCounter{Key: key, TTL: counterTTL}
-	return counter.Bump(ctx, s.client, delta, func() int64 {
-		if c, found, loadErr := s.rpc.CounterGet(ctx, CounterTarget{BroadcasterID: broadcasterID, Name: name}); loadErr == nil && found {
-			return c.Value
-		}
-		return 0
-	})
+	return counter.Bump(ctx, s.client, delta, s.storedValue(ctx, CounterTarget{BroadcasterID: broadcasterID, Name: name}))
 }
 
 func (s *ValkeyLoyaltyStore) bumpEntry(ctx context.Context, b CounterBump, name string, resolved resolvedBump) (int64, error) {
@@ -212,12 +206,20 @@ func (s *ValkeyLoyaltyStore) bumpEntry(ctx context.Context, b CounterBump, name 
 	field := entryField(resolved.scope, viewerID, command)
 	key := counterRef{broadcasterID, name}.viewerKey()
 	counter := pkg_valkey.SeededCounter{Key: key, Field: field, TTL: counterTTL}
-	return counter.Bump(ctx, s.client, delta, func() int64 {
-		if c, found, loadErr := s.rpc.CounterGet(ctx, CounterTarget{BroadcasterID: broadcasterID, Name: name, ViewerID: viewerID, Command: command}); loadErr == nil && found {
-			return c.Value
+	target := CounterTarget{BroadcasterID: broadcasterID, Name: name, ViewerID: viewerID, Command: command}
+	return counter.Bump(ctx, s.client, delta, s.storedValue(ctx, target))
+}
+
+func (s *ValkeyLoyaltyStore) storedValue(ctx context.Context, target CounterTarget) func() (int64, error) {
+	return func() (int64, error) {
+		c, _, err := s.rpc.CounterGet(ctx, target)
+		if err != nil {
+			s.log.Warn("loyalty: stored counter value not read",
+				module.BIDField(target.BroadcasterID), zap.String("counter", target.Name), zap.Error(err))
+			return 0, fmt.Errorf("%w: %w", errStoredValue, err)
 		}
-		return 0
-	})
+		return c.Value, nil
+	}
 }
 
 func (s *ValkeyLoyaltyStore) CounterPeek(ctx context.Context, target CounterTarget) (loyaltyrpc.Counter, bool, error) {

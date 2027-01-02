@@ -47,6 +47,9 @@ func Subscribe(w Wiring, prefix string) error {
 	if err := l.subscribeSnapshots(w.RPCWiring, prefix); err != nil {
 		return err
 	}
+	if err := l.subscribeStreams(w.RPCWiring, prefix); err != nil {
+		return err
+	}
 
 	return bus.ServeVerbs(w.RPCWiring, prefix,
 		bus.At(loyaltyrpc.VerbBalanceGet, l.handleBalanceGet),
@@ -68,7 +71,7 @@ func Subscribe(w Wiring, prefix string) error {
 		bus.At(loyaltyrpc.VerbCounterList, l.handleCounterList),
 		bus.At(loyaltyrpc.VerbCounterBoard, l.handleCounterBoard),
 		bus.At(loyaltyrpc.VerbCounterEntries, l.handleCounterEntries),
-		bus.At("counter.trial", l.handleCounterTrial),
+		bus.At(loyaltyrpc.VerbCounterTrial, l.handleCounterTrial),
 		bus.At(loyaltyrpc.VerbCounterPromoteTrial, l.handlePromoteTrial),
 	)
 }
@@ -241,15 +244,16 @@ func (l *loyaltyRPC) handleCounterEntries(ctx context.Context, req loyaltyrpc.Re
 	if !ok {
 		return reply
 	}
-	rows, logins, err := l.repo.CounterEntries(ctx, repository.CounterRef{UserID: userID, Name: req.Name}, req.Limit)
+	page, err := l.repo.CounterEntries(ctx, repository.CounterRef{UserID: userID, Name: req.Name},
+		repository.EntryQuery{Limit: req.Limit, Offset: req.Offset, Search: req.Query})
 	if err != nil {
 		return l.fail("loyalty counter.entries", err)
 	}
-	entries := make([]loyaltyrpc.CounterEntry, 0, len(rows))
-	for _, e := range rows {
+	entries := make([]loyaltyrpc.CounterEntry, 0, len(page.Rows))
+	for _, e := range page.Rows {
 		login := e.ViewerLogin
 		if login == "" {
-			login = logins[e.ViewerID]
+			login = page.Logins[e.ViewerID]
 		}
 		entries = append(entries, loyaltyrpc.CounterEntry{
 			ViewerID:    strconv.FormatUint(e.ViewerID, 10),
@@ -259,7 +263,7 @@ func (l *loyaltyRPC) handleCounterEntries(ctx context.Context, req loyaltyrpc.Re
 			Value:       e.Value,
 		})
 	}
-	return loyaltyrpc.Reply{Entries: entries, Found: true}
+	return loyaltyrpc.Reply{Entries: entries, Total: page.Total, Found: true}
 }
 
 func (l *loyaltyRPC) queryCounter(ctx context.Context, req loyaltyrpc.Request, create bool) loyaltyrpc.Reply {

@@ -42,6 +42,7 @@ describe('lookup', () => {
     ['fr-CA', 'fr'],
     ['FR', 'fr'],
     ['de-DE', 'de'],
+    ['it-IT', 'it'],
     ['es-MX', 'es'],
     ['ru-RU', 'ru'],
     ['PT_BR', 'pt-br'],

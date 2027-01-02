@@ -23,32 +23,20 @@ var scriptTag = regexp.MustCompile(`<script[\s>]`)
 // A path added here posts without a CSRF token.
 var CSRFExcept = []string{"webhooks/*", "oauth/desktop/token", "u/*", "lang", "auth/logout"}
 
-func requestOrigin(r *web.Request, configured string) string {
-	if configured != "" {
-		return configured
-	}
-	scheme := "http"
-	if r.IsSecure() {
-		scheme = "https"
-	}
-	return scheme + "://" + r.Host
+func configuredOrigin(r *web.Request) string {
+	return services.From(r.Context()).Config.Origin
 }
 
 func RequestOrigin(r *web.Request) string {
-	return requestOrigin(r, services.From(r.Context()).Config.Origin)
+	return harden.RequestOrigin(r, configuredOrigin(r))
 }
 
 func SameOrigin(r *web.Request) bool {
-	return r.Header.Get("Origin") == RequestOrigin(r)
+	return harden.SameOrigin(r, configuredOrigin(r))
 }
 
 func RequireSameOrigin() web.Middleware {
-	return web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
-		if !SameOrigin(r) {
-			return web.Abort(http.StatusForbidden)
-		}
-		return next(r)
-	})
+	return harden.RequireSameOrigin(configuredOrigin)
 }
 
 func isImmutableAsset(path string) bool {

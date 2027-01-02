@@ -5,6 +5,7 @@ package feature_test
 
 import (
 	"bytes"
+	"cmp"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -13,6 +14,7 @@ import (
 
 	"go.laravel.com/laraveltest"
 
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/tests"
 )
 
@@ -81,6 +83,39 @@ func TestLangStoresAKnownLocaleAndRefusesAnOffsiteReturn(t *testing.T) {
 	}
 }
 
+func TestLangSavesTheAccountLocaleForCurrentSessionsOnly(t *testing.T) {
+	cases := []struct {
+		name   string
+		newRig func(*testing.T, func(*session.Session)) *tests.Rig
+		ended  bool
+		saves  int
+	}{
+		{"current staff", tests.NewViewAsRig, false, 1},
+		{"former staff", tests.NewViewAsRig, true, 0},
+		{"signed in before the account was deleted", tests.NewRig, true, 0},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var signedInID string
+			g := c.newRig(t, func(s *session.Session) {
+				s.IssuedAt -= 60
+				signedInID = cmp.Or(s.ImpersonatorID, s.UserID)
+			})
+			g.Svc.Config.Origin = "https://dashboard.test"
+			g.AnswerState(t, `{"status":"paid","active":true}`)
+			save := g.Svc.Config.Subjects.Dashboard + ".locale_set"
+			g.Answer(t, save, `{"ok":true}`)
+			if c.ended {
+				endSessions(g.Client, signedInID)
+			}
+			g.Client.WithHeader("Origin", "https://dashboard.test").Post("/lang", url.Values{"to": {"fr"}}).AssertRedirect("/")
+			if got := len(g.Seen(save)); got != c.saves {
+				t.Fatalf("locale saves = %d, want %d", got, c.saves)
+			}
+		})
+	}
+}
+
 func TestEventsRejectsAnonymousAndDelegate(t *testing.T) {
 	tests.New(t).Get("/events").AssertStatus(http.StatusUnauthorized)
 	d := tests.NewDelegateRig(t, nil)
@@ -95,6 +130,10 @@ func TestOneClickUnsubscribeCapsChunkedBody(t *testing.T) {
 	req.ContentLength = -1
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	client.Do(req).AssertStatus(http.StatusBadRequest)
+}
+
+func TestUnsubscribePageWorksWithoutSiteStorage(t *testing.T) {
+	tests.New(t).Get("/u/tok123").AssertOK().AssertInertia("Public/Unsubscribe").AssertDontSee("encryptHistory")
 }
 
 func TestResendWebhookRejectsInvalidSignature(t *testing.T) {

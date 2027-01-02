@@ -15,8 +15,12 @@ import (
 	"ItsBagelBot/internal/domain/automation"
 	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/internal/domain/outgress"
+	"ItsBagelBot/internal/domain/perm"
 	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/internal/utils"
+	"ItsBagelBot/pkg/catalog"
+	"ItsBagelBot/pkg/tmpl"
 
 	"go.uber.org/zap"
 )
@@ -40,6 +44,11 @@ type cmdAction struct {
 	run     func(cmdCall, cmdArgs)
 }
 
+type cmdWrite struct {
+	send          func(context.Context, string, projection.Command) (bool, error)
+	done, refused cmdReplyKey
+}
+
 var cmdActions = map[string]cmdAction{
 	"add":     {permKey: "addPerm", run: cmdCall.add},
 	"edit":    {permKey: "editPerm", run: cmdCall.edit},
@@ -51,18 +60,15 @@ var cmdActions = map[string]cmdAction{
 }
 
 func Cmd(d engine.Deps) module.Module {
-	log := d.Log
-	if log == nil {
-		log = zap.NewNop()
-	}
+	log := moduleLog(d)
 
-	m := module.FromCatalog("cmd")
+	m := module.FromCatalog(catalog.ModCmd)
 	m.Command("cmd").Run(cmdRun(d, log))
 	return m.Build()
 }
 
 func StreamEditors(d engine.Deps) module.Module {
-	m := module.FromCatalog("streameditors")
+	m := module.FromCatalog(catalog.ModStreamEditors)
 	m.Command("title").Run(streamFieldRun(d, streamFieldTitle))
 	m.Command("game").Run(streamFieldRun(d, streamFieldGame))
 	m.Command("tags").Run(streamFieldRun(d, streamFieldTags))
@@ -84,31 +90,24 @@ func cmdRun(d engine.Deps, log *zap.Logger) module.RunFunc {
 	}
 }
 
-var cmdManageRoles = map[string]module.Role{
-	"sub":         module.RoleSubscriber,
-	"vip":         module.RoleVIP,
-	"mod":         module.RoleModerator,
-	"lead_mod":    module.RoleLeadModerator,
-	"broadcaster": module.RoleBroadcaster,
-}
-
 func cmdRole(c *module.Context, permKey cmdPermKey) module.Role {
 	var cfg map[string]any
 	_ = c.Decode(&cfg)
-	perm, _ := cfg[string(permKey)].(string)
-	if role, ok := cmdManageRoles[perm]; ok {
-		return role
+	raw, _ := cfg[string(permKey)].(string)
+	// Managing commands is never open to everyone, and the parser's aliases are not stored values here.
+	level, ok := perm.Parse(raw)
+	if !ok || level == perm.Everyone {
+		return module.RoleModerator
 	}
-	return module.RoleModerator
+	return module.Role(level.Rank())
 }
 
 func (k cmdCall) add(args cmdArgs) {
-	name, response := splitFirst(string(args))
+	name, response := cmdTarget(args)
 	if !k.hasNameAndResponse(name, response) {
 		return
 	}
 
-	name = cmdName(name)
 	_, found, err := k.d.Proj.Command(k.ctx, k.c.BroadcasterID, name)
 	if err != nil {
 		k.log.Warn("cmd: add lookup failed", zap.String("name", name), k.c.BID(), zap.Error(err))
@@ -119,7 +118,8 @@ func (k cmdCall) add(args cmdArgs) {
 		return
 	}
 
-	k.save(projection.Command{Name: name, Response: response, IsActive: true, Perm: "everyone"}, "cmd.added")
+	added := projection.Command{Name: name, Response: response, IsActive: true, Perm: "everyone"}
+	k.write(added, cmdWrite{send: k.d.Commands.Create, done: "cmd.added", refused: "cmd.err.exists"})
 }
 
 // A custom command runs first, so taking this name would silence the recipe's time left command.
@@ -137,16 +137,16 @@ func (k cmdCall) recipeAnswersOn(name string) bool {
 }
 
 func (k cmdCall) edit(args cmdArgs) {
-	name, response := splitFirst(string(args))
+	name, response := cmdTarget(args)
 	if !k.hasNameAndResponse(name, response) {
 		return
 	}
-	k.change(name, "cmd.modified", func(cc *projection.Command) { cc.Response = response })
+	k.changeWithinLevel(name, "cmd.modified", func(cc *projection.Command) { cc.Response = response })
 }
 
 func cmdSetActive(active bool, replyKey cmdReplyKey) func(cmdCall, cmdArgs) {
 	return func(k cmdCall, args cmdArgs) {
-		name, _ := splitFirst(string(args))
+		name, _ := cmdTarget(args)
 		if name == "" {
 			reply(k.c, k.emit, i18n.T(k.c.Locale, "cmd.err.usage"), "", "")
 			return
@@ -156,33 +156,40 @@ func cmdSetActive(active bool, replyKey cmdReplyKey) func(cmdCall, cmdArgs) {
 }
 
 func (k cmdCall) perm(args cmdArgs) {
-	name, rest := splitFirst(string(args))
+	name, rest := cmdTarget(args)
 	perm, _ := splitFirst(rest)
 	perm = strings.ToLower(perm)
 	if name == "" || validate.Perm(perm) != nil {
 		k.reply("cmd.err.perm_usage", "")
 		return
 	}
-	k.change(name, "cmd.perm_set", func(cc *projection.Command) { cc.Perm = perm })
+	k.changeWithinLevel(name, "cmd.perm_set", func(cc *projection.Command) { cc.Perm = perm })
 }
 
 func (k cmdCall) remove(args cmdArgs) {
-	name, _ := splitFirst(string(args))
+	name, _ := cmdTarget(args)
 	if name == "" {
 		reply(k.c, k.emit, i18n.T(k.c.Locale, "cmd.err.usage"), "", "")
 		return
 	}
 
-	name = cmdName(name)
-	if err := k.d.Commands.Delete(k.ctx, k.c.Env.BroadcasterUserID, name); err != nil {
-		k.log.Warn("cmd: remove failed", zap.String("name", name), k.c.BID(), zap.Error(err))
+	cc, allowed := k.lookupWithinLevel(name)
+	if !allowed {
 		return
 	}
-	k.reply("cmd.removed", name)
+	k.write(cc, cmdWrite{send: k.d.Commands.Delete, done: "cmd.removed", refused: "cmd.err.updating"})
+}
+
+func cmdTarget(args cmdArgs) (name, rest string) {
+	name, rest = splitFirst(string(args))
+	return cmdName(name), rest
 }
 
 func cmdName(name string) string {
-	return strings.TrimPrefix(strings.ToLower(name), "!")
+	for tmpl.NormalizeName(name) != name {
+		name = tmpl.NormalizeName(name)
+	}
+	return name
 }
 
 func (k cmdCall) reply(key cmdReplyKey, command string) {
@@ -201,27 +208,60 @@ func (k cmdCall) hasNameAndResponse(name, response string) bool {
 	return true
 }
 
-func (k cmdCall) change(name string, replyKey cmdReplyKey, apply func(*projection.Command)) {
-	name = cmdName(name)
+func (k cmdCall) lookup(name string) (projection.Command, bool) {
 	cc, found, err := k.d.Proj.Command(k.ctx, k.c.BroadcasterID, name)
 	if err != nil {
 		k.log.Warn("cmd: lookup failed", zap.String("name", name), k.c.BID(), zap.Error(err))
-		return
+		return projection.Command{}, false
 	}
 	if !found {
 		k.reply("cmd.err.not_found", name)
-		return
 	}
-	apply(&cc)
-	k.save(cc, replyKey)
+	return cc, found
 }
 
-func (k cmdCall) save(cc projection.Command, replyKey cmdReplyKey) {
-	if err := k.d.Commands.Upsert(k.ctx, k.c.Env.BroadcasterUserID, cc); err != nil {
-		k.log.Warn("cmd: save failed", zap.String("name", cc.Name), k.c.BID(), zap.Error(err))
+func (k cmdCall) lookupWithinLevel(name string) (projection.Command, bool) {
+	cc, found := k.lookup(name)
+	if !found {
+		return cc, false
+	}
+	if required, _ := module.ParsePerm(cc.Perm); !k.c.Chatter().Allows(required) {
+		k.reply("cmd.err.above_level", cc.Name)
+		return cc, false
+	}
+	return cc, true
+}
+
+func (k cmdCall) changeWithinLevel(name string, replyKey cmdReplyKey, apply func(*projection.Command)) {
+	if cc, allowed := k.lookupWithinLevel(name); allowed {
+		k.applyChange(cc, replyKey, apply)
+	}
+}
+
+func (k cmdCall) change(name string, replyKey cmdReplyKey, apply func(*projection.Command)) {
+	cc, found := k.lookup(name)
+	if !found {
 		return
 	}
-	sendLine(k.c, k.emit, cmdReplyLine{text: i18n.T(k.c.Locale, string(replyKey)), user: k.c.Env.ChatterName(), command: cc.Name, role: cc.Perm})
+	k.applyChange(cc, replyKey, apply)
+}
+
+func (k cmdCall) applyChange(cc projection.Command, replyKey cmdReplyKey, apply func(*projection.Command)) {
+	apply(&cc)
+	k.write(cc, cmdWrite{send: k.d.Commands.Upsert, done: replyKey, refused: "cmd.err.updating"})
+}
+
+func (k cmdCall) write(cc projection.Command, w cmdWrite) {
+	applied, err := w.send(k.ctx, k.c.Env.BroadcasterUserID, cc)
+	if err != nil {
+		k.log.Warn("cmd: write failed", zap.String("write", string(w.done)), zap.String("name", cc.Name), k.c.BID(), zap.Error(err))
+		return
+	}
+	key := w.refused
+	if applied {
+		key = w.done
+	}
+	sendLine(k.c, k.emit, cmdReplyLine{text: i18n.T(k.c.Locale, string(key)), user: k.c.Env.ChatterName(), command: cc.Name, role: cc.Perm})
 }
 
 func cmdLink(ctx context.Context, c *module.Context, d engine.Deps, emit module.Emit) {
@@ -383,10 +423,7 @@ func streamMarkerRun(d engine.Deps) module.RunFunc {
 		if !moduleEnabled(ctx, d, c.BroadcasterID, "marker") {
 			return nil
 		}
-		desc := strings.TrimSpace(args)
-		if len([]rune(desc)) > streamTitleMax {
-			desc = string([]rune(desc)[:streamTitleMax])
-		}
+		desc := utils.TruncateRunes(strings.TrimSpace(args), streamTitleMax)
 		emit(&module.Output{
 			Type:          outgress.TypeStreamMarker,
 			BroadcasterID: c.Env.BroadcasterUserID,

@@ -1,0 +1,11 @@
+{
+  "cta": "Installa app",
+  "ariaLabel": "Installa ItsBagelBot come app",
+  "dismiss": "Chiudi",
+  "ios": {
+    "title": "Aggiungi alla schermata Home",
+    "step1": "Tocca il pulsante Condividi nella barra degli strumenti.",
+    "step2": "Scegli \"Aggiungi alla schermata Home\".",
+    "close": "Chiudi"
+  }
+}

@@ -402,8 +402,9 @@
             {@const required = !disabled && fieldRequired(node, field.key)}
             {@const tag = required ? t('flows.clarity.required') : undefined}
             {@const inNote = sharesNote(field, hint)}
+            {@const stacked = field.type === 'reward' || field.type === 'target'}
             {@const placeholder = node.config[field.key] === SETUP_URL ? t('flows.setup.addUrl') : fieldPlaceholder(t, spec, field, node)}
-            <fieldset class="field bb-field-row" class:bb-field-row--stack={field.type === 'reward'} class:stack={field.type === 'reward'} class:inactive={disabled} {disabled} inert={disabled} name={field.key} bind:this={fieldElements[field.key]} aria-label={label} tabindex="-1">
+            <fieldset class="field bb-field-row" class:bb-field-row--stack={stacked} class:stack={stacked} class:inactive={disabled} {disabled} inert={disabled} name={field.key} bind:this={fieldElements[field.key]} aria-label={label} tabindex="-1">
             {#if field.type === 'color'}
               <Field fit {label} {tag} error={inNote ? undefined : error} for="{uid}-{field.key}">
                 <ColorPicker

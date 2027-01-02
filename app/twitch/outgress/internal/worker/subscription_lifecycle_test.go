@@ -2,6 +2,7 @@ package worker
 
 import (
 	"ItsBagelBot/app/twitch/outgress/internal/twitch"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/pkg/codec"
 	"context"
 	"github.com/stretchr/testify/require"
@@ -26,7 +27,7 @@ func TestRecoveryScopeFailureDoesNotAbortNormalChatEnrollment(t *testing.T) {
 		if controlSubscription(spec.Type) {
 			return subscriptionResponse(403, `{"message":"subscription missing proper authorization"}`), nil
 		}
-		if spec.Type == twitch.ChatMessageType {
+		if spec.Type == eventsub.ChatMessage {
 			chat = true
 		}
 		return subscriptionResponse(202, `{}`), nil
@@ -68,12 +69,12 @@ func TestBotOwnershipExcludesIndependentStreamsAndOtherChatUsers(t *testing.T) {
 	require.True(t, w.botOwnedSubscription(sub))
 	sub.Type = "stream.online"
 	require.False(t, w.botOwnedSubscription(sub))
-	sub.Type = twitch.ChatMessageType
+	sub.Type = eventsub.ChatMessage
 	sub.Condition.UserID = "other"
 	require.False(t, w.botOwnedSubscription(sub))
 	sub.Condition.UserID = "bot"
 	require.True(t, w.botOwnedSubscription(sub))
-	sub.Type = twitch.ChatNotificationType
+	sub.Type = eventsub.ChatNotification
 	require.True(t, w.botOwnedSubscription(sub))
 	sub.Condition.UserID = "other"
 	require.False(t, w.botOwnedSubscription(sub))
@@ -106,12 +107,12 @@ func TestTransientRecoveryListenerFailureIsReturnedForDurableRetry(t *testing.T)
 func TestUserUpdateSubscriptionIsAttributedByUserID(t *testing.T) {
 	w := &Worker{botID: "bot"}
 	e := enrollment{broadcasterID: "42", conduitID: "conduit"}
-	sub := twitch.EventSubEntry{Type: twitch.UserUpdateType}
+	sub := twitch.EventSubEntry{Type: eventsub.UserUpdate}
 	sub.Transport.ConduitID = "conduit"
 	sub.Condition.UserID = "42"
 	require.True(t, ownedSub(sub, e))
 	require.True(t, w.botOwnedSubscription(sub))
 	sub.Condition.UserID = "43"
 	require.False(t, ownedSub(sub, e), "another broadcaster's user.update must not be cleaned up with this one")
-	require.Contains(t, w.requiredSubscriptionTypes("42"), twitch.UserUpdateType)
+	require.Contains(t, w.requiredSubscriptionTypes("42"), eventsub.UserUpdate)
 }

@@ -1,7 +1,7 @@
 <script lang="ts" module>
-  import type { Perm } from '@bagel/kit';
+  import { PERMS, type Perm } from '@bagel/kit';
 
-  export const COMMAND_LEVELS: readonly Perm[] = ['sub', 'vip', 'mod', 'lead_mod', 'broadcaster'];
+  export const COMMAND_LEVELS: readonly Perm[] = PERMS.filter((perm) => perm !== 'everyone');
 
   export function commandLevel(saved: string | undefined, fallback: Perm = 'mod'): Perm {
     return COMMAND_LEVELS.includes(saved as Perm) ? (saved as Perm) : fallback;

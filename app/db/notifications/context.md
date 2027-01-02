@@ -55,7 +55,8 @@ Other `ent/` files are generated from the two schemas.
   existing row and avoids another insert/cache invalidation.
 - User prefix `rpc.notifications`: `.list`, `.mark_read`, `.mark_peeked`.
   Lists combine broadcast and direct-to-user items, excluding global and
-  per-user expiry, then return receipt state plus unread count.
+  per-user expiry, then return receipt state plus unread count. User lists always
+  return an empty `created_by_login`; only the admin list names the sender.
 - Opening the bell creates receipts for previously unacknowledged candidates.
   A later full read updates the existing receipt's cutoff; peek preserves it.
 - Internal janitor defaults to `rpc.internal.notifications.cleanup`.

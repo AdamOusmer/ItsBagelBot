@@ -1,0 +1,22 @@
+{
+  "label": "Avvia un sondaggio",
+  "summary": "Lascia votare gli spettatori su una domanda",
+  "line": "Sondaggio: {title}",
+  "field": {
+    "title": {
+      "label": "Titolo"
+    },
+    "choices": {
+      "label": "Scelte (una per riga)"
+    },
+    "seconds": {
+      "label": "Durata (secondi)"
+    },
+    "extraVotes": {
+      "label": "Voti extra con i punti canale"
+    },
+    "pointsPerVote": {
+      "label": "Punti per voto"
+    }
+  }
+}

@@ -4,6 +4,7 @@
 package repository_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -60,6 +61,76 @@ func TestMigratePoweredKeepsTheExistingLink(t *testing.T) {
 	assert.Equal(t, [3]string{"system", "powered", "Powered by Bagel"}, [3]string{found.Kind, found.Template, found.Name})
 	assert.Equal(t, cfg, configOf(t, found))
 	assert.Empty(t, overlayChanges(t, pub), "the boot migration does not announce")
+}
+
+func TestPoweredLinkStaysDeletedAfterTheNextMigration(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		remove func(context.Context, *repository.Overlays, uint64) error
+	}{
+		{"overlay deleted", func(ctx context.Context, repo *repository.Overlays, id uint64) error {
+			return repo.DeleteOverlay(ctx, userID, id)
+		}},
+		{"account deleted", func(ctx context.Context, repo *repository.Overlays, _ uint64) error {
+			return repo.DeleteAccount(ctx, userID, time.Now().Add(time.Minute))
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			pub, repo := setup(t)
+			ctx := t.Context()
+			legacy, rotated, token := migrateAndRotate(t, repo)
+
+			require.NoError(t, tc.remove(ctx, repo, rotated.ID))
+			require.NoError(t, repo.MigratePowered(ctx))
+
+			for _, link := range []string{legacy.Token, token} {
+				_, err := repo.OverlayByHash(ctx, overlaysrpc.HashToken(link))
+				require.ErrorIs(t, err, repository.ErrNotFound)
+			}
+			list, err := repo.ListOverlays(ctx, userID)
+			require.NoError(t, err)
+			assert.Empty(t, list)
+			removed := data.PoweredOverlayChangedDTO{UserID: userID, PreviousToken: legacy.Token, Deleted: true, Overlay: &legacy}
+			assert.Equal(t, []data.PoweredOverlayChangedDTO{{UserID: userID, Overlay: &legacy}, removed}, changes(t, pub))
+		})
+	}
+}
+
+func migrateAndRotate(t *testing.T, repo *repository.Overlays) (overlaysrpc.PoweredOverlay, overlaysrpc.Overlay, string) {
+	t.Helper()
+	ctx := t.Context()
+	legacy, err := repo.Get(ctx, userID)
+	require.NoError(t, err)
+	require.NoError(t, repo.MigratePowered(ctx))
+	migrated, err := repo.OverlayByHash(ctx, overlaysrpc.HashToken(legacy.Token))
+	require.NoError(t, err)
+
+	rotated, token, err := repo.RotateOverlay(ctx, userID, migrated.ID)
+	require.NoError(t, err)
+	require.NoError(t, repo.MigratePowered(ctx))
+	list, err := repo.ListOverlays(ctx, userID)
+	require.NoError(t, err)
+	require.Len(t, list, 1)
+	require.Equal(t, overlaysrpc.HashToken(token), list[0].TokenHash)
+	return legacy, rotated, token
+}
+
+func TestDeletingAnotherOverlayKeepsThePoweredRow(t *testing.T) {
+	_, repo := setup(t)
+	ctx := t.Context()
+	want, err := repo.Get(ctx, userID)
+	require.NoError(t, err)
+	songs, _, err := repo.AddTemplate(ctx, userID, overlaysrpc.OverlayAddTemplateRequest{Template: "songqueue"})
+	require.NoError(t, err)
+	foreign, _, err := repo.AddTemplate(ctx, otherUserID, overlaysrpc.OverlayAddTemplateRequest{Template: "powered"})
+	require.NoError(t, err)
+
+	require.NoError(t, repo.DeleteOverlay(ctx, userID, songs.ID))
+	require.NoError(t, repo.DeleteOverlay(ctx, otherUserID, foreign.ID))
+
+	kept, err := repo.Find(ctx, userID)
+	require.NoError(t, err)
+	assert.Equal(t, want, kept)
 }
 
 func TestAddTemplateIsOnePerUserAndTemplate(t *testing.T) {
@@ -224,14 +295,71 @@ func TestPoweredStyleOnExistingLink(t *testing.T) {
 	require.ErrorIs(t, err, repository.ErrInvalidConfig)
 }
 
+func TestRankedLayoutsHaveIndependentSources(t *testing.T) {
+	_, repo := setup(t)
+	ctx := t.Context()
+	sources := map[string]string{}
+	layouts := []string{"detailed", "compact", "minimal", "bastion"}
+	for _, style := range layouts {
+		req := overlaysrpc.OverlayAddTemplateRequest{Template: "mcsr", Instance: true, Style: overlaysrpc.SongStyle(style)}
+		_, token, err := repo.AddTemplate(ctx, userID, req)
+		require.NoError(t, err)
+		sources[token] = style
+	}
+	require.Len(t, sources, len(layouts))
+	for token, style := range sources {
+		found, err := repo.OverlayByHash(ctx, overlaysrpc.HashToken(token))
+		require.NoError(t, err)
+		doc, err := overlays.Parse(found.Document)
+		require.NoError(t, err)
+		assert.Equal(t, style, doc.Widget.Settings["layout"])
+	}
+}
+
+func TestPetIsOneOverlayPerChannel(t *testing.T) {
+	_, repo := setup(t)
+	ctx := t.Context()
+	for _, tc := range []struct {
+		name string
+		req  overlaysrpc.OverlayAddTemplateRequest
+	}{
+		{"instance", overlaysrpc.OverlayAddTemplateRequest{Template: "pet", Instance: true}},
+		{"style", overlaysrpc.OverlayAddTemplateRequest{Template: "pet", Style: "flare"}},
+	} {
+		_, _, err := repo.AddTemplate(ctx, userID, tc.req)
+		require.ErrorIs(t, err, repository.ErrInvalidConfig, tc.name)
+	}
+
+	created, _, err := repo.AddTemplate(ctx, userID, overlaysrpc.OverlayAddTemplateRequest{Template: "pet"})
+	require.NoError(t, err)
+	found, err := repo.OverlayByOwner(ctx, userID, overlays.TemplatePet)
+	require.NoError(t, err)
+	assert.Equal(t, created, found)
+	_, err = repo.OverlayByOwner(ctx, otherUserID, overlays.TemplatePet)
+	require.ErrorIs(t, err, repository.ErrNotFound)
+
+	save := overlaysrpc.OverlaySaveRequest{OverlayRefRequest: overlaysrpc.OverlayRefRequest{ID: created.ID}, Revision: created.Revision}
+	_, err = repo.SaveOverlay(ctx, userID, save)
+	require.ErrorIs(t, err, repository.ErrInvalidConfig)
+}
+
 func TestLiveWidgetLinkKeepsItsKindAndRevision(t *testing.T) {
-	const kind = "chatbox"
+	for _, kind := range []string{"chatbox", "mcsr"} {
+		t.Run(kind, func(t *testing.T) { checkWidgetLink(t, kind) })
+	}
+}
+
+func checkWidgetLink(t *testing.T, kind string) {
+	settings := map[string]any{"moderationDelay": float64(5)}
+	if kind == "mcsr" {
+		settings = map[string]any{"layout": "minimal", "tint": true}
+	}
 	_, repo := setup(t)
 	ctx := t.Context()
 	created, token, err := repo.AddTemplate(ctx, userID, overlaysrpc.OverlayAddTemplateRequest{Template: kind, Instance: true})
 	require.NoError(t, err)
 	req := overlaysrpc.OverlaySaveRequest{OverlayRefRequest: overlaysrpc.OverlayRefRequest{ID: created.ID}, Revision: created.Revision,
-		Widget: &overlaysrpc.WidgetConfig{Kind: kind, Settings: map[string]any{"moderationDelay": float64(5)}}}
+		Widget: &overlaysrpc.WidgetConfig{Kind: kind, Settings: settings}}
 	_, err = repo.SaveOverlay(ctx, userID, req)
 	require.NoError(t, err)
 	_, err = repo.SaveOverlay(ctx, userID, req)

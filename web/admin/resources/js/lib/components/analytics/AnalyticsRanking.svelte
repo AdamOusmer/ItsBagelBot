@@ -26,7 +26,7 @@
 {/snippet}
 
 <div class="ranking">
-  <RankingCard {title} headingLevel={3} description={t(`admin.analytics.hint.${id}`)} {items} compact style="min-block-size: 100%;" footer={facts?.length ? factFooter : undefined}>
+  <RankingCard {title} headingLevel={3} description={t(`admin.analytics.hint.${id}`)} {items} compact plain footer={facts?.length ? factFooter : undefined}>
     {#snippet empty()}
       {#if bars}
         <EmptyState title={t('admin.analytics.noRows')} />

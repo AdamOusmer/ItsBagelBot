@@ -21,10 +21,12 @@ import (
 const CheckoutBaseURL = "https://checkout.tebex.io"
 
 var (
-	ErrMutationDisabled = errors.New("tebex subscription mutation is disabled until provider behavior is validated")
-	ErrCheckoutResponse = errors.New("tebex checkout response is incomplete or invalid")
-	ErrCheckoutUnknown  = errors.New("tebex checkout request outcome is unknown")
-	ErrUnsafeProtection = errors.New("subscription protection requires review")
+	ErrMutationDisabled  = errors.New("tebex subscription mutation is disabled until provider behavior is validated")
+	ErrCheckoutResponse  = errors.New("tebex checkout response is incomplete or invalid")
+	ErrCheckoutUnknown   = errors.New("tebex checkout request outcome is unknown")
+	ErrAgreementNotFound = errors.New("tebex checkout does not know this agreement")
+	ErrNotCancelled      = errors.New("tebex kept the agreement running")
+	ErrUnsafeProtection  = errors.New("subscription protection requires review")
 )
 
 type CheckoutConfig struct {
@@ -46,11 +48,13 @@ type PauseRequest struct {
 type RecurringProvider interface {
 	GetRecurring(context.Context, string) (RecurringPayment, error)
 	PauseRecurring(context.Context, string, time.Time) (RecurringPayment, error)
+	CancelRecurring(context.Context, string) error
 }
 
 type checkoutOperation struct {
 	Reference string
 	Pause     *PauseRequest
+	Cancel    bool
 }
 
 func NewCheckoutClient(cfg CheckoutConfig) (*CheckoutClient, error) {
@@ -103,6 +107,20 @@ func (c *CheckoutClient) PauseRecurring(ctx context.Context, reference string, u
 	return c.pauseAndVerify(ctx, checkoutOperation{Reference: reference, Pause: &PauseRequest{Status: "Paused", PausedUntil: until.UTC()}})
 }
 
+func (c *CheckoutClient) CancelRecurring(ctx context.Context, reference string) error {
+	after, err := c.execute(ctx, checkoutOperation{Reference: reference, Cancel: true})
+	if errors.Is(err, ErrAgreementNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !after.Settled() {
+		return fmt.Errorf("%w: status %q", ErrNotCancelled, after.Status)
+	}
+	return nil
+}
+
 func (c *CheckoutClient) pauseAndVerify(ctx context.Context, op checkoutOperation) (RecurringPayment, error) {
 	// Always read back after a mutation, even if its reply was lost.
 	_, mutationErr := c.execute(ctx, op)
@@ -140,6 +158,9 @@ func (c *CheckoutClient) execute(ctx context.Context, op checkoutOperation) (Rec
 		return RecurringPayment{}, ErrCheckoutUnknown
 	}
 	defer response.Body.Close()
+	if response.StatusCode == http.StatusNotFound {
+		return RecurringPayment{}, ErrAgreementNotFound
+	}
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		return RecurringPayment{}, fmt.Errorf("tebex checkout responded %d", response.StatusCode)
 	}
@@ -158,6 +179,9 @@ func (c *CheckoutClient) request(ctx context.Context, op checkoutOperation) (*ht
 			return nil, ErrUnsafeProtection
 		}
 		method, path, body = http.MethodPut, path+"/status", bytes.NewReader(data)
+	}
+	if op.Cancel {
+		method = http.MethodDelete
 	}
 	req, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(c.cfg.BaseURL, "/")+path, body)
 	if err != nil {

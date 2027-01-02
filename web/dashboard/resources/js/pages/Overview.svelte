@@ -15,7 +15,9 @@
   import OverviewGrid from '@bagel/ui/svelte/OverviewGrid.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
+  import { failureText } from '@bagel/kit';
   import { getI18n } from '@bagel/kit/i18n/context';
+  import { greetingKey } from '@bagel/kit/greeting';
   import { connectionUiState, mergeConnectionSignals, type ConnSignals, type ConnUi, type ChannelLifecycle } from '@bagel/kit/connection-state';
   import { toast } from '@bagel/ui/svelte/toast';
   import BotStatusPanel from '#lib/components/overview/BotStatusPanel.svelte';
@@ -25,6 +27,7 @@
   import LinkedSummary from '#lib/components/overview/LinkedSummary.svelte';
   import SetupProgress from '#lib/components/overview/SetupProgress.svelte';
   import StreamSection from '#lib/components/overview/StreamSection.svelte';
+  import RecentStreams from '#lib/components/overview/RecentStreams.svelte';
   import RetryButton from '#lib/components/overview/RetryButton.svelte';
   import ActivityLog from '#lib/components/overview/ActivityLog.svelte';
   import AnsweredTonight from '#lib/components/overview/AnsweredTonight.svelte';
@@ -35,12 +38,12 @@
     CONNECTION_POLL_TIMEOUT_MS,
     connectionPollDelay,
     connectionPollSettled,
-    type ConnectionPollGoal
+    type ConnectionPollGoal,
+    type ConnectionPollState
   } from '#lib/connection-poll';
   import {
     LIVE_LANES,
     LIVE_STALE_MS,
-    degradedStreamMeta,
     isFreshChannel,
     applyLiveFrame,
     type LiveLane,
@@ -54,10 +57,10 @@
   const logo = $derived(data.isPremium ? SITE_LOGO.premium : SITE_LOGO.standard);
   const isDelegate = $derived(!!data.delegateOf);
 
-  type Conn = { signals: ConnSignals; ui: ConnUi };
+  type Conn = { signals: ConnSignals; ui: ConnUi; chatDrop: string };
 
   function liveUi(c: Conn): ConnUi {
-    return connectionUiState(mergeConnectionSignals(c.signals, sub ? { sub: sub.state as ConnSignals['sub'], lifecycle: sub.lifecycle, lifecycleRevision: sub.lifecycleRevision, accountCreatedAt: sub.accountCreatedAt } : null));
+    return connectionUiState(mergeConnectionSignals(c.signals, sub ? { sub: sub.state, lifecycle: sub.lifecycle, lifecycleRevision: sub.lifecycleRevision, accountCreatedAt: sub.accountCreatedAt } : null));
   }
 
   const statusLabel = (s: string) =>
@@ -65,16 +68,9 @@
       ? t('overview.planUnknown')
       : t(`planLabel.${(['free', 'paid', 'vip'].includes(s) ? s : 'free')}`);
 
-  function greetingForHour(hour: number): string {
-    if (hour < 4) return t('overview.greetingLateNight');
-    if (hour < 12) return t('overview.greetingMorning');
-    if (hour < 17) return t('overview.greetingAfternoon');
-    return t('overview.greetingEvening');
-  }
-
   const NOW_TICK_MS = 15_000;
   let now = $state(Date.now());
-  const greeting = $derived(greetingForHour(new Date(now).getHours()));
+  const greeting = $derived(t(greetingKey(new Date(now).getHours())));
   onMount(() => {
     const id = setInterval(() => (now = Date.now()), NOW_TICK_MS);
     return () => clearInterval(id);
@@ -145,7 +141,7 @@
     pending = null;
   }
 
-  let sub = $state<{ state: string; error: string; lifecycle?: ChannelLifecycle; lifecycleRevision?: number; accountCreatedAt?: number } | null>(null);
+  let sub = $state<{ state: ConnSignals['sub']; error: string; chatDrop?: string; lifecycle?: ChannelLifecycle; lifecycleRevision?: number; accountCreatedAt?: number } | null>(null);
   let actionBusy = $state(false);
   let stopPoll: (() => void) | null = null;
 
@@ -156,7 +152,7 @@
     if (clearBusy) actionBusy = false;
   }
 
-  async function refreshSub(): Promise<string> {
+  async function refreshSub(): Promise<ConnectionPollState> {
     try {
       const r = await fetch('/substate');
       if (r.ok) {
@@ -221,7 +217,7 @@
       } else {
         await update({ reset: false });
         actionBusy = false;
-        actionError = t('overview.actionFailed');
+        actionError = failureText(result, t('overview.actionFailed'));
       }
     };
   }
@@ -235,8 +231,30 @@
       } else {
         await update({ reset: false });
         actionBusy = false;
-        toast('danger', t('overview.actionFailed'));
+        toast('danger', failureText(result, t('overview.actionFailed')));
       }
+    };
+  }
+
+  const CHAT_TEST_WAIT_MS = 3000;
+  let chatTestBusy = $state(false);
+
+  function reportChatTest() {
+    if (sub?.chatDrop === '') toast('success', t('overview.chatTestPassed'));
+    else toast('danger', t('overview.chatTestBlocked'));
+  }
+
+  function chatTestSubmit() {
+    chatTestBusy = true;
+    return async ({ result }: Enhanced) => {
+      if (result.type === 'success') {
+        await new Promise((done) => setTimeout(done, CHAT_TEST_WAIT_MS));
+        await refreshSub();
+        reportChatTest();
+      } else {
+        toast('danger', failureText(result, t('overview.actionFailed')));
+      }
+      chatTestBusy = false;
     };
   }
 </script>
@@ -286,25 +304,30 @@
     <PremiumStrip />
   {/if}
 
-  {#await Promise.all([deferred(data.stream), deferred(data.counters), deferred(data.volume), deferred(data.commands), deferred(data.conn), deferred(data.modules)])}
+  {#await Promise.all([deferred(data.stream), deferred(data.history), deferred(data.counters), deferred(data.volume), deferred(data.commands), deferred(data.conn), deferred(data.modules)])}
     <section class="ov-loading" aria-busy="true" aria-label={t('overview.loadingStream')}>
       <VisuallyHidden>{t('overview.loadingStream')}</VisuallyHidden>
       <SkeletonStack rows={1} height="178px" />
     </section>
-  {:then [meta, counters, volume, cd, c, md]}
+  {:then [meta, past, counters, volume, cd, c, md]}
     {@const currentMeta = live.stream ?? meta}
-    {@const fresh = isFreshChannel(currentMeta, cd)}
+    {@const history = live.history ?? past}
+    {@const fresh = isFreshChannel(currentMeta, history, cd)}
     {#if fresh}
       {@render setup(c, cd.total > 0, md.switchedOn > 0)}
     {/if}
     <StreamSection
-      meta={staleLanes.has('stream') ? degradedStreamMeta() : currentMeta}
+      meta={currentMeta}
+      {history}
       counters={live.counters ?? counters}
       volume={live.volume ?? volume}
       {now}
       stale={streamStale}
       slim={fresh}
     />
+    {#if history.recent.length}
+      <RecentStreams streams={history.recent} />
+    {/if}
   {/await}
 
   <OverviewGrid style="--ov-gap: var(--overview-space); column-gap: clamp(40px, 5vw, 80px)">
@@ -312,7 +335,7 @@
       {#await deferred(data.feed)}
         <Skeleton variant="block" height="280px" />
       {:then feed}
-        <ActivityLog feed={live.feed ?? feed} stale={staleLanes.has('feed')} />
+        <ActivityLog feed={live.feed ?? feed} {now} stale={staleLanes.has('feed')} />
       {/await}
     {/snippet}
 
@@ -323,7 +346,7 @@
         <AnsweredTonight top={commands.top ?? []} answered={live.answered ?? answered} />
       {/await}
 
-      {#await Promise.all([deferred(data.commands), deferred(data.shares)]) then [cd, sh]}
+      {#await Promise.all([deferred(data.commands), deferred(data.shares), deferred(data.conn)]) then [cd, sh, c]}
         <NeedsAttention
           active={cd.active}
           total={cd.total}
@@ -331,6 +354,9 @@
           pendingShares={sh.pending}
           sharesOk={sh.ok}
           twitchScopeGap={data.twitchScopeGap}
+          chatDrop={sub?.chatDrop ?? c.chatDrop}
+          {chatTestBusy}
+          {chatTestSubmit}
         />
       {/await}
 
@@ -351,12 +377,12 @@
         />
       {/await}
 
-  {#await Promise.all([deferred(data.commands), deferred(data.conn), deferred(data.modules), deferred(data.stream)])}
+  {#await Promise.all([deferred(data.commands), deferred(data.conn), deferred(data.modules), deferred(data.stream), deferred(data.history)])}
     <section class="ov-loading" aria-busy="true" aria-label={t('overview.loadingCommands')}>
       <VisuallyHidden>{t('overview.loadingCommands')}</VisuallyHidden>
       <SkeletonStack rows={3} height="52px" />
     </section>
-  {:then [cd, c, md, meta]}
+  {:then [cd, c, md, meta, past]}
     {#if !cd.ok}
       <section class="ov-top" aria-labelledby="ov-cmd-h">
         <Heading level={6} as="h2" variant="title" id="ov-cmd-h">{t('overview.topCommands')}</Heading>
@@ -370,7 +396,7 @@
           {/snippet}
         </AlertBanner>
       </section>
-    {:else if !cd.top.length && !isFreshChannel(meta, cd)}
+    {:else if !cd.top.length && !isFreshChannel(live.stream ?? meta, live.history ?? past, cd)}
       {@render setup(c, cd.total > 0, md.switchedOn > 0)}
     {/if}
   {/await}

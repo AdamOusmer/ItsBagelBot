@@ -2,10 +2,9 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
-  import { page } from '$app/state';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { DEFAULT_VOICE, type CloudVoice } from '@bagel/kit/voice-plan';
-  import Button from '@bagel/ui/svelte/Button.svelte';
+  import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
   import PremiumGate from '#lib/components/shared/PremiumGate.svelte';
   import TextLink from '@bagel/ui/svelte/TextLink.svelte';
   import { PREMIUM_MONTHLY_CAD } from '#lib/premium-price';
@@ -27,11 +26,10 @@
         </h1>
       {/snippet}
       {#snippet tail()}
-        <form class="buy" method="POST" action="/billing?/subscribe&board={page.data.board}">
+        <div class="buy">
           <p class="price"><span class="amount">{price}</span><span class="per"><bb-fit><span data-fit="">{t('billing.perMonth')}</span></bb-fit></span></p>
-          <input type="hidden" name="plan" value="monthly" />
-          <Button type="submit" variant="primary" block>{t('billing.premiumGateCta')}</Button>
-        </form>
+          <ButtonLink variant="primary" block href="/billing?subscribe=1">{t('billing.premiumGateCta')}</ButtonLink>
+        </div>
         <div class="plans"><TextLink href="/billing" label={t('billing.premiumGateLink')} /></div>
       {/snippet}
     </VoiceTuner>

@@ -13,6 +13,7 @@ import (
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/idempotency"
+
 	"go.uber.org/zap"
 )
 

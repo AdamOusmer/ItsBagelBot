@@ -49,6 +49,11 @@
     font: inherit;
     cursor: pointer;
     user-select: none;
+    transition: background-color var(--bb-dur-fast) ease;
+  }
+
+  .bb-row__primary[href]:is(:hover, :focus-visible) {
+    --row-link-reveal: 1;
   }
 
   .bb-row__primary:hover {
@@ -154,6 +159,19 @@
     .bb-row--stack-actions .bb-row__actions {
       flex-basis: 100%;
       padding: 0 14px var(--bb-space-3) var(--row-actions-indent, 14px);
+    }
+  }
+
+  @container (max-width: 640px) {
+    .bb-row--corner-actions {
+      position: relative;
+    }
+
+    .bb-row--corner-actions .bb-row__actions {
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline-end: 0;
+      min-block-size: 44px;
     }
   }
 }

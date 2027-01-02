@@ -3,7 +3,10 @@
 
 package module
 
-import "ItsBagelBot/internal/domain/event/lane"
+import (
+	"ItsBagelBot/internal/domain/event/lane"
+	"ItsBagelBot/internal/domain/perm"
+)
 
 type Role int
 
@@ -25,15 +28,9 @@ var badgeRoles = map[string]Role{
 	"founder":        RoleSubscriber,
 }
 
-var permRoles = map[string]Role{
-	"everyone":    RoleEveryone,
-	"sub":         RoleSubscriber,
-	"subscriber":  RoleSubscriber,
-	"vip":         RoleVIP,
-	"mod":         RoleModerator,
-	"moderator":   RoleModerator,
-	"lead_mod":    RoleLeadModerator,
-	"broadcaster": RoleBroadcaster,
+var permAliases = map[string]perm.Level{
+	"subscriber": perm.Sub,
+	"moderator":  perm.Mod,
 }
 
 func ParseRole(env lane.Envelope) Role {
@@ -49,14 +46,19 @@ func ParseRole(env lane.Envelope) Role {
 	return role
 }
 
-func ParsePerm(perm string) Role {
-	if perm == "" {
-		return RoleEveryone
+// ParsePerm reports an unknown value as broadcaster only; a caller reading a held role, not a required one, must use Everyone instead.
+func ParsePerm(raw string) (Role, bool) {
+	if raw == "" {
+		return RoleEveryone, true
 	}
-	if r, ok := permRoles[perm]; ok {
-		return r
+	level, ok := permAliases[raw]
+	if !ok {
+		level, ok = perm.Parse(raw)
 	}
-	return RoleEveryone
+	if !ok {
+		return RoleBroadcaster, false
+	}
+	return Role(level.Rank()), true
 }
 
 func (r Role) Allows(required Role) bool { return r >= required }
