@@ -95,6 +95,7 @@ export const SNACKS = {
   bagel: {
     shape: bagel,
     lift: 0.13,
+    grip: 0.23,
     inside: '#ffe6b8',
     crumbs: ['#e9a660', '#d98440', '#fff3d6'],
     bites: [{ at: [0.04, 0.02, -0.36], r: 0.2 }, { at: [-0.25, 0.02, -0.2], r: 0.25 }]
@@ -102,6 +103,7 @@ export const SNACKS = {
   cookie: {
     shape: cookie,
     lift: 0.075,
+    grip: 0.23,
     inside: '#f2cb92',
     crumbs: ['#d99a55', '#8a5230', '#efbd7e'],
     bites: [{ at: [0.05, 0.02, -0.36], r: 0.2 }, { at: [-0.24, 0.02, -0.2], r: 0.22 }]
@@ -109,6 +111,7 @@ export const SNACKS = {
   cupcake: {
     shape: cupcake,
     lift: 0.25,
+    grip: 0.16,
     upright: true,
     inside: '#f6d9a4',
     crumbs: ['#ffb3cf', '#fff3f7', '#d99a55'],
@@ -117,6 +120,7 @@ export const SNACKS = {
   pizza: {
     shape: pizza,
     lift: 0.07,
+    grip: 0.23,
     inside: '#ffe9b0',
     crumbs: ['#ffd166', '#e8564a', '#e0a058'],
     bites: [{ at: [0, 0, -0.42], r: 0.21 }, { at: [0.02, 0, -0.18], r: 0.2 }]

@@ -41,6 +41,7 @@ type PlayerQueueIDs struct {
 	ProgressMS  int64
 	CurrentID   string
 	UpcomingIDs []string
+	Songs       []string
 }
 
 type Requests interface {

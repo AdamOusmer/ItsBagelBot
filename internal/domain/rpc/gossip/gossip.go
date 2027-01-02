@@ -4,6 +4,7 @@
 package gossiprpc
 
 import (
+	"slices"
 	"time"
 
 	"ItsBagelBot/pkg/codec"
@@ -41,6 +42,7 @@ type Request struct {
 	ArtistID string `json:"artist_id,omitempty"`
 	Limit    int    `json:"limit,omitempty"`
 	Progress bool   `json:"progress,omitempty"`
+	Pending  string `json:"-"`
 
 	AccountType string `json:"account_type,omitempty"`
 	TimeWindow  string `json:"time_window,omitempty"`
@@ -153,17 +155,6 @@ type McsrSnapshotReply struct {
 	Nickname string `json:"nickname"`
 	Elo      int    `json:"elo"`
 	Error    string `json:"error,omitempty"`
-}
-
-type CODMProfileReply struct {
-	Player    string `json:"player"`
-	Level     int    `json:"level"`
-	Rank      string `json:"rank"`
-	RankClass int    `json:"rank_class"`
-	Rating    int    `json:"rating"`
-	Country   string `json:"country"`
-	ShortID   string `json:"short_id,omitempty"`
-	Error     string `json:"error,omitempty"`
 }
 
 type FortniteModeStats struct {
@@ -328,6 +319,21 @@ type SpotifyQueueReply struct {
 	Unchanged    bool           `json:"unchanged,omitempty"`
 	RetryAfterMS int64          `json:"retry_after_ms,omitempty"`
 	Error        string         `json:"error,omitempty"`
+
+	Source *SpotifyPlayerSource `json:"-"`
+}
+
+func (r SpotifyQueueReply) StillNext(track string) bool {
+	if r.Current == nil || r.Current.ID == track {
+		return false
+	}
+	return slices.ContainsFunc(r.UpNext, func(t SpotifyTrack) bool { return t.ID == track })
+}
+
+type SpotifyPlayerSource struct {
+	Device  string
+	Context string
+	Shuffle bool
 }
 
 type SpotifyApp struct {

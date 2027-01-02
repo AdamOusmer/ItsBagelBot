@@ -45,7 +45,7 @@ func (w jobsWiring) prepareSongs(d *provider.Deps) *songPages {
 	channels := songChannels{w.rpc}
 	store := songqueue.NewValkeySongQueueStore(w.store, 48*time.Hour, log)
 	store.MigrateLegacy = !w.cfg.SongQueueBridge
-	d.Songs = &songqueue.SpotifyQueueObserver{Policy: channels.policy, Resolve: channels.resolve, Songs: store, Pages: pages, Valkey: valkey.Primary(w.store), Now: time.Now}
+	d.Songs = &songqueue.SpotifyQueueObserver{Policy: channels.policy, Resolve: channels.resolve, Songs: store, Pages: pages, Valkey: valkey.Primary(w.store), Now: time.Now, Log: log}
 	pages.watch = songwatch.New(w.store, d.Songs.Observe, log)
 	pages.watch.MigrateLegacy = store.MigrateLegacy
 	return pages

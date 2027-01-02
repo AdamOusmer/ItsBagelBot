@@ -19,7 +19,7 @@ interface Overlay {
 }
 
 const overlays = import.meta.glob<Overlay>(
-    '../../../../locales/*/console/modules/catalog/{valorant,govee,fortnite,urchin,mcsr,clashroyale,codm,raffle,queue,gamble,duel}.json',
+    '../../../../locales/*/console/modules/catalog/{valorant,govee,fortnite,urchin,mcsr,clashroyale,raffle,queue,gamble,duel}.json',
     { eager: true, import: 'default' },
 );
 const chatTables = import.meta.glob<Record<string, string>>(
@@ -251,19 +251,6 @@ export const GAMES = {
         demo: [
             { viewer: VIEWER, typed: '!cr #P2LQ0GR', reply: 'stats' },
             { viewer: 'Cardistry', typed: '!cr decks', reply: 'decks' },
-        ],
-    },
-    codm: {
-        module: 'codm',
-        ns: 'codmStats',
-        path: '/codm-stats',
-        aiDoc: 'https://ai.itsbagelbot.com/features/codm.md',
-        relKey: 'landing.relCodm',
-        aliases: { codm: '!codmprofile, !codmrank' },
-        lookup: { command: 'codm', arg: 'iFerg' },
-        demo: [
-            { viewer: VIEWER, typed: '!codm iFerg', reply: 'profile' },
-            { viewer: 'Cardistry', typed: '!codmrank iFerg', reply: 'profile' },
         ],
     },
 } as const satisfies Record<string, GameSpec>;

@@ -97,7 +97,7 @@ func newAPI(cfg Config, d provider.Deps, b *provider.Builder) *api {
 	shared := cfg.RateLimit - system
 	budget := max(1, shared/3)
 	return &api{
-		systemBudget:  core.NewPacedBuckets("ratelimit:gossip:mcsr:system", system, rateWindowSeconds, 2*feedPages),
+		systemBudget:  core.NewPacedBuckets("ratelimit:gossip:mcsr:system", system, rateWindowSeconds, feedBurst),
 		overlayBudget: core.NewPacedBuckets("ratelimit:gossip:mcsr:overlays", budget, rateWindowSeconds, math.Floor(budget/40)),
 		http:          b.Client(base, headers, httpTimeout),
 		cache:         d.Cache,
@@ -753,7 +753,7 @@ func (p *api) versus(ctx context.Context, req gossiprpc.Request) any {
 	if err != nil {
 		msg := friendlyError(err)
 		if msg == "" {
-			log.Warn("mcsr versus fetch failed", zap.String("a", a), zap.String("b", b), zap.Error(err))
+			log.Warn("mcsr versus fetch failed", zap.String("player", a), zap.String("opponent", b), zap.Error(err))
 			msg = "stats lookup failed"
 		}
 		return gossiprpc.McsrRecordReply{PlayerA: a, PlayerB: b, Error: msg}

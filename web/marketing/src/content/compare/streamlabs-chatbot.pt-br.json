@@ -11,7 +11,7 @@
   "reviewed": "2026-10-13",
   "suits": [
     "Você quer que os espectadores adicionem faixas na sua fila real do Spotify, e você tem Spotify Premium.",
-    "Você transmite Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale ou CODM e quer consultas de jogos integradas.",
+    "Você transmite Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked ou Clash Royale e quer consultas de jogos integradas.",
     "Você quer recompensas de Pontos do Canal da Twitch para pedidos do Spotify ou para luzes Govee compatíveis.",
     "Você quer revisar comandos, timers e citações do Chatbot.db antes de salvar."
   ],
@@ -48,7 +48,7 @@
     },
     {
       "feature": "Estatísticas de jogos",
-      "us": "Módulos integrados cobrem Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked, Clash Royale e CODM. Por exemplo, vincule sua conta com “Entrar com a Riot” e use !val.",
+      "us": "Módulos integrados cobrem Valorant, Fortnite, Hypixel Bedwars, MCSR Ranked e Clash Royale. Por exemplo, vincule sua conta com “Entrar com a Riot” e use !val.",
       "them": "O guia oficial de extensões descreve scripts em Python e a instalação deles. Se suas consultas de jogos dependem de um script, verifique a fonte de dados e os requisitos de manutenção dele antes de substituí-lo.",
       "source": "https://streamlabs.com/content-hub/post/chatbot-scripts-desktop"
     },

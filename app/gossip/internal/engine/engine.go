@@ -88,6 +88,10 @@ func (e serverEndpoint) handle(ctx context.Context, msg *nats.Msg) {
 	outcome := core.ReplyOutcome(fetchCtx, body)
 	fetchStage.Observe(elapsed, outcome != "ok")
 	recordOutcome(txn, outcome)
+	if outcome != "ok" {
+		log.With(core.RouteFields(e.provider, e.spec.Name)...).With(core.RequestFields(req)...).Info("gossip request failed",
+			zap.String("outcome", outcome), zap.String("reason", core.ReplyReason(body)), zap.Duration("elapsed", elapsed))
+	}
 	e.respondAndLog(msg, start, txn, body)
 }
 

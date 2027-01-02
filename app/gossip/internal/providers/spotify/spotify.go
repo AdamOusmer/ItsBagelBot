@@ -45,6 +45,7 @@ const (
 	albumPath      = "/v1/albums/"
 	mePath         = "/v1/me"
 	nowPlayingPath = "/v1/me/player/currently-playing"
+	playerPath     = "/v1/me/player"
 	queuePath      = "/v1/me/player/queue"
 	nextPath       = "/v1/me/player/next"
 
@@ -562,6 +563,24 @@ type nowPlayingResponse struct {
 	Item       trackItem `json:"item"`
 }
 
+type playerResponse struct {
+	nowPlayingResponse
+	Shuffle bool `json:"shuffle_state"`
+	Device  struct {
+		ID   string `json:"id"`
+		Type string `json:"type"`
+	} `json:"device"`
+	Context struct {
+		URI string `json:"uri"`
+	} `json:"context"`
+}
+
+func (r playerResponse) source() *gossiprpc.SpotifyPlayerSource {
+	return &gossiprpc.SpotifyPlayerSource{
+		Device: r.Device.Type + " " + r.Device.ID[:min(len(r.Device.ID), 8)], Context: r.Context.URI, Shuffle: r.Shuffle,
+	}
+}
+
 func (p *api) nowPlaying(ctx context.Context, req gossiprpc.Request) any {
 	broadcaster := strings.TrimSpace(req.ChannelID)
 	if broadcaster == "" {
@@ -603,7 +622,7 @@ func (p *api) playerQueue(ctx context.Context, req gossiprpc.Request) gossiprpc.
 	}
 	known := strings.TrimSpace(req.TrackID)
 	if known == "" {
-		return p.readQueue(ctx, tok, req.Progress)
+		return p.readQueue(ctx, tok, req)
 	}
 	now, err := p.readNowPlaying(ctx, tok)
 	if err != nil {
@@ -612,21 +631,28 @@ func (p *api) playerQueue(ctx context.Context, req gossiprpc.Request) gossiprpc.
 	if now.Item.ID == known {
 		return now.unchanged()
 	}
-	reply := p.readQueue(followupRead(ctx), tok, false)
+	reply := p.readQueue(followupRead(ctx), tok, gossiprpc.Request{})
 	now.applyTo(&reply)
 	return reply
 }
 
-func (p *api) readQueue(ctx context.Context, tok accessToken, progress bool) gossiprpc.SpotifyQueueReply {
+func (p *api) readQueue(ctx context.Context, tok accessToken, req gossiprpc.Request) gossiprpc.SpotifyQueueReply {
 	var resp queueResponse
 	if err := p.do(ctx, tok, core.Request{Method: http.MethodGet, Path: queuePath}, &resp); err != nil {
 		return p.queueFailed("spotify queue read failed", err)
 	}
 	reply := resp.reply()
-	if progress && reply.Current != nil {
+	if wantsProgress(req, reply) {
 		p.attachProgress(followupRead(ctx), tok, &reply)
 	}
 	return reply
+}
+
+func wantsProgress(req gossiprpc.Request, reply gossiprpc.SpotifyQueueReply) bool {
+	if !req.Progress || reply.Current == nil {
+		return false
+	}
+	return req.Pending == "" || !reply.StillNext(req.Pending)
 }
 
 func (p *api) queueFailed(what string, err error) gossiprpc.SpotifyQueueReply {
@@ -682,9 +708,11 @@ func (q queueResponse) reply() gossiprpc.SpotifyQueueReply {
 
 // Progress is decoration: a failed read leaves the queue reply intact.
 func (p *api) attachProgress(ctx context.Context, tok accessToken, reply *gossiprpc.SpotifyQueueReply) {
-	now, err := p.readNowPlaying(ctx, tok)
+	var now playerResponse
+	err := p.do(ctx, tok, core.Request{Method: http.MethodGet, Path: playerPath}, &now)
 	if err == nil {
 		now.applyTo(reply)
+		reply.Source = now.source()
 		return
 	}
 	var ue *core.UpstreamError

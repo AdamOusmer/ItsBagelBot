@@ -30,7 +30,7 @@ func (qc songQueueCmd) acceptedOffer(ctx context.Context, query string) *gossipr
 	if !taken {
 		return nil
 	}
-	qc.log.Info("songqueue: offered song accepted", qc.c.BID(), zap.String("track", track.ID))
+	qc.logTrack("songqueue: offered song accepted", track)
 	return &track
 }
 

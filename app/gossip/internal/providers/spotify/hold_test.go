@@ -17,6 +17,9 @@ import (
 	"ItsBagelBot/pkg/songqueue"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"go.uber.org/zap"
+	"go.uber.org/zap/zaptest/observer"
 )
 
 type pathLog struct {
@@ -58,6 +61,26 @@ func TestSpotifyLockoutHoldsEveryEndpointForTheChannel(t *testing.T) {
 	for _, refusal := range []string{nowPlaying.Error, skip.Error} {
 		assert.Contains(t, refusal, "rate limiting")
 	}
+}
+
+func TestRefusedCallIsLoggedWithTheSong(t *testing.T) {
+	observed, logs := observer.New(zap.InfoLevel)
+	mint, _ := newMintServer(t, "tok-1")
+	deps := providertest.Deps(providertest.NewMemStore())
+	deps.SpotifyKeys, deps.Log = fakeKeys{key: "rt-1"}, zap.New(observed)
+	p := New(Config{
+		BaseURL:     providertest.Upstream(t, providertest.Respond(http.StatusForbidden, `{"error":{"status":403,"message":"Premium required"}}`)),
+		AccountsURL: providertest.Upstream(t, mint),
+	}, deps)
+
+	providertest.Call[gossiprpc.SpotifySearchReply](t, p, "search", gossiprpc.Request{ChannelID: "2", Query: "The Killers - Human"})
+
+	refused := logs.FilterMessage("spotify call refused").All()
+	require.Len(t, refused, 1)
+	fields := refused[0].ContextMap()
+	assert.Equal(t, []any{int64(403), http.MethodGet, searchPath}, []any{fields["status"], fields["method"], fields["path"]})
+	assert.Regexp(t, `(?i)killers.*human|human.*killers`, fields["query"])
+	assert.Contains(t, fields["error"], "Premium required")
 }
 
 func TestRepeatedRefusalsHoldTheChannel(t *testing.T) {

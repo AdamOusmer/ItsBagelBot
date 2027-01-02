@@ -2,7 +2,7 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import { Group, Matrix4, Vector3 } from 'three';
-import { GRAVITY, TAU, abs, ease, exp, hypot, max, min, round, sign, sin, sqrt } from '../math.js';
+import { GRAVITY, TAU, abs, atan2, ease, exp, hypot, max, min, round, sign, sin, sqrt } from '../math.js';
 import { BITTEN, SNACKS } from './snacks.js';
 
 const SKY = 5.8;
@@ -80,6 +80,7 @@ export class Snack extends Thing {
     this.by = by;
     this.spin = look.upright ? 0 : 2.5;
     this.face = look.upright ? 0.12 : 0.9;
+    this.turn = 0;
     this.flight = null;
     this.grip = 0;
     this.taken = false;
@@ -97,8 +98,10 @@ export class Snack extends Thing {
   }
 
   bite(count) {
+    const next = this.look.upright ? null : this.look.bites[count];
     this.show(count);
     this.size *= 1.18;
+    if (next) this.turn = atan2(next.at[0], -next.at[2]);
     if (!BITTEN.includes(count)) this.want = 0;
   }
 
@@ -162,7 +165,7 @@ export class Snack extends Thing {
     this.y += (goal.y - this.y) * k;
     this.z += (goal.z - this.z) * k;
     rotation.x += (this.face - rotation.x) * k * 0.4;
-    rotation.y += (round(rotation.y / TAU) * TAU - rotation.y) * k * 0.4;
+    rotation.y += (round(rotation.y / TAU) * TAU + this.turn - rotation.y) * k * 0.4;
   }
 
   drop(dt) {

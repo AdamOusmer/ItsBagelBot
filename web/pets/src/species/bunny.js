@@ -4,10 +4,10 @@
 import { Hopper } from '../body/hopper.js';
 import { nibble } from '../body/nibble.js';
 import { TAU } from '../math.js';
-import { fourFeet, standing } from './parts.js';
+import { beans, fourFeet, standing } from './parts.js';
 
 const WHITE = '#ffffff';
-const FEET = fourFeet([0.15, 0.24], [0.24, -0.1], 0.07);
+const FEET = fourFeet([0.15, 0.25], [0.24, -0.16], 0.07);
 
 export class Bunny extends Hopper {
   static bow = { ...Hopper.bow, ahead: 1.03 };
@@ -44,10 +44,10 @@ export class Bunny extends Hopper {
   }
 
   static leg(clay, { name, from, front, x, z }) {
-    const { back, radii, ahead, paw } = front
-      ? { back: 0.06, radii: [0.1, 0.085], ahead: 0.04, paw: [0.095, 0.07, 0.12] }
-      : { back: 0.08, radii: [0.19, 0.12], ahead: 0.12, paw: [0.11, 0.075, 0.2] };
-    clay.limb([from, name], [[x * 0.95, 0.3, z - back], [x, 0.1, z]], radii, { melt: 0.1 });
+    const { back, radii, ahead, paw, melt } = front
+      ? { back: 0.06, radii: [0.1, 0.085], ahead: 0.04, paw: [0.095, 0.07, 0.115], melt: 0.06 }
+      : { back: 0.06, radii: [0.19, 0.12], ahead: 0.09, paw: [0.11, 0.075, 0.18], melt: 0.1 };
+    clay.limb([from, name], [[x * 0.95, 0.3, z - back], [x, 0.1, z]], radii, { melt });
     clay.ball(name, [x, 0.07, z + ahead], paw, { melt: 0.06 });
   }
 
@@ -56,6 +56,7 @@ export class Bunny extends Hopper {
     clay.paint(WHITE, [0, 0.5, -0.72], [0.24, 0.24, 0.2]);
     clay.paint(WHITE, [0, 0.8, 0.62], [0.22, 0.13, 0.2]);
     clay.paint('#ffb9b9', [0.21, 1.6, 0.17], [0.065, 0.24, 0.11], { both: true, turn: [0, 0, -0.14] });
+    beans(clay, FEET, '#ffa3a8');
   }
 
   *trick() {
@@ -75,6 +76,6 @@ export class Bunny extends Hopper {
   }
 
   *take(snack) {
-    yield* nibble(this, snack);
+    yield* nibble(this, snack, { times: 4, time: 0.05 });
   }
 }

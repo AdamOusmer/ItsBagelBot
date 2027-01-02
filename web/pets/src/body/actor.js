@@ -19,6 +19,8 @@ const CHANNELS = {
   armL: [4.2, 0.35],
   armR: [4.2, 0.35],
   armFront: [3.4, 0.3],
+  hail: [3.4, 0.25],
+  swish: [3.2, 0.3],
   ears: [4.4, 0.4],
   tail: [2.8, 0.35],
   wag: [2.4, 0],
