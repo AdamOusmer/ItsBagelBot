@@ -4,17 +4,17 @@
   import type { ComponentProps } from 'svelte';
   import SegmentedControl from '@bagel/ui/svelte/SegmentedControl.svelte';
 
-  type Props = Omit<ComponentProps<typeof SegmentedControl>, 'class' | 'even'> & {
+  type Props = Omit<ComponentProps<typeof SegmentedControl>, 'class'> & {
     label: string;
     countWidth?: string;
     disabled?: boolean;
   };
 
-  let { value = $bindable(''), countWidth, disabled, ...tabs }: Props = $props();
+  let { value = $bindable(''), even = false, countWidth, disabled, ...tabs }: Props = $props();
 </script>
 
 <fieldset class="filter-tabs" {disabled} style:--tab-count-w={countWidth}>
-  <SegmentedControl {...tabs} class="bb-tabs--scroll" bind:value />
+  <SegmentedControl {...tabs} plain {even} class={even ? '' : 'bb-tabs--scroll'} bind:value />
 </fieldset>
 
 <style>

@@ -80,5 +80,12 @@
   "month": "Month",
   "via": "Source",
   "started": "Logins started",
-  "signup": "New accounts"
+  "signup": "New accounts",
+  "overlay": "Overlay",
+  "minutes": "Minutes",
+  "opens": "Opens",
+  "shows": "Badge shows",
+  "adds": "Added",
+  "removes": "Removed",
+  "restyles": "Restyled"
 }

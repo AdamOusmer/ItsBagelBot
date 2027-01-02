@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import { defaultSongsConfig, SONG_STYLES } from '@bagel/kit/overlays';
+import { defaultSongsConfig, type SongStyle } from '@bagel/kit/overlays';
 import Heading from '@bagel/ui/astro/Heading.astro';
 import SegmentedControl from '@bagel/ui/astro/SegmentedControl.astro';
 import cover from '../../assets/afterglow.webp';
@@ -14,11 +14,8 @@ const labels = {
     glass: t('quietWork.overlayGlass'),
     strip: t('quietWork.overlayStrip'),
     deck: t('quietWork.overlayDeck'),
-};
-const options = SONG_STYLES.map(value => ({
-    value,
-    label: labels[value],
-}));
+} satisfies Partial<Record<SongStyle, string>>;
+const options = Object.entries(labels).map(([value, label]) => ({ value, label }));
 ---
 
 <bb-song-overlays class="song-overlays">
@@ -26,7 +23,7 @@ const options = SONG_STYLES.map(value => ({
     <div class="record">
         <slot name="record" />
         <div class="scene" aria-hidden="true">
-            {SONG_STYLES.map(style => (
+            {options.map(({ value: style }) => (
                 <div class:list={['variant', style]}>
                     <div class="widget">
                         <div class="queue">

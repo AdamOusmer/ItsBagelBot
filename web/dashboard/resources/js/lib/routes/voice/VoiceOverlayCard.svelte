@@ -2,12 +2,13 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
+  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
+  import Collapse from '@bagel/ui/svelte/Collapse.svelte';
   import { enhance, type SubmitFunction } from '$app/forms';
-  import '@bagel/ui/styles/elements/collapse.css';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { SITE } from '@bagel/kit/site-links';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
+  import Section from '@bagel/ui/svelte/Section.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
   import CopySurface from '@bagel/ui/svelte/CopySurface.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
@@ -43,13 +44,17 @@
   const status = $derived(error ?? (failedUrl && failedUrl === url ? t('voice.overlayCopyFailed') : ''));
 </script>
 
-<Card as="section" aria-labelledby="voice-overlay-title">
+<Section class="voice-section" size="flush" aria-labelledby="voice-overlay-title">
   <div class="overlay">
-    <Heading level={6} as="h2" id="voice-overlay-title">
-      <bb-fit><span data-fit="">{t('voice.overlayTitle')}</span></bb-fit>
-    </Heading>
-    <StepList {steps} fitCopy checklist />
-    <TextLink href={`${SITE.web}/guides/premium-voice`} variant="quiet" label={t('voice.overlayGuide')} fit />
+    <Cluster gap={3} nowrap align="baseline" justify="between">
+      <Heading level={5} as="h2" id="voice-overlay-title">
+        <bb-fit><span data-fit="">{t('voice.overlayTitle')}</span></bb-fit>
+      </Heading>
+      <TextLink href={`${SITE.web}/guides/premium-voice`} variant="quiet" label={t('voice.overlayGuide')} fit />
+    </Cluster>
+    {#if !configured || url}
+      <StepList {steps} fitCopy checklist />
+    {/if}
     <div class="overlay-actions">
       <form method="POST" action="?/rotateOverlay" use:enhance={submit} bind:this={rotateForm}>
         <Button variant="secondary" size="sm" type={configured ? 'button' : 'submit'} {busy} {disabled}
@@ -58,25 +63,25 @@
         </Button>
       </form>
       <form method="POST" action="?/testAlert" use:enhance={submitTestAlert}>
-        <Button variant="secondary" size="sm" type="submit" busy={testBusy} disabled={disabled || !configured}>
+        <Button variant={configured ? 'primary' : 'secondary'} size="sm" type="submit" busy={testBusy} disabled={disabled || !configured}>
           <bb-fit class="overlay-action-label"><span data-fit="">{t('voice.testAlert')}</span></bb-fit>
         </Button>
       </form>
     </div>
-    <div class="bb-collapse nr-block" class:is-open={!!url} aria-hidden={!url} inert={!url}>
+    <Collapse class="nr-block" open={!!url}>
       <div>
         <CopySurface variant="well" text={url ?? ''} aria-label={t('voice.overlayLink')}
           disabled={busy} legacyFallback onCopy={(copied) => (failedUrl = copied ? undefined : url)} />
       </div>
-    </div>
+    </Collapse>
     <Text as="div" size="sm" tone="muted"><bb-fit mode="block">{t('voice.overlayHint')}</bb-fit></Text>
-    <div class="bb-collapse" class:is-open={!busy && !!status} aria-hidden={busy || !status} role="status">
+    <Collapse open={!busy && !!status} inert={false} role="status">
       <div>
         <Text as="div" size="sm" tone="danger"><bb-fit mode="block">{status}</bb-fit></Text>
       </div>
-    </div>
+    </Collapse>
   </div>
-</Card>
+</Section>
 
 <ConfirmDialog bind:open={confirmReplace} title={t('voice.overlayReplaceTitle')} body={t('voice.overlayReplaceBody')}
   confirmLabel={t('voice.overlayReplace')} tone="danger" onConfirm={replaceLink} />
@@ -86,7 +91,7 @@
     --bb-collapse-gap: var(--bb-space-2);
     display: flex;
     flex-direction: column;
-    gap: var(--bb-space-2);
+    gap: var(--bb-space-4);
   }
   .overlay-actions {
     display: grid;

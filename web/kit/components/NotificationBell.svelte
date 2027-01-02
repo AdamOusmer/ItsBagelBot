@@ -2,28 +2,22 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
 
-  import '../styles/notifications.css';
+  import '@bagel/ui/styles/elements/notifications.css';
   import type { ComponentProps } from 'svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
   import Badge from '@bagel/ui/svelte/Badge.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import { focusWithin, hasOpenOverlay } from '@bagel/ui/lib/overlay-stack';
 
-  export interface BellNotification {
-    id: number;
-    title: string;
-    body: string;
-    level: 'info' | 'success' | 'warning' | 'critical';
-    created_at: string;
-    read?: boolean;
-  }
+  import type { NotificationLevel, NotificationWire } from '../lib/notifications';
 
-  type Level = BellNotification['level'];
+  type BellNotification = Pick<NotificationWire, 'id' | 'title' | 'body' | 'level' | 'created_at'> & { read?: boolean };
   type MarkRead = { onMarkRead: (id: number) => void; readLabel: string } | { onMarkRead?: undefined; readLabel?: string };
 
   let {
     notifications,
     unreadCount = 0,
+    countOnly = false,
     viewAllHref,
     onMarkRead,
     onOpen,
@@ -37,13 +31,14 @@
   }: {
     notifications: BellNotification[];
     unreadCount?: number;
+    countOnly?: boolean;
     viewAllHref: string;
     onOpen?: () => void;
     emptyLabel: string;
     title: string;
     viewAllLabel: string;
     unreadLabel: (count: number) => string;
-    levelLabels: Record<Level, string>;
+    levelLabels: Record<NotificationLevel, string>;
     headingLevel?: 1 | 2 | 3 | 4 | 5 | 6;
   } & MarkRead = $props();
 
@@ -110,7 +105,7 @@
     onclick={toggle}
   >
     <Icon name="bell" size={16} />
-    {#if showBadge}<Badge tone="bare" mark="solid" class="bb-notifications__badge">{unreadCount > 9 ? '9+' : unreadCount}</Badge>{/if}
+    {#if showBadge}<Badge tone="bare" mark={countOnly ? undefined : 'solid'} class={countOnly ? 'bb-notifications__badge bb-notifications__badge--count' : 'bb-notifications__badge'}>{unreadCount > 9 ? '9+' : unreadCount}</Badge>{/if}
   </button>
 
   {#if open}
@@ -140,8 +135,8 @@
                 tone={LEVEL_TONE[n.level as keyof typeof LEVEL_TONE] ?? 'quiet'}
                 class="bb-notifications__level bb-notifications__{n.level}">{levelLabels[n.level] ?? n.level}</Badge>
               <div class="bb-notifications__text">
-                <b>{n.title}</b>
-                <p>{n.body}</p>
+                <b class="bb-notifications__item-title">{n.title}</b>
+                <p class="bb-notifications__body">{n.body}</p>
               </div>
               {#if onMarkRead && !n.read}
                 <Button variant="ghost" size="sm" class="bb-notifications__mark-read" onclick={() => onMarkRead?.(n.id)}

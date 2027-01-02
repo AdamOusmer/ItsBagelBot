@@ -24,21 +24,28 @@ import (
 	"go.uber.org/zap"
 )
 
+func moduleClient(t *testing.T) *ent.Client {
+	t.Helper()
+	return testdb.Open(t, "modulesent", func(d, dsn string) *ent.Client { return enttest.Open(t, d, dsn) })
+}
+
+func openModules(t *testing.T, client *ent.Client, pub bus.Publisher) *repository.Modules {
+	t.Helper()
+	repo := repository.NewModules(client, pub, nil, zap.NewNop())
+	t.Cleanup(func() { repo.Close(context.Background()) })
+	return repo
+}
+
 func setup(t *testing.T) (*ent.Client, *bustest.Publisher, *repository.Modules) {
 	t.Helper()
-
-	client := testdb.Open(t, "modulesent", func(d, dsn string) *ent.Client { return enttest.Open(t, d, dsn) })
-
-	pub := bustest.NewPublisher()
-
-	return client, pub, repository.NewModules(client, pub, nil, zap.NewNop())
+	client, pub := moduleClient(t), bustest.NewPublisher()
+	return client, pub, openModules(t, client, pub)
 }
 
 func TestListServedFromCacheUntilInvalidated(t *testing.T) {
-	client, pub, _ := setup(t)
+	client := moduleClient(t)
 	h := bus.NewInvalidations(nil, "", nil)
-	repo := repository.NewModules(client, h.Publisher(pub), nil, zap.NewNop())
-	t.Cleanup(func() { repo.Close(context.Background()) })
+	repo := openModules(t, client, h.Publisher(bustest.NewPublisher()))
 	ctx := context.Background()
 
 	client.Modules.Create().
@@ -125,7 +132,6 @@ func TestPatchMissingRowNonZeroExpectedConflicts(t *testing.T) {
 
 func TestSetNowReturnsCommittedRevisionAndRefreshesCachedList(t *testing.T) {
 	client, pub, repo := setup(t)
-	defer repo.Close(t.Context())
 	ctx := t.Context()
 	client.Modules.Create().SetUserID(1001).SetName("queue").SetIsEnabled(false).SetConfigs([]byte(`{"message":"old"}`)).SetRevision(7).ExecX(ctx)
 	_, err := repo.List(ctx, 1001)
@@ -149,7 +155,6 @@ func TestSetNowReturnsCommittedRevisionAndRefreshesCachedList(t *testing.T) {
 
 func TestSetNowReturnsServerOwnedLoyaltyMetadata(t *testing.T) {
 	_, _, repo := setup(t)
-	defer repo.Close(t.Context())
 	repo.SetAccountInstanceResolver(func(context.Context, uint64) (int64, error) { return 100, nil })
 	views, err := repo.SetNow(t.Context(), repository.ModuleWrite{UserID: 1001, Name: "loyalty", Enabled: true, Configs: codec.RawMessage(`{"__account_created_at":999}`)})
 	require.NoError(t, err)

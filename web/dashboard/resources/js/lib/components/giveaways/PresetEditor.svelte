@@ -1,12 +1,12 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Collapse from '@bagel/ui/svelte/Collapse.svelte';
   import { untrack } from 'svelte';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { getI18n, GIVEAWAY_LIMITS as pins, giveawayRuleNumbers, giveawayRuleToggles } from '@bagel/kit';
-  import '@bagel/ui/styles/elements/collapse.css';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
+  import DeckList from '@bagel/ui/svelte/DeckList.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
   import Input from '@bagel/ui/svelte/Input.svelte';
@@ -86,13 +86,13 @@
   };
 </script>
 
-<Card>
+<DeckList plain>
   <form class="editor" method="POST" action="?/savePresets" use:enhance={save}>
     <input type="hidden" name="expected_rev" value={expected} />
     <input type="hidden" name="is_enabled" value={enabled ? 'on' : 'off'} />
     <input type="hidden" name="presets" value={preview} />
     <input type="hidden" name="default_preset" value={defaultPreset} />
-    <CardHead title={t('giveaways.presets')} headingLevel={2}>
+    <CardHead variant="list" title={t('giveaways.presets')} headingLevel={2}>
       {#snippet actions()}
         <Button variant="secondary" size="sm" disabled={locked || busy || drafts.length >= pins.giveawayMaxPresets} onclick={add}>
           <bb-fit><span data-fit="">{t('giveaways.addPreset')}</span></bb-fit>
@@ -112,7 +112,7 @@
       </Field>
     </div>
 
-    <div class="bb-collapse rules" class:is-open={!!active} inert={!active || locked || busy} aria-hidden={!active}>
+    <Collapse open={!!active} gap="var(--bb-space-4)" inert={!active || locked || busy}>
     <div>
     <div class="fields">
       <Field fitCopy label={t('giveaways.presetName')}>
@@ -136,7 +136,7 @@
       {/each}
     </div>
     </div>
-    </div>
+    </Collapse>
 
     <div class="actions">
       <Button variant="ghost" class={active ? 'presetControl' : 'presetControl faded'} disabled={!active || locked || busy} onclick={remove}>
@@ -148,7 +148,7 @@
       <Button type="submit" {busy} disabled={!dirty || locked || stale || invalidDraft}><bb-fit><span data-fit="">{t('giveaways.savePresets')}</span></bb-fit></Button>
     </div>
   </form>
-</Card>
+</DeckList>
 
 <style>
   .editor { display: flex; flex-direction: column; gap: var(--bb-space-4); }
@@ -160,7 +160,6 @@
     grid-template-columns: repeat(3, minmax(0, 9rem));
     justify-content: end;
   }
-  .rules { --bb-collapse-gap: var(--bb-space-4); }
   .actions :global(.presetControl) { transition: opacity var(--bb-dur-fast); }
   .actions :global(.faded) { opacity: 0; pointer-events: none; }
   @media (max-width: 850px) {

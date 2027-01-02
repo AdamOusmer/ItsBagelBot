@@ -60,6 +60,7 @@ spec:
         podAntiAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
             - topologyKey: kubernetes.io/hostname
+              matchLabelKeys: [pod-template-hash]
               labelSelector:
                 matchLabels:
                   app: transactions
@@ -67,6 +68,7 @@ spec:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
           whenUnsatisfiable: DoNotSchedule
+          nodeTaintsPolicy: Honor
           matchLabelKeys: [pod-template-hash]
           labelSelector:
             matchLabels:
@@ -91,7 +93,7 @@ spec:
       priorityClassName: bagel-service
       containers:
         - name: transactions
-          image: ghcr.io/adamousmer/itsbagelbot/transactions:main-1796273941-a3f11485230e@sha256:32e394eed384f1d031c546ced186ac96fe3bfe4d445051b62bae1f5e19e97534
+          image: ghcr.io/adamousmer/itsbagelbot/transactions:main-1798901829-3459d4b5a6a4@sha256:cccf0a64c866e7682986333b8aeca6aeeff17e43d234b5d6b8318a149cd571c2
           imagePullPolicy: IfNotPresent
           env:
             - name: NATS_HOST

@@ -5,6 +5,7 @@ package chatvolume_test
 
 import (
 	"strconv"
+	"sync"
 	"testing"
 	"time"
 
@@ -140,4 +141,54 @@ func TestStoreObserveBumpsTheMinuteRing(t *testing.T) {
 			assert.Equal(t, tc.wantKey, exists)
 		})
 	}
+}
+
+func TestBatchPreservesChannelMinuteAndResetBoundaries(t *testing.T) {
+	client := valkeytest.Real(t)
+	a, b := newRing(t, client), newRing(t, client)
+	base := minuteAt(1800000)
+	line := func(r ring, minute int, handled bool) chatvolume.Event {
+		return chatvolume.Event{BroadcasterID: r.broadcaster, Type: typeChatMessage, At: base.Add(time.Duration(minute) * time.Minute), Handled: handled}
+	}
+	for _, event := range []chatvolume.Event{
+		line(a, 0, true), line(b, 0, true), line(a, 0, false), line(b, 0, false),
+		{Type: typeStreamOnline, BroadcasterID: a.broadcaster},
+		line(b, 0, false), line(a, 1, false), line(b, 1, false), line(a, 1, false),
+		line(b, 1, true), line(b, 1, false), line(a, 2, true),
+	} {
+		a.store.Accumulate(event)
+	}
+	a.store.Flush()
+	for _, tc := range []struct {
+		r             ring
+		counts, ticks []int
+	}{
+		{a, []int{0, 2, 1}, []int{59}},
+		{b, []int{3, 3, 0}, []int{57, 58}},
+	} {
+		got := tc.r.read(t, base.Add(2*time.Minute))
+		assert.Equal(t, tc.counts, got.Buckets[ringWidth-3:])
+		assert.Equal(t, tc.ticks, got.CommandTicks)
+	}
+}
+
+func TestConcurrentFlushPreservesVolume(t *testing.T) {
+	r := newRing(t, valkeytest.Real(t))
+	at := minuteAt(1800000)
+	var workers sync.WaitGroup
+	for range 8 {
+		workers.Go(func() {
+			for i := range 500 {
+				r.store.Accumulate(chatvolume.Event{Type: typeChatMessage, At: at, BroadcasterID: r.broadcaster, Handled: i == 0})
+				if i%100 == 0 {
+					r.store.Flush()
+				}
+			}
+		})
+	}
+	workers.Wait()
+	r.store.Flush()
+	got := r.read(t, at)
+	require.Equal(t, 4000, got.Now)
+	require.Equal(t, []int{59}, got.CommandTicks)
 }

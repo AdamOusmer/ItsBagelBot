@@ -145,6 +145,16 @@ accounts:
         roles:
             admin_service_rpc: {}
     BUS:
+        exports:
+            - stream: chat.premium.*
+              accounts: [CONTROLS_GATEWAY_RPC]
+            - stream: chat.standard.*
+              accounts: [CONTROLS_GATEWAY_RPC]
+            - stream: chat.moderation.*
+              accounts: [CONTROLS_GATEWAY_RPC]
+        imports:
+            - stream: chat.presence.*
+              from: CONTROLS_GATEWAY_RPC
         jetstream:
             cluster_traffic: owner
         mappings: hub-domain
@@ -181,10 +191,14 @@ accounts:
                     allow:
                         - data.commands.>
                         - $JS.API.STREAM.INFO.DATA
+                        - bus.data.deferral.*
+                        - $JS.API.STREAM.MSG.GET.DATA_DEFERRALS
                         - $JS.API.CONSUMER.INFO.DATA.>
                         - $JS.API.CONSUMER.CREATE.DATA.>
                         - $JS.API.CONSUMER.DURABLE.CREATE.DATA.>
                         - $JS.API.CONSUMER.DELETE.DATA.>
+                        - $JS.API.CONSUMER.MSG.NEXT.DATA.>
+                        - $JS.API.CONSUMER.UNPIN.DATA.>
                         - $JS.ACK.DATA.>
                         - $JS.ACK.*.*.DATA.>
                         - dlq.data.commands.>
@@ -204,6 +218,8 @@ accounts:
                 publish:
                     allow:
                         - $JS.API.STREAM.INFO.DATA
+                        - bus.data.deferral.*
+                        - $JS.API.STREAM.MSG.GET.DATA_DEFERRALS
                         - $JS.API.CONSUMER.INFO.DATA.>
                         - $JS.API.CONSUMER.CREATE.DATA.>
                         - $JS.API.CONSUMER.DURABLE.CREATE.DATA.>
@@ -226,6 +242,8 @@ accounts:
                     allow:
                         - data.modules.>
                         - $JS.API.STREAM.INFO.DATA
+                        - bus.data.deferral.*
+                        - $JS.API.STREAM.MSG.GET.DATA_DEFERRALS
                         - $JS.API.CONSUMER.INFO.DATA.>
                         - $JS.API.CONSUMER.CREATE.DATA.>
                         - $JS.API.CONSUMER.DURABLE.CREATE.DATA.>
@@ -245,6 +263,8 @@ accounts:
                     allow:
                         - data.overlays.>
                         - $JS.API.STREAM.INFO.DATA
+                        - bus.data.deferral.*
+                        - $JS.API.STREAM.MSG.GET.DATA_DEFERRALS
                         - $JS.API.CONSUMER.INFO.DATA.>
                         - $JS.API.CONSUMER.CREATE.DATA.>
                         - $JS.API.CONSUMER.DURABLE.CREATE.DATA.>
@@ -330,11 +350,16 @@ accounts:
                         - data.reproject.request
                         - twitch.outgress.system
                         - $JS.API.STREAM.INFO.DATA
+                        - bus.data.deferral.*
+                        - $JS.API.STREAM.MSG.GET.DATA_DEFERRALS
                         - $JS.API.STREAM.CREATE.DATA
                         - $JS.API.STREAM.UPDATE.DATA
                         - $JS.API.STREAM.INFO.DATA_DLQ
                         - $JS.API.STREAM.CREATE.DATA_DLQ
                         - $JS.API.STREAM.UPDATE.DATA_DLQ
+                        - $JS.API.STREAM.INFO.DATA_DEFERRALS
+                        - $JS.API.STREAM.CREATE.DATA_DEFERRALS
+                        - $JS.API.STREAM.UPDATE.DATA_DEFERRALS
                         - $JS.API.CONSUMER.INFO.DATA.>
                         - $JS.API.CONSUMER.CREATE.DATA.>
                         - $JS.API.CONSUMER.DURABLE.CREATE.DATA.>
@@ -386,20 +411,29 @@ accounts:
                         - twitch.ingress.event.>
                         - twitch.ingress.status.>
                         - twitch.automod.trial
+                        - chat.premium.*
+                        - chat.standard.*
+                        - chat.moderation.*
                 subscribe:
                     allow:
                         - _INBOX.>
                         - data.users.changed
+                        - chat.presence.*
             users_bus:
                 publish:
                     allow:
                         - data.users.>
                         - $JS.API.STREAM.INFO.DATA
+                        - bus.data.deferral.*
+                        - $JS.API.STREAM.MSG.GET.DATA_DEFERRALS
                         - $JS.API.STREAM.CREATE.DATA
                         - $JS.API.STREAM.UPDATE.DATA
                         - $JS.API.STREAM.INFO.DATA_DLQ
                         - $JS.API.STREAM.CREATE.DATA_DLQ
                         - $JS.API.STREAM.UPDATE.DATA_DLQ
+                        - $JS.API.STREAM.INFO.DATA_DEFERRALS
+                        - $JS.API.STREAM.CREATE.DATA_DEFERRALS
+                        - $JS.API.STREAM.UPDATE.DATA_DEFERRALS
                         - $JS.API.CONSUMER.INFO.DATA.>
                         - $JS.API.CONSUMER.CREATE.DATA.>
                         - $JS.API.CONSUMER.DURABLE.CREATE.DATA.>
@@ -419,6 +453,7 @@ accounts:
                         - twitch.outgress.>
                         - twitch.ingress.retry.>
                         - data.commands.used
+                        - data.commands.used.*
                         - data.loyalty.>
                         - ingress.dlq.>
                         - channel.events.*.*
@@ -489,6 +524,15 @@ accounts:
                         - twitch.ingress.retry.>
                         - _INBOX.>
     COMMANDS_RPC:
+        imports:
+            - service: rpc.internal.projection.users.get
+              from: USERS_RPC
+            - service: rpc.internal.projection.users.get.node.*
+              from: USERS_RPC
+            - service: rpc.internal.modules.command_move
+              from: MODULES_RPC
+            - service: rpc.internal.modules.command_move.node.*
+              from: MODULES_RPC
         exports:
             - service: rpc.internal.commands.analytics.levels
             - service: rpc.internal.commands.analytics.levels.node.*
@@ -504,10 +548,19 @@ accounts:
         roles:
             commands_rpc: {}
     CONTROLS_GATEWAY_RPC:
+        exports:
+            - stream: chat.presence.*
+              accounts: [BUS]
         jetstream:
             cluster_traffic: owner
         mappings: hub-domain
         imports:
+            - stream: chat.premium.*
+              from: BUS
+            - stream: chat.standard.*
+              from: BUS
+            - stream: chat.moderation.*
+              from: BUS
             - service: rpc.internal.projector.overlays.tts.resolve
               from: PROJECTOR_RPC
             - service: rpc.internal.projector.overlays.tts.resolve.node.*
@@ -532,6 +585,14 @@ accounts:
               from: OVERLAYS_RPC
             - stream: cache.invalidate.overlays
               from: PROJECTOR_RPC
+            - service: rpc.outgress.extension.viewer
+              from: OUTGRESS_RPC
+            - service: rpc.outgress.extension.viewer.node.*
+              from: OUTGRESS_RPC
+            - service: rpc.outgress.extension.receipt
+              from: OUTGRESS_RPC
+            - service: rpc.outgress.extension.receipt.node.*
+              from: OUTGRESS_RPC
         roles:
             controls_gateway_rpc:
                 publish:
@@ -561,12 +622,27 @@ accounts:
                         - overlays.session.>
                         - $JS.API.STREAM.MSG.GET.OBJ_OVERLAYS_MEDIA
                         - overlays.presence.*
+                        - overlays.usage
+                        - _INBOX.overlaydev.*.>
+                        - chat.presence.*
+                        - overlays.state.*
+                        - overlays.premium.pet.*
+                        - overlays.standard.pet.*
+                        - rpc.outgress.extension.viewer
+                        - rpc.outgress.extension.viewer.node.*
+                        - rpc.outgress.extension.receipt
+                        - rpc.outgress.extension.receipt.node.*
                 subscribe:
                     allow:
+                        - dev.overlay.source.*.*
                         - controls.tts.revoked.*
                         - cache.invalidate.overlays
                         - overlays.session.>
                         - overlays.state.*
+                        - overlays.presence.*
+                        - chat.premium.*
+                        - chat.standard.*
+                        - chat.moderation.*
                         - _INBOX.>
             worker_tts_bus:
                 publish:
@@ -611,12 +687,10 @@ accounts:
                         - $JS.API.CONSUMER.INFO.GOSSIP_JOBS.gossip-jobs
                         - $JS.API.CONSUMER.CREATE.GOSSIP_JOBS.gossip-jobs
                         - $JS.API.CONSUMER.DURABLE.CREATE.GOSSIP_JOBS.gossip-jobs
-                        - overlays.state.*
                 subscribe:
                     allow:
                         - _INBOX.>
                         - overlays.session.presence.reply.*
-                        - overlays.presence.*
             gossip_jobs_bus:
                 publish:
                     allow:
@@ -633,9 +707,11 @@ accounts:
                         - $JS.API.STREAM.INFO.OBJ_OVERLAYS_MEDIA
                         - $JS.API.STREAM.MSG.GET.OBJ_OVERLAYS_MEDIA
                         - $JS.API.DIRECT.GET.OBJ_OVERLAYS_MEDIA.$O.OVERLAYS_MEDIA.M.*
+                        - overlays.state.*
                 subscribe:
                     allow:
                         - _INBOX.>
+                        - overlays.presence.*
             overlays_feed_bus:
                 publish:
                     allow:
@@ -645,6 +721,7 @@ accounts:
                 subscribe:
                     allow:
                         - _INBOX.>
+                        - overlays.usage
     DASHBOARD_RPC:
         imports:
             - service: rpc.dashboard.>
@@ -685,6 +762,10 @@ accounts:
               from: OUTGRESS_RPC
             - service: rpc.outgress.accountage.get.node.*
               from: OUTGRESS_RPC
+            - service: rpc.outgress.streaminfo.get
+              from: OUTGRESS_RPC
+            - service: rpc.outgress.streaminfo.get.node.*
+              from: OUTGRESS_RPC
             - service: rpc.loyalty.>
               from: LOYALTY_RPC
             - service: rpc.gossip.govee.devices
@@ -706,6 +787,18 @@ accounts:
             - service: rpc.gossip.spotify.next
               from: GOSSIP_RPC
             - service: rpc.gossip.spotify.next.node.*
+              from: GOSSIP_RPC
+            - service: rpc.gossip.spotify.unqueue
+              from: GOSSIP_RPC
+            - service: rpc.gossip.spotify.unqueue.node.*
+              from: GOSSIP_RPC
+            - service: rpc.gossip.spotify.search
+              from: GOSSIP_RPC
+            - service: rpc.gossip.spotify.search.node.*
+              from: GOSSIP_RPC
+            - service: rpc.gossip.spotify.artist
+              from: GOSSIP_RPC
+            - service: rpc.gossip.spotify.artist.node.*
               from: GOSSIP_RPC
             - service: rpc.gossip.custom.fetch
               from: GOSSIP_RPC
@@ -775,6 +868,10 @@ accounts:
             - service: rpc.health.gossip.node.*
             - service: rpc.gossip.>
         imports:
+            - service: rpc.internal.sesame.song
+              from: WORKER_RPC
+            - service: rpc.internal.sesame.song.node.*
+              from: WORKER_RPC
             - service: rpc.internal.govee.key.>
               from: MODULES_RPC
             - service: rpc.internal.spotify.key.>
@@ -818,6 +915,8 @@ accounts:
             loyalty_rpc: {}
     MODULES_RPC:
         exports:
+            - service: rpc.internal.modules.command_move
+            - service: rpc.internal.modules.command_move.node.*
             - service: rpc.internal.modules.analytics.levels
             - service: rpc.internal.modules.analytics.levels.node.*
             - service: rpc.health.modules
@@ -1177,6 +1276,10 @@ accounts:
             users_rpc: {}
     WORKER_RPC:
         exports:
+            - service: rpc.internal.sesame.song
+              accounts: [GOSSIP_RPC]
+            - service: rpc.internal.sesame.song.node.*
+              accounts: [GOSSIP_RPC]
             - service: rpc.health.sesame
             - service: rpc.health.sesame.node.*
             - service: rpc.automations.run

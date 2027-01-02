@@ -7,7 +7,6 @@ import (
 	"ItsBagelBot/app/gossip/internal/config"
 	"ItsBagelBot/app/gossip/internal/provider"
 	"ItsBagelBot/app/gossip/internal/providers/clashroyale"
-	"ItsBagelBot/app/gossip/internal/providers/codm"
 	"ItsBagelBot/app/gossip/internal/providers/custom"
 	"ItsBagelBot/app/gossip/internal/providers/fortnite"
 	"ItsBagelBot/app/gossip/internal/providers/govee"
@@ -34,7 +33,6 @@ func All(cfg *config.Config, d provider.Deps) []provider.Provider {
 	out = appendMcsr(out, cfg, d, log)
 	out = appendPaceman(out, cfg, d, log)
 	out = appendFortnite(out, cfg, d, log)
-	out = appendCODM(out, cfg, d, log)
 	out = appendGovee(out, cfg, d, log)
 	out = appendClashRoyale(out, cfg, d, log)
 	out = appendValorant(out, cfg, d, log)
@@ -107,14 +105,6 @@ func appendFortnite(out []provider.Provider, cfg *config.Config, d provider.Deps
 	}, d))
 }
 
-func appendCODM(out []provider.Provider, cfg *config.Config, d provider.Deps, log *zap.Logger) []provider.Provider {
-	return gated(out, log, !cfg.CODMEnabled, "codm provider disabled: CODM_ENABLED=false", codm.New, codm.Config{
-		BaseURL:   cfg.CODMBaseURL,
-		Country:   cfg.CODMCountry,
-		RateLimit: cfg.CODMRateLimit,
-	}, d)
-}
-
 func appendGovee(out []provider.Provider, cfg *config.Config, d provider.Deps, log *zap.Logger) []provider.Provider {
 	return gated(out, log, d.GoveeKeys == nil, "govee provider disabled: no key resolver (modules govee RPC unwired)", govee.New, govee.Config{
 		BaseURL:   cfg.GoveeBaseURL,
@@ -144,6 +134,7 @@ func appendSpotify(out []provider.Provider, cfg *config.Config, d provider.Deps,
 	return gated(out, log, d.SpotifyKeys == nil,
 		"spotify provider disabled: no credential resolver (modules spotify RPC unwired)",
 		spotify.New, spotify.Config{
+			Bridge:      cfg.SongQueueBridge,
 			BaseURL:     cfg.SpotifyBaseURL,
 			AccountsURL: cfg.SpotifyAccountsURL,
 			RateLimit:   cfg.SpotifyRateLimit,

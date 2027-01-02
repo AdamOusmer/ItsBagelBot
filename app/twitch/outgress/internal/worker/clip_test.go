@@ -13,6 +13,7 @@ import (
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/pkg/bus/bustest"
 	"ItsBagelBot/pkg/codec"
+	"ItsBagelBot/pkg/tmpl"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -66,6 +67,16 @@ func TestClipCreationAnnouncesTheClipInChat(t *testing.T) {
 		{"resolves the dynamic tokens", `{"clipper":"viewer","reply":"{choice:only}, @{user} {random:7-7} {CHOICE:Hi}"}`, "only, @viewer 7 Hi"},
 		{"renders an empty choice as nothing", `{"reply":"[{choice:}]"}`, "[]"},
 		{"leaves a bare choice literal", `{"reply":"{choice}"}`, "{choice}"},
+		{
+			"prints a typed brace as text",
+			`{"clipper":"viewer","reply":"` + tmpl.LiteralBrace + `choice:/announce hi} {clip:url}"}`,
+			"{choice:/announce hi} " + testClipURL,
+		},
+		{
+			"posts a rendered reply with its spacing",
+			`{"clipper":"viewer","reply":"\u00a0/announce hi {clip:url}"}`,
+			"\u00a0/announce hi " + testClipURL,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

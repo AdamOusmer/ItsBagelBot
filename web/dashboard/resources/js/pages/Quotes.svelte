@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import VisuallyHidden from '@bagel/ui/svelte/VisuallyHidden.svelte';
 	import '@bagel/ui/styles/elements/layout.css';
   import Select from '@bagel/ui/svelte/Select.svelte';
   import { untrack } from 'svelte';
@@ -13,12 +14,12 @@
   import InspectorSurface from '@bagel/ui/svelte/InspectorSurface.svelte';
   import SearchInput from '@bagel/ui/svelte/SearchInput.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
-  import PageHead from '@bagel/ui/svelte/PageHead.svelte';
+  import ModulePageHead from '#lib/components/modules/ModulePageHead.svelte';
   import Scroller from '@bagel/ui/svelte/Scroller.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
   import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import DeckLayout from '@bagel/ui/svelte/DeckLayout.svelte';
@@ -35,11 +36,13 @@
     type ActionOk
   } from '@bagel/kit';
   import { QUOTES_MODULE } from '@bagel/kit/catalog/quotes';
+  import { MOD } from '@bagel/kit/catalog';
   import type { QuoteView } from '#lib/wire/quotes';
   import QuoteRow from '#lib/components/quotes/QuoteRow.svelte';
   import QuoteEditor from '#lib/components/quotes/QuoteEditor.svelte';
   import ModuleCommandList from '#lib/components/modules/ModuleCommandList.svelte';
-  import { createTriggerToggle } from '#lib/client-actions.svelte';
+  import { createTriggerToggle, reseedOnChange } from '#lib/client-actions.svelte';
+  import { rebaseFields } from '#lib/changed-fields';
 
   let data = $props();
   const { t } = getI18n();
@@ -53,16 +56,20 @@
   // svelte-ignore state_referenced_locally
   let editPerm = $state<string>(data.editPerm ?? 'mod');
   // svelte-ignore state_referenced_locally
-  let seed = data;
-  $effect(() => {
-    if (data !== seed) {
-      seed = data;
-      quotes = data.quotes ?? [];
-      enabled = data.enabled ?? false;
-      addPerm = data.addPerm ?? 'mod';
-      editPerm = data.editPerm ?? 'mod';
-      savedPerm = { add: addPerm, edit: editPerm };
-    }
+  let savedPerm = { add: addPerm, edit: editPerm };
+  reseedOnChange(() => data.quotes, (next) => {
+    quotes = next ?? [];
+  });
+  reseedOnChange(() => data.enabled, (next) => {
+    enabled = next ?? false;
+  });
+  reseedOnChange(() => data.addPerm, (next) => {
+    addPerm = next ?? 'mod';
+    savedPerm.add = addPerm;
+  });
+  reseedOnChange(() => data.editPerm, (next) => {
+    editPerm = next ?? 'mod';
+    savedPerm.edit = editPerm;
   });
 
   const quoteCommands = QUOTES_MODULE.commands ?? [];
@@ -94,7 +101,7 @@
       .toSorted((a, b) => b.number - a.number)
   );
 
-  type QuoteActionOk = ActionOk & { quote?: QuoteView; number?: number };
+  type QuoteActionOk = ActionOk & { code?: string; quote?: QuoteView; number?: number };
   type QuoteDraft = { text: string; quoteDate: string };
   const failed = toastFailure(toast);
 
@@ -117,6 +124,7 @@
   let busy = $state(false);
   let validationAttempted = $state(false);
   let formEl = $state<HTMLFormElement | null>(null);
+  let editorSession = $state(0);
 
   $effect(() => {
     const snap = draft ? { ...draft } : null;
@@ -141,6 +149,10 @@
     validationAttempted = false;
     inspector.open(id, { ...next });
     draft = { ...next };
+    editorSession++;
+  }
+  function quoteDraft(quote: QuoteView): QuoteDraft {
+    return { text: quote.text, quoteDate: quote.created_at.slice(0, 10) };
   }
   function openNew() {
     guarded(() => present(NEW, { text: '', quoteDate: todayInput() }));
@@ -150,7 +162,7 @@
       closeInspector();
       return;
     }
-    guarded(() => present(String(quote.number), { text: quote.text, quoteDate: quote.created_at.slice(0, 10) }));
+    guarded(() => present(String(quote.number), quoteDraft(quote)));
   }
   function closeInspector() {
     guarded(() => {
@@ -174,22 +186,30 @@
       void focusFirstInvalid(formEl);
       return;
     }
-    const requestId = inspector.beginSave()?.requestId;
+    const opened = inspector.state.committed;
+    const save = inspector.beginSave();
+    const requestId = save?.requestId;
     const wasCreating = creating;
     busy = true;
     return async ({ result }) => {
       busy = false;
       const payload = actionPayload<QuoteActionOk>(result);
       const ok = result.type === 'success' && payload?.ok === true;
-      const applied = requestId ? inspector.resolved(requestId, { type: ok ? 'success' : 'error' }) : false;
+      const saved = !wasCreating && payload?.quote ? quoteDraft(payload.quote) : undefined;
+      const applied = requestId ? inspector.resolved(requestId, ok ? { type: 'success', committed: saved } : { type: 'error' }) : false;
+      if (applied && saved && draft?.text === save?.snapshot.text && saved.text !== draft?.text) draft = { ...draft, text: saved.text } as QuoteDraft;
+      if (opened && payload?.code === 'conflict') {
+        toast('danger', t('quotes.errChanged'));
+        await keepEditsOnLatest(opened);
+        return;
+      }
       if (!ok) {
         failed(payload, t(wasCreating ? 'quotes.toastAddFailed' : 'quotes.toastEditFailed'));
         return;
       }
       toast('success', t(wasCreating ? 'quotes.toastAdded' : 'quotes.toastEdited'));
       if (wasCreating && applied) {
-        inspector.reset();
-        draft = null;
+        settleCreated(payload?.quote);
       } else if (payload?.quote) {
         const updated = payload.quote;
         quotes = quotes.map((quote) => (quote.number === updated.number ? updated : quote));
@@ -198,9 +218,29 @@
     };
   };
 
+  async function keepEditsOnLatest(opened: QuoteDraft) {
+    const id = inspector.selectedId;
+    await invalidateAll();
+    const latest = (data.quotes as QuoteView[] | undefined)?.find((quote) => String(quote.number) === id);
+    if (!latest || !draft || inspector.selectedId !== id) return;
+    const next = rebaseFields(opened, $state.snapshot(draft), quoteDraft(latest));
+    present(String(latest.number), quoteDraft(latest));
+    draft = next;
+  }
+
+  function settleCreated(created: QuoteView | undefined) {
+    const latest = inspector.dirty ? draft : null;
+    if (created && latest) {
+      quotes = [...quotes.filter((quote) => quote.number !== created.number), created];
+      inspector.open(String(created.number), quoteDraft(created));
+      inspector.edit({ ...latest });
+      return;
+    }
+    inspector.reset();
+    draft = null;
+  }
+
   let permPending = $state<'add' | 'edit' | null>(null);
-  // svelte-ignore state_referenced_locally
-  let savedPerm = { add: data.addPerm ?? 'mod', edit: data.editPerm ?? 'mod' };
   function permSubmitFor(kind: 'add' | 'edit', set: (value: string) => void): SubmitFunction {
     return () => {
       permPending = kind;
@@ -252,6 +292,7 @@
         return;
       }
       failed(payload, t('quotes.toastDeleteFailed'));
+      if (result.status === 404) await invalidateAll();
     };
   };
 
@@ -267,17 +308,10 @@
   }
 </script>
 
-<section class="screen active">
-  <PageHead eyebrow={t('quotes.eyebrow')} description={t('quotes.description')}>
+<section class="screen active quotes" aria-label={t('quotes.eyebrow')}>
+  <ModulePageHead id={MOD.quotes} description={t('quotes.description')}>
     {t('quotes.titlePre')}<em>{t('quotes.titleEm')}</em>
-  </PageHead>
-
-  {#if data.degraded}
-    <AlertBanner>{t('quotes.degraded')}</AlertBanner>
-  {/if}
-
-  <PageToolbar>
-    {#snippet leading()}
+    {#snippet trailing()}
       <MasterToggle
         action="?/toggle"
         bind:enabled
@@ -287,58 +321,33 @@
         failMessage={t('quotes.toastToggleFailed')}
       />
     {/snippet}
-    {#snippet trailing()}
-      <div class="toolbar-actions">
-        <div class="toolbar-search">
-          <SearchInput id="quotes-search" aria-label={t('quotes.searchLabel')} autocomplete="off"
-            placeholder={t('quotes.searchLabel')} clearLabel={t('quotes.searchClear')} bind:value={search} fill />
-        </div>
+  </ModulePageHead>
 
-        <Button variant="primary" onclick={openNew} disabled={creating}>
-          {t('quotes.newQuote')}
-        </Button>
+  {#if data.degraded}
+    <AlertBanner>{t('quotes.degraded')}</AlertBanner>
+  {/if}
+
+  <PageToolbar>
+    {#snippet leading()}
+      <div class="toolbar-search">
+        <SearchInput id="quotes-search" aria-label={t('quotes.searchLabel')} autocomplete="off"
+          placeholder={t('quotes.searchLabel')} clearLabel={t('quotes.searchClear')} bind:value={search} fill />
       </div>
+    {/snippet}
+    {#snippet trailing()}
+      <Button variant="primary" onclick={openNew} disabled={creating}>
+        <Icon name="plus" size={16} />
+        <bb-fit>{t('quotes.newQuote')}</bb-fit>
+      </Button>
     {/snippet}
   </PageToolbar>
 
-  <section class="block" aria-labelledby="quotes-perms-h">
-    <Heading level={6} as="h2" variant="title" id="quotes-perms-h">{t('quotes.permsTitle')}</Heading>
-    <Card>
-      <Text size="xs" tone="muted">{t('quotes.permsHint')}</Text>
-      <div class="perm-grid">
-        <form method="POST" action="?/perm" use:enhance={addPermSubmit} bind:this={addPermForm}>
-          <input type="hidden" name="kind" value="add" />
-          <Field label={t('quotes.permLabel')}>
-            <Select
-              fill
-              name="perm" value={addPerm} onchange={onAddPermChange} disabled={permPending !== null}
-              aria-busy={permPending === 'add'}
-              options={permOptions}
-            />
-          </Field>
-        </form>
-
-        <form method="POST" action="?/perm" use:enhance={editPermSubmit} bind:this={editPermForm}>
-          <input type="hidden" name="kind" value="edit" />
-          <Field label={t('quotes.permEditLabel')}>
-            <Select
-              fill
-              name="perm" value={editPerm} onchange={onEditPermChange} disabled={permPending !== null}
-              aria-busy={permPending === 'edit'}
-              options={permOptions}
-            />
-          </Field>
-        </form>
-      </div>
-    </Card>
-  </section>
-
-  <p class="bb-sr-only" role="status" aria-live="polite">
+  <VisuallyHidden as="p" role="status" aria-live="polite">
     {searching ? t('quotes.resultsCount', { n: rows.length }) : ''}
-  </p>
+  </VisuallyHidden>
 
-  <DeckLayout inspecting={inspector.isOpen}>
-    <DeckList>
+  <DeckLayout easeOpen inspecting={inspector.isOpen}>
+    <DeckList plain>
       {#if rows.length}
         <ul class="bb-list" aria-label={t('quotes.listLabel')}>
           {#each rows as quote (quote.number)}
@@ -351,9 +360,7 @@
           {/each}
         </ul>
       {:else if quotes.length === 0}
-        <EmptyState title={t('quotes.emptyTitle')} body={t('quotes.emptySub')}>
-          <Button variant="primary" onclick={openNew}>{t('quotes.newQuote')}</Button>
-        </EmptyState>
+        <EmptyState title={t('quotes.emptyTitle')} body={t('quotes.emptySub')} />
       {:else}
         <EmptyState title={t('quotes.noneMatch')}>
           <Button variant="secondary" onclick={clearSearch}>{t('quotes.searchClear')}</Button>
@@ -379,9 +386,11 @@
         >
           {#if selectedQuote}
             <input type="hidden" name="number" value={selectedQuote.number} />
+            <input type="hidden" name="before_text" value={inspector.state.committed?.text ?? ''} />
+            <input type="hidden" name="before_date" value={inspector.state.committed?.quoteDate ?? ''} />
           {/if}
           <Scroller fill padding="16px" smooth>
-            {#key inspector.selectedId}
+            {#key editorSession}
               <QuoteEditor bind:draft attempted={validationAttempted} addedBy={selectedQuote?.added_by ?? ''} />
             {/key}
           </Scroller>
@@ -402,11 +411,43 @@
     {/if}
   </DeckLayout>
 
+  <section class="permissions" aria-labelledby="quotes-perms-h">
+    <div class="perm-copy">
+      <Heading level={5} as="h2" id="quotes-perms-h">{t('quotes.permsTitle')}</Heading>
+      <Text size="sm" tone="muted">{t('quotes.permsHint')}</Text>
+    </div>
+    <div class="perm-grid">
+      <form method="POST" action="?/perm" use:enhance={addPermSubmit} bind:this={addPermForm}>
+        <input type="hidden" name="kind" value="add" />
+        <Field label={t('quotes.permLabel')}>
+          <Select
+            fill
+            name="perm" value={addPerm} onchange={onAddPermChange} disabled={permPending !== null}
+            aria-busy={permPending === 'add'}
+            options={permOptions}
+          />
+        </Field>
+      </form>
+
+      <form method="POST" action="?/perm" use:enhance={editPermSubmit} bind:this={editPermForm}>
+        <input type="hidden" name="kind" value="edit" />
+        <Field label={t('quotes.permEditLabel')}>
+          <Select
+            fill
+            name="perm" value={editPerm} onchange={onEditPermChange} disabled={permPending !== null}
+            aria-busy={permPending === 'edit'}
+            options={permOptions}
+          />
+        </Field>
+      </form>
+    </div>
+  </section>
+
   {#if quoteCommands.length}
     <div class="cmd-block">
-      <DeckList>
+      <DeckList plain>
         <ModuleCommandList
-          moduleId="quotes"
+          moduleId={MOD.quotes}
           commands={quoteCommands}
           headingId="quotes-cmds-h"
           disabledTriggers={triggers.value}
@@ -443,28 +484,34 @@
 />
 <form method="POST" action="?/delete" use:enhance={deleteSubmit} bind:this={deleteForm} hidden>
   <input type="hidden" name="number" value={deleteTarget?.number ?? ''} />
+  <input type="hidden" name="text" value={deleteTarget?.text ?? ''} />
 </form>
 
 <style>
-  .toolbar-actions { display: flex; align-items: center; gap: 12px; }
-
-  .block { display: grid; gap: var(--bb-space-3); margin-bottom: var(--bb-space-5); }
+  .quotes { container-type: inline-size; --section-gap: clamp(28px, 4vw, 52px); }
+  .permissions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+    align-items: center;
+    gap: var(--section-gap);
+    margin-top: var(--section-gap);
+  }
+  .perm-copy { display: grid; gap: 8px; }
   .perm-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 280px));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--bb-space-4);
-    margin-top: var(--bb-space-4);
+    align-items: end;
+    --field-mb: 0;
   }
-
-  .cmd-block { margin-top: var(--bb-space-5); }
-
-  .toolbar-search { width: 220px; --input-w: 100%; }
-
+  .cmd-block { margin-top: var(--section-gap); }
+  .toolbar-search { flex: 1 1 calc(100% - 220px); min-width: 0; }
   .inspector-form { display: flex; flex-direction: column; min-height: 0; flex: 1; }
-
-  @media (max-width: 680px) {
-    .toolbar-actions { width: 100%; flex-wrap: wrap; }
-    .toolbar-search { width: 100%; order: 3; }
-    .perm-grid { grid-template-columns: 1fr; }
+  @container (max-width: 740px) {
+    .permissions { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  }
+  @container (max-width: 480px) {
+    .perm-grid { grid-template-columns: minmax(0, 1fr); }
+    .toolbar-search { flex-basis: 100%; }
   }
 </style>

@@ -53,6 +53,7 @@ spec:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
           whenUnsatisfiable: DoNotSchedule
+          nodeTaintsPolicy: Honor
           labelSelector:
             matchLabels:
               app: console-dashboard
@@ -78,7 +79,7 @@ spec:
       priorityClassName: bagel-edge
       containers:
         - name: console-dashboard
-          image: ghcr.io/adamousmer/itsbagelbot/console-dashboard:sha-e6f7366cb4bd@sha256:6fdf1d988eb6a7d9e7eb5474ab31baa463eb8e4ec6271dd01b630f6474bd035b
+          image: ghcr.io/adamousmer/itsbagelbot/console-dashboard:main-1798901829-3459d4b5a6a4@sha256:cd77d05e25e2dd25699771a3749d2007f503263bd68eecf66f3e9ccfa9ce4de5
           imagePullPolicy: IfNotPresent
           env:
             - name: APP_ENV
@@ -195,7 +196,7 @@ spec:
           resources:
             requests:
               cpu: 25m
-              memory: 192Mi
+              memory: 96Mi
             limits:
               cpu: "1"
               memory: 512Mi

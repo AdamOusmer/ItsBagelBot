@@ -1,12 +1,16 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
+  import Stack from '@bagel/ui/svelte/Stack.svelte';
+  import VisuallyHidden from '@bagel/ui/svelte/VisuallyHidden.svelte';
   import Select from '@bagel/ui/svelte/Select.svelte';
   import { enhance, type ActionResult, type SubmitFunction } from '$app/forms';
   import { goto, invalidateAll } from '$app/navigation';
   import { tick, untrack } from 'svelte';
   import { createInspector } from '@bagel/ui/svelte/inspector';
-  import PageHead from '@bagel/ui/svelte/PageHead.svelte';
+  import ModulePageHead from '#lib/components/modules/ModulePageHead.svelte';
+  import Pager from '@bagel/ui/svelte/Pager.svelte';
   import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import DeckLayout from '@bagel/ui/svelte/DeckLayout.svelte';
@@ -23,6 +27,7 @@
   import Icon from '@bagel/ui/svelte/Icon.svelte';
   import IconButton from '@bagel/ui/svelte/IconButton.svelte';
   import Input from '@bagel/ui/svelte/Input.svelte';
+  import Disclosure from '@bagel/ui/svelte/Disclosure.svelte';
   import Divider from '@bagel/ui/svelte/Divider.svelte';
   import Label from '@bagel/ui/svelte/Label.svelte';
   import Table from '@bagel/ui/svelte/Table.svelte';
@@ -44,7 +49,8 @@
   import CounterRow from '#lib/components/counters/CounterRow.svelte';
   import { postAction, reseedOnChange } from '#lib/client-actions.svelte';
   import { focusFirstInvalid } from '@bagel/ui/svelte/forms';
-  import { formatCounterValue, parseCounterValue } from '@bagel/kit/validation';
+  import { formatCounterValue, normalizeCounterName, parseCounterValue } from '@bagel/kit/validation';
+  import { MOD } from '@bagel/kit/catalog';
 
   let data = $props();
   const { t } = getI18n();
@@ -108,7 +114,7 @@
   const NEW = '__new__';
   type CounterDraft = { name: string; scope: CounterScope; value: string };
   const inspector = createInspector<CounterDraft>();
-  let expanded = $state<string | null>(null);
+  let expanded = $state<string | null>(untrack(() => items.find((c) => c.name === data.selected && c.scope !== 'channel')?.name ?? null));
   let draft = $state<CounterDraft | null>(null);
   let attempted = $state(false);
   let saving = $state(false);
@@ -124,18 +130,40 @@
   const canSave = $derived(creating || inspector.dirty);
   const selected = $derived(expanded && expanded !== NEW ? items.find((c) => c.name === expanded) : undefined);
   const entriesReady = $derived(!!selected && data.selected === selected.name);
+  const sources = $derived<{ value: string; label: string }[]>(entriesReady ? data.sources ?? [] : []);
+  const canAdd = $derived(entriesReady && !data.sourcesUnavailable);
+  const entryTotal = $derived<number>(entriesReady ? data.entryTotal ?? 0 : 0);
+  const entryPages = $derived(Math.max(1, Math.ceil(entryTotal / (data.entriesPerPage ?? 1))));
+  const entryPage = $derived<number>(data.entryPage ?? 1);
+  // svelte-ignore state_referenced_locally
+  let entrySearch = $state<string>(data.entrySearch ?? '');
+
+  function entriesHref(page: number, search: string = data.entrySearch ?? ''): string {
+    const query = new URLSearchParams({ c: data.selected ?? '' });
+    if (data.sourceID) query.set('reward', data.sourceID);
+    if (search.trim()) query.set('q', search.trim());
+    if (page > 1) query.set('page', String(page));
+    return `/counters?${query}`;
+  }
+
+  function searchEntries(search: string) {
+    if (entriesReady) void goto(entriesHref(1, search), { reset: false, replace: true });
+  }
+
+  let importOpen = $state(false);
+  let importMounted = $state(false);
+  let importDirty = $state(false);
+  const canImport = $derived(canAdd && data.canImport);
+  const loadImport = () => import('#lib/components/counters/CounterImport.svelte');
+
   const nameError = $derived(
-    creating && attempted && !normCounterName(draft?.name ?? '') ? t('counters.errName') : undefined
+    creating && attempted && !normalizeCounterName(draft?.name ?? '') ? t('counters.errName') : undefined
   );
   const valueError = $derived(
     selected?.scope === 'channel' && attempted && draft && parseCounterValue(draft.value) === null
       ? t('counters.errValue')
       : undefined
   );
-
-  function normCounterName(raw: string): string {
-    return raw.trim().replace(/^!/, '').toLowerCase().slice(0, 64);
-  }
 
   async function focusNameError() {
     await tick();
@@ -146,16 +174,25 @@
     renameValue: '',
     renameError: '',
     addUser: '',
+    sourceID: '',
     addCommand: '',
     addValue: '0',
     addAttempted: false
   });
   let sub = $state(blankSub());
+  const sourceID = $derived(sources.length > 1 && sub.sourceID ? sub.sourceID : data.sourceID ?? '');
+  const source = $derived(sources.find((s) => s.value === sourceID));
+  const command = $derived(sources.length ? source?.label ?? '' : sub.addCommand);
 
   function present(id: string | null, next: CounterDraft | null) {
     expanded = id;
     attempted = false;
     sub = blankSub();
+    entryEdits = {};
+    entrySearch = '';
+    importOpen = false;
+    importMounted = false;
+    importDirty = false;
     if (id && next) {
       inspector.open(id, { ...next });
       draft = { ...next };
@@ -168,6 +205,9 @@
   const discard = createDiscardGuard(
     () =>
       inspector.dirty ||
+      importDirty ||
+      sub.addValue !== '0' ||
+      Object.keys(entryEdits).length > 0 ||
       [sub.renameValue, sub.addUser, sub.addCommand].some((value) => value.trim() !== ''),
     () => present(null, null)
   );
@@ -210,9 +250,8 @@
   }
 
   $effect(() => {
-    if (expanded && expanded !== NEW && !items.some((c) => c.name === expanded)) {
-      present(null, null);
-    }
+    if (!expanded || expanded === NEW) return;
+    if (!items.some((c) => c.name === expanded)) present(null, null);
   });
 
   const inspectorTitle = $derived(
@@ -246,7 +285,7 @@
 
   const createSubmit: SubmitFunction = (input) => {
     attempted = true;
-    if (!normCounterName(draft?.name ?? '')) {
+    if (!normalizeCounterName(draft?.name ?? '')) {
       input.cancel();
       void focusNameError();
       return;
@@ -280,7 +319,7 @@
   let renaming = $state(false);
   const renameSubmit: SubmitFunction = (input) => {
     const target = expanded;
-    const next = normCounterName(sub.renameValue);
+    const next = normalizeCounterName(sub.renameValue);
     sub.renameError = !next ? t('counters.errName') : next === target ? t('counters.errRenameSame') : '';
     if (sub.renameError) {
       input.cancel();
@@ -311,36 +350,46 @@
 
   let adding = $state(false);
   let addForm = $state<HTMLFormElement | null>(null);
+  const badValue = $derived(sub.addAttempted && parseCounterValue(sub.addValue) === null);
   const addUserError = $derived(
     sub.addAttempted && selected?.scope !== 'command' && !sub.addUser.trim() ? t('counters.errAddUser') : undefined
   );
   const addCommandError = $derived(
-    sub.addAttempted && selected?.scope !== 'viewer' && !normCounterName(sub.addCommand)
+    sub.addAttempted && selected?.scope !== 'viewer' && !normalizeCounterName(command)
       ? t('counters.errAddCommand')
       : undefined
   );
+  async function entryAdded(result: ActionResult, submitted: typeof sub, user: string, value: string) {
+    adding = false;
+    const payload = actionPayload(result);
+    if (result.type === 'success' && payload?.ok) {
+      toast('success', t('counters.toastAdded'));
+      if (submitted.addUser === user) submitted.addUser = '';
+      if (submitted.addValue === value) submitted.addValue = '0';
+      submitted.addAttempted = false;
+      await invalidateAll();
+      return;
+    }
+    const error = payload?.error;
+    toast('danger', error === 'unknown_user' ? t('counters.errUnknownUser') : (error ?? t('counters.toastFailed')));
+  }
+
   const addSubmit: SubmitFunction = (input) => {
-    const scope = selected?.scope;
+    if (adding) return input.cancel();
     sub.addAttempted = true;
-    const missingUser = scope !== 'command' && !sub.addUser.trim();
-    const missingCommand = scope !== 'viewer' && !normCounterName(sub.addCommand);
-    if (!scope || missingUser || missingCommand) {
+    const invalid = addUserError || addCommandError || badValue;
+    if (!canAdd || invalid) {
       input.cancel();
       void focusFirstInvalid(addForm);
       return;
     }
+    input.formData.set('command', command);
+    input.formData.set('scope', selected?.scope ?? '');
+    if (source) input.formData.set('source_id', source.value);
     adding = true;
-    return async ({ result }) => {
-      adding = false;
-      if (result.type === 'success' && actionPayload(result)?.ok) {
-        toast('success', t('counters.toastAdded'));
-        Object.assign(sub, { addUser: '', addCommand: '', addValue: '0', addAttempted: false });
-        await invalidateAll();
-        return;
-      }
-      const err = actionPayload(result)?.error;
-      toast('danger', err === 'unknown_user' ? t('counters.errUnknownUser') : (err ?? t('counters.toastFailed')));
-    };
+    const submitted = sub;
+    const { addUser, addValue } = sub;
+    return ({ result }) => entryAdded(result, submitted, addUser, addValue);
   };
 
   let entryEdits = $state<Record<string, string>>({});
@@ -348,6 +397,12 @@
 
   function entryKey(e: CounterEntryView): string {
     return e.viewerId + ':' + e.command;
+  }
+
+  function editEntry(e: CounterEntryView, value: string) {
+    const key = entryKey(e);
+    if (value === e.value && entrySaving !== key) delete entryEdits[key];
+    else entryEdits[key] = value;
   }
 
   function entryEditable(scope: CounterScope, e: CounterEntryView): boolean {
@@ -377,13 +432,16 @@
   async function saveEntry(c: CounterDef, e: CounterEntryView) {
     const key = entryKey(e);
     const next = entryDraftValue(e);
-    if (next === null || next === e.value || entrySaving !== null) return;
+    if (entrySaving !== null) return;
+    if (next === null || next === e.value) return;
+    const edits = entryEdits;
+    const submitted = edits[key];
     entrySaving = key;
     const payload = await postSet(c.name, next, { viewerId: e.viewerId, command: e.command });
     entrySaving = null;
     if (payload?.ok) {
       toast('success', t('counters.toastSet'));
-      delete entryEdits[key];
+      if (edits[key] === submitted) delete edits[key];
       await invalidateAll();
     } else {
       failed(payload, t('counters.toastFailed'));
@@ -409,27 +467,26 @@
   let deleteTarget = $state<CounterDef | null>(null);
   let deleteForm = $state<HTMLFormElement | null>(null);
   let deleting = $state(false);
-  const deleteSubmit: SubmitFunction = () => {
-    deleting = true;
-    const target = deleteTarget;
-    const snapshot = target ? { ...target } : null;
-    if (target) {
-      items = items.filter((c) => c.name !== target.name);
-      if (expanded === target.name) present(null, null);
+  async function finishDelete(result: ActionResult, target: CounterDef) {
+    deleting = false;
+    const payload = actionPayload(result);
+    if (result.type !== 'success' || !payload?.ok) {
+      items = [...items.filter((c) => c.name !== target.name), target];
+      failed(payload, t('counters.toastFailed'));
+      return;
     }
+    toast('success', t('counters.toastDeleted'));
+    if (data.selected === target.name) await goto('/counters', { reset: false });
+  }
+
+  const deleteSubmit: SubmitFunction = (input) => {
+    const target = deleteTarget;
+    if (!target) return input.cancel();
+    deleting = true;
+    items = items.filter((c) => c.name !== target.name);
+    if (expanded === target.name) present(null, null);
     deleteTarget = null;
-    return async ({ result }) => {
-      deleting = false;
-      if (result.type === 'success' && actionPayload(result)?.ok) {
-        toast('success', t('counters.toastDeleted'));
-        if (data.selected && snapshot && data.selected === snapshot.name) {
-          await goto('/counters', { reset: false });
-        }
-        return;
-      }
-      if (snapshot) items = [...items.filter((c) => c.name !== snapshot.name), snapshot];
-      failed(actionPayload(result), t('counters.toastFailed'));
-    };
+    return ({ result }) => finishDelete(result, target);
   };
 </script>
 
@@ -453,7 +510,7 @@
 {/snippet}
 
 {#snippet renameBlock()}
-  <div class="rename-row">
+  <Cluster gap={2} nowrap>
     <Input
       fill
       name="new_name"
@@ -470,39 +527,55 @@
     <Button variant="ghost" busy={renaming} onclick={() => renameForm?.requestSubmit()}>
       {t('counters.rename')}
     </Button>
-  </div>
+  </Cluster>
   <FieldError id="counter-rename-err" message={sub.renameError} />
 {/snippet}
 
-<section class="screen active">
-  <PageHead eyebrow={t('counters.eyebrow')} description={t('counters.description')}>
+<section class="screen active" aria-label={t('counters.eyebrow')}>
+  <ModulePageHead id={MOD.counters} description={t('counters.description')}>
     {t('counters.titlePre')}<em>{t('counters.titleEm')}</em>
-  </PageHead>
+    {#snippet trailing()}
+      <Button variant="primary" onclick={openNew} disabled={expanded === NEW}>
+        <Icon name="plus" size={16} />
+        <bb-fit>{t('counters.create')}</bb-fit>
+      </Button>
+    {/snippet}
+  </ModulePageHead>
 
   {#if data.degraded}
     <AlertBanner>{t('counters.degraded')}</AlertBanner>
   {/if}
 
-  <PageToolbar>
-    {#snippet leading()}
-      <SegmentedControl
-        options={scopeOptions}
-        bind:value={scopeLabelPicked}
-        label={t('counters.filterAria')}
-      />
-    {/snippet}
-    {#snippet trailing()}
-      <div class="toolbar-search">
-        <SearchInput fill placeholder={t('counters.searchPlaceholder')} bind:value={search} debounceMs={200} />
-      </div>
-      <Button variant="primary" onclick={openNew} disabled={expanded === NEW}>
-        {t('counters.create')}
-      </Button>
-    {/snippet}
-  </PageToolbar>
+  {#if items.length}
+    <div class="filters">
+      <PageToolbar class="counter-tools">
+        {#snippet leading()}
+          <div class="toolbar-search">
+            <SearchInput
+              fill
+              placeholder={t('counters.searchPlaceholder')}
+              aria-label={t('counters.searchPlaceholder')}
+              bind:value={search}
+              debounceMs={200}
+            />
+          </div>
+        {/snippet}
+        {#snippet trailing()}
+          <div class="scopes">
+            <SegmentedControl
+              plain
+              options={scopeOptions}
+              bind:value={scopeLabelPicked}
+              label={t('counters.filterAria')}
+            />
+          </div>
+        {/snippet}
+      </PageToolbar>
+    </div>
+  {/if}
 
-  <DeckLayout inspecting={expanded !== null}>
-    <DeckList>
+  <DeckLayout easeOpen inspecting={expanded !== null}>
+    <DeckList plain>
       {#if rows.length}
         <div role="list" aria-label={t('counters.listTitle')}>
           {#each rows as c, i (c.name)}
@@ -516,9 +589,7 @@
           {/each}
         </div>
       {:else if items.length === 0}
-        <EmptyState title={t('counters.emptyTitle')} body={t('counters.emptySub')}>
-          <Button variant="primary" onclick={openNew}>{t('counters.create')}</Button>
-        </EmptyState>
+        <EmptyState title={t('counters.emptyTitle')} body={t('counters.emptySub')} />
       {:else}
         <EmptyState title={t('counters.noneMatch')}>
           <Button variant="secondary" onclick={clearFilters}>{t('counters.clearFilters')}</Button>
@@ -565,10 +636,10 @@
                   options={COUNTER_SCOPES.map((s) => ({ value: s, label: scopeLabel[s] }))}
                 />
               </Field>
-              <div class="hints">
+              <Stack gap={2}>
                 <Text size="xs" tone="muted">{t('counters.scopeHint')}</Text>
                 <Text size="xs" tone="muted">{t('counters.scopeLocked')}</Text>
-              </div>
+              </Stack>
             </Scroller>
             {@render footer(t('counters.create'))}
           </form>
@@ -617,25 +688,120 @@
               <div class="ins-sub"><Text size="xs" tone="muted">{scopeLabel[selected.scope]}</Text></div>
 
               <div class="sec">
+                {@render secHead(t('counters.addTitle'))}
+                <form
+                  method="POST"
+                  action="?/addEntry"
+                  class="add"
+                  novalidate
+                  use:enhance={addSubmit}
+                  bind:this={addForm}
+                >
+                  <input type="hidden" name="name" value={selected.name} />
+                  {#if showViewer}
+                    <Field label={t('counters.addUser')} error={addUserError} errorId="counter-add-user-err">
+                      <Input
+                        name="username"
+                        placeholder={t('counters.addUserPh')}
+                        maxlength={32}
+                        required
+                        invalid={!!addUserError}
+                        aria-invalid={addUserError ? 'true' : undefined}
+                        aria-describedby={addUserError ? 'counter-add-user-err' : undefined}
+                        bind:value={sub.addUser}
+                      />
+                    </Field>
+                  {/if}
+                  {#if entriesReady && data.sourcesUnavailable}
+                    <AlertBanner>{t('counters.sourcesUnavailable')}</AlertBanner>
+                  {:else if sources.length > 1}
+                    <Field label={t('counters.addCommand')} error={addCommandError} errorId="counter-add-command-err">
+                      <Select
+                        fill
+                        required
+                        bind:value={() => sourceID, (id: string) => sub.sourceID = id}
+                        options={sources}
+                        invalid={!!addCommandError}
+                        aria-invalid={addCommandError ? 'true' : undefined}
+                        aria-describedby={addCommandError ? 'counter-add-command-err' : undefined}
+                      />
+                    </Field>
+                  {:else if showSource && canAdd && !sources.length}
+                    <Field label={t('counters.addCommand')} error={addCommandError} errorId="counter-add-command-err">
+                      <Input
+                        name="command"
+                        placeholder={t('counters.addCommandPh')}
+                        maxlength={64}
+                        required
+                        invalid={!!addCommandError}
+                        aria-invalid={addCommandError ? 'true' : undefined}
+                        aria-describedby={addCommandError ? 'counter-add-command-err' : undefined}
+                        bind:value={sub.addCommand}
+                      />
+                    </Field>
+                  {/if}
+                  <div class="add-foot">
+                    <div class="add-val">
+                      <Field label={t('counters.colValue')} error={badValue ? t('counters.errValue') : undefined}>
+                        <Input fill type="text" inputmode="numeric" name="value" bind:value={sub.addValue} invalid={badValue} />
+                      </Field>
+                    </div>
+                    <Button variant="secondary" type="submit" busy={adding} disabled={!canAdd}>
+                      {t('counters.add')}
+                    </Button>
+                  </div>
+                </form>
+              </div>
+
+              {#if showViewer && canImport}
+                <div class="sec">
+                  <Disclosure summary={t('counters.importTitle')} bind:open={importOpen} onOpenChange={(open) => { if (open) importMounted = true; }}>
+                    {#if importMounted}
+                      {#key selected.name}
+                        {#await loadImport() then { default: CounterImport }}
+                          <CounterImport bind:dirty={importDirty} counter={selected} {command} sourceID={source?.value ?? ''} />
+                        {/await}
+                      {/key}
+                    {/if}
+                  </Disclosure>
+                </div>
+              {/if}
+
+              <div class="sec">
                 <div class="sec-head">
                   <Label mono as="span">{t('counters.valuesTitle')}</Label>
-                  {#if entriesReady && (data.entries ?? []).length}
-                    <span class="sec-count"><Tag tone="bare">{(data.entries ?? []).length}</Tag></span>
+                  {#if entryTotal}
+                    <span class="sec-count"><Tag tone="bare">{entryTotal}</Tag></span>
                   {/if}
                 </div>
+                {#if entryPages > 1 || (entriesReady && data.entrySearch)}
+                  <div class="entry-search">
+                    {#key selected.name}
+                      <SearchInput
+                        fill
+                        placeholder={t('counters.entriesSearch')}
+                        aria-label={t('counters.entriesSearch')}
+                        maxlength={64}
+                        bind:value={entrySearch}
+                        debounceMs={250}
+                        onValueChange={searchEntries}
+                      />
+                    {/key}
+                  </div>
+                {/if}
                 {#if !entriesReady}
                   <Text size="xs" tone="muted" role="status">{t('common.loading')}</Text>
                 {:else if (data.entries ?? []).length === 0}
-                  <Text size="xs" tone="muted">{t('counters.entriesEmpty')}</Text>
+                  <Text size="xs" tone="muted">{data.entrySearch ? t('counters.entriesNoMatch') : t('counters.entriesEmpty')}</Text>
                 {:else}
                   <Table label={t('counters.entriesTitle', { name: selected.name })}>
-                    <caption class="bb-sr-only">{t('counters.entriesTitle', { name: selected.name })}</caption>
+                    <VisuallyHidden as="caption">{t('counters.entriesTitle', { name: selected.name })}</VisuallyHidden>
                     <thead>
                       <tr>
                         {#if showViewer}<th scope="col">{t('counters.colViewer')}</th>{/if}
                         {#if showSource}<th scope="col">{t('counters.colSource')}</th>{/if}
                         <th scope="col" class="r val-col">{t('counters.colValue')}</th>
-                        <th scope="col" class="act-col"><span class="bb-sr-only">{t('counters.colActions')}</span></th>
+                        <th scope="col" class="act-col"><VisuallyHidden>{t('counters.colActions')}</VisuallyHidden></th>
                       </tr>
                     </thead>
                     <tbody>
@@ -654,7 +820,7 @@
                                   aria-invalid={entryInvalid(e) ? 'true' : undefined}
                                   aria-describedby="counter-entry-err"
                                   value={entryEdits[entryKey(e)] ?? e.value}
-                                  oninput={(ev: Event & { currentTarget: HTMLInputElement }) => (entryEdits[entryKey(e)] = ev.currentTarget.value)}
+                                  oninput={(ev: Event & { currentTarget: HTMLInputElement }) => editEntry(e, ev.currentTarget.value)}
                                   onkeydown={(ev: KeyboardEvent) => {
                                     if (ev.key === 'Enter') void saveEntry(selected, e);
                                   }}
@@ -688,59 +854,18 @@
                     </tbody>
                   </Table>
                   <div class="entry-err"><FieldError id="counter-entry-err" message={entryError} /></div>
+                  {#if entryPages > 1}
+                    <Pager
+                      fixed fit
+                      data-sveltekit-noscroll
+                      label={t('counters.entriesPage', { page: entryPage, pages: entryPages })}
+                      hasPrev={entryPage > 1}
+                      hasNext={entryPage < entryPages}
+                      prevHref={entriesHref(entryPage - 1)}
+                      nextHref={entriesHref(entryPage + 1)}
+                    />
+                  {/if}
                 {/if}
-              </div>
-
-              <div class="sec">
-                {@render secHead(t('counters.addTitle'))}
-                <form
-                  method="POST"
-                  action="?/addEntry"
-                  class="add"
-                  novalidate
-                  use:enhance={addSubmit}
-                  bind:this={addForm}
-                >
-                  <input type="hidden" name="name" value={selected.name} />
-                  {#if showViewer}
-                    <Field label={t('counters.addUser')} error={addUserError} errorId="counter-add-user-err">
-                      <Input
-                        name="username"
-                        placeholder={t('counters.addUserPh')}
-                        maxlength={32}
-                        required
-                        invalid={!!addUserError}
-                        aria-invalid={addUserError ? 'true' : undefined}
-                        aria-describedby={addUserError ? 'counter-add-user-err' : undefined}
-                        bind:value={sub.addUser}
-                      />
-                    </Field>
-                  {/if}
-                  {#if showSource}
-                    <Field label={t('counters.addCommand')} error={addCommandError} errorId="counter-add-command-err">
-                      <Input
-                        name="command"
-                        placeholder={t('counters.addCommandPh')}
-                        maxlength={64}
-                        required
-                        invalid={!!addCommandError}
-                        aria-invalid={addCommandError ? 'true' : undefined}
-                        aria-describedby={addCommandError ? 'counter-add-command-err' : undefined}
-                        bind:value={sub.addCommand}
-                      />
-                    </Field>
-                  {/if}
-                  <div class="add-foot">
-                    <div class="add-val">
-                      <Field label={t('counters.colValue')}>
-                        <Input fill type="text" inputmode="numeric" name="value" bind:value={sub.addValue} />
-                      </Field>
-                    </div>
-                    <Button variant="secondary" type="submit" busy={adding}>
-                      {t('counters.add')}
-                    </Button>
-                  </div>
-                </form>
               </div>
 
               <div class="sec sec-util">
@@ -837,9 +962,10 @@
 </form>
 
 <style>
-  .toolbar-search { width: 220px; max-width: 100%; }
+  .filters { container-type: inline-size; --page-toolbar-after: 24px; }
+  .toolbar-search { flex: 1 1 100%; min-width: 0; }
+  .scopes { flex: 0 0 auto; max-width: 66%; min-width: 0; }
 
-  .rename-row { display: flex; align-items: center; gap: 8px; }
 
   .ins-form { display: flex; flex-direction: column; min-height: 0; flex: 1; }
   .ins-foot {
@@ -848,11 +974,11 @@
     justify-content: flex-end;
     gap: var(--bb-space-2);
     padding: var(--bb-space-3) var(--bb-space-4);
-    background: var(--bb-bg-1);
     flex: none;
   }
 
   .entry-err { min-height: 24px; }
+  .entry-search { margin: 0 0 12px; }
 
   .ins-sub { margin: 0 0 16px; }
 
@@ -865,7 +991,6 @@
 
   .big-num { display: block; max-width: 160px; --input-fs: var(--bb-text-md); }
 
-  .hints { display: flex; flex-direction: column; gap: 8px; }
 
   .val-col { width: 128px; }
   .act-col { width: 32px; padding-left: 4px; padding-right: 0; text-align: right; }
@@ -892,7 +1017,8 @@
   .add-foot { display: flex; align-items: flex-end; gap: var(--bb-space-2); }
   .add-val { flex: none; width: 96px; --field-mb: 0; }
 
-  @media (max-width: 760px) {
-    .toolbar-search { width: 100%; }
+  @container (max-width: 780px) {
+    .filters :global(.counter-tools) { flex-wrap: wrap; }
+    .scopes { max-width: 100%; }
   }
 </style>

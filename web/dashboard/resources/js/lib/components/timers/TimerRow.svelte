@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import VisuallyHidden from '@bagel/ui/svelte/VisuallyHidden.svelte';
 	import '@bagel/ui/styles/elements/typography.css';
   import { enhance, type SubmitFunction } from '$app/forms';
   import '@bagel/ui/styles/elements/row-body.css';
@@ -31,7 +32,6 @@
 
   const r = $derived(timer);
   const idx = $derived(index !== undefined ? String(index).padStart(2, '0') : '');
-  const togglePayload = $derived(JSON.stringify({ ...r, enabled: !r.enabled }));
 
   const schedule = $derived(formatDuration(r.intervalSeconds, t, locale));
 
@@ -59,12 +59,10 @@
       </span>
       <span class="bb-row-body__meta meta">
         <span class="m-sched">
-          <span class="bb-sr-only">{t('timers.fieldInterval')} </span>
+          <VisuallyHidden>{t('timers.fieldInterval')} </VisuallyHidden>
           <span class="bb-row-body__val">{schedule}</span>
         </span>
-        <Tag class="m-state" tone={r.enabled ? 'live' : 'quiet'} mark={r.enabled ? 'solid' : 'hollow'}>
-          {r.enabled ? t('timers.active') : t('timers.hiddenTag')}
-        </Tag>
+        {#if !r.enabled}<VisuallyHidden>{t('timers.hiddenTag')}</VisuallyHidden>{/if}
         {#if r.minChatLines > 0}
           <Tag class="m-pill" tone="bare">{t('timers.pillMinLines', { n: r.minChatLines, m: r.chatWindowMinutes })}</Tag>
         {/if}
@@ -83,8 +81,9 @@
     </span>
   {/snippet}
   {#snippet actions()}
-    <form method="POST" action="?/update" use:enhance={toggleSubmit}>
-      <input type="hidden" name="timer" value={togglePayload} />
+    <form method="POST" action="?/visibility" use:enhance={toggleSubmit}>
+      <input type="hidden" name="id" value={r.id} />
+      <input type="hidden" name="is_enabled" value={r.enabled ? 'off' : 'on'} />
       <Switch type="submit" checked={r.enabled} label={t('timers.toggleAria', { name: r.message })} />
     </form>
     <RowDeleteButton label={t('timers.deleteAria', { name: r.message })} onclick={onDelete} />
@@ -98,5 +97,5 @@
 
   .meta { flex-wrap: wrap; gap: 8px 12px; }
 
-  .meta :global(.m-state), .meta :global(.m-pill) { flex: none; }
+  .meta :global(.m-pill) { flex: none; }
 </style>

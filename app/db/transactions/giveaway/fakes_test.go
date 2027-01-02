@@ -90,6 +90,8 @@ func (p *fakeProvider) PauseRecurring(context.Context, string, time.Time) (tebex
 	return p.payment, nil
 }
 
+func (p *fakeProvider) CancelRecurring(context.Context, string) error { return nil }
+
 type ledgerMailer struct {
 	templates []mail.GiveawayMessage
 	sent      []mail.Delivery

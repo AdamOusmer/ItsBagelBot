@@ -3,10 +3,6 @@
     "title": "Communauté",
     "question": "Comment les minuteurs, jeux, points et récompenses sont-ils utilisés ?"
   },
-  "overview": {
-    "title": "Aperçu",
-    "question": "Le bot est-il très sollicité, et grandit-il ?"
-  },
   "growth": {
     "title": "Croissance",
     "question": "De nouveaux streamers arrivent-ils et terminent-ils la configuration ?"
@@ -42,5 +38,9 @@
   "reliability": {
     "title": "Fiabilité",
     "question": "Où échouent les demandes et les envois ?"
+  },
+  "overlays": {
+    "title": "Overlays",
+    "question": "Quels overlays restent à l’écran pendant le live ?"
   }
 }

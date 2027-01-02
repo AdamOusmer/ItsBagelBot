@@ -17,7 +17,7 @@ import (
 	"ItsBagelBot/internal/domain/rpc/deploy"
 	"ItsBagelBot/pkg/importer"
 
-	"ItsBagelBot/web/dashboard/platform/forms"
+	"ItsBagelBot/web/console/platform/forms"
 
 	"ItsBagelBot/web/admin/access"
 	"ItsBagelBot/web/admin/actions"
@@ -64,7 +64,7 @@ func readDeployForm(r *web.Request) (deployForm, error) {
 }
 
 func (f deployForm) trimmed() deployForm {
-	for _, field := range []*string{&f.Kind, &f.Version, &f.TargetSHA, &f.Changelog, &f.RollbackTo, &f.RunID, &f.Stage, &f.Rerun, &f.Tier, &f.Service, &f.Tag} {
+	for _, field := range []*string{&f.Kind, &f.Version, &f.TargetSHA, &f.Changelog, &f.RollbackTo, &f.Stage, &f.Rerun, &f.Tier, &f.Service, &f.Tag} {
 		*field = importer.TrimJS(*field)
 	}
 	prs := []string{}

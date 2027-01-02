@@ -13,7 +13,7 @@ import (
 func (w *Worker) processChat(ctx context.Context, payload *outgress.Message) error {
 	registryStarted := time.Now()
 	ch, found := w.chatChannel(ctx, payload.BroadcasterID)
-	recordStageDuration(ctx, "outgress.registry_ms", registryStarted)
+	recordStageDuration(ctx, stageRegistry, registryStarted, !found)
 
 	if err := w.takeChat(ctx, payload.BroadcasterID, w.modStatus(ctx, payload, ch, found)); err != nil {
 		return err

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	automationrpc "ItsBagelBot/internal/domain/rpc/automation"
+	"ItsBagelBot/internal/utils"
 	"ItsBagelBot/pkg/idempotency"
 	"ItsBagelBot/pkg/monitor"
 
@@ -181,6 +182,7 @@ func (p *Pipeline) startQueueWait(ctx context.Context, run *AutomationRun, turn 
 	}
 	// The handler returns now and recycles the run's pooled envelope and args, so the waiter gets its own copy.
 	waiting := detachRun(run)
+	p.pinAdmission(ctx, waiting)
 	run.Record.Outcome = outcomeDeferred
 	if !p.durable.recordWaiter(ctx, waiting, turn) {
 		p.leaveQueue(turn.seat)
@@ -234,7 +236,7 @@ func (p *Pipeline) waitQueueTurn(ctx context.Context, run *AutomationRun, turn q
 	defer stopHalt()
 	wait := queueWait{p: p, seat: turn.seat, position: turn.position, healthyAt: time.Now()}
 	for {
-		if !sleepContext(waitCtx, p.queueTiming.pollAfter(wait.position)) {
+		if utils.Sleep(waitCtx, p.queueTiming.pollAfter(wait.position)) != nil {
 			return p.queueWaitEnd(waitCtx, run)
 		}
 		if reason, settled := wait.check(waitCtx); settled {
@@ -299,8 +301,7 @@ func (p *Pipeline) runQueuedTurn(parent context.Context, run *AutomationRun) {
 	p.autoExec.segments.Add(1)
 	defer p.autoExec.segments.Add(-1)
 	defer p.failPanickedSegment(ctx, run)
-	if p.automationsLockedFor(ctx, run.BroadcasterID) {
-		run.Record.Outcome, run.Record.Reason = automationrpc.OutcomeLimited, "premium_required"
+	if p.queuedRunStopped(ctx, run) {
 		p.refundQueuedRedemption(ctx, run)
 		p.finishRun(ctx, run)
 		return

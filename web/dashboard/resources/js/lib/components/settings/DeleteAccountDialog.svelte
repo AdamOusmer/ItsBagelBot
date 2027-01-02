@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
   import Input from '@bagel/ui/svelte/Input.svelte';
@@ -13,12 +14,14 @@
   let {
     open,
     login,
+    subscriptionRunning,
     busy = false,
     onConfirm,
     onCancel
   }: {
     open: boolean;
     login: string;
+    subscriptionRunning: boolean;
     busy?: boolean;
     onConfirm: () => void;
     onCancel: () => void;
@@ -34,6 +37,9 @@
 
 <Modal {open} title={t('settings.deleteTitle')} {busy} onClose={onCancel}>
   <p class="bb-modal__body">{t('settings.deleteBody')}</p>
+  {#if subscriptionRunning}
+    <AlertBanner tone="warning">{t('settings.deleteSubscription')}</AlertBanner>
+  {/if}
   <Field label={t('settings.deleteConfirmLabel', { login })} hint={t('settings.deleteConfirmHint', { login })}>
     <Input fill mono name="confirm_login" bind:value={typed} autocomplete="off" autocapitalize="off" spellcheck="false" disabled={busy} />
   </Field>

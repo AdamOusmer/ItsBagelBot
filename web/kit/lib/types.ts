@@ -2,11 +2,12 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import type { IconName } from '@bagel/ui/lib/icons';
-export type Perm = 'everyone' | 'sub' | 'vip' | 'mod' | 'lead_mod' | 'broadcaster';
 export type Tier = 'premium' | 'standard';
 export type Role = 'streamer' | 'mod';
 
-export const PERMS: readonly Perm[] = ['everyone', 'sub', 'vip', 'mod', 'lead_mod', 'broadcaster'];
+export const PERMS = ['everyone', 'sub', 'vip', 'mod', 'lead_mod', 'broadcaster'] as const;
+export type Perm = (typeof PERMS)[number];
+export const permIndex = (name: string): number => (PERMS as readonly string[]).indexOf(name);
 export const PERM_LABELS: Record<Perm, string> = {
   everyone: 'Everyone',
   sub: 'Subscribers',
@@ -17,6 +18,8 @@ export const PERM_LABELS: Record<Perm, string> = {
 };
 
 export interface CommandView {
+  command_id?: number;
+  revision?: number;
   name: string;
   aliases?: string[];
   response: string;
@@ -80,8 +83,8 @@ export interface ShardSnapshot {
   max_load?: number;
   max_load_shard_id?: number | null;
   capacity?: IngressCapacity;
-  trial_loads?: Record<string, number>;
-  trial_burst_loads?: Record<string, number>;
+  trial_loads?: number[];
+  trial_burst_loads?: number[];
   trial_sockets?: TrialSocket[];
 }
 
@@ -116,12 +119,14 @@ export interface IngressCapacity {
 }
 
 export interface NavChild {
+  current?: boolean;
   href: string;
   label: string;
   count?: string | number;
 }
 
 export interface NavLink {
+  badge?: import('@bagel/ui/lib/nav-types').UiNavBadge;
   href: string;
   icon?: IconName;
   label: string;
@@ -150,7 +155,6 @@ export * from './loyalty';
 export * from './govee';
 
 export type {
-  AutomodTerms,
   CollisionRef,
   ImportDiagnostic,
   ImportFailedItem,

@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <!-- Copyright (c) 2026 Adam Ousmer. All rights reserved.
      Proprietary. No license granted. See LICENSE.md. -->
-<html lang="en">
+<html lang="{{with .Data.lang}}{{.}}{{else}}en{{end}}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="csrf-token" content="{{csrfToken}}" />
+  <meta name="theme-color" content="#18181b" />
+  <meta name="color-scheme" content="dark" />
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
   <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
   {{vite "resources/js/app.ts" (print "resources/js/pages/" .Component ".svelte")}}

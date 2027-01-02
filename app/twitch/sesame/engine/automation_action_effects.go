@@ -17,15 +17,12 @@ import (
 	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/codec"
+	"ItsBagelBot/pkg/idempotency"
 )
 
 const (
-	customPostEndpoint   = "post"
-	goveeProvider        = "govee"
-	goveeControlEndpoint = "control"
-	goveeRestoreEndpoint = "restore"
-	restoreRetryMS       = 1000
-	noViewer             = "no_viewer"
+	restoreRetryMS = 1000
+	noViewer       = "no_viewer"
 )
 
 type actionTarget struct {
@@ -198,14 +195,9 @@ func (x *actionExec) pointsSpend(s step, p automation.PointsSpendAction) error {
 	}
 	debit := PointDebit{
 		BroadcasterID: x.run.BroadcasterID, ViewerID: viewer.id, ViewerLogin: viewer.login, Value: p.Amount,
-		Key: "recipe:" + x.run.replayKey() + ":" + s.EffectKey + x.iter,
+		Key: "recipe:" + x.run.eventKey() + ":" + s.EffectKey + x.iter,
 	}
-	var outcome DebitOutcome
-	err = x.once(s, func() error {
-		var err error
-		outcome, err = x.debitPoints(debit)
-		return err
-	})
+	outcome, err := x.debitPoints(debit)
 	if err != nil {
 		return err
 	}
@@ -223,14 +215,24 @@ func (x *actionExec) debitPoints(debit PointDebit) (DebitOutcome, error) {
 	}
 	instance, err := loyaltyAccountInstance(x.ctx, x.ports.runtime, debit.BroadcasterID)
 	if err != nil {
-		return DebitOutcome{}, loyaltyStoreFailure(err)
+		return DebitOutcome{}, x.debitFailure(err)
 	}
 	debit.AccountCreatedAt = instance
 	outcome, err := x.ports.loyalty.BalanceDebit(x.ctx, debit)
 	if err != nil {
-		return DebitOutcome{}, loyaltyStoreFailure(err)
+		outcome, err = x.ports.loyalty.BalanceDebit(x.ctx, debit)
+	}
+	if err != nil {
+		return DebitOutcome{}, x.debitFailure(err)
 	}
 	return outcome, nil
+}
+
+func (x *actionExec) debitFailure(err error) error {
+	if !permanentCreditError(err) {
+		idempotency.Fail(x.ctx, err)
+	}
+	return loyaltyStoreFailure(err)
 }
 
 func (x *actionExec) adjustPoints(s step, target automation.TargetAction, amount int64, absolute bool) error {
@@ -271,7 +273,7 @@ func (x *actionExec) counterAdd(s step, p automation.CounterAddAction) error {
 		BroadcasterID: x.run.BroadcasterID, Name: p.Name, Viewer: x.run.Viewer, Command: x.run.Plan.Automation.ID, Delta: p.Amount,
 	}
 	return x.loyaltyOnce(s, func(l LoyaltyStore) (bool, error) {
-		_, err := l.CounterBump(x.ctx, bump)
+		_, _, err := l.CounterBump(x.ctx, bump)
 		return true, err
 	})
 }
@@ -330,7 +332,7 @@ func (x *actionExec) lightsRestore(s step, p automation.LightsRestoreAction) err
 }
 
 func (x *actionExec) sendLightsRestore(req gossiprpc.Request, reply *gossiprpc.GoveeRestoreReply) error {
-	err := x.ports.gossip.Call(x.ctx, GossipRoute{Provider: goveeProvider, Endpoint: goveeRestoreEndpoint}, req, reply)
+	err := x.ports.gossip.Call(x.ctx, GossipRoute{Provider: gossiprpc.ProviderGovee, Endpoint: gossiprpc.EndpointRestore}, req, reply)
 	switch {
 	case err != nil:
 		return gossipFailure(err)
@@ -374,7 +376,7 @@ func (x *actionExec) lightsRefusal(p automation.LightsAction) error {
 
 func (x *actionExec) sendLights(req gossiprpc.Request) error {
 	var reply gossiprpc.GoveeControlReply
-	if err := x.ports.gossip.Call(x.ctx, GossipRoute{Provider: goveeProvider, Endpoint: goveeControlEndpoint}, req, &reply); err != nil {
+	if err := x.ports.gossip.Call(x.ctx, GossipRoute{Provider: gossiprpc.ProviderGovee, Endpoint: gossiprpc.EndpointControl}, req, &reply); err != nil {
 		return gossipFailure(err)
 	}
 	switch {
@@ -446,16 +448,16 @@ func gossipFailure(err error) error {
 
 func (x *actionExec) httpPost(s step, p automation.HTTPPostAction) error {
 	target := x.expand(p.URL)
-	if validate.FetchURL(target) != nil {
+	if validate.FetchTarget(target) != nil {
 		return x.settleFetch(s, p.SaveAs, fetchResult{failure: string(gossiprpc.FetchBadDef)})
 	}
 	if x.ports.gossip == nil {
 		return x.settleFetch(s, p.SaveAs, fetchResult{failure: "no_gossip"})
 	}
-	req := gossiprpc.Request{Account: x.bid, ChannelID: x.bid, IsPremium: x.run.Regress.IsPremium(), Def: &gossiprpc.FetchDef{URL: target}, Body: x.expand(p.Body), CaptureBody: p.SaveAs != ""}
+	req := gossiprpc.Request{Account: x.bid, ChannelID: x.bid, IsPremium: x.run.Regress.IsPremium(), Def: &gossiprpc.FetchDef{URL: target}, Body: x.expandBody(postBody(p.Body)), CaptureBody: p.SaveAs != ""}
 	var result fetchResult
 	err := x.once(s, func() error {
-		result = x.callFetch(customPostEndpoint, req)
+		result = x.callFetch(gossiprpc.EndpointPost, req)
 		if result.failure != "" {
 			return failure(result.failure)
 		}
@@ -469,7 +471,7 @@ func (x *actionExec) httpPost(s step, p automation.HTTPPostAction) error {
 
 func (x *actionExec) httpGet(s step, p automation.HTTPGetAction) error {
 	target := x.expand(p.URL)
-	if validate.FetchURL(target) != nil {
+	if validate.FetchTarget(target) != nil {
 		return x.settleFetch(s, p.SaveAs, fetchResult{failure: string(gossiprpc.FetchBadDef)})
 	}
 	if x.ports.gossip == nil {
@@ -478,12 +480,12 @@ func (x *actionExec) httpGet(s step, p automation.HTTPGetAction) error {
 	req := gossiprpc.Request{Account: x.bid, ChannelID: x.bid, IsPremium: x.run.Regress.IsPremium(), Def: &gossiprpc.FetchDef{
 		Name: "get:" + x.bid, URL: target, JSONPath: p.JSONPath, IsActive: true,
 	}}
-	return x.settleFetch(s, p.SaveAs, x.callFetch(customFetchEndpoint, req))
+	return x.settleFetch(s, p.SaveAs, x.callFetch(gossiprpc.EndpointFetch, req))
 }
 
 func (x *actionExec) callFetch(endpoint string, req gossiprpc.Request) fetchResult {
 	var reply gossiprpc.CustomFetchReply
-	if err := x.ports.gossip.Call(x.ctx, GossipRoute{Provider: customFetchProvider, Endpoint: endpoint}, req, &reply); err != nil {
+	if err := x.ports.gossip.Call(x.ctx, GossipRoute{Provider: gossiprpc.ProviderCustom, Endpoint: endpoint}, req, &reply); err != nil {
 		return fetchResult{failure: "gossip_error"}
 	}
 	return replyResult(reply.Status, reply.Values)

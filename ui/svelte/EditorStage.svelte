@@ -19,6 +19,7 @@
     rail?: Snippet;
     leftPanel?: Snippet;
     rightPanel?: Snippet;
+    leftPanelHidden?: boolean;
     rightPanelHidden?: boolean;
     children: Snippet;
     onboardpointerdown?: (event: PointerEvent) => void;
@@ -45,6 +46,7 @@
     rail,
     leftPanel,
     rightPanel,
+    leftPanelHidden = false,
     rightPanelHidden = false,
     children,
     onboardpointerdown,
@@ -79,15 +81,17 @@
   bind:this={editorEl}
   {...rest}
 >
-  <header class="bb-editor-stage__bar" bind:this={barEl}>
-    {#if topStart}
-      <div class="bb-editor-stage__bar-start">{@render topStart()}</div>
-    {/if}
-    {#if topCenter}
-      <div class="bb-editor-stage__bar-center">{@render topCenter()}</div>
-    {/if}
-    <div class="bb-editor-stage__bar-end">{@render topEnd?.()}</div>
-  </header>
+  {#if topStart || topCenter || topEnd}
+    <header class="bb-editor-stage__bar" bind:this={barEl}>
+      {#if topStart}
+        <div class="bb-editor-stage__bar-start">{@render topStart()}</div>
+      {/if}
+      {#if topCenter}
+        <div class="bb-editor-stage__bar-center">{@render topCenter()}</div>
+      {/if}
+      <div class="bb-editor-stage__bar-end">{@render topEnd?.()}</div>
+    </header>
+  {/if}
 
   <div class="bb-editor-stage__body">
     {#if rail}
@@ -104,7 +108,7 @@
       {@render children()}
 
       {#if leftPanel}
-        <div class="bb-editor-stage__panel bb-editor-stage__panel--left" bind:this={leftPanelEl}>
+        <div class="bb-editor-stage__panel bb-editor-stage__panel--left" inert={leftPanelHidden} bind:this={leftPanelEl}>
           <span class="bb-editor-stage__grip" aria-hidden="true"></span>
           {@render leftPanel()}
         </div>

@@ -4,7 +4,7 @@
 package catalog
 
 var cmdModule = ModuleDef{
-	ID:               "cmd",
+	ID:               ModCmd,
 	Label:            "Command Editor",
 	Tagline:          "Manage custom commands from chat, and choose who can.",
 	Description:      "Anyone can type !cmd for a link to your public command list. Your team can also manage custom commands from chat: !cmd add, !cmd edit and !cmd remove change the list, !cmd disable turns a command off and keeps its reply (handy for a speedrun or a focused stream), !cmd enable turns it back on, and !cmd perm sets who can use a command. Open a command below to rehearse it and pick who may run it. All of them start at moderators, and Everyone is never an option. Switch the module off to stop !cmd entirely.",

@@ -10,16 +10,15 @@
   import { livePoll } from '@bagel/kit/live-poll';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
+  import DeckList from '@bagel/ui/svelte/DeckList.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
-  import Input from '@bagel/ui/svelte/Input.svelte';
-  import Label from '@bagel/ui/svelte/Label.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
-  import Skeleton from '@bagel/ui/svelte/Skeleton.svelte';
-  import Stack from '@bagel/ui/svelte/Stack.svelte';
-  import Text from '@bagel/ui/svelte/Text.svelte';
+  import SkeletonStack from '@bagel/ui/svelte/SkeletonStack.svelte';
+  import StatRow, { type Stat } from '@bagel/ui/svelte/StatRow.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
   import FilterTabs from '#lib/components/FilterTabs.svelte';
-  import TrialCard from '#lib/components/trials/TrialCard.svelte';
+  import TrialAddDialog from '#lib/components/trials/TrialAddDialog.svelte';
+  import TrialRow from '#lib/components/trials/TrialRow.svelte';
   import { deferred } from '@bagel/kit/inertia';
   import { applyStreamed } from '#lib/streamed-load';
   import type { TrialChannel, TrialSnapshot } from '#lib/wire/trials';
@@ -49,9 +48,12 @@
   let degraded = $state(false);
   let busy = $state(false);
   let filter = $state<TrialFilter>('all');
+  let addOpen = $state(false);
+  let openId = $state<string | null>(null);
   let results: HTMLDivElement;
 
-  const awaiting = $derived(settledLoad !== deferred(data.snapshot));
+  const initialRead = $derived(deferred(data.snapshot));
+  const awaiting = $derived(settledLoad !== initialRead);
   const locked = $derived(awaiting || busy || degraded);
   const trials = $derived([...(snapshot?.trials ?? [])].sort((a, b) => a.broadcaster_id.localeCompare(b.broadcaster_id)));
   const current = $derived(trials.filter(isCurrent));
@@ -60,14 +62,30 @@
   const activeCount = $derived(snapshot?.active_count ?? current.length);
   const maxChannels = $derived(snapshot?.max_channels ?? 30);
   const atCapacity = $derived(activeCount >= maxChannels);
+  const receivingCount = $derived(current.filter((trial) => trial.enabled && trial.state === 'receiving').length);
   const options = $derived((Object.keys(FILTER_LABELS) as TrialFilter[]).map((value) => ({
     value,
     label: t(FILTER_LABELS[value]),
     count: snapshot ? number.format(groups[value].length) : '–'
   })));
+  const stats = $derived<Stat[]>([
+    {
+      label: t('admin.trials.statSlots'),
+      value: snapshot ? `${number.format(activeCount)}/${number.format(maxChannels)}` : undefined,
+      tone: atCapacity ? 'warning' : undefined
+    },
+    {
+      label: t('admin.trials.statReceiving'),
+      value: snapshot ? number.format(receivingCount) : undefined
+    },
+    {
+      label: t('admin.trials.statHistory'),
+      value: snapshot ? number.format(history.length) : undefined
+    }
+  ]);
 
   $effect(() => {
-    const pending = deferred(data.snapshot);
+    const pending = initialRead;
     applyStreamed(pending.catch(() => null), (next) => {
       applySnapshot(next);
       settledLoad = pending;
@@ -117,7 +135,9 @@
     if (!payload?.ok) return failed(payload, t('admin.trials.action.unavailable'));
 
     formElement.reset();
-    if (action.searchParams.has('/add') && filter === 'history') filter = 'current';
+    const adding = action.searchParams.has('/add');
+    if (adding) addOpen = false;
+    if (adding && filter === 'history') filter = 'current';
     if (action.searchParams.has('/remove') && submitter === document.activeElement) {
       results?.focus({ preventScroll: true });
     }
@@ -137,63 +157,34 @@
       }
     };
   };
+
+  function toggleRow(id: string) {
+    openId = openId === id ? null : id;
+  }
 </script>
 
 <section class="screen active trials">
-  <PageHead description={t('admin.trials.description')}>
-    <bb-fit><span data-fit>{t('admin.trials.titlePre')}<em>{t('admin.trials.titleEm')}</em></span></bb-fit>
+  <PageHead compact description={t('admin.trials.description')}>
+    {t('admin.trials.titlePre')}<em>{t('admin.trials.titleEm')}</em>
+    {#snippet trailing()}
+      <Button variant="primary" onclick={() => (addOpen = true)}>{t('admin.trials.add')}</Button>
+    {/snippet}
   </PageHead>
 
-  <Stack gap={3} style="margin-block-end: var(--bb-space-3);">
-    <FilterTabs
-      label={t('admin.trials.filterLabel')}
-      aria-controls="trial-results"
-      {options}
-      value={filter}
-      onValueChange={(value) => (filter = value as TrialFilter)}
-      countWidth="5ch"
-    />
-    <form method="POST" action="?/add" use:enhance={submit} class="trial-add">
-      <Label htmlFor="trial-broadcaster-id" class="trial-add-label">
-        <bb-fit><span data-fit>{t('admin.trials.idLabel')}</span></bb-fit>
-      </Label>
-      <Input
-        id="trial-broadcaster-id"
-        name="broadcaster_id"
-        inputmode="numeric"
-        pattern="[1-9][0-9]*"
-        maxlength={20}
-        autocomplete="off"
-        aria-describedby="trial-help"
-        readonly={busy}
-        fill
-        mono
-        required
-      />
-      <Button type="submit" aria-disabled={locked || atCapacity} block>
-        <bb-fit><span data-fit>{t('admin.trials.add')}</span></bb-fit>
-      </Button>
-    </form>
-  </Stack>
+  <StatRow even {stats} />
 
-  <div class="trial-summary">
-    <div class="trial-capacity" class:concealed={degraded} aria-hidden={degraded}>
-      <Text size="sm" mono style="inline-size: min(14.5rem, 100%); min-inline-size: 0">
-        {#if snapshot}
-          <bb-fit><span data-fit>{t('admin.trials.count', {
-            count: number.format(activeCount),
-            max: number.format(maxChannels)
-          })}</span></bb-fit>
-        {:else}
-          <Skeleton width="11rem" />
-        {/if}
-      </Text>
-      <Text id="trial-help" size="sm" tone="muted">{t('admin.trials.note')}</Text>
-    </div>
-    <div class="trial-alert" class:concealed={!degraded} aria-hidden={!degraded}>
-      <AlertBanner flush>{t('admin.trials.degraded')}</AlertBanner>
-    </div>
-  </div>
+  {#if degraded}
+    <AlertBanner flush>{t('admin.trials.degraded')}</AlertBanner>
+  {/if}
+
+  <FilterTabs
+    label={t('admin.trials.filterLabel')}
+    aria-controls="trial-results"
+    {options}
+    value={filter}
+    onValueChange={(value) => (filter = value as TrialFilter)}
+    countWidth="5ch"
+  />
 
   {#if form?.error}<AlertBanner>{form.error}</AlertBanner>{/if}
   {#if form?.notice}<AlertBanner tone="success" role="status">{form.notice}</AlertBanner>{/if}
@@ -208,85 +199,39 @@
     bind:this={results}
   >
     {#if !snapshot && !degraded}
-      <Stack gap={3} aria-hidden="true">
-        <Skeleton variant="block" height="var(--trial-card-size)" />
-        <Skeleton variant="block" height="var(--trial-card-size)" />
-      </Stack>
+      <DeckList plain><SkeletonStack rows={4} height="3.25rem" /></DeckList>
     {:else if groups[filter].length}
-      <Stack as="ul" gap={3} class="bb-list" aria-label={t(FILTER_LABELS[filter])}>
-        {#each groups[filter] as trial (trial.broadcaster_id)}
-          <TrialCard {trial} {locked} {submit} current={isCurrent(trial)} />
-        {/each}
-      </Stack>
+      <DeckList plain>
+        <ul class="bb-list" aria-label={t(FILTER_LABELS[filter])}>
+          {#each groups[filter] as trial (trial.broadcaster_id)}
+            <li>
+              <TrialRow
+                {trial}
+                {locked}
+                {submit}
+                current={isCurrent(trial)}
+                expanded={openId === trial.broadcaster_id}
+                onToggle={() => toggleRow(trial.broadcaster_id)}
+              />
+            </li>
+          {/each}
+        </ul>
+      </DeckList>
     {:else if snapshot}
       <EmptyState title={t(EMPTY_LABELS[filter])} />
     {/if}
   </div>
 </section>
 
+<TrialAddDialog bind:open={addOpen} {busy} {atCapacity} {submit} />
+
 <style>
-  .trials {
-    --trial-card-size: 8rem;
-  }
-
-  .trial-add {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 8.75rem;
-    align-items: stretch;
-    gap: var(--bb-space-1) var(--bb-space-2);
-    inline-size: min(100%, 24rem);
-  }
-
-  .trial-add :global(.trial-add-label) {
-    grid-column: 1 / -1;
-    min-inline-size: 0;
-  }
-
-  .trial-summary {
-    display: grid;
-    align-items: center;
-    margin-block-end: var(--bb-space-3);
-  }
-
-  .trial-capacity,
-  .trial-alert {
-    grid-area: 1 / 1;
-    min-inline-size: 0;
-    transition: opacity var(--bb-dur-fast) ease;
-  }
-
-  .trial-capacity {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    column-gap: var(--bb-space-5);
-    row-gap: var(--bb-space-1);
-    padding-block: var(--bb-space-2);
-  }
-
-  .concealed {
-    opacity: 0;
-    pointer-events: none;
+  .trial-results {
+    margin-block-start: var(--bb-space-3);
   }
 
   .trial-results:focus-visible {
     outline: 2px solid var(--bb-focus);
     outline-offset: var(--bb-space-1);
-  }
-
-  @media (max-width: 980px) {
-    .trials {
-      --trial-card-size: 12rem;
-    }
-  }
-
-  @media (max-width: 680px) {
-    .trials {
-      --trial-card-size: 12rem;
-    }
-
-    .trial-add {
-      grid-template-columns: minmax(0, 1fr) 7.75rem;
-    }
   }
 </style>

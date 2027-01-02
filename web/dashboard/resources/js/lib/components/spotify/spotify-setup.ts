@@ -18,7 +18,6 @@ export type SpotifySetupData = {
   handoffUrl: string;
   error: string;
   invalidClient: boolean;
-  warning: string;
 };
 
 const SPOTIFY_ERROR_KEYS: Readonly<Record<string, string>> = Object.freeze({
@@ -29,18 +28,15 @@ const SPOTIFY_ERROR_KEYS: Readonly<Record<string, string>> = Object.freeze({
   notoken: 'spotify.errors.noToken',
   noapp: 'spotify.errors.noApp',
   unconfigured: 'spotify.errors.unconfigured',
-  store: 'spotify.errors.store'
-});
-
-const SPOTIFY_WARNING_KEYS: Readonly<Record<string, string>> = Object.freeze({
+  store: 'spotify.errors.store',
+  premium: 'spotify.errors.connectPremium',
   owner_premium: 'spotify.errors.connectOwnerPremium',
   not_registered: 'spotify.errors.connectNotRegistered'
 });
 
-export function spotifyFeedback(error: string, warning: string, t: (key: string) => string) {
+export function spotifyFeedback(error: string, t: (key: string) => string) {
   return {
     invalidClient: error === 'invalid_client',
-    error: error ? t(SPOTIFY_ERROR_KEYS[error] ?? 'spotify.errors.oauth') : '',
-    warning: warning ? t(SPOTIFY_WARNING_KEYS[warning]) : ''
+    error: error ? t(SPOTIFY_ERROR_KEYS[error] ?? 'spotify.errors.oauth') : ''
   };
 }

@@ -6,7 +6,7 @@ import { boardHref, cleanQuery } from '#lib/leaderboard-board';
 
 const DEBOUNCE_MS = 250;
 
-let latest = 0;
+let pending: AbortController | undefined;
 
 function swapBoard(html: string): void {
   const next = new DOMParser().parseFromString(html, 'text/html').querySelector('[data-board]');
@@ -19,14 +19,18 @@ function swapBoard(html: string): void {
 
 async function show(query: string): Promise<void> {
   const href = boardHref(query, location.pathname);
-  const ticket = ++latest;
+  pending?.abort();
+  const request = new AbortController();
+  pending = request;
   try {
-    const res = await fetch(href, { headers: { accept: 'text/html' } });
-    if (!res.ok || ticket !== latest) return;
-    swapBoard(await res.text());
+    const res = await fetch(href, { headers: { accept: 'text/html' }, signal: request.signal });
+    if (!res.ok) throw new Error(`Leaderboard search failed: ${res.status}`);
+    const html = await res.text();
+    if (request.signal.aborted) return;
+    swapBoard(html);
     history.replaceState(history.state, '', href);
   } catch {
-    location.assign(href);
+    if (!request.signal.aborted) location.assign(href);
   }
 }
 
@@ -38,6 +42,7 @@ function changed(query: string): boolean {
 function debounced(input: HTMLInputElement): () => void {
   let timer = 0;
   return () => {
+    pending?.abort();
     window.clearTimeout(timer);
     timer = window.setTimeout(() => {
       const query = cleanQuery(input.value);

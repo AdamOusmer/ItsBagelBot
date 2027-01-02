@@ -447,7 +447,6 @@ var (
 		{Name: "banned", Type: field.TypeBool, Default: false},
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"free", "paid", "vip"}, Default: "free"},
 		{Name: "locale", Type: field.TypeString, Size: 8, Default: "en"},
-		{Name: "custom_cursor", Type: field.TypeBool, Default: true},
 		{Name: "commands_page_hidden", Type: field.TypeBool, Default: false},
 		{Name: "leaderboard_page_hidden", Type: field.TypeBool, Default: false},
 		{Name: "songqueue_page_hidden", Type: field.TypeBool, Default: false},
@@ -457,6 +456,7 @@ var (
 		{Name: "subscription_ref", Type: field.TypeString, Nullable: true},
 		{Name: "subscription_cancel_pending", Type: field.TypeBool, Default: false},
 		{Name: "subscription_payment_failed", Type: field.TypeBool, Default: false},
+		{Name: "staff_paid_until", Type: field.TypeTime, Nullable: true},
 		{Name: "billing_event_at", Type: field.TypeTime, Nullable: true},
 		{Name: "billing_event_id", Type: field.TypeString, Nullable: true},
 		{Name: "gifts_sent", Type: field.TypeUint32, Default: 0},
@@ -479,7 +479,7 @@ var (
 			{
 				Name:    "user_status_subscription_source_subscription_expires_at",
 				Unique:  false,
-				Columns: []*schema.Column{UsersColumns[15], UsersColumns[22], UsersColumns[23]},
+				Columns: []*schema.Column{UsersColumns[15], UsersColumns[21], UsersColumns[22]},
 			},
 			{
 				Name:    "user_username",

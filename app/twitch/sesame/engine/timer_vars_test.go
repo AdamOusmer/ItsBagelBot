@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"ItsBagelBot/internal/activity"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 
 	"github.com/stretchr/testify/assert"
@@ -83,6 +84,29 @@ func TestFirePostsByteIdentical(t *testing.T) {
 			assert.Equal(t, tc.msg, chatMessageText(t, pub.got[0].msg))
 		})
 	}
+}
+
+type timerActivity struct{ rows map[string][]activity.Row }
+
+func (a timerActivity) Emit(_ context.Context, channelID string, row activity.Row) {
+	a.rows[channelID] = append(a.rows[channelID], row)
+}
+
+func TestFireShowsOneActivityRowPerPost(t *testing.T) {
+	sink := timerActivity{rows: map[string][]activity.Row{}}
+	activity.SetSink(sink)
+	t.Cleanup(func() { activity.SetSink(nil) })
+	store, pub := timerFireStore(timerPipeline(nil, nil))
+	at := time.Unix(1_787_486_400, 0)
+	store.now = func() time.Time { return at }
+
+	store.fire(context.Background(), armedTimer{
+		ref: timerRef{broadcasterID: 42, id: "t1"},
+		def: timerDef{ID: "t1", Message: "join the discord\nand say hi", Interval: 60, Enabled: true},
+	})
+
+	require.Len(t, pub.got, 2)
+	assert.Equal(t, map[string][]activity.Row{"42": {{Kind: activity.KindTimer, Text: "timer posted: join the discord", At: at}}}, sink.rows)
 }
 
 func TestFireFailedStreamLookupLeavesUptimeEmptyStillPosts(t *testing.T) {

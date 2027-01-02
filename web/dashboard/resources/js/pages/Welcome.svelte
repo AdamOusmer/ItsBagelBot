@@ -1,13 +1,14 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import SetupActions from '@bagel/ui/svelte/SetupActions.svelte';
   import '@bagel/kit/styles/ui-console.css';
   import { onMount, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { router } from '@inertiajs/svelte';
   import { page } from '$app/state';
   import { goto, onNavigate, pushState, replaceState } from '$app/navigation';
-  import { enhance, type ActionResult, type SubmitFunction } from '$app/forms';
+  import { enhance, type SubmitFunction } from '$app/forms';
   import { prefersReducedMotion } from '@bagel/ui/lib/motion-query';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Bolota from '@bagel/ui/svelte/Bolota.svelte';
@@ -25,15 +26,17 @@
   import { getI18n } from '@bagel/kit/i18n/context';
   import { LOCALES, ensureCatalog, translate, type Locale } from '@bagel/kit/i18n';
   import { localeFlag, SITE_LOGO } from '@bagel/kit/site-links';
-  import { actionPayload } from '@bagel/kit';
+  import { actionPayload, failureText } from '@bagel/kit';
   import ConsentChoice from '#lib/components/ConsentChoice.svelte';
   import TermsStep from '#lib/components/TermsStep.svelte';
+  import WelcomeScenery from '#lib/components/welcome/WelcomeScenery.svelte';
   import Completion from '#lib/components/welcome/Completion.svelte';
   import ImportWizard from '#lib/components/welcome/ImportWizard.svelte';
   import LinkAccountStep from '#lib/components/welcome/LinkAccountStep.svelte';
   import SpotifySteps from '#lib/components/spotify/SpotifySteps.svelte';
   import { spotifyFeedback, type SpotifyScreen } from '#lib/components/spotify/spotify-setup';
   import { FEATURE_KEYS, PHASE_LABELS, SETUPS, STEP_LABELS, featureOf, flowSteps, parseTour, type Setup } from '#lib/components/welcome/onboarding-flow';
+  import { boardItem } from '#lib/board-storage';
   import { SETUP_FEATURES, isLinkFeature, type SetupFeature } from '#lib/onboarding-features';
   import type { ReplayConfig } from '#lib/session-replay';
 
@@ -43,7 +46,7 @@
   const tr = (key: string, params?: Record<string, string | number>) => translate(locale, key, params);
 
   const MOD_COMMAND = '/mod ItsBagelBot';
-  const TOUR_KEY = 'bb-welcome-tour';
+  const tour = untrack(() => boardItem('bb-welcome-tour', data.board));
   const UNANSWERED = new Set(['emails', 'improve']);
   const SETUP_KEYS = Object.freeze({ 'start-new': 'New', integrate: 'Integrate', import: 'Import', quiet: 'Quiet' });
 
@@ -56,12 +59,17 @@
   let picked = $state<SetupFeature[]>([]);
   let done = $state<SetupFeature[]>([]);
   let skipped = $state<SetupFeature[]>([]);
+  const selectedFeatures = $derived(SETUP_FEATURES.filter((feature) => picked.includes(feature)));
+  const isReady = (feature: SetupFeature) => done.includes(feature) || (feature === 'songqueue' && data.spotify.connected);
+  const completed = $derived(selectedFeatures.filter(isReady));
   let stepId = $state(importRequested ? 'type' : 'hello');
   let dir = $state(1);
   let instant = $state(false);
   let consentSaved = $state(!askTerms);
   let chosenReplay = $state<ReplayConfig | null>(null);
   let leaving = $state(false);
+  let saving = $state(false);
+  let setupSaved = $state(false);
   let showCompletion = $state(false);
   let saveError = $state('');
   let destination = $state('/');
@@ -71,6 +79,7 @@
   const steps = $derived(flowSteps({ askTerms, askEmails, askReplay, setup, picked }));
   const index = $derived(Math.max(0, steps.findIndex((s) => s.id === stepId)));
   const current = $derived(steps[index]);
+  const isLastStep = $derived(index === steps.length - 1);
   const progressSteps = $derived(steps.map((s) => ({ label: tr(STEP_LABELS[s.id]), phase: tr(PHASE_LABELS[s.phase]) })));
   const skippedSteps = $derived(steps.flatMap((s, i) => (skipped.includes(featureOf(s.id) as SetupFeature) ? [i] : [])));
   const wantsImport = $derived(page.state.importing ?? importLink);
@@ -95,7 +104,7 @@
     app: data.spotify.app,
     redirectUri: data.spotify.redirectUri,
     handoffUrl: '',
-    ...spotifyFeedback(data.spotify.errorSlug, data.spotify.connectWarning, tr)
+    ...spotifyFeedback(data.spotify.errorSlug, tr)
   });
 
   function go(id: string) {
@@ -109,9 +118,20 @@
   const next = () => go(spotifyTarget(steps[Math.min(index + 1, steps.length - 1)].id));
   const back = () => go(steps[Math.max(index - 1, 0)].id);
 
+  const EXIT_MS = 640;
+  function leave(then: () => void) {
+    leaving = true;
+    setTimeout(then, prefersReducedMotion() ? 0 : EXIT_MS);
+  }
+  function complete() {
+    tour.remove();
+    showCompletion = true;
+  }
+
   function afterFeature(feature: SetupFeature) {
-    const last = steps.findLastIndex((s) => featureOf(s.id) === feature);
-    go(spotifyTarget(steps[last + 1].id));
+    const following = steps[steps.findLastIndex((s) => featureOf(s.id) === feature) + 1];
+    if (following) go(following.id);
+    else leave(complete);
   }
   function skipFeature(feature: SetupFeature) {
     if (!skipped.includes(feature)) skipped = [...skipped, feature];
@@ -125,19 +145,12 @@
   }
 
   function saveTour() {
-    try {
-      sessionStorage.setItem(TOUR_KEY, JSON.stringify({ step: stepId, setup, picked, done, skipped, locale }));
-    } catch {}
-  }
-  function clearTour() {
-    try {
-      sessionStorage.removeItem(TOUR_KEY);
-    } catch {}
+    tour.write(JSON.stringify({ step: stepId, setup, picked, done, skipped, setupSaved, locale }));
   }
 
   function readTour() {
     try {
-      return parseTour(sessionStorage.getItem(TOUR_KEY));
+      return parseTour(tour.read());
     } catch {
       return null;
     }
@@ -147,6 +160,7 @@
     if (!consentSaved) return 'hello';
     const pending = steps.findIndex((s) => UNANSWERED.has(s.id));
     if (pending >= 0 && steps.findIndex((s) => s.id === step) > pending) return steps[pending].id;
+    if (step.startsWith('spotify:') && !setupSaved) return 'finish';
     if (step === 'spotify:signin' && spotifySetup.invalidClient) return spotifyTarget('spotify:keys');
     return spotifyTarget(step);
   }
@@ -159,6 +173,7 @@
     picked = saved.picked;
     done = saved.done;
     skipped = saved.skipped;
+    setupSaved = saved.setupSaved;
     stepId = resumeStep(saved.step);
     if (saved.locale !== locale) void applyLocale(saved.locale);
     requestAnimationFrame(() => requestAnimationFrame(() => (instant = false)));
@@ -217,24 +232,20 @@
     stepId = 'type';
   }
 
-  function showSaveError(result: ActionResult) {
-    const detail = result.type === 'failure' && result.status < 500 ? result.data?.error : undefined;
-    saveError = typeof detail === 'string' ? detail : tr('onboarding.saveError');
-  }
-
-  const EXIT_MS = 640;
   function finish() {
-    if (leaving) return;
+    if (saving) return;
     saveError = '';
-    leaving = true;
-    setTimeout(() => finishForm?.requestSubmit(), prefersReducedMotion() ? 0 : EXIT_MS);
+    saving = true;
+    const submit = () => finishForm?.requestSubmit();
+    if (isLastStep) leave(submit);
+    else submit();
   }
 
   const bootLocale = getI18n().locale;
   const VEIL_MS = 420;
   let veiled = $state(false);
   function exitTo(to: string) {
-    clearTour();
+    tour.remove();
     if (locale === bootLocale) {
       goto(to);
       return;
@@ -253,15 +264,23 @@
   });
 
   const finishSubmit: SubmitFunction = () => async ({ result }) => {
-    if (result.type === 'redirect') {
-      clearTour();
-      destination = result.location;
-      showCompletion = true;
+    if (result.type !== 'redirect') {
+      saving = false;
+      leaving = false;
+      saveError = failureText(result, tr('onboarding.saveError'));
       return;
     }
-    leaving = false;
-    showSaveError(result);
+    destination = result.location;
+    if (isLastStep) return complete();
+    saving = false;
+    setupSaved = true;
+    next();
   };
+
+  function summaryKey(feature: SetupFeature): string {
+    if (completed.includes(feature)) return 'onboarding.summaryReady';
+    return feature === 'songqueue' ? 'onboarding.summaryNext' : 'onboarding.summaryLater';
+  }
 
   let headingEl = $state<HTMLHeadingElement | null>(null);
   let settled = false;
@@ -279,10 +298,12 @@
   <meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 
+<div class="welcome">
 {#if importActive}
-  <ImportWizard onback={returnFromImport} onexit={exitTo} {locale} />
+  <ImportWizard board={data.board} onback={returnFromImport} onexit={exitTo} {locale} />
 {:else}
 <SetupStage label={tr('onboarding.title')} hero={current.id === 'hello'} {leaving} orbs={false}>
+  {#snippet backdrop()}<WelcomeScenery />{/snippet}
   {#snippet start()}<Brand title="ItsBagelBot" sub={tr('common.console')} logoSrc={SITE_LOGO.standard} logoAlt="" size="md" />{/snippet}
   {#snippet progress()}
     <PhaseProgress
@@ -295,17 +316,19 @@
   {/snippet}
   {#snippet trail()}<LanguageSwitcher label={tr('lang.switchAria')} options={langOptions} onSelect={(code) => setLang(code as Locale)} />{/snippet}
   {#snippet art()}
-    <Bolota name={data.name} size={240} active follow cycle={false} expression={leaving ? 'proud' : face} sequence={leaving ? 'burst' : 'entrance'} {sequenceKey} sequenceFor={1100} sequenceHold={240} />
+    <Bolota name={data.name} size={240} active follow={current.id === 'hello'} cycle={false} expression={leaving ? 'proud' : face} sequence={leaving ? 'burst' : 'entrance'} {sequenceKey} sequenceFor={1100} sequenceHold={240} />
   {/snippet}
 
   {#key current.id}
     {#if current.id === 'hello'}
       <SetupStep class="nr-mask" kicker={tr('onboarding.title')} title={tr('onboarding.heroTitle', { name: data.name })} body={tr('onboarding.heroBody', { login: data.login })} {dir} {instant} bind:heading={headingEl}>
+        <SetupActions>
+          <Button variant="primary" onclick={next}>{tr('onboarding.heroCta')}</Button>
+        </SetupActions>
         <form class="switch" method="POST" action="/auth/logout">
           <Text as="span" size="sm" tone="muted">{tr('onboarding.notYourChannel')}</Text>
           <Button variant="ghost" size="sm" type="submit">{tr('onboarding.switchAccount')}</Button>
         </form>
-        <div class="bb-setup-actions"><Button onclick={next}>{tr('onboarding.heroCta')}</Button></div>
       </SetupStep>
     {:else if current.id === 'consent' && data.consent}
       <TermsStep {...data.consent} kicker={tr('onboarding.phaseBasics')} {locale} action="?/consent" onback={back} onaccepted={onConsentSaved} {dir} {instant} bind:heading={headingEl} />
@@ -320,23 +343,23 @@
             {#if option.value === 'start-new'}<Tag tone="success" contain class="bb-fit-box"><bb-fit>{tr('onboarding.recommended')}</bb-fit></Tag>{/if}
           {/snippet}
         </RadioGroup>
-        <div class="bb-setup-actions">
+        <SetupActions>
           <Button variant="ghost" onclick={back}>{tr('onboarding.back')}</Button>
           {#if setup === 'import'}
             <Button onclick={startImport}>{tr('onboarding.choiceImportCta')}</Button>
           {:else}
             <Button onclick={next}>{tr('spotifySetup.continue')}</Button>
           {/if}
-        </div>
+        </SetupActions>
       </SetupStep>
     {:else if current.id === 'features'}
       <SetupStep kicker={tr('onboarding.phaseFeatures')} title={tr('onboarding.featuresTitle')} body={tr('onboarding.featuresBody')} {dir} {instant} bind:heading={headingEl}>
         <RadioGroup variant="cards" tone="go" multiple cols={narrow.current ? 1 : 3} terse={terse.current} name="features" label={tr('onboarding.featuresTitle')} value="" bind:values={picked} options={featureOptions} />
         <div class="more"><Text size="sm" tone="muted">{tr('onboarding.featuresMore')}</Text></div>
-        <div class="bb-setup-actions">
+        <SetupActions>
           <Button variant="ghost" onclick={back}>{tr('onboarding.back')}</Button>
           <Button onclick={next}>{picked.length ? tr('onboarding.setUpCount', { n: picked.length }) : tr('onboarding.skipForNow')}</Button>
-        </div>
+        </SetupActions>
       </SetupStep>
     {:else if isLinkFeature(linkFeature)}
       <LinkAccountStep feature={linkFeature} {dir} {locale} onback={back} onlinked={() => finishFeature(linkFeature)} onskip={() => skipFeature(linkFeature)} />
@@ -355,11 +378,11 @@
       <SetupStep kicker={tr('onboarding.phaseDone')} title={tr('onboarding.finishTitle')} body={tr('onboarding.finishBody')} {dir} {instant} bind:heading={headingEl}>
         <ul class="summary">
           <li class="item"><Icon name="check" size={14} /><Text as="span" size="sm">{tr(`onboarding.choice${SETUP_KEYS[setup]}Title`)}</Text><span></span></li>
-          {#each SETUP_FEATURES.filter((f) => picked.includes(f)) as feature (feature)}
-            <li class="item" class:later={!done.includes(feature)}>
-              <Icon name={done.includes(feature) ? 'check' : 'clock'} size={14} />
+          {#each selectedFeatures as feature (feature)}
+            <li class="item" class:later={!completed.includes(feature)}>
+              <Icon name={completed.includes(feature) ? 'check' : 'clock'} size={14} />
               <Text as="span" size="sm">{tr(FEATURE_KEYS[feature].title)}</Text>
-              <Text as="span" size="xs" tone="muted">{tr(done.includes(feature) ? 'onboarding.summaryReady' : 'onboarding.summaryLater')}</Text>
+              <Text as="span" size="xs" tone="muted">{tr(summaryKey(feature))}</Text>
             </li>
           {/each}
         </ul>
@@ -367,10 +390,10 @@
           <Text as="span" size="xs" tone="muted">{tr('onboarding.modHint')}</Text>
           <CopySurface variant="well" text={MOD_COMMAND} hint={tr('common.copy')} copiedLabel={tr('common.copied')} legacyFallback />
         </div>
-        <div class="bb-setup-actions">
-          <Button variant="ghost" onclick={back} disabled={leaving}>{tr('onboarding.back')}</Button>
-          <Button tone="success" onclick={finish} busy={leaving}>{tr('onboarding.finishCta')}</Button>
-        </div>
+        <SetupActions>
+          <Button variant="ghost" onclick={back} disabled={saving}>{tr('onboarding.back')}</Button>
+          <Button tone="success" onclick={finish} busy={saving}>{tr('onboarding.finishCta')}</Button>
+        </SetupActions>
         {#snippet status()}{#if saveError}<AlertBanner tone="danger" flush>{saveError}</AlertBanner>{/if}{/snippet}
       </SetupStep>
     {/if}
@@ -383,9 +406,10 @@
 
 <form method="POST" action="?/done" use:enhance={finishSubmit} bind:this={finishForm} hidden>
   <input type="hidden" name="preset" value={setup} />
-  {#each done as feature (feature)}<input type="hidden" name="feature" value={feature} />{/each}
+  {#each completed as feature (feature)}<input type="hidden" name="feature" value={feature} />{/each}
 </form>
 {/if}
+</div>
 
 {#if replay}
   {#await import('#lib/components/SessionReplay.svelte') then { default: SessionReplay }}
@@ -396,10 +420,14 @@
 {#if veiled}<div class="veil" aria-hidden="true"></div>{/if}
 
 <style>
+  .welcome {
+    --bb-muted: var(--bb-muted-light);
+    --bb-row-tint-rgb: var(--bb-white-rgb);
+  }
   .switch { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; }
   .more { display: flex; justify-content: center; text-align: center; }
   .summary { display: grid; gap: 8px; margin: 0 auto; padding: 0; list-style: none; width: min(100%, 360px); }
-  .item { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 10px; color: var(--bb-green-glow); }
+  .item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; color: var(--bb-green-glow); }
   .item > :last-child { justify-self: end; }
   .item.later { color: var(--bb-muted); }
   .modrow { display: grid; justify-items: center; gap: 6px; }

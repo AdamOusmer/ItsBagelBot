@@ -3,10 +3,6 @@
     "title": "Comunidad",
     "question": "¿Cómo se usan los temporizadores, juegos, puntos y recompensas?"
   },
-  "overview": {
-    "title": "Resumen",
-    "question": "¿Cuánto trabaja el bot y está creciendo?"
-  },
   "growth": {
     "title": "Crecimiento",
     "question": "¿Llegan nuevos streamers y terminan la configuración?"
@@ -42,5 +38,9 @@
   "reliability": {
     "title": "Fiabilidad",
     "question": "¿Dónde fallan las solicitudes y los envíos?"
+  },
+  "overlays": {
+    "title": "Overlays",
+    "question": "¿Qué overlays se quedan en el directo?"
   }
 }

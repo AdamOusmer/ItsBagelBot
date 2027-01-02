@@ -39,11 +39,11 @@ func TestWatchPostingDeletionAndRecreationFence(t *testing.T) {
 	ctx := context.Background()
 	require.NoError(t, repo.RestoreUser(ctx, 17, 100))
 	a := watchAward(17, 77, 100)
-	require.NoError(t, repo.ApplyEarned(ctx, data.LoyaltyEarnedDTO{BatchID: "before-retirement", UserID: 17, Entries: a.Entries}))
+	require.NoError(t, postEarnings(ctx, repo, 1, data.LoyaltyEarnedDTO{BatchID: "before-retirement", UserID: 17, Entries: a.Entries}))
 	require.NoError(t, repo.DeleteAccount(ctx, 17, 100))
 	require.NoError(t, repo.ApplyWatchAward(ctx, a))
 	late := data.LoyaltyEarnedDTO{BatchID: "after-retirement", UserID: 17, Entries: a.Entries}
-	require.NoError(t, repo.ApplyEarned(ctx, late))
+	require.NoError(t, postEarnings(ctx, repo, 2, late))
 	_, found, err := repo.BalanceGet(ctx, 17, 77)
 	require.NoError(t, err)
 	require.False(t, found)

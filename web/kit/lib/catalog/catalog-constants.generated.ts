@@ -5,11 +5,9 @@
 export const MOD = {
   "alerts": "alerts",
   "automations": "automations",
-  "automod": "automod",
   "channelpoints": "channelpoints",
   "clashroyale": "clashroyale",
   "cmd": "cmd",
-  "codm": "codm",
   "counters": "counters",
   "duel": "duel",
   "emoteplay": "emoteplay",

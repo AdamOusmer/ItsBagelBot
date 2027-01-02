@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
+//go:build !staging
+
 package db
 
 import (
@@ -19,15 +21,6 @@ const (
 )
 
 var errAdminClientPair = errors.New("db: admin client certificate and key must be set together")
-
-type AdminConfig struct {
-	Address    string
-	Username   string
-	Password   string
-	CACert     string
-	ClientCert string
-	ClientKey  string
-}
 
 func (c AdminConfig) clientCerts() ([]tls.Certificate, error) {
 	cert, key := strings.TrimSpace(c.ClientCert), strings.TrimSpace(c.ClientKey)

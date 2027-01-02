@@ -1,0 +1,8 @@
+{
+  "command": "Comando chat",
+  "event": "Evento Twitch",
+  "timer": "Timer",
+  "reward": "Ricompensa punti canale",
+  "manual": "Manuale",
+  "countdown": "Conto alla rovescia terminato"
+}

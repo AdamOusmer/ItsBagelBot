@@ -6,6 +6,7 @@ package counters
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"strconv"
 
 	"go.laravel.com/inertia"
@@ -13,6 +14,7 @@ import (
 
 	"ItsBagelBot/pkg/catalog"
 
+	"ItsBagelBot/web/console/platform/rpc"
 	"ItsBagelBot/web/dashboard/handlers/commands"
 	"ItsBagelBot/web/dashboard/services"
 )
@@ -37,7 +39,11 @@ func createTimer(c call) (outcome, error) {
 		return invalid(), nil
 	}
 	ctx, svc := environment(c)
-	return done(draft.Message), svc.CreateTimer(ctx, c.UserID, *draft)
+	return done(draft.Message), svc.CreateTimer(ctx, c.UserID, *draft, c.Form.Text("restore") == "1")
+}
+
+func changedElsewhere() outcome {
+	return outcome{Refusal: &commands.ModuleRefusal{Status: http.StatusConflict, Data: map[string]any{"ok": false, "code": "conflict"}}}
 }
 
 func updateTimer(c call) (outcome, error) {
@@ -46,7 +52,20 @@ func updateTimer(c call) (outcome, error) {
 		return invalid(), nil
 	}
 	ctx, svc := environment(c)
-	return done(draft.Message), svc.UpdateTimer(ctx, c.UserID, *draft)
+	err := svc.UpdateTimer(ctx, c.UserID, services.TimerEdit{Opened: c.Form.Text("before"), Draft: *draft})
+	if rpc.CodeOf(err) == rpc.CodeConflict {
+		return changedElsewhere(), nil
+	}
+	return done(draft.Message), err
+}
+
+func switchTimer(c call) (outcome, error) {
+	id, enabled := c.Form.Text("id"), c.Form.Checked("is_enabled")
+	if id == "" {
+		return invalid(), nil
+	}
+	ctx, svc := environment(c)
+	return done(id + "=" + strconv.FormatBool(enabled)), svc.SetTimerEnabled(ctx, c.UserID, id, enabled)
 }
 
 func deleteTimer(c call) (outcome, error) {
@@ -67,10 +86,11 @@ func toggleTimers(c call) (outcome, error) {
 var invalidTimer = commands.ModuleActionOpts{Invalid: "Invalid timer."}
 
 var timerActions = map[string]web.Handler{
-	"create": timersModule.action("create", invalidTimer, createTimer),
-	"update": timersModule.action("update", invalidTimer, updateTimer),
-	"delete": timersModule.action("delete", commands.ModuleActionOpts{Invalid: "Missing timer id."}, deleteTimer),
-	"toggle": timersModule.action("toggle", invalidTimer, toggleTimers),
+	"create":     timersModule.action("create", invalidTimer, createTimer),
+	"update":     timersModule.action("update", invalidTimer, updateTimer),
+	"visibility": timersModule.action("visibility", invalidTimer, switchTimer),
+	"delete":     timersModule.action("delete", commands.ModuleActionOpts{Invalid: "Missing timer id."}, deleteTimer),
+	"toggle":     timersModule.action("toggle", invalidTimer, toggleTimers),
 }
 
 func timerAction(r *web.Request) *web.Response {

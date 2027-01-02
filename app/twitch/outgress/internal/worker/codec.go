@@ -71,31 +71,53 @@ func withSenderID(body []byte, senderID string) []byte {
 	return withField(body, "sender_id", senderID)
 }
 
-// value is not escaped: pass only ids, logins and fixed [A-Za-z0-9_] values.
 func withField(body []byte, field, value string) []byte {
-	if bytes.Contains(body, []byte("\""+field+"\"")) {
+	if hasField(body, field) {
 		return body
 	}
-
-	insert := "\"" + field + "\":\"" + value + "\""
-
 	end := bytes.LastIndexByte(body, '}')
 	if end < 0 {
-		if len(bytes.TrimSpace(body)) == 0 {
-			return []byte("{" + insert + "}")
+		if len(bytes.TrimSpace(body)) != 0 {
+			return body
 		}
-		return body
+		body = []byte("{}")
+		end = 1
 	}
 
-	if needsComma(body, end) {
-		insert = "," + insert
-	}
-
-	out := make([]byte, 0, len(body)+len(insert))
+	out := make([]byte, 0, len(body)+len(field)+len(value)+6)
 	out = append(out, body[:end]...)
-	out = append(out, insert...)
-	out = append(out, body[end:]...)
-	return out
+	if needsComma(body, end) {
+		out = append(out, ',')
+	}
+	out = append(out, '"')
+	out = append(out, field...)
+	out = append(out, '"', ':')
+	out = appendFieldValue(out, value)
+	return append(out, body[end:]...)
+}
+
+func hasField(body []byte, field string) bool {
+	if !bytes.Contains(body, []byte(field)) && !bytes.Contains(body, []byte(`\u`)) {
+		return false
+	}
+	_, _, err := codec.ExtractValue(body, codec.Path{field})
+	return err == nil
+}
+
+func appendFieldValue(out []byte, value string) []byte {
+	for i := range len(value) {
+		if needsEscape(value[i]) {
+			encoded, _ := codec.MarshalUnescaped(value)
+			return append(out, encoded...)
+		}
+	}
+	out = append(out, '"')
+	out = append(out, value...)
+	return append(out, '"')
+}
+
+func needsEscape(c byte) bool {
+	return c < ' ' || c >= 127 || c == '"' || c == '\\'
 }
 
 func needsComma(body []byte, end int) bool {

@@ -47,6 +47,7 @@ type rpcRequest struct {
 }
 
 var rpcRequests = map[string][]rpcRequest{
+	"commands_rpc": {{"rpc.internal.projection.users.get", "command account instance"}, {"rpc.internal.modules.command_move", "command conversion"}},
 	"admin_service_rpc": {
 		{"rpc.internal.users.analytics.levels", "internal/analytics level source"},
 		{"rpc.internal.modules.analytics.levels", "internal/analytics level source"},
@@ -87,6 +88,7 @@ var rpcRequests = map[string][]rpcRequest{
 		{"rpc.projector.dashboard.modules.get", "app/twitch/sesame/internal/config ProjectionModulesSubject"},
 		{"rpc.projector.dashboard.commands.get", "app/twitch/sesame/internal/config ProjectionCommandsSubject"},
 		{"rpc.broadcaster.live.get", "app/twitch/sesame/internal/config ProjectionLiveSubject"},
+		{"rpc.commands.restore", "app/twitch/sesame/engine/commands_rpc.go"},
 		{"rpc.commands.upsert", "app/twitch/sesame/engine/commands_rpc.go"},
 		{"rpc.commands.delete", "app/twitch/sesame/engine/commands_rpc.go"},
 		{"rpc.modules.quote.add", "app/twitch/sesame/engine/quotes_rpc.go"},
@@ -170,6 +172,8 @@ var rpcRequests = map[string][]rpcRequest{
 		{"rpc.internal.projector.overlays.tts.check", "app/controls/gateway/lib/controls_gateway/tts/nats.ex"},
 		{"rpc.internal.projector.overlays.powered.resolve", "app/controls/gateway/lib/controls_gateway/powered/nats.ex"},
 		{"rpc.internal.projector.overlays.resolve", "internal/domain/rpc/overlays OverlayResolveSubject"},
+		{"rpc.outgress.extension.viewer", "app/controls/gateway/lib/controls_gateway/pet/extension.ex"},
+		{"rpc.outgress.extension.receipt", "app/controls/gateway/lib/controls_gateway/pet/extension.ex"},
 	},
 	"twitch_ingress_rpc": {
 		{"rpc.broadcaster.status.get", "app/twitch/ingress broadcaster status lookup"},
@@ -188,6 +192,16 @@ var rpcRequests = map[string][]rpcRequest{
 		{"rpc.automations.rehearse", "web/dashboard/handlers/automations/flow_editor.go rehearse"},
 		{"rpc.voice.test", "web/dashboard/src/lib/server/services/voice.ts voiceTestAlert"},
 		{"rpc.draw.raffle.status", "web/dashboard/src/lib/server/loyalty-store.ts raffleStatus"},
+		{"rpc.draw.queue.open", "dashboard play queue open"},
+		{"rpc.draw.queue.close", "dashboard play queue close"},
+		{"rpc.draw.queue.next", "dashboard play queue next"},
+		{"rpc.draw.queue.rotate", "dashboard play queue rotate"},
+		{"rpc.draw.queue.pick", "dashboard play queue pick"},
+		{"rpc.draw.queue.add", "dashboard play queue add"},
+		{"rpc.draw.queue.remove", "dashboard play queue remove"},
+		{"rpc.draw.queue.move", "dashboard play queue move"},
+		{"rpc.draw.queue.shuffle", "dashboard play queue shuffle"},
+		{"rpc.draw.queue.clear", "dashboard play queue clear"},
 		{"rpc.draw.giveaway.live", "dashboard giveaway panel"},
 		{"rpc.draw.giveaway.start", "dashboard giveaway start"},
 		{"rpc.draw.giveaway.close", "dashboard giveaway close"},
@@ -211,9 +225,10 @@ var rpcRequests = map[string][]rpcRequest{
 		{"rpc.modules.govee.set", "web/dashboard SUB.goveeKey"},
 		{"rpc.modules.spotify.app.set", "web/dashboard SUB.spotifyKey"},
 		{"rpc.broadcaster.status.get", "web/dashboard SUB.broadcaster"},
-		{"rpc.broadcaster.stream_info.get", "web/dashboard/src/lib/server/stream.ts"},
+		{"rpc.broadcaster.stream_info.get", "web/dashboard/services/overview_lanes.go"},
+		{"rpc.outgress.streaminfo.get", "web/dashboard/services/overview_lanes.go"},
+		{"rpc.loyalty.stream.list", "web/dashboard/services/overview_history.go"},
 		{"rpc.projector.dashboard.commands.get", "web/dashboard/src/lib/server/commands-store.ts"},
-		{"rpc.projector.dashboard.commands.replace", "web/dashboard/src/lib/server/commands-store.ts"},
 		{"rpc.outgress.channel.get", "web/dashboard SUB.outgressRpc"},
 		{"rpc.outgress.channelpoints.list", "web/dashboard SUB.outgressRpc"},
 		{"rpc.outgress.accountage.get", "web/dashboard SUB.outgressRpc"},
@@ -225,12 +240,16 @@ var rpcRequests = map[string][]rpcRequest{
 		{"rpc.gossip.spotify.exchange", "web/dashboard SUB.gossip"},
 		{"rpc.gossip.spotify.playerqueue", "web/dashboard SUB.gossip"},
 		{"rpc.gossip.spotify.next", "web/dashboard SUB.gossip"},
+		{"rpc.gossip.spotify.unqueue", "web/dashboard SUB.gossip"},
+		{"rpc.gossip.spotify.search", "web/dashboard SUB.gossip"},
+		{"rpc.gossip.spotify.artist", "web/dashboard SUB.gossip"},
 		{"rpc.gossip.custom.fetch", "web/dashboard SUB.gossip"},
 		{"rpc.notifications.list", "web/dashboard SUB.notifications"},
 		{"rpc.overlays.powered.get", "web/dashboard/src/lib/server/services/overlays.ts"},
 		{"rpc.overlays.powered.save", "web/dashboard/src/lib/server/services/overlays.ts"},
 		{"rpc.overlays.powered.rotate", "web/dashboard/src/lib/server/services/overlays.ts"},
 		{"rpc.transactions.basket_create", "web/dashboard SUB.transactions"},
+		{"rpc.transactions.trial_offer", "web/dashboard/services/billing.go"},
 	},
 	"admin_rpc": {
 		{"rpc.admin.giveaways.create", "web/admin/src/lib/server/giveaways.ts"},
@@ -295,7 +314,6 @@ var rpcServiceUsers = map[string]string{
 
 var rpcServicesWithoutIdentity = map[string]string{
 	"app/plain":   "template service; config.Load() is called but no NATS connection is opened",
-	"app/release": "a GitHub Actions CLI; it never connects to NATS",
 	"app/desktop": "a desktop client; it never connects to NATS",
 }
 

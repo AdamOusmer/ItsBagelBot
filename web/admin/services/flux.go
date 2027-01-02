@@ -18,6 +18,8 @@ import (
 	"time"
 
 	"go.laravel.com/httpclient"
+
+	"ItsBagelBot/internal/domain/rpc/deploy"
 )
 
 const (
@@ -103,6 +105,9 @@ type FluxResult struct {
 func pinnableServices() []string {
 	names := make([]string, 0, len(serviceTiers))
 	for name := range serviceTiers {
+		if slices.Contains(deploy.ProtectedImages(), string(name)) {
+			continue
+		}
 		names = append(names, string(name))
 	}
 	slices.Sort(names)
@@ -255,6 +260,9 @@ func withoutImage(images []map[string]any, name string) []map[string]any {
 }
 
 func (s *Services) PinImage(ctx context.Context, service, tag string) error {
+	if slices.Contains(deploy.ProtectedImages(), service) {
+		return statusErrorf(http.StatusBadRequest, "use the release workflow to pin %s", service)
+	}
 	tier, err := tierFor(serviceName(service))
 	if err != nil {
 		return err

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"ItsBagelBot/app/twitch/outgress/internal/twitch"
+	"ItsBagelBot/internal/domain/rpc/manage"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"ItsBagelBot/internal/testnats"
 	"ItsBagelBot/internal/valkeytest"
@@ -74,14 +75,14 @@ func TestGrantOnHealthyChannelPostsOnlyMissingSubscriptions(t *testing.T) {
 	}
 	transport := &postedTypes{verifyTransport: &verifyTransport{present: present}}
 	w := verifyWorker(t, transport, valkeytest.Spawn(t))
-	require.NoError(t, w.registry.SetSubState(t.Context(), testBroadcaster, subStateOK, ""))
+	require.NoError(t, w.registry.SetSubState(t.Context(), testBroadcaster, manage.SubOK, ""))
 	w.lifecycleNC = grantedAuthority(t, true)
 
 	require.NoError(t, w.HandleAuthzGranted(grantEvent(t)))
 
 	assert.ElementsMatch(t, missing, transport.kinds)
 	state, _ := storedSubState(t, w)
-	assert.Equal(t, subStateOK, state)
+	assert.Equal(t, manage.SubOK, state)
 }
 
 func TestGrantPostsNothing(t *testing.T) {
@@ -92,9 +93,9 @@ func TestGrantPostsNothing(t *testing.T) {
 	cases := map[string]struct {
 		present       []string
 		termsAccepted bool
-		wantState     string
+		wantState     manage.SubState
 	}{
-		"every subscription present": {present: everything, termsAccepted: true, wantState: subStateOK},
+		"every subscription present": {present: everything, termsAccepted: true, wantState: manage.SubOK},
 		"terms not accepted":         {termsAccepted: false, wantState: ""},
 	}
 	for name, tc := range cases {
@@ -115,12 +116,12 @@ func TestGrantPostsNothing(t *testing.T) {
 func TestGrantWithFailedListLeavesChannelForTheSweep(t *testing.T) {
 	transport := &postedTypes{verifyTransport: &verifyTransport{listErr: true}}
 	w := verifyWorker(t, transport, valkeytest.Spawn(t))
-	require.NoError(t, w.registry.SetSubState(t.Context(), testBroadcaster, subStateOK, ""))
+	require.NoError(t, w.registry.SetSubState(t.Context(), testBroadcaster, manage.SubOK, ""))
 	w.lifecycleNC = grantedAuthority(t, true)
 
 	require.NoError(t, w.HandleAuthzGranted(grantEvent(t)))
 
 	assert.Empty(t, transport.kinds)
 	state, _ := storedSubState(t, w)
-	assert.Equal(t, subStateFailing, state)
+	assert.Equal(t, manage.SubFailing, state)
 }

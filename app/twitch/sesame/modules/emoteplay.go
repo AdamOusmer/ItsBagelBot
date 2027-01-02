@@ -12,8 +12,10 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/internal/domain/outgress"
+	"ItsBagelBot/pkg/catalog"
 
 	"go.uber.org/zap"
 )
@@ -21,8 +23,8 @@ import (
 const maxPyramidWidth = 10
 
 func EmotePlay(d engine.Deps) module.Module {
-	m := module.FromCatalog("emoteplay")
-	m.On("channel.chat.message", emotePlayOnChat(d))
+	m := module.FromCatalog(catalog.ModEmoteplay)
+	m.On(eventsub.ChatMessage, emotePlayOnChat(d))
 	return m.Build()
 }
 

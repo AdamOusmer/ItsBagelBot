@@ -14,7 +14,7 @@ is split up. Nothing in here knows anything about the bot.
 ```
 fonts/     self-hosted latin woff2
 styles/    layers.css, brand.css, semantic.css, a11y.css, card-atmosphere.css, elements/*.css, …
-lib/       framework-free browser engines (cursor-engine, light-field, reveal, …)
+lib/       framework-free browser engines (light-field, reveal, …)
 svelte/    Svelte adapters, plus `use:` actions over the lib/ engines
 astro/     Astro adapters
 locales/   default strings per language (generated index.ts)
@@ -124,7 +124,9 @@ because Svelte pre-renders its trigger and Astro creates it during enhancement.
 ## API conventions
 
 Both adapters follow the same prop vocabulary. `CATALOG.md` lists each block's
-props and whether it ships one adapter or both (`stable` or `svelte-only`).
+props, whether it ships one adapter or both (`stable` or `svelte-only`), and the
+keys each interactive block answers to. The rules behind those keys are the
+Keyboard contract in `context.md`.
 
 | Topic | Convention |
 | --- | --- |

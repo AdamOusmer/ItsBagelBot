@@ -7,6 +7,7 @@
 
   type Own = {
     inspecting?: boolean;
+    easeOpen?: boolean;
     width?: string;
     class?: string;
     children?: Snippet;
@@ -14,6 +15,7 @@
 
   let {
     inspecting = false,
+    easeOpen = false,
     width,
     class: className = '',
     children,
@@ -21,7 +23,7 @@
   }: Own & Omit<SvelteHTMLElements['div'], keyof Own> = $props();
 
   const classes = $derived(
-    ['bb-deck-layout', inspecting ? 'is-inspecting' : null, className || null]
+    ['bb-deck-layout', easeOpen ? 'bb-deck-layout--ease' : null, inspecting ? 'is-inspecting' : null, className || null]
       .filter(Boolean)
       .join(' '),
   );

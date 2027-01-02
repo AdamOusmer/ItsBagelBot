@@ -1,0 +1,24 @@
+{
+  "tag": "release",
+  "version": "v1.0.0",
+  "date": "2026-12-13",
+  "title": {
+    "en": "ItsBagelBot 1.0 is out of beta",
+    "fr": "ItsBagelBot 1.0 sort de la bêta"
+  },
+  "highlights": {
+    "en": [
+      "The dashboard and admin now run on Go. Your commands, counters and overlays are in the same place.",
+      "A guided setup brings your feature choices, linked accounts and Spotify connection together.",
+      "Song Requests checks your Spotify app keys before opening the sign-in page. You can show the queue in OBS and open tracks from the public song board.",
+      "Preview a voice and send a test alert to hear how it sounds on stream."
+    ],
+    "fr": [
+      "Le tableau de bord et l’administration passent à Go. Vos commandes, compteurs et overlays restent au même endroit.",
+      "La configuration guidée regroupe le choix des fonctionnalités, les comptes liés et la connexion à Spotify.",
+      "Les demandes de chansons vérifient les clés de votre application Spotify avant d’ouvrir la page de connexion. Affichez la file dans OBS et ouvrez les morceaux depuis la page publique.",
+      "Écoutez un aperçu de la voix choisie et envoyez une alerte de test pour entendre le résultat en direct."
+    ]
+  },
+  "github": "https://github.com/AdamOusmer/ItsBagelBot/releases/tag/v1.0.0"
+}

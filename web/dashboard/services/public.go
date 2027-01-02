@@ -19,8 +19,8 @@ import (
 	"ItsBagelBot/pkg/catalog"
 	pkgvalkey "ItsBagelBot/pkg/valkey"
 
-	"ItsBagelBot/web/dashboard/platform/resilience"
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/platform/resilience"
+	"ItsBagelBot/web/console/platform/rpc"
 )
 
 const (
@@ -51,8 +51,8 @@ func (s *Services) PublicLoyalty(ctx context.Context, userID twitchID) (PublicLo
 	if err != nil {
 		return PublicLoyalty{}, err
 	}
-	row, found := moduleRow(rows, catalog.ModLoyalty)
-	if !found {
+	row := ModuleRow(rows, catalog.ModLoyalty)
+	if row == nil {
 		return PublicLoyalty{}, nil
 	}
 	return PublicLoyalty{Enabled: row.IsEnabled, PointsName: pointsName(row.Configs)}, nil
@@ -95,7 +95,7 @@ type PublicStandingsRequest struct {
 }
 
 func (s *Services) PublicStandings(ctx context.Context, userID string, req PublicStandingsRequest) (PublicStandingsPage, error) {
-	reply, err := rpc.Request[loyaltyrpc.Reply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Loyalty + ".top.get", Body: loyaltyrpc.Request{
+	reply, err := callLoyalty[loyaltyrpc.Reply](ctx, s, loyaltyrpc.VerbTopGet, rpc.Call{Body: loyaltyrpc.Request{
 		UserID: userID, Limit: req.Limit, Offset: req.Offset, ViewerID: req.ViewerID, ViewerLogin: req.ViewerLogin,
 		FreezeID: req.FreezeID, Live: req.Live,
 	}, Timeout: standingsWait})
@@ -134,7 +134,7 @@ func (s *Services) PublicGiveawayWinners(ctx context.Context, userID string) Pub
 	if err != nil {
 		return PublicGiveaways{Winners: []PublicGiveawayWinner{}, Degraded: true}
 	}
-	if row, _ := moduleRow(rows, catalog.ModGiveaway); !row.IsEnabled {
+	if row := ModuleRow(rows, catalog.ModGiveaway); row == nil || !row.IsEnabled {
 		return PublicGiveaways{Winners: []PublicGiveawayWinner{}}
 	}
 	subject := s.Config.Subjects.Modules + modulesrpc.GiveawaySuffix + "." + modulesrpc.VerbGiveawayRecent
@@ -283,13 +283,13 @@ type MarketingLink struct {
 }
 
 func (s *Services) MarketingLink(ctx context.Context, token string) (MarketingLink, error) {
-	reply, err := rpc.Request[usersrpc.MarketingTokenGetReply](ctx, s.RPC, rpc.Call{Subject: s.stateSubject("marketing_token_get"), Body: usersrpc.MarketingTokenGetRequest{Token: token}, Timeout: rpc.ReadTimeout})
+	reply, err := rpc.Request[usersrpc.MarketingTokenGetReply](ctx, s.RPC, rpc.Call{Subject: s.stateSubject(usersrpc.DashboardVerbMarketingTokenGet), Body: usersrpc.MarketingTokenGetRequest{Token: token}, Timeout: rpc.ReadTimeout})
 	return MarketingLink{Status: reply.Status, MaskedEmail: reply.MaskedEmail, Locale: reply.Locale}, err
 }
 
 func (s *Services) WithdrawMarketing(ctx context.Context, token string, source consent.Source) error {
 	request := usersrpc.MarketingTokenSetRequest{Token: token, Status: consent.Withdrawn, Source: source}
-	reply, err := rpc.Request[usersrpc.MarketingTokenSetReply](ctx, s.RPC, rpc.Call{Subject: s.stateSubject("marketing_token_set"), Body: request, Timeout: rpc.WriteTimeout})
+	reply, err := rpc.Request[usersrpc.MarketingTokenSetReply](ctx, s.RPC, rpc.Call{Subject: s.stateSubject(usersrpc.DashboardVerbMarketingTokenSet), Body: request, Timeout: rpc.WriteTimeout})
 	return refusedUnlessOK(reply.OK, err)
 }
 

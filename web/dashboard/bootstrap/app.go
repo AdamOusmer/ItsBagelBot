@@ -6,7 +6,6 @@ package bootstrap
 import (
 	"context"
 	"net/http"
-	"time"
 
 	valkey_go "github.com/valkey-io/valkey-go"
 	laravel "go.laravel.com"
@@ -16,12 +15,12 @@ import (
 	"go.laravel.com/web"
 
 	uitemplates "ItsBagelBot/ui/templates"
-	"ItsBagelBot/web/dashboard/kit"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/servetls"
+	"ItsBagelBot/web/console/platform/session"
+	"ItsBagelBot/web/console/platform/spans"
+	"ItsBagelBot/web/console/platform/store"
 	appmiddleware "ItsBagelBot/web/dashboard/middleware"
-	"ItsBagelBot/web/dashboard/platform/servetls"
-	"ItsBagelBot/web/dashboard/platform/session"
-	"ItsBagelBot/web/dashboard/platform/spans"
-	"ItsBagelBot/web/dashboard/platform/store"
 	"ItsBagelBot/web/dashboard/resources"
 	"ItsBagelBot/web/dashboard/routes"
 	"ItsBagelBot/web/dashboard/services"
@@ -30,7 +29,7 @@ import (
 func Options() laravel.Options {
 	opts := OptionsWith(buildServices)
 	applyRuntime(&opts)
-	return opts
+	return spans.Protect(opts)
 }
 
 func dashboardValkey(ctx context.Context) valkey_go.Client { return services.From(ctx).Valkey }
@@ -58,7 +57,7 @@ func OptionsWith(build func(*config.Env, *laravel.App) *services.Services) larav
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
 			m.Global.Prepend(appmiddleware.InertiaDataURL(), appmiddleware.Reroute(), appmiddleware.Harden())
 			m.Remove(middleware.TrustHosts{}, middleware.TrimStrings{}, middleware.ConvertEmptyStrings{})
-			m.Replace(middleware.EncryptCookies{Except: []string{"locale", "bagel_cursor"}})
+			m.Replace(middleware.EncryptCookies{Except: []string{kit.LocaleCookie}})
 			m.Replace(middleware.ValidateCSRFToken{Except: appmiddleware.CSRFExcept})
 			m.Web = withOptionalSession(m.Web)
 			m.Web.Prepend(routes.TrustHosts(cfg), session.CaptureLegacyCookie(), store.RememberSessionReads())
@@ -69,7 +68,7 @@ func OptionsWith(build func(*config.Env, *laravel.App) *services.Services) larav
 				appmiddleware.ErrorPages(),
 				spans.Middleware(),
 				appmiddleware.Prepare(),
-				inertia.Middleware{Share: appmiddleware.RootProps, ErrorPage: "Error"},
+				inertia.Middleware{Share: appmiddleware.RootProps, ErrorPage: "Error", EncryptHistory: true},
 				appmiddleware.RateLimit(),
 				appmiddleware.Guard(),
 				appmiddleware.RootLang(),
@@ -81,10 +80,7 @@ func OptionsWith(build func(*config.Env, *laravel.App) *services.Services) larav
 		Commands:  []laravel.Command{&servetls.Command{Handler: func() http.Handler { return appRef }}},
 
 		Register: func(app *laravel.Registrar) error {
-			lifetime := time.Duration(app.Env().Int("SESSION_LIFETIME", int(session.TTL/time.Minute))) * time.Minute
-			backend := store.Backend{Prefix: "laravel:", Client: dashboardValkey}
-			app.SessionStore(store.Driver, store.NewSessionStore(lifetime, backend))
-			app.CacheStore(store.Driver, store.NewCacheStore(backend))
+			store.Register(app, store.Backend{Prefix: "laravel:", Client: dashboardValkey})
 			app.Views("ui", uitemplates.FS)
 			return nil
 		},

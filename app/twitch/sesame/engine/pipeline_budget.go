@@ -20,6 +20,10 @@ func messageContext(msg *bus.Message) (context.Context, context.CancelFunc) {
 
 // Detached so a reply already decided still publishes after the message budget runs out.
 func publishContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	deadline, ok := ctx.Deadline()
+	if ok && time.Until(deadline) <= 0 {
+		return context.WithDeadline(context.WithoutCancel(ctx), deadline.Add(publishTimeout))
+	}
 	return context.WithTimeout(context.WithoutCancel(ctx), publishTimeout)
 }
 

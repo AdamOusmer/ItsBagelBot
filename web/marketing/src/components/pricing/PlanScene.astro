@@ -1,0 +1,16 @@
+---
+// Copyright (c) 2026 Adam Ousmer. All rights reserved.
+// Proprietary. No license granted. See LICENSE.md.
+import { planScene } from '@bagel/ui/drawings/plans.ts';
+import Drawing from '@bagel/ui/drawings/Drawing.astro';
+
+interface Props { premium: boolean }
+const { premium } = Astro.props;
+const drawing = premium ? planScene.premium : planScene.free;
+---
+
+<Drawing art={drawing} class="scene" />
+
+<style>
+    .scene { display: block; width: 100%; max-height: 148px; }
+</style>

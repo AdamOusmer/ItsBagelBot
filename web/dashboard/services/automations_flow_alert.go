@@ -76,11 +76,7 @@ func (f *FlowStore) alertsRow(ctx context.Context, userID string) (*projection.M
 	if err != nil {
 		return nil, err
 	}
-	row, found := moduleRow(rows, flowAlertsModule)
-	if !found {
-		return nil, nil
-	}
-	return &row, nil
+	return ModuleRow(rows, flowAlertsModule), nil
 }
 
 func flowAlertLineTaken(state flowAlertState, message string, enabled bool) bool {
@@ -134,7 +130,7 @@ func (f *FlowStore) TakenAlerts(ctx context.Context, userID string) ([]string, e
 		return nil, err
 	}
 	taken := []string{}
-	for _, alert := range flow.AlertKeys {
+	for _, alert := range flow.AlertKeys() {
 		state := flowAlertStateOf(alert, row)
 		if state.claimed() || flowRowHoldsAlert(rows, alert) {
 			taken = append(taken, string(alert))
@@ -195,6 +191,11 @@ func (f *FlowStore) writeAlert(ctx context.Context, req flowSave) (FlowResult, e
 	}
 	if refusal, err := f.alertWriteRefusal(ctx, req, row); refusal != nil || err != nil {
 		return derefFlow(refusal), err
+	}
+	if req.move != nil {
+		req.move.Change.Alert, req.move.Change.Message = flowEnableKey(alert), message
+		req.move.Change.ModuleRevision = flowModuleRev(row)
+		return f.convertCommand(ctx, req, flowAlertWarnings(input.Enabled, row))
 	}
 	partial := flowAlertSwitch(alert, input.Enabled)
 	partial[flowMessageKey(alert)] = message

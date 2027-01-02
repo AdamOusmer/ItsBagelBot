@@ -1,9 +1,9 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Collapse from '@bagel/ui/svelte/Collapse.svelte';
   import { invalidate } from '$app/navigation';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import '@bagel/ui/styles/elements/collapse.css';
   import Field from '@bagel/ui/svelte/Field.svelte';
   import SegmentedControl from '@bagel/ui/svelte/SegmentedControl.svelte';
   import Select from '@bagel/ui/svelte/Select.svelte';
@@ -16,7 +16,8 @@
   import RewardCoreFields from '#lib/components/channelpoints/RewardCoreFields.svelte';
   import { LINKED_REWARD_CHOICE, type FlowNode } from '#lib/flow/model';
   import { configText } from '#lib/flow/setup';
-  import { REWARD_COOLDOWN_MAX, REWARD_COST_MAX, REWARD_COST_MIN, wholeBetween, type RewardCoreDraft } from '#lib/reward-fields';
+  import { MAX_REWARD_COOLDOWN, MAX_REWARD_COST } from '@bagel/kit/automations/limits';
+  import { REWARD_COST_MIN, wholeBetween, type RewardCoreDraft } from '#lib/reward-fields';
   import ChoiceField from './ChoiceField.svelte';
 
   let { node, id, label, tag, error, settledByStep }: { node: FlowNode; id: string; label: string; tag?: string; error?: string; settledByStep: boolean } = $props();
@@ -84,8 +85,8 @@
   const rewardId = $derived(configText(node, 'reward'));
   const created = $derived(mode === 'create' && rewardId !== '');
   const errors = $derived({
-    cost: wholeBetween(draft.cost, REWARD_COST_MIN, REWARD_COST_MAX) ? undefined : t('flows.reward.errCost'),
-    cooldown: wholeBetween(draft.cooldown, 0, REWARD_COOLDOWN_MAX) ? undefined : t('flows.reward.errCooldown')
+    cost: wholeBetween(draft.cost, REWARD_COST_MIN, MAX_REWARD_COST) ? undefined : t('flows.reward.errCost'),
+    cooldown: wholeBetween(draft.cooldown, 0, MAX_REWARD_COOLDOWN) ? undefined : t('flows.reward.errCooldown')
   });
   const ready = $derived(draft.title.trim() !== '' && !errors.cost && !errors.cooldown);
 
@@ -132,14 +133,14 @@
       <Select fill id="{id}-{source}-after" options={afterOptions} value={settledByStep ? 'leave' : draft.onRedeem} disabled={settledByStep}
         onchange={(event) => (draft.onRedeem = event.currentTarget.value)} />
     </div>
-    <div class="bb-collapse after-settled" class:is-open={settledByStep} aria-hidden={!settledByStep} inert={!settledByStep}>
+    <Collapse open={settledByStep} gap="var(--field-gap, 6px)">
       <div><small class="after-note">{t('flows.reward.afterSettledByStep')}</small></div>
-    </div>
+    </Collapse>
     <small class="after-note">{t('flows.reward.afterRefundSkipped')}</small>
   </Field>
 {/snippet}
 
-<SegmentedControl class="bb-tabs--even bb-tabs--plain" options={modeOptions} value={mode} onValueChange={chooseMode} label={t('flows.reward.modeLabel')} />
+<SegmentedControl even wrap plain options={modeOptions} value={mode} onValueChange={chooseMode} label={t('flows.reward.modeLabel')} />
 
 <div class="stack">
   <div class="pane" class:hidden={mode !== 'existing'} inert={mode !== 'existing'}>
@@ -197,9 +198,6 @@
   .after-note {
     display: block;
     min-inline-size: 0;
-  }
-  .after-settled {
-    --bb-collapse-gap: var(--field-gap, 6px);
   }
   .faded {
     opacity: 0.45;

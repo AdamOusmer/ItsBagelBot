@@ -4,11 +4,8 @@
   import { untrack } from 'svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
-  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
-  import Skeleton from '@bagel/ui/svelte/Skeleton.svelte';
-  import Grid from '@bagel/ui/svelte/Grid.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
-  import StatTile from '@bagel/ui/svelte/StatTile.svelte';
+  import StatRow, { type Stat } from '@bagel/ui/svelte/StatRow.svelte';
   import StatusDot from '@bagel/ui/svelte/StatusDot.svelte';
   import Tag from '@bagel/ui/svelte/Tag.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
@@ -27,7 +24,7 @@
   import { ThroughputHistory, type ThroughputPoint } from '#lib/components/shards/throughput-history';
   import { ReadOrder } from '#lib/components/shards/read-order';
   import { conduitStatus, rateLabel } from '#lib/components/shards/shard-state';
-  import { activeTrial } from '#lib/components/shards/shard-topology';
+  import { trialSocketGroups } from '#lib/components/shards/shard-topology';
   import { eventsPerSecond, pctLabel, resolveCapacity, utilizationPct } from '#lib/throughput';
 
   let data: ShardsProps & { role: AdminRole } = $props();
@@ -100,10 +97,12 @@
     if (fleetOrder.current(ticket)) points = history.record(next, trial);
   }
 
+  const canViewTrials = $derived(data.canViewTrials);
+  const fleetRead = $derived(deferred(data.fleet));
+  const trialsRead = $derived(deferred(data.trials));
   $effect(() => {
-    const { canViewTrials } = data;
-    const fleet = deferred(data.fleet);
-    const initialTrials = deferred(data.trials);
+    const fleet = fleetRead;
+    const initialTrials = trialsRead;
     const controller = new AbortController();
     const { signal } = controller;
     const ticket = fleetOrder.start();
@@ -171,7 +170,7 @@
     return t('admin.shards.live');
   });
   const productionCount = $derived(showFleetMetrics ? shards.length : null);
-  const trialCount = $derived(trials?.trials.filter(activeTrial).length ?? null);
+  const trialCount = $derived(trials && trialSocketGroups(snapshot?.trial_sockets, trials.trials).length);
   const allCount = $derived(productionCount === null || trialCount === null ? null : productionCount + trialCount);
   const views = $derived([
     { value: 'all', label: t('admin.shards.allConnections'), count: countLabel(allCount) },
@@ -196,6 +195,26 @@
     capacity?.burst_window_seconds ?? RATE_NOW_SECONDS
   ));
   const utilization = $derived(capacity ? utilizationPct(fleetRate, capacity.effective_rated_eps) : 0);
+
+  const stats = $derived<Stat[]>([
+    {
+      label: t('admin.shards.tileShards'),
+      value: fleetLoading ? undefined : showFleetMetrics ? `${countLabel(connected)}/${countLabel(reported)}` : '–',
+      note: showFleetMetrics ? t('admin.shards.tileShardsDelta', { nodes: countLabel(snapshot?.nodes.length ?? 0) }) : '',
+      tone: showFleetMetrics && connected < reported ? 'danger' : undefined
+    },
+    {
+      label: t('admin.shards.tileThroughput'),
+      value: fleetLoading ? undefined : showFleetMetrics ? rateLabel(fleetRate) : '–',
+      unit: showFleetMetrics ? t('admin.shards.eps') : undefined,
+      note: showFleetMetrics ? t('admin.shards.tileThroughputDeltaBurst', { now: rateLabel(burstRate), pct: pctLabel(utilization) }) : ''
+    },
+    {
+      label: t('admin.shards.tileAutoscale'),
+      value: fleetLoading ? undefined : snapshot ? t(snapshot.autoscale ? 'admin.shards.on' : 'admin.shards.off') : '–',
+      note: snapshot ? t('admin.shards.tileAutoscaleDelta', { min: countLabel(minShards), max: countLabel(maxShards) }) : ''
+    }
+  ]);
 </script>
 
 <section class="screen active">
@@ -203,65 +222,40 @@
     {t('admin.shards.titlePre')}<em>{t('admin.shards.titleEm')}</em>
   </PageHead>
 
+  <StatRow even {stats}>
+    {#snippet trailing()}
+      <div class="fleet-status" class:visible={snapshot !== null} aria-hidden={snapshot === null}>
+        <Tag tone={stale || inventoryUnavailable ? 'warning' : 'live'} bare status title={fleetStatus}>
+          <bb-fit><span data-fit>{fleetStatus}</span></bb-fit>
+        </Tag>
+        <span class="conduit">
+          <StatusDot tone={conduit.tone} flat />
+          <Text as="span" size="xs" tone="muted">{t('admin.shards.conduit', { state: t(conduit.label) })}</Text>
+        </span>
+      </div>
+    {/snippet}
+  </StatRow>
+
   <div class="fleet-content">
-    <Stack gap={3}>
+    {#if !fleetLoading && !snapshot}
+      <AlertBanner flush role="status">{t('admin.shards.degraded')}</AlertBanner>
+    {/if}
+
+    {#if canScale}
+      <ShardControls {snapshot} {minShards} {maxShards} {changing} {stale} {beginChange} {finishChange} />
+    {/if}
+
+    <Stack gap={4}>
       {#if data.canViewTrials}
         <FilterTabs options={views} bind:value={view} label={t('admin.shards.topologyTitle')} countWidth="5ch" />
       {/if}
-      <Cluster justify="between" gap={3}>
-        <div class="fleet-status">
-          {#if fleetLoading}
-            <div aria-hidden="true"><Skeleton variant="pill" width="min(16rem, 100%)" /></div>
-          {:else if !snapshot}
-            <AlertBanner flush role="status">{t('admin.shards.degraded')}</AlertBanner>
-          {:else}
-            <div class="conduit-status">
-              <StatusDot tone={conduit.tone} flat />
-              <Text as="span" size="xs" tone="muted" mono>
-                <bb-fit><span data-fit>{t('admin.shards.conduit', { state: t(conduit.label) })}</span></bb-fit>
-              </Text>
-              <span class="live-state" role="status">
-                <Tag tone={stale || inventoryUnavailable ? 'warning' : 'success'} contain title={fleetStatus}>
-                  <bb-fit><span data-fit>{fleetStatus}</span></bb-fit>
-                </Tag>
-              </span>
-            </div>
-          {/if}
-        </div>
-        {#if canScale}
-          <ShardControls {snapshot} {minShards} {maxShards} {changing} {stale} {beginChange} {finishChange} />
-        {/if}
-      </Cluster>
+
+      <ShardTopology {snapshot} {capacity} {trials} {fleetLoading} {trialsStale}
+        showProduction={!data.canViewTrials || view !== 'trials'} showTrials={data.canViewTrials && view !== 'production'}
+        trialsLoading={trialsLoading && trials === null} />
     </Stack>
 
-    <Grid cols={3} gap={3} aria-busy={fleetLoading} class="shard-metrics">
-      {#if fleetLoading}
-        {#each [0, 1, 2] as tile (tile)}
-          <div class="metric-slot" aria-hidden="true"><Skeleton variant="block" height="100%" /></div>
-        {/each}
-      {:else}
-        <div class="metric-slot">
-          <StatTile static flat fitCopy label={t('admin.shards.tileShards')}
-            value={showFleetMetrics ? `${countLabel(connected)}/${countLabel(reported)}` : '–'}
-            delta={showFleetMetrics ? t('admin.shards.tileShardsDelta', { nodes: countLabel(snapshot?.nodes.length ?? 0) }) : undefined} />
-        </div>
-        <div class="metric-slot">
-          <StatTile static flat fitCopy label={t('admin.shards.tileThroughput')}
-            value={showFleetMetrics ? rateLabel(fleetRate) : '–'} unit={showFleetMetrics ? t('admin.shards.eps') : undefined}
-            delta={showFleetMetrics ? t('admin.shards.tileThroughputDeltaBurst', { now: rateLabel(burstRate), pct: pctLabel(utilization) }) : undefined} />
-        </div>
-        <div class="metric-slot">
-          <StatTile static flat fitCopy text label={t('admin.shards.tileAutoscale')}
-            value={snapshot ? t(snapshot.autoscale ? 'admin.shards.on' : 'admin.shards.off') : '–'}
-            delta={snapshot ? t('admin.shards.tileAutoscaleDelta', { min: countLabel(minShards), max: countLabel(maxShards) }) : undefined} />
-        </div>
-      {/if}
-    </Grid>
-
     <ThroughputChart {points} showTrials={data.canViewTrials} />
-    <ShardTopology {snapshot} {capacity} {trials} {fleetLoading} {trialsStale}
-      showProduction={!data.canViewTrials || view !== 'trials'} showTrials={data.canViewTrials && view !== 'production'}
-      trialsLoading={trialsLoading && trials === null} />
   </div>
 </section>
 
@@ -270,42 +264,29 @@
     container-type: inline-size;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--bb-space-4);
+    gap: var(--bb-space-5);
   }
 
   .fleet-status {
     display: grid;
-    align-items: center;
-    min-block-size: 44px;
-    min-inline-size: 0;
-    flex: 1 0 min(100%, 17rem);
+    gap: var(--bb-space-1);
+    justify-items: end;
+    opacity: 0;
+    transition: opacity var(--bb-dur-base) var(--bb-ease-out-expo);
   }
 
-  .conduit-status {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) 8rem;
+  .fleet-status.visible {
+    opacity: 1;
+  }
+
+  @media (max-width: 760px) {
+    .fleet-status { grid-auto-flow: column; justify-content: space-between; align-items: center; }
+  }
+
+  .conduit {
+    display: inline-flex;
     align-items: center;
     gap: var(--bb-space-2);
-  }
-
-  .live-state {
-    display: grid;
-  }
-
-  .metric-slot {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    block-size: 9rem;
-    min-inline-size: 0;
-  }
-
-  @container (max-width: 39rem) {
-    .fleet-content > :global(.shard-metrics) {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .metric-slot:last-child {
-      grid-column: 1 / -1;
-    }
+    white-space: nowrap;
   }
 </style>

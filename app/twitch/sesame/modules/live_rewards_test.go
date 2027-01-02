@@ -12,6 +12,7 @@ import (
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/catalog"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -49,7 +50,7 @@ func offlineOutputs(t *testing.T, resets engine.RewardResetLookup, views []proje
 }
 
 func TestStreamOfflineEmitsRestoreOnlyWhenSnapshotsWait(t *testing.T) {
-	locked := []projection.ModuleView{{Name: engine.AutomationsModuleName, IsEnabled: false}}
+	locked := []projection.ModuleView{{Name: catalog.ModAutomations, IsEnabled: false}}
 	cases := map[string]struct {
 		resets engine.RewardResetLookup
 		views  []projection.ModuleView

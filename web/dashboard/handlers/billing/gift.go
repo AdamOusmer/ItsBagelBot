@@ -5,7 +5,6 @@ package billing
 
 import (
 	"net/http"
-	"regexp"
 	"strings"
 
 	"go.laravel.com/web"
@@ -14,14 +13,12 @@ import (
 	transactionsrpc "ItsBagelBot/internal/domain/rpc/transactions"
 	"ItsBagelBot/internal/domain/validate"
 
-	"ItsBagelBot/web/dashboard/kit"
-	"ItsBagelBot/web/dashboard/platform/session"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 
 const maxGiftMessage = 280
-
-var loginShape = regexp.MustCompile(`(?i)^[a-z0-9_]{1,25}$`)
 
 type giftInput struct{ recipient, message string }
 
@@ -33,7 +30,7 @@ type giftCheck struct {
 var giftChecks = []giftCheck{
 	{func(g giftInput) bool { return g.recipient == "" }, "Enter the Twitch username to gift to."},
 	{func(g giftInput) bool {
-		return !loginShape.MatchString(strings.ToLower(strings.TrimLeft(g.recipient, "@")))
+		return validate.Login(validate.NormalizeLogin(g.recipient)) != nil
 	}, "That does not look like a Twitch username."},
 	{func(g giftInput) bool { return g.message != "" && validate.ContainsLink(g.message) }, "Gift notes can't contain links or web addresses. Please remove it and try again."},
 }
@@ -51,7 +48,7 @@ func giftFailureOf(r *web.Request, g giftInput, outcome failure, message string)
 
 func giftCheckout(r *web.Request, current *session.Session, g giftInput) (string, *failure) {
 	svc := services.From(r.Context())
-	request := transactionsrpc.BasketCreateRequest{UserID: current.UserID, Username: current.Login, RecipientUsername: g.recipient, IPAddress: r.IP(), GiftMessage: g.message}
+	request := transactionsrpc.BasketCreateRequest{UserID: current.UserID, RecipientUsername: g.recipient, IPAddress: r.IP(), GiftMessage: g.message}
 	basket, err := createBasket(svc, r.Context(), request)
 	if err == nil && basket.CheckoutURL != "" {
 		return basket.CheckoutURL, nil
@@ -61,7 +58,7 @@ func giftCheckout(r *web.Request, current *session.Session, g giftInput) (string
 		result = checkoutError(err)
 	}
 	if refusal := asRefusal(err); refusal != nil {
-		svc.Log.Warn("billing gift rejected", zap.String("user", current.UserID), zap.String("recipient", g.recipient), zap.Error(err))
+		svc.Log.Warn("billing gift rejected", zap.Error(err))
 		refused := giftFailureOf(r, g, failure{result: result, status: http.StatusConflict}, refusal.Message)
 		return "", &refused
 	}

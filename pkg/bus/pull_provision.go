@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"ItsBagelBot/internal/utils"
 	"ItsBagelBot/pkg/env"
 
 	"github.com/nats-io/nats.go"
@@ -74,7 +75,7 @@ func awaitPullLeader(ctx context.Context, consumer jsapi.Consumer) {
 		if err != nil || info.Cluster == nil {
 			return
 		}
-		if watch.agrees(info.Cluster.Leader) || !sleepOrDone(ctx, pullLeaderPoll) {
+		if watch.agrees(info.Cluster.Leader) || utils.Sleep(ctx, pullLeaderPoll) != nil {
 			return
 		}
 	}
@@ -98,17 +99,6 @@ func (w *leaderWatch) agrees(leader string) bool {
 	return w.agreed >= 2
 }
 
-func sleepOrDone(ctx context.Context, d time.Duration) bool {
-	timer := time.NewTimer(d)
-	defer timer.Stop()
-	select {
-	case <-timer.C:
-		return true
-	case <-ctx.Done():
-		return false
-	}
-}
-
 func bindPullConsumer(
 	ctx context.Context,
 	js pullConsumerProvisioner,
@@ -130,7 +120,7 @@ func provisionPullConsumer(
 		return nil, nil, err
 	}
 	if info == nil {
-		pullCreateStagger()
+		pullCreateStagger(2 * time.Second)
 	}
 	if info != nil {
 		return bindExistingPull(ctx, js, desired, info)
@@ -197,8 +187,8 @@ func freezePredecessor(ctx context.Context, js pullConsumerProvisioner, info *js
 
 func drainPredecessor(ctx context.Context, js pullConsumerProvisioner, stream string, info *jsapi.ConsumerInfo) (*jsapi.ConsumerInfo, error) {
 	for crossStreamBacklog(info, stream) {
-		if !sleepOrDone(ctx, pullLeaderPoll) {
-			return nil, ctx.Err()
+		if err := utils.Sleep(ctx, pullLeaderPoll); err != nil {
+			return nil, err
 		}
 		next, err := pullConsumerInfo(ctx, js, info.Stream, info.Name)
 		if err != nil || next == nil {
@@ -300,8 +290,8 @@ func pullConsumerConverged(live, desired jsapi.ConsumerConfig) bool {
 	return shapeOfPullConsumer(live) == shapeOfPullConsumer(desired)
 }
 
-func pullCreateStagger() {
-	window := env.GetDuration("NATS_PULL_CREATE_STAGGER", 2*time.Second)
+func pullCreateStagger(defaultWindow time.Duration) {
+	window := env.GetDuration("NATS_PULL_CREATE_STAGGER", defaultWindow)
 	if window <= 0 {
 		return
 	}

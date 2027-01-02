@@ -7,8 +7,8 @@ import (
 	"go.laravel.com/cookie"
 	"go.laravel.com/web"
 
-	"ItsBagelBot/web/dashboard/platform/cookies"
-	"ItsBagelBot/web/dashboard/platform/session"
+	"ItsBagelBot/web/console/platform/cookies"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -44,7 +44,7 @@ func Enter(r *web.Request) *web.Response {
 		return web.Redirect("/settings?e=access")
 	}
 	entered := *current
-	entered.Role, entered.Scopes = session.RoleStreamer, nil
+	entered.Role = session.RoleStreamer
 	entered.DelegateOf, entered.DelegateLogin, entered.Sections = grant.OwnerUserID, grant.OwnerLogin, grant.Sections
 	session.Put(r, entered)
 	if len(grant.Sections) > 0 {
@@ -55,10 +55,9 @@ func Enter(r *web.Request) *web.Response {
 
 func Exit(r *web.Request) *web.Response {
 	if current := session.Current(r); current != nil && !session.HasOwnerAccess(current) {
-		own := session.Session{
-			UserID: current.UserID, Login: current.Login, DisplayName: current.DisplayName, Role: session.RoleStreamer,
-			SID: current.SID, IssuedAt: current.IssuedAt, ExpiresAt: current.ExpiresAt,
-		}
+		own := *current
+		own.Role = session.RoleStreamer
+		own.DelegateOf, own.DelegateLogin, own.Sections = "", "", nil
 		session.Put(r, own)
 	}
 	return web.Redirect("/")

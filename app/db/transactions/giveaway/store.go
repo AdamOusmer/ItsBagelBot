@@ -62,18 +62,18 @@ func (s *Store) RetryAward(ctx context.Context, awardID string, now time.Time) e
 	if awardID == "" {
 		return errors.New("award id required")
 	}
-	row, err := s.DB.GiveawayOutbox.Query().Where(giveawayoutbox.AggregateIDEQ(awardID), giveawayoutbox.EventTypeEQ("award.fulfill")).Only(ctx)
+	row, err := s.DB.GiveawayOutbox.Query().Where(giveawayoutbox.AggregateIDEQ(awardID), giveawayoutbox.EventTypeEQ(string(eventAwardFulfill))).Only(ctx)
 	if err != nil {
 		return err
 	}
-	if row.State == "processing" && row.LeaseUntil.After(now) {
+	if row.State == string(outboxProcessing) && row.LeaseUntil.After(now) {
 		return ErrAwardLeased
 	}
 	ready := giveawayoutbox.Or(
-		giveawayoutbox.StateIn("queued", "retry", "completed"),
-		giveawayoutbox.And(giveawayoutbox.StateEQ("processing"), giveawayoutbox.Or(giveawayoutbox.LeaseUntilIsNil(), giveawayoutbox.LeaseUntilLTE(now))),
+		giveawayoutbox.StateIn(string(outboxQueued), string(outboxRetry), string(outboxCompleted)),
+		giveawayoutbox.And(giveawayoutbox.StateEQ(string(outboxProcessing)), giveawayoutbox.Or(giveawayoutbox.LeaseUntilIsNil(), giveawayoutbox.LeaseUntilLTE(now))),
 	)
-	_, err = row.Update().Where(ready).SetState("queued").SetLastError("").ClearLeaseUntil().SetLeaseOwner("").ClearNextAttemptAt().SetUpdatedAt(now).Save(ctx)
+	_, err = row.Update().Where(ready).SetState(string(outboxQueued)).SetLastError("").ClearLeaseUntil().SetLeaseOwner("").ClearNextAttemptAt().SetUpdatedAt(now).Save(ctx)
 	return err
 }
 
@@ -387,8 +387,8 @@ func (s *Store) createAwards(ctx context.Context, tx *ent.Tx, batch awardBatch) 
 		}
 		awards = append(awards, award)
 		payload, _ := codec.Marshal(map[string]string{"award_id": award.ID, "campaign_id": batch.campaign.ID})
-		for _, eventType := range []string{"award.fulfill", "award.email.selection"} {
-			if _, err = tx.GiveawayOutbox.Create().SetID(uuid.NewString()).SetAggregateID(award.ID).SetEventType(eventType).SetPayloadJSON(string(payload)).Save(ctx); err != nil {
+		for _, eventType := range []outboxEvent{eventAwardFulfill, eventEmailSelection} {
+			if _, err = tx.GiveawayOutbox.Create().SetID(uuid.NewString()).SetAggregateID(award.ID).SetEventType(string(eventType)).SetPayloadJSON(string(payload)).Save(ctx); err != nil {
 				return nil, err
 			}
 		}

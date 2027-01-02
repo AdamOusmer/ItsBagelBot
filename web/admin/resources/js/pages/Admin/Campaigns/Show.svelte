@@ -26,7 +26,7 @@
       <CampaignEditor campaign={data.campaign} audience={deferred(data.audience)} canApprove={data.canApprove} result={form} />
     {/key}
   {:else}
-    <PageHead title={t('admin.campaigns.history')} />
+    <PageHead compact title={t('admin.campaigns.history')} />
     <PageToolbar leading={back} />
     <AlertBanner tone="danger">{t('admin.campaigns.unavailable')}</AlertBanner>
   {/if}

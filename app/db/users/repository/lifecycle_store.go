@@ -40,11 +40,11 @@ func lifecycleServing(s lifecycle.State, serviceBanned bool) bool {
 	}
 	return s.RuntimeState == lifecycle.Active || s.RuntimeState == lifecycle.Dormant
 }
-func setLifecycleMigration(update *ent.UserUpdate, action string) {
+func setLifecycleMigration(update *ent.UserUpdate, action usersrpc.LifecycleAction) {
 	switch action {
-	case "seed":
+	case usersrpc.LifecycleSeed:
 		update.SetLifecycleMigrationPending(true)
-	case "seed_ack":
+	case usersrpc.LifecycleSeedAck:
 		update.SetLifecycleMigrationPending(false)
 	}
 }
@@ -96,6 +96,8 @@ func (r *Users) publishCommittedLifecycle(ctx context.Context, m lifecycleMutati
 	return usersrpc.LifecycleReply{State: *committed.Lifecycle, AccountCreatedAt: committed.CreatedAt.UnixMicro(), StateRevision: committed.StateRevision, Applied: true, TermsAccepted: committed.Onboarded}, nil
 }
 func (r *Users) publishLifecycleProjection(ctx context.Context, row *ent.User, revision int64) error {
+	r.Invalidate(row.ID)
+	r.stats.Invalidate(userStatsKey)
 	if err := r.publishChanged(ctx, row.ID); err != nil {
 		return err
 	}

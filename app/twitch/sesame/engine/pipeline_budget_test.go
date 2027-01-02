@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/internal/projection"
 
@@ -18,7 +19,7 @@ import (
 
 func stallThenEmit(text string) module.Module {
 	b := module.NewModule("", module.KindCore)
-	b.On(chatType, func(ctx context.Context, c *module.Context, emit module.Emit) error {
+	b.On(eventsub.ChatMessage, func(ctx context.Context, c *module.Context, emit module.Emit) error {
 		<-ctx.Done()
 		emit(&module.Output{Type: outgress.TypeChat, BroadcasterID: c.Env.BroadcasterUserID, Text: text})
 		return nil
@@ -49,7 +50,7 @@ func TestProcessBudgetIncludesQueueTime(t *testing.T) {
 	time.Sleep(60 * time.Millisecond)
 	var observed time.Time
 	m := module.NewModule("budget", module.KindCore)
-	m.On(chatType, func(ctx context.Context, _ *module.Context, _ module.Emit) error {
+	m.On(eventsub.ChatMessage, func(ctx context.Context, _ *module.Context, _ module.Emit) error {
 		observed, _ = ctx.Deadline()
 		return nil
 	})
@@ -69,4 +70,17 @@ func TestProcessInheritsTheLaneDeadlineWhenShorter(t *testing.T) {
 	require.NoError(t, p.Process(msg))
 
 	assert.Less(t, time.Since(started), 2*time.Second)
+}
+
+func TestPublishesShareTheGraceAfterMessageExpiry(t *testing.T) {
+	deadline := time.Now().Add(-time.Second)
+	ctx, cancel := context.WithDeadline(t.Context(), deadline)
+	defer cancel()
+	for range 2 {
+		publish, done := publishContext(ctx)
+		end, ok := publish.Deadline()
+		done()
+		require.True(t, ok)
+		require.Equal(t, deadline.Add(publishTimeout), end)
+	}
 }

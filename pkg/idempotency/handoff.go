@@ -32,20 +32,25 @@ type Subscription struct {
 var handoffIDs atomic.Uint64
 
 func (h *Handoff) Watch(f func(Result)) *Subscription {
+	s, result := h.subscribe(f)
+	if result.Final {
+		f(result)
+	}
+	return s
+}
+
+func (h *Handoff) subscribe(f func(Result)) (*Subscription, Result) {
 	s := &Subscription{handoff: h, notify: f}
 	h.mu.Lock()
+	defer h.mu.Unlock()
 	if h.result.Final {
-		r := h.result
-		h.mu.Unlock()
-		f(r)
-		return s
+		return s, h.result
 	}
 	if h.watchers == nil {
 		h.watchers = make(map[*Subscription]struct{})
 	}
 	h.watchers[s] = struct{}{}
-	h.mu.Unlock()
-	return s
+	return s, Result{}
 }
 
 func (s *Subscription) Cancel() {
@@ -73,12 +78,18 @@ func (h *Handoff) send(r Result) {
 		return
 	}
 	h.result = r
+	if r.Final {
+		watchers := h.watchers
+		h.watchers = nil
+		h.mu.Unlock()
+		for s := range watchers {
+			s.notify(r)
+		}
+		return
+	}
 	fs := make([]*Subscription, 0, len(h.watchers))
 	for s := range h.watchers {
 		fs = append(fs, s)
-	}
-	if r.Final {
-		h.watchers = nil
 	}
 	h.mu.Unlock()
 	for _, s := range fs {
@@ -118,29 +129,33 @@ func NewWork(ctx context.Context) (context.Context, *Work) {
 	return context.WithValue(ctx, workKey{}, w), w
 }
 
-func Join(ctx context.Context, h *Handoff) {
+func Join(ctx context.Context, h *Handoff) bool {
 	w, _ := ctx.Value(workKey{}).(*Work)
 	if w == nil {
-		return
+		return false
 	}
 	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.moved || w.pending == 0 {
+		return false
+	}
 	if _, exists := w.joined[h]; exists {
-		w.mu.Unlock()
-		return
+		return true
+	}
+	w.deferred = true
+	s, r := h.subscribe(func(r Result) { w.receive(h, r) })
+	if r.Final {
+		if r.Err != nil {
+			w.failure = r.Err
+		}
+		return true
 	}
 	if w.joined == nil {
 		w.joined = make(map[*Handoff]*Subscription)
 	}
-	w.joined[h] = nil
+	w.joined[h] = s
 	w.pending++
-	w.deferred = true
-	w.mu.Unlock()
-	s := h.Watch(func(r Result) { w.receive(h, r) })
-	w.mu.Lock()
-	if _, exists := w.joined[h]; exists {
-		w.joined[h] = s
-	}
-	w.mu.Unlock()
+	return true
 }
 
 func (w *Work) Deferred() bool {

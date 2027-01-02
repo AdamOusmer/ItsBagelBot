@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"ItsBagelBot/internal/domain/automation"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/internal/testdb"
@@ -259,7 +260,7 @@ func peekRewardRecipe(t *testing.T, r *cooldownRig) {
 
 	assert.Equal(t, "Viewer101"+readyDefault, r.peek(t, alice))
 	r.process(t, 0, lane.Envelope{
-		Type: automation.RewardRedemptionKind, Lane: "premium", EventID: r.nextEvent("redeem"),
+		Type: eventsub.RewardRedemption, Lane: "premium", EventID: r.nextEvent("redeem"),
 		BroadcasterUserID: strconv.FormatUint(channel, 10), BroadcasterUserLogin: "streamer", Event: codec.RawMessage(event),
 	})
 	assert.Equal(t, []string{"Viewer101" + readyDefault, "redeemed"}, r.awaitChatTail(t, 2))

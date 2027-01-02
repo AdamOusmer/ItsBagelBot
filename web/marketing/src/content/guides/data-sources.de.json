@@ -150,7 +150,7 @@
   "limits.b1.rows.12.0": "Weiterleitungen",
   "limits.b1.rows.12.1": "Bis zu 3 Sprünge, jeder bleibt bei https.",
   "limits.b1.rows.13.0": "Ein Host, der wiederholt fehlschlägt",
-  "limits.b1.rows.13.1": "Fünf Transportfehler hintereinander, und dieser Host wird 60 Sekunden ruhiggestellt.",
+  "limits.b1.rows.13.1": "Fünf fehlgeschlagene Verbindungen hintereinander, und dieser Host wird 60 Sekunden ruhiggestellt.",
   "limits.b1.rows.2.0": "Webadresse",
   "limits.b1.rows.2.1": "Nur https, absolut, bis zu 512 Zeichen.",
   "limits.b1.rows.3.0": "Abgelehnte Adressen",

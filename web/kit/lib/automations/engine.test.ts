@@ -2,14 +2,14 @@
 // Proprietary. No license granted. See LICENSE.md.
 import { expect, test } from 'bun:test';
 import { stepRequirement, type RequirementTrigger, type StepRequirement } from './index';
-import { PERM_LEVELS } from './values';
+import { PERMS } from '../types';
 
 const command = { type: 'command' };
 const follow = { type: 'event', kind: 'channel.follow' };
 const reward = { type: 'reward' };
 const unbanRequest = { type: 'event', kind: 'channel.unban_request.create' };
-const mod = { ...command, perm: PERM_LEVELS.indexOf('mod') };
-const leadMod = { ...command, perm: PERM_LEVELS.indexOf('lead_mod') };
+const mod = { ...command, perm: PERMS.indexOf('mod') };
+const leadMod = { ...command, perm: PERMS.indexOf('lead_mod') };
 
 test.each([
   { type: 'chat', trigger: command, expected: null },

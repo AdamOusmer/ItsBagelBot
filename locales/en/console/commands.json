@@ -58,6 +58,7 @@
   "errNameTaken": "You already have !{name}. Pick another name, or open it.",
   "errAliasTaken": "An alternate name is already used by another command or built-in.",
   "errUnavailable": "Could not check your existing commands. Try again in a moment.",
+  "errChanged": "This command was changed or deleted since you opened it. Save now to keep your version.",
   "openExisting": "Open it",
   "sortLabel": "Sort commands",
   "sortUses": "Most used",

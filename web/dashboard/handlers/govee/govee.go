@@ -13,8 +13,8 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/platform/gate"
-	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -25,7 +25,7 @@ func Register(r *routing.Router, _ *services.Services) {
 
 func blankPage() inertia.Props {
 	return inertia.Props{
-		"enabled": false, "keyPresent": false, "bindings": []services.GoveeBinding{}, "groups": []services.GoveeGroup{},
+		"enabled": false, "keyPresent": false, "keyUnknown": false, "bindings": []services.GoveeBinding{}, "groups": []services.GoveeGroup{},
 		"devices": services.GoveeDeviceList{Devices: []gossiprpc.GoveeDevice{}}, "colors": services.GoveeColorNames, "degraded": true,
 	}
 }
@@ -45,12 +45,12 @@ func Show(r *web.Request) *web.Response {
 		return res
 	}
 	store := svc.GoveeStore(cur.EffectiveID())
-	view, err := store.Read(r.Context())
+	view, err := store.ReadLive(r.Context())
 	if err != nil {
 		return inertia.Render("Govee", blankPage())
 	}
 	return inertia.Render("Govee", inertia.Props{
-		"enabled": view.Enabled, "keyPresent": view.KeyPresent, "bindings": view.Bindings, "groups": view.Groups,
-		"devices": devicesProp(store, view.KeyPresent), "colors": services.GoveeColorNames,
+		"enabled": view.Enabled, "keyPresent": view.KeyPresent, "keyUnknown": view.KeyUnknown, "bindings": view.Bindings, "groups": view.Groups,
+		"devices": devicesProp(store, view.KeyPresent || view.KeyUnknown), "colors": services.GoveeColorNames,
 	})
 }

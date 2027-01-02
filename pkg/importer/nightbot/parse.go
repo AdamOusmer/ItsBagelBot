@@ -20,8 +20,6 @@ const (
 	codeTimerVariableUnmapped = "timer_variable_unmapped"
 	codeTimerMessageTruncated = "timer_message_truncated"
 	codeTimerLineDropped      = "timer_message_line_dropped"
-	codeAutomodRegexSkipped   = "automod_term_regex_skipped"
-	codeAutomodTermsCapped    = "automod_terms_capped"
 )
 
 const lineWindowMinutes = 5
@@ -55,7 +53,6 @@ func Parse(data []byte) (importer.ParseResult, error) {
 
 	commands := collect(env.commands, st, parseCommandRow)
 	timers := collect(env.timers, st, parseTimerRow)
-	block := parseBlacklist(env.blacklist, st)
 
 	var manifest importer.Manifest
 	if len(commands) > 0 {
@@ -66,9 +63,6 @@ func Parse(data []byte) (importer.ParseResult, error) {
 	}
 	if len(timers) > 0 {
 		manifest.Timers = timers
-	}
-	if len(block) > 0 {
-		manifest.Automod = &importer.AutomodTerms{Block: block}
 	}
 	return importer.ParseResult{Manifest: manifest, Diagnostics: st.diags}, nil
 }
@@ -253,34 +247,4 @@ func asTimerDiag(d importer.Diagnostic) importer.Diagnostic {
 		d.Code = codeTimerLineDropped
 	}
 	return d
-}
-
-func parseBlacklist(terms []string, st *state) []string {
-	var out []string
-	seen := map[string]struct{}{}
-	for _, raw := range terms {
-		term := importer.TrimJS(raw)
-		key := importer.LowerJS(term)
-		if _, dup := seen[key]; term == "" || dup {
-			continue
-		}
-		if strings.HasPrefix(term, "~/") {
-			st.skip(codeAutomodRegexSkipped, fmt.Sprintf("blacklist entry %s is a regex pattern; automod matches literal terms, so it was skipped", importer.Quote(term)))
-			continue
-		}
-		seen[key] = struct{}{}
-		out = append(out, term)
-	}
-	return capTerms(out, st)
-}
-
-func capTerms(terms []string, st *state) []string {
-	if len(terms) <= importer.MaxAutomodTerms {
-		return terms
-	}
-	st.skip(
-		codeAutomodTermsCapped,
-		fmt.Sprintf("%d blacklist terms dropped past the %d-term limit", len(terms)-importer.MaxAutomodTerms, importer.MaxAutomodTerms),
-	)
-	return terms[:importer.MaxAutomodTerms]
 }

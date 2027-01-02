@@ -3,10 +3,8 @@
 
 // The entry stylesheet always links first; app.css must stay here so its @layer order is declared before any block sheet.
 import '../css/app.css';
-import { createInertiaApp, http, router } from '@inertiajs/svelte';
+import { createInertiaApp, http, page } from '@inertiajs/svelte';
 import type { HttpRequestConfig } from '@inertiajs/core';
-import { isLocale, translate } from '@bagel/kit/i18n';
-import { toast } from '@bagel/ui/svelte/toast';
 import { installSvelteKitShim } from '@bagel/kit/inertia';
 import { hydrate, mount } from 'svelte';
 import { preloadPage, resolvePage } from './resolve';
@@ -26,6 +24,7 @@ function registerServiceWorker(): void {
 function markInertiaRead(config: HttpRequestConfig): HttpRequestConfig {
   if (config.method !== 'get' || !config.headers?.['X-Inertia']) return config;
   const url = new URL(config.url, location.href);
+  if (typeof page.props.board === 'string') config.headers['X-Dashboard-Board'] = page.props.board;
   url.searchParams.set('inertia', '');
   return { ...config, url: url.href };
 }
@@ -34,12 +33,6 @@ installSvelteKitShim({ routes: routeIds, dependencies, preload: preloadPage });
 registerServiceWorker();
 http.onRequest(markInertiaRead);
 
-router.on('networkError', (event) => {
-  event.preventDefault();
-  const locale = document.documentElement.lang;
-  toast('danger', translate(isLocale(locale) ? locale : 'en', 'error.unavailableDescription'));
-});
-
 void createInertiaApp({
   progress: false,
   resolve: resolvePage,
@@ -47,5 +40,6 @@ void createInertiaApp({
     if (!el) return;
     if (el.dataset.serverRendered === 'true') hydrate(App, { target: el, props });
     else mount(App, { target: el, props });
+    document.querySelector('.setup-sky--boot')?.remove();
   }
 });

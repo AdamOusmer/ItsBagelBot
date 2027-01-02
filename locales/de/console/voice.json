@@ -1,4 +1,13 @@
 {
+  "sections": {
+    "setup": "Setup",
+    "alerts": "Alerts",
+    "chat": "Chat",
+    "safety": "Schutz",
+    "limits": "Alert-Limits",
+    "chatLimits": "Wartezeiten und Nachrichtenlänge",
+    "style": "Stimme und Stil"
+  },
   "usageTitle": "Monatsverbrauch",
   "usage": "{used} von {limit}",
   "settingsTitle": "Spracheinstellungen",
@@ -10,8 +19,6 @@
   "planPremium": "Premium",
   "planGiveaway": "Gewonnenes Premium",
   "planAdmin": "Vom Team gewährt",
-  "enable": "Premium-Stimme für Hinweise verwenden",
-  "fallback": "Ist die Option aus oder sind deine Minuten aufgebraucht, wird die kostenlose lokale Stimme verwendet.",
   "choose": "Standardstimme",
   "lockedTitle": "Cloud-TTS",
   "lockedTag": "Nur mit Premium",
@@ -39,7 +46,7 @@
   "testNoOverlay": "Kein OBS-Overlay ist verbunden. Füge den Link als Browserquelle in OBS hinzu und versuche es erneut.",
   "testNoMinutes": "Du hast keine Minuten für die Premium-Stimme mehr.",
   "testRateLimited": "Warte 10 Sekunden zwischen Testalarmen.",
-  "testDisabled": "Die Premium-Stimme ist deaktiviert oder nicht verfügbar.",
+  "testDisabled": "Die Premium-Stimme ist nicht verfügbar.",
   "testFailed": "Der Testalarm konnte nicht gesendet werden. Versuche es erneut.",
   "liveOnly": "Nur während des Streams",
   "minBits": "Mindestanzahl an Bits",

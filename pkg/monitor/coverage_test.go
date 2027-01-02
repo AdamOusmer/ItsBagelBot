@@ -32,10 +32,6 @@ var rawNATSAllowed = map[string]string{
 	"ItsBagelBot/app/db/users/repository":               "device revocation broadcast",
 }
 
-var clientAllowed = map[string]string{
-	"ItsBagelBot/app/release/internal/gh": "release CLI, no service traffic",
-}
-
 var bannedHTTP = map[string]bool{
 	"net/http.Get": true, "net/http.Head": true, "net/http.Post": true, "net/http.PostForm": true,
 	"net/http.DefaultClient": true,
@@ -99,9 +95,6 @@ func violation(pkg *packages.Package, node ast.Node) string {
 	case *ast.SelectorExpr:
 		return selectorViolation(pkg, n)
 	case *ast.CompositeLit:
-		if clientAllowed[pkg.PkgPath] != "" {
-			return ""
-		}
 		return clientViolation(pkg.TypesInfo, n)
 	}
 	return ""

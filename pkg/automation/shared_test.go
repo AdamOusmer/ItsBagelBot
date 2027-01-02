@@ -10,6 +10,7 @@ import (
 
 	domain "ItsBagelBot/internal/domain/automation"
 	"ItsBagelBot/pkg/codec"
+	"ItsBagelBot/pkg/tmpl"
 
 	"github.com/stretchr/testify/assert"
 )
@@ -98,6 +99,25 @@ func TestSanitizeVar(t *testing.T) {
 	}
 	for _, tc := range cases {
 		assert.Equal(t, tc.want, SanitizeVar(tc.in), tc.in)
+	}
+}
+
+func TestChainRenderKeepsSlashVerbsForTheOwner(t *testing.T) {
+	chain := Chain{Pure{}, AutomationScope{Args: "/pin x", Event: map[string]string{"message": "one\n/pin x"}}}
+	cases := []struct{ template, want string }{
+		{"/pin {args}", "/pin pin x"},
+		{"{event.message}", "one/pin x"},
+		{"{repeat:2:/pin x}", "pin x /pin x"},
+		{"{choice:/pin x}", "/pin x"},
+		{"{if:args=pin x:/pin yes:no}", "/pin yes"},
+		{"{arg:missing|/pin x}", "/pin x"},
+		{"{arg:missing}/pin x", "/pin x"},
+		{"{arg:missing}/{args}", "pin x"},
+	}
+	for _, tc := range cases {
+		toks := tmpl.Lex(tc.template)
+		got := chain.Render(nil, toks, chain.Plan(t.Context(), toks, nil))
+		assert.Equal(t, tc.want, string(got), tc.template)
 	}
 }
 

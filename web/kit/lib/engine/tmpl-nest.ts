@@ -7,17 +7,32 @@ const LITERAL_BRACE = '';
 const NEST_STOPS = /[:{}|]/g;
 const BRACES = /[{}]/g;
 const PAYLOAD_BREAKERS = /[}|]/g;
+const DROPPED_OPENING = /^[}|][}| /]*/;
+const SLASHED_OPTION = /,[}| ]*\/[}| /]*/g;
 const COND_NAME = 'if';
+const COND_OPENING = /^\{if:/i;
 
 interface Range {
   start: number;
   end: number;
 }
 
+interface InnerValue {
+  raw: string;
+  value: string;
+}
+
 export function unnest(template: string, render: RenderInner): string {
   const pass = new NestPass(template);
   while (pass.step(render));
   return pass.text;
+}
+
+function payloadValue({ raw, value }: InnerValue): string {
+  if (value === raw) return raw;
+  const written = COND_OPENING.test(raw) || raw.endsWith(`|${value}}`);
+  const kept = written ? value : value.replace(DROPPED_OPENING, '').replace(SLASHED_OPTION, ',');
+  return kept.replaceAll('{', LITERAL_BRACE).replace(PAYLOAD_BREAKERS, '');
 }
 
 class NestPass {
@@ -34,7 +49,7 @@ class NestPass {
     let from = 0;
     let changed = false;
     ranges.forEach((range, i) => {
-      const value = values[i] === raws[i] ? raws[i] : values[i].replaceAll('{', LITERAL_BRACE).replace(PAYLOAD_BREAKERS, '');
+      const value = payloadValue({ raw: raws[i], value: values[i] });
       changed = changed || value !== raws[i];
       out += this.text.slice(from, range.start) + value;
       from = range.end;

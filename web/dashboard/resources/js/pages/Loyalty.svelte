@@ -1,15 +1,16 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
-  import { afterNavigate } from '$app/navigation';
+  import type { SubmitFunction } from '$app/forms';
+  import { afterNavigate, invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
   import { untrack } from 'svelte';
   import { livePoll } from '@bagel/kit/live-poll';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
   import DeckList from '@bagel/ui/svelte/DeckList.svelte';
-  import PageHead from '@bagel/ui/svelte/PageHead.svelte';
-  import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
-  import SegmentedControl from '@bagel/ui/svelte/SegmentedControl.svelte';
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
+  import ModulePageHead from '#lib/components/modules/ModulePageHead.svelte';
+  import ModuleSections from '#lib/components/modules/ModuleSections.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
   import ModuleCommandList from '#lib/components/modules/ModuleCommandList.svelte';
   import LoyaltyStatus from '#lib/components/loyalty/LoyaltyStatus.svelte';
@@ -18,25 +19,32 @@
   import LoyaltyGames from '#lib/components/loyalty/LoyaltyGames.svelte';
   import PageNotice from '#lib/components/shared/PageNotice.svelte';
   import { createTriggerToggle, reseedOnChange } from '#lib/client-actions.svelte';
-  import { getI18n, MasterToggle, moduleDef } from '@bagel/kit';
+  import { getI18n, MasterToggle, MOD, moduleDef } from '@bagel/kit';
   import type { RaffleStatus } from '#lib/wire/loyalty';
 
   let data = $props();
   const { t } = getI18n();
-  const loyaltyCommands = moduleDef('loyalty')?.commands ?? [];
+  const loyaltyCommands = moduleDef(MOD.loyalty)?.commands ?? [];
   const triggers = createTriggerToggle(
     () => data.disabledTriggers ?? '',
     () => toast('danger', t('modules.saveFailed'))
   );
   let enabled = $state(untrack(() => data.enabled));
   reseedOnChange(() => data.enabled, (next) => { enabled = next; });
+  const reloadGames = (save: SubmitFunction): SubmitFunction => async (input) => {
+    const settle = await save(input);
+    return async (outcome) => {
+      if (settle) await settle(outcome);
+      if (outcome.result.type === 'success') await invalidateAll();
+    };
+  };
   let raffle = $state<RaffleStatus | null>(untrack(() => data.raffle));
   reseedOnChange(() => data.raffle, (next) => { raffle = next; });
 
   let tab = $state(untrack(() => page.url.hash === '#games' ? 'games' : 'status'));
   const pollStatus = $derived(tab === 'status' || tab === 'games');
   const statusInterval = 5000;
-  const options = $derived([
+  const sections = $derived([
     { value: 'status', label: t('loyalty.statusTitle'), attrs: { 'aria-controls': 'loyalty-status' } },
     { value: 'earning', label: t('loyalty.earningTab'), attrs: { 'aria-controls': 'loyalty-earning' } },
     { value: 'standings', label: t('loyalty.standingsTab'), attrs: { 'aria-controls': 'loyalty-standings' } },
@@ -70,35 +78,34 @@
   });
 </script>
 
-<section class="screen active">
-  <PageHead eyebrow={t('loyalty.eyebrow')} description={t('loyalty.description')}>
-    {t('loyalty.titlePre')}<em>{t('loyalty.titleEm')}</em>
-  </PageHead>
+<ModuleSections label={t('loyalty.tabsLabel')} {sections} bind:section={tab}>
+  {#snippet head()}
+    <ModulePageHead id={MOD.loyalty} description={t('loyalty.description')}>
+      {t('loyalty.titlePre')}<em>{t('loyalty.titleEm')}</em>
+      {#snippet trailing()}
+        <MasterToggle
+          action="?/toggle"
+          bind:enabled
+          label={t('loyalty.botOn')}
+          hint={t('loyalty.botOnHint')}
+          failMessage={t('loyalty.toastToggleFailed')}
+          wrapSubmit={reloadGames}
+        />
+      {/snippet}
+    </ModulePageHead>
+  {/snippet}
+  {#snippet notices()}
+    <PageNotice visible={!!data.degraded}>{t('loyalty.degraded')}</PageNotice>
+  {/snippet}
+  {#snippet link()}
+    <ButtonLink href="/counters" variant="ghost">{t('loyalty.countersLink')}<Icon name="arrowUpRight" size={14} /></ButtonLink>
+  {/snippet}
 
-  <PageNotice visible={!!data.degraded}>{t('loyalty.degraded')}</PageNotice>
-
-  <PageToolbar>
-    {#snippet leading()}
-      <MasterToggle
-        action="?/toggle"
-        bind:enabled
-        label={t('loyalty.botOn')}
-        hint={t('loyalty.botOnHint')}
-        ariaLabel={t('loyalty.botOn')}
-        failMessage={t('loyalty.toastToggleFailed')}
-      />
-    {/snippet}
-    {#snippet trailing()}
-      <ButtonLink href="/counters" variant="ghost">{t('loyalty.countersLink')}</ButtonLink>
-    {/snippet}
-  </PageToolbar>
-
-  <SegmentedControl {options} bind:value={tab} label={t('loyalty.tabsLabel')} even />
   <div class="panels">
     <div id="loyalty-status" class="panel" class:inactive={tab !== 'status'} inert={tab !== 'status'}>
       <LoyaltyStatus freeze={data.freeze} health={raffle?.accrual_health} {enabled} />
       {#if loyaltyCommands.length}
-        <DeckList>
+        <DeckList plain>
           <ModuleCommandList
             moduleId="loyalty"
             commands={loyaltyCommands}
@@ -120,12 +127,12 @@
       <LoyaltyGames games={data.games} unpaid={raffle?.unpaid} {enabled} />
     </div>
   </div>
-</section>
+</ModuleSections>
 
 <style>
-  .panels { position: relative; isolation: isolate; margin-top: 16px; overflow: clip; }
+  .panels { --section-gap: clamp(28px, 4cqw, 52px); position: relative; isolation: isolate; min-inline-size: 0; }
   .panel { min-inline-size: 0; transition: opacity 160ms ease; }
-  .inactive { position: absolute; inset: 0 0 auto; opacity: 0; pointer-events: none; }
+  .inactive { position: absolute; inset: 0; overflow: clip; opacity: 0; pointer-events: none; }
 
   @media (prefers-reduced-motion: reduce) {
     .panel { transition: none; }

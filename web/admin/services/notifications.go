@@ -12,14 +12,14 @@ import (
 
 	notificationsrpc "ItsBagelBot/internal/domain/rpc/notifications"
 
-	"ItsBagelBot/web/dashboard/platform/fabric"
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/platform/fabric"
+	"ItsBagelBot/web/console/platform/rpc"
 )
 
 const (
 	notificationsPageSize = 20
 	NotificationsMaxPages = 25
-	notificationsPrefix   = "notifications:"
+	notificationsPrefix   = string(fabric.FamilyNotifications) + ":"
 )
 
 type Notification = notificationsrpc.NotificationView

@@ -14,6 +14,7 @@ import (
 	"ItsBagelBot/app/db/users/ent/premiumgrant"
 	"ItsBagelBot/app/db/users/ent/user"
 	"ItsBagelBot/internal/adminauth"
+	"ItsBagelBot/internal/domain/account"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/pkg/db"
@@ -436,10 +437,10 @@ func uncertainBilling(u *ent.User) bool {
 	if u.SubscriptionSource == "" {
 		return true
 	}
-	if u.SubscriptionSource == "giveaway" {
+	if u.SubscriptionSource == string(account.SourceGiveaway) {
 		return false
 	}
-	return u.SubscriptionSource == "tebex" && (u.SubscriptionRef == nil || strings.TrimSpace(*u.SubscriptionRef) == "")
+	return u.SubscriptionSource == string(account.SourceTebex) && (u.SubscriptionRef == nil || strings.TrimSpace(*u.SubscriptionRef) == "")
 }
 
 func (r *Users) ExpirePremiumGrants(ctx context.Context, now time.Time) (int, error) {

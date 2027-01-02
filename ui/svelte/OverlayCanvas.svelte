@@ -136,7 +136,6 @@
           <button
             type="button"
             class="bb-overlay-canvas__target"
-            style="--bb-cursor: quiet"
             aria-label={box.label}
             title={box.label}
             aria-pressed={selected === box.id}

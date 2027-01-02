@@ -43,7 +43,7 @@ type Definition struct {
 }
 
 type Trigger struct {
-	Type   string           `json:"type"`
+	Type   TriggerType      `json:"type"`
 	Params codec.RawMessage `json:"params,omitempty"`
 }
 

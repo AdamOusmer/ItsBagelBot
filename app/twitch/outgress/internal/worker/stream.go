@@ -5,8 +5,6 @@ package worker
 
 import (
 	"context"
-	"errors"
-	"net/http"
 	"strconv"
 	"strings"
 
@@ -18,19 +16,11 @@ import (
 	"go.uber.org/zap"
 )
 
-type channelUpdateMeta struct {
-	Field  string `json:"field"`
-	Value  string `json:"value"`
-	Locale string `json:"locale"`
-	User   string `json:"user"`
-}
-
-type streamJobMeta struct {
-	Description string `json:"description"`
-	Length      int    `json:"length"`
-	Locale      string `json:"locale"`
-	User        string `json:"user"`
-	Quiet       bool   `json:"quiet"`
+type streamJob struct {
+	kind, locale string
+	quiet        bool
+	tokens       map[string]string
+	call         func(context.Context) error
 }
 
 type streamFailure struct {
@@ -40,7 +30,7 @@ type streamFailure struct {
 }
 
 func (w *Worker) processChannelUpdate(ctx context.Context, payload *outgress.Message) error {
-	var meta channelUpdateMeta
+	var meta outgress.ChannelUpdate
 	decodeStreamMeta(payload, &meta)
 	if payload.BroadcasterID == "" {
 		return nil
@@ -61,15 +51,19 @@ func (w *Worker) processChannelUpdate(ctx context.Context, payload *outgress.Mes
 	return w.streamSet(ctx, payload, meta)
 }
 
-func (w *Worker) streamGet(ctx context.Context, payload *outgress.Message, meta channelUpdateMeta) error {
-	info, err := w.twitch.ChannelInfo(ctx, payload.BroadcasterID)
+func (w *Worker) streamGet(ctx context.Context, payload *outgress.Message, meta outgress.ChannelUpdate) error {
+	var info twitch.ChannelInfo
+	err := w.guardedCall(ctx, twitch.ParseIdentity(payload.As), payload.BroadcasterID, func(ctx context.Context) (err error) {
+		info, err = w.twitch.ChannelInfo(ctx, payload.BroadcasterID)
+		return err
+	})
 	if err != nil {
 		return w.streamHelixErr(ctx, payload, streamFailure{locale: meta.Locale, err: err})
 	}
 	return w.sendBotLine(ctx, payload.BroadcasterID, streamGetReply(meta, info))
 }
 
-func (w *Worker) streamSet(ctx context.Context, payload *outgress.Message, meta channelUpdateMeta) error {
+func (w *Worker) streamSet(ctx context.Context, payload *outgress.Message, meta outgress.ChannelUpdate) error {
 	patch, display, ok, err := w.buildChannelPatch(ctx, payload, meta)
 	if err != nil {
 		return w.streamHelixErr(ctx, payload, streamFailure{locale: meta.Locale, err: err})
@@ -78,47 +72,55 @@ func (w *Worker) streamSet(ctx context.Context, payload *outgress.Message, meta 
 		return nil
 	}
 
-	if err := w.twitch.ModifyChannel(ctx, payload.BroadcasterID, patch); err != nil {
+	err = w.admittedCall(ctx, payload.BroadcasterID, func(ctx context.Context) error {
+		return w.twitch.ModifyChannel(ctx, payload.BroadcasterID, patch)
+	})
+	// Deferred past the reply: a dead grant blocks the channel, and a blocked channel drops the reply.
+	defer w.noteGrantHealth(ctx, twitch.IdentityBroadcaster, payload.BroadcasterID, err)
+	if err != nil {
 		return w.streamHelixErr(ctx, payload, streamFailure{locale: meta.Locale, err: err})
 	}
 	if err := w.sendBotLine(ctx, payload.BroadcasterID, streamSetReply(meta, display)); err != nil {
 		w.log.Warn("channel updated but reply chat failed",
 			zap.String("broadcaster_id", payload.BroadcasterID),
-			zap.String("field", meta.Field),
+			zap.String("field", string(meta.Field)),
 			zap.Error(err))
 	}
 	return nil
 }
 
-func (w *Worker) buildChannelPatch(ctx context.Context, payload *outgress.Message, meta channelUpdateMeta) (patch twitch.ChannelPatch, display string, ok bool, err error) {
+func (w *Worker) buildChannelPatch(ctx context.Context, payload *outgress.Message, meta outgress.ChannelUpdate) (patch twitch.ChannelPatch, display string, ok bool, err error) {
 	display = strings.TrimSpace(meta.Value)
 	switch meta.Field {
-	case "title":
+	case outgress.FieldTitle:
 		patch.Title = display
-	case "game":
+	case outgress.FieldGame:
 		cat, found, err := w.resolveGame(ctx, payload, meta, display)
 		if err != nil || !found {
 			return patch, display, false, err
 		}
 		patch.GameID = cat.ID
 		display = cat.Name
-	case "tags":
+	case outgress.FieldTags:
 		patch.Tags = splitStreamTags(meta.Value)
 		display = strings.Join(patch.Tags, ", ")
 	default:
 		w.log.Error("dropping channel_update with unknown field",
-			zap.String("field", meta.Field),
+			zap.String("field", string(meta.Field)),
 			zap.String("broadcaster_id", payload.BroadcasterID))
 		return patch, display, false, nil
 	}
 	return patch, display, true, nil
 }
 
-func (w *Worker) resolveGame(ctx context.Context, payload *outgress.Message, meta channelUpdateMeta, name string) (cat twitch.Category, found bool, err error) {
+func (w *Worker) resolveGame(ctx context.Context, payload *outgress.Message, meta outgress.ChannelUpdate, name string) (cat twitch.Category, found bool, err error) {
 	if err := w.takeAppHelix(ctx); err != nil {
 		return cat, false, err
 	}
-	cat, found, err = w.twitch.SearchCategory(ctx, name)
+	err = w.guardedCall(ctx, twitch.IdentityApp, payload.BroadcasterID, func(ctx context.Context) (err error) {
+		cat, found, err = w.twitch.SearchCategory(ctx, name)
+		return err
+	})
 	if err != nil || found {
 		return cat, found, err
 	}
@@ -129,12 +131,27 @@ func (w *Worker) resolveGame(ctx context.Context, payload *outgress.Message, met
 	return cat, false, nil
 }
 
-func (w *Worker) processMarker(ctx context.Context, payload *outgress.Message) error {
-	return w.runStreamJob(ctx, payload, "marker")
-}
-
-func (w *Worker) processCommercial(ctx context.Context, payload *outgress.Message) error {
-	return w.runStreamJob(ctx, payload, "commercial")
+func (w *Worker) streamJobFor(payload *outgress.Message) streamJob {
+	if payload.Type == outgress.TypeCommercial {
+		var meta outgress.Commercial
+		decodeStreamMeta(payload, &meta)
+		return streamJob{
+			kind: "commercial", locale: meta.Locale, quiet: meta.Quiet,
+			tokens: map[string]string{"user": meta.User, "length": strconv.Itoa(meta.Length)},
+			call: func(ctx context.Context) error {
+				return w.twitch.StartCommercial(ctx, payload.BroadcasterID, meta.Length)
+			},
+		}
+	}
+	var meta outgress.StreamMarker
+	decodeStreamMeta(payload, &meta)
+	return streamJob{
+		kind: "marker", locale: meta.Locale, quiet: meta.Quiet,
+		tokens: map[string]string{"user": meta.User},
+		call: func(ctx context.Context) error {
+			return w.twitch.CreateMarker(ctx, payload.BroadcasterID, meta.Description)
+		},
+	}
 }
 
 func decodeStreamMeta(payload *outgress.Message, meta any) {
@@ -143,29 +160,24 @@ func decodeStreamMeta(payload *outgress.Message, meta any) {
 	}
 }
 
-func (w *Worker) runStreamJob(ctx context.Context, payload *outgress.Message, kind string) error {
-	var meta streamJobMeta
-	decodeStreamMeta(payload, &meta)
-	call := func() error { return w.twitch.CreateMarker(ctx, payload.BroadcasterID, meta.Description) }
-	tokens := map[string]string{"user": meta.User}
-	if kind == "commercial" {
-		call = func() error { return w.twitch.StartCommercial(ctx, payload.BroadcasterID, meta.Length) }
-		tokens["length"] = strconv.Itoa(meta.Length)
-	}
-
+func (w *Worker) processStreamJob(ctx context.Context, payload *outgress.Message) error {
+	job := w.streamJobFor(payload)
 	payload.As = outgress.AsBroadcaster
 	if err := w.takeGeneralHelix(ctx, payload); err != nil {
 		return err
 	}
-	if err := call(); err != nil {
-		return w.streamHelixErr(ctx, payload, streamFailure{locale: meta.Locale, err: err, quiet: meta.Quiet})
+	err := w.admittedCall(ctx, payload.BroadcasterID, job.call)
+	// Deferred past the reply: a dead grant blocks the channel, and a blocked channel drops the reply.
+	defer w.noteGrantHealth(ctx, twitch.IdentityBroadcaster, payload.BroadcasterID, err)
+	if err != nil {
+		return w.streamHelixErr(ctx, payload, streamFailure{locale: job.locale, err: err, quiet: job.quiet})
 	}
-	if meta.Quiet {
+	if job.quiet {
 		return nil
 	}
-	if err := w.sendBotLine(ctx, payload.BroadcasterID, streamExpand(meta.Locale, "stream."+kind+".ok", tokens)); err != nil {
+	if err := w.sendBotLine(ctx, payload.BroadcasterID, streamExpand(job.locale, "stream."+job.kind+".ok", job.tokens)); err != nil {
 		w.log.Warn("stream job ran but reply chat failed",
-			zap.String("kind", kind),
+			zap.String("kind", job.kind),
 			zap.String("broadcaster_id", payload.BroadcasterID), zap.Error(err))
 	}
 	return nil
@@ -173,6 +185,10 @@ func (w *Worker) runStreamJob(ctx context.Context, payload *outgress.Message, ki
 
 func (w *Worker) streamHelixErr(ctx context.Context, payload *outgress.Message, failure streamFailure) error {
 	if !streamDrop(failure.err) {
+		w.log.Warn("stream-editor job failed, will retry",
+			zap.String("broadcaster_id", payload.BroadcasterID),
+			zap.String("type", payload.Type),
+			zap.Error(failure.err))
 		return failure.err
 	}
 	w.log.Error("dropping stream-editor job: twitch rejected it",
@@ -186,26 +202,20 @@ func (w *Worker) streamHelixErr(ctx context.Context, payload *outgress.Message, 
 }
 
 func streamDrop(err error) bool {
-	if isPermanent(err) || twitch.GrantDead(err) {
+	switch twitch.Classify(err) {
+	case twitch.Rejected, twitch.DeadCredential, twitch.Unauthorized:
 		return true
-	}
-	if errors.Is(err, twitch.ErrNoUserToken) {
-		return true
-	}
-	var se *twitch.StatusError
-	if errors.As(err, &se) {
-		return se.Status == http.StatusUnauthorized || se.Status == http.StatusForbidden
 	}
 	return false
 }
 
-func streamGetReply(meta channelUpdateMeta, info twitch.ChannelInfo) string {
+func streamGetReply(meta outgress.ChannelUpdate, info twitch.ChannelInfo) string {
 	switch meta.Field {
-	case "title":
+	case outgress.FieldTitle:
 		return streamExpand(meta.Locale, "stream.title.current", map[string]string{"title": info.Title})
-	case "game":
+	case outgress.FieldGame:
 		return streamExpand(meta.Locale, "stream.game.current", map[string]string{"game": info.GameName})
-	case "tags":
+	case outgress.FieldTags:
 		if len(info.Tags) == 0 {
 			return streamExpand(meta.Locale, "stream.tags.none", nil)
 		}
@@ -215,15 +225,15 @@ func streamGetReply(meta channelUpdateMeta, info twitch.ChannelInfo) string {
 	}
 }
 
-func streamSetReply(meta channelUpdateMeta, value string) string {
-	key := "stream." + meta.Field + ".updated"
+func streamSetReply(meta outgress.ChannelUpdate, value string) string {
+	key := "stream." + string(meta.Field) + ".updated"
 	tokens := map[string]string{"user": meta.User}
 	switch meta.Field {
-	case "title":
+	case outgress.FieldTitle:
 		tokens["title"] = value
-	case "game":
+	case outgress.FieldGame:
 		tokens["game"] = value
-	case "tags":
+	case outgress.FieldTags:
 		tokens["tags"] = value
 	}
 	return streamExpand(meta.Locale, key, tokens)

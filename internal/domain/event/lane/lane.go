@@ -4,9 +4,19 @@
 package lane
 
 import (
-	"ItsBagelBot/pkg/codec"
 	"strconv"
 	"time"
+
+	"ItsBagelBot/internal/domain/trial"
+	"ItsBagelBot/pkg/codec"
+)
+
+type Name string
+
+const (
+	Standard Name = "standard"
+	Premium  Name = "premium"
+	Stream   Name = "stream"
 )
 
 type Badge struct {
@@ -38,7 +48,7 @@ type Mention struct {
 // Built by app/twitch/ingress (Elixir); change both sides together.
 type Envelope struct {
 	Type            string `json:"type"`
-	Lane            string `json:"lane"`
+	Lane            Name   `json:"lane"`
 	EventID         string `json:"event_id,omitempty"`
 	Origin          string `json:"origin,omitempty"`
 	TrialGeneration uint64 `json:"trial_generation,omitempty"`
@@ -64,6 +74,8 @@ type Envelope struct {
 
 	ReceivedAt string `json:"received_at,omitempty"`
 }
+
+func (e *Envelope) Trial() bool { return e.Origin == trial.Origin }
 
 func (e Envelope) BroadcasterName() string {
 	if e.BroadcasterUserName != "" {

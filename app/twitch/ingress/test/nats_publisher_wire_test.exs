@@ -61,14 +61,14 @@ defmodule Ingress.Nats.Publisher.WireTest do
       assert PublishConfig.call_timeout_ms() < PublishConfig.ack_timeout_ms()
     end
 
-    test "a connection that never answers surfaces as :not_connected", %{wire: wire} do
+    test "an unanswered local publish is distinct from a missing connection", %{wire: wire} do
       conn = :gnat_bus_pub_wire_stalled
       start_fake_gnat(conn, mode: :stalled, id: :stalled_gnat)
 
       started = System.monotonic_time(:millisecond)
       opts = [reply_to: AckPath.single(wire.prefix, 1), headers: [{"traceparent", "00-a-b-01"}]]
 
-      assert Wire.safe_pub(conn, {@subject, "{}", opts}, 150) == {:error, :not_connected}
+      assert Wire.safe_pub(conn, {@subject, "{}", opts}, 150) == {:error, :publish_timeout}
 
       assert System.monotonic_time(:millisecond) - started < 1_000
     end
@@ -90,6 +90,46 @@ defmodule Ingress.Nats.Publisher.WireTest do
       assert [headers: _, reply_to: _] = traced_opts
       assert [reply_to: _] = plain_opts
     end
+  end
+
+  describe "local publish timeouts leave room for broker replies" do
+    test "the broker can reject a timed-out single and confirm its retry", %{wire: wire} do
+      wire = stall_write(wire, 1)
+      publish_single(wire)
+      original = single_ref(wire)
+      assert Pending.pending(wire.counter) == 1
+
+      Single.ack(original, @rejected, wire)
+      retry = single_ref(wire)
+      Single.ack(original, @stored, wire)
+      assert Pending.pending(wire.counter) == 1
+
+      Single.ack(retry, @stored, wire)
+      assert %{pending: 0, acked: 1, failed: 0, retried: 1, rows: 0} = counter_ledger(wire)
+    end
+
+    test "a timed-out commit still accepts exactly one stored reply", %{wire: wire} do
+      wire = stall_write(wire, 3)
+      publish_cohort(wire, 3)
+      ref = commit_ref(wire, 3)
+      assert Pending.batches_inflight(wire.counter) == 1
+
+      for _ <- 1..2, do: Atomic.ack(ref, @stored, wire)
+      assert %{pending: 0, acked: 3, failed: 0, inflight: 0, rows: 0} = counter_ledger(wire)
+    end
+
+    test "a timed-out body write still withholds the commit", %{wire: wire} do
+      wire = stall_write(wire, 2)
+      publish_cohort(wire, 3)
+      for _ <- 1..2, do: drain_reply()
+      require_dropped(wire, 3)
+    end
+  end
+
+  defp stall_write(wire, n) do
+    conn = :gnat_bus_pub_wire_delayed
+    start_fake_gnat(conn, mode: {:stall, elem(entry(n), 1)}, id: :delayed_gnat)
+    %{wire | conn: conn, call_timeout_ms: 100}
   end
 
   describe "the shipped default" do
@@ -172,6 +212,78 @@ defmodule Ingress.Nats.Publisher.WireTest do
     end
   end
 
+  describe "reply identity" do
+    test "old rejections cannot repeat or resolve a newer attempt", %{wire: wire} do
+      admit(wire, 1)
+      Single.send_cohort([{@subject, "body", [{"traceparent", "trace"}], nil}], wire)
+      original = single_ref(wire)
+      Single.ack(original, @rejected, wire)
+
+      assert_receive {:pub, @subject, "body", opts}, 500
+      retry = AckPath.parse(Keyword.fetch!(opts, :reply_to), wire.prefix)
+      refute original == retry
+      assert headers_map(opts)["traceparent"] == "trace"
+
+      for body <- [@rejected, @stored, @malformed], do: Single.ack(original, body, wire)
+      assert Pending.pending(wire.counter) == 1
+
+      for body <- [@stored, @stored, @rejected], do: Single.ack(retry, body, wire)
+      refute_receive {:pub, _, _, _}, 100
+      assert %{pending: 0, retried: 1, acked: 1, failed: 0, rows: 0} = counter_ledger(wire)
+    end
+
+    test "settled cohorts ignore stale single, start and commit replies", %{wire: wire} do
+      publish_cohort(wire, 3)
+      {:batch_commit, id} = ref = commit_ref(wire, 3)
+      Atomic.ack(ref, @stored, wire)
+
+      for body <- [@stored, @rejected, @malformed] do
+        Single.ack({:single, id}, body, wire)
+        Atomic.ack({:batch_start, id}, body, wire)
+        Atomic.ack(ref, body, wire)
+      end
+
+      refute_receive {:pub, _, _, _}, 100
+      assert %{pending: 0, acked: 3, failed: 0, fallback: 0, inflight: 0} = counter_ledger(wire)
+    end
+
+    test "batch replies cannot settle or replay a single", %{wire: wire} do
+      publish_single(wire)
+      {:single, id} = ref = single_ref(wire)
+
+      for kind <- [:batch_start, :batch_commit], body <- [@stored, @rejected, @malformed] do
+        Atomic.ack({kind, id}, body, wire)
+      end
+
+      assert Pending.pending(wire.counter) == 1
+      Single.ack(ref, @stored, wire)
+      assert %{pending: 0, acked: 1, fallback: 0, inflight: 0} = counter_ledger(wire)
+    end
+
+    test "duplicate start and commit rejections only replay the original entries once", %{
+      wire: wire
+    } do
+      publish_cohort(wire, 3)
+      {:batch_start, id} = start_ref(wire, 3)
+
+      for kind <- [:batch_start, :batch_commit], body <- [@rejected, @rejected, @stored] do
+        Atomic.ack({kind, id}, body, wire)
+      end
+
+      for _ <- 1..3, do: Single.ack(single_ref(wire), @stored, wire)
+      refute_receive {:pub, _, _, _}, 100
+      assert %{pending: 0, acked: 3, fallback: 1, inflight: 0, rows: 0} = counter_ledger(wire)
+    end
+
+    test "acknowledgements and sweeps only return settlement metadata", %{wire: wire} do
+      publish_cohort(wire, 3)
+      {:batch_commit, id} = commit_ref(wire, 3)
+      assert {^id, :batch, 3, stamp} = Pending.lookup(wire.table, id)
+      assert Pending.expired(wire.table, stamp - 1, stamp) == []
+      assert [{^id, :batch, 3, ^stamp}] = Pending.expired(wire.table, stamp, stamp)
+    end
+  end
+
   describe "a definite rejection re-drives, because nothing was stored" do
     test "single retries the event inside the attempt budget", %{wire: wire} do
       publish_single(wire)
@@ -209,7 +321,7 @@ defmodule Ingress.Nats.Publisher.WireTest do
     test "single drops once the attempt budget is spent", %{wire: wire} do
       publish_single(wire)
       {:single, id} = ref = single_ref(wire)
-      Pending.insert_single(wire.table, id, @subject, "{}", wire.max_attempts)
+      Pending.insert_single(wire.table, id, {@subject, "{}"}, wire.max_attempts)
 
       assert Single.ack(ref, @rejected, wire) == :ok
 
@@ -312,10 +424,54 @@ defmodule Ingress.Nats.Publisher.WireTest do
     end
   end
 
+  describe "publisher deadlines" do
+    setup do
+      start_supervised!({Ingress.Metrics, flush_ms: 60_000})
+      :ok
+    end
+
+    test "a stalled single expires once even if its reply arrives later", %{wire: wire} do
+      wire = stall_write(wire, 1)
+      publish_single(wire)
+      ref = single_ref(wire)
+      [row] = expired_rows(wire)
+      Single.expire(row, wire)
+      Single.ack(ref, @stored, wire)
+      require_dropped(wire, 1)
+
+      assert Platform.Metrics.snapshot(Ingress.Metrics.Counters)["Nats/PublishSingleAckTimeout"] ==
+               1
+    end
+
+    for {reply, late} <- [{@stored, 3}, {@rejected, 0}, {@malformed, 0}] do
+      test "late batch reply #{reply} settles at most once", %{wire: wire} do
+        wire = stall_write(wire, 3)
+        publish_cohort(wire, 3)
+        ref = commit_ref(wire, 3)
+        [row] = expired_rows(wire)
+        Atomic.expire(row, wire)
+        for _ <- 1..2, do: Atomic.ack(ref, unquote(reply), wire)
+        metrics = Platform.Metrics.snapshot(Ingress.Metrics.Counters)
+        assert metrics["Nats/PublishBatchAckTimeout"] == 3
+        assert Map.get(metrics, "Nats/PublishLateBatchAck", 0) == unquote(late)
+        require_dropped(wire, 3)
+      end
+    end
+
+    test "a single reply cannot settle a batch", %{wire: wire} do
+      publish_cohort(wire, 3)
+      {:batch_commit, id} = ref = commit_ref(wire, 3)
+      Single.ack({:single, id}, @stored, wire)
+      assert Pending.pending(wire.counter) == 3
+      Atomic.ack(ref, @stored, wire)
+      assert Pending.take_acked(wire.counter) == 3
+    end
+  end
+
   describe "a swept batch keeps the slot the broker is still holding" do
     test "the local slot outlives the events, then retires on its own row", %{wire: wire} do
       publish_cohort(wire, 3)
-      {id, :batch, _entries, stamp} = row = swept_row(wire, 3)
+      {id, :batch, 3, stamp} = row = swept_row(wire, 3)
 
       assert Atomic.expire(row, wire) == :ok
       hold = require_batch_hold(wire, id, stamp)
@@ -336,7 +492,7 @@ defmodule Ingress.Nats.Publisher.WireTest do
     test "a late reply proves the broker is done and hands the slot back", %{wire: wire} do
       publish_cohort(wire, 3)
       ref = commit_ref(wire, 3)
-      [row] = :ets.tab2list(wire.table)
+      [row] = expired_rows(wire)
       Atomic.expire(row, wire)
       assert Pending.batches_inflight(wire.counter) == 1
 
@@ -397,8 +553,13 @@ defmodule Ingress.Nats.Publisher.WireTest do
 
   defp swept_row(wire, count) do
     Enum.each(1..count, fn _ -> drain_reply() end)
-    [row] = :ets.tab2list(wire.table)
+    [row] = expired_rows(wire)
     row
+  end
+
+  defp expired_rows(wire) do
+    now = Pending.now_ms()
+    Pending.expired(wire.table, now, now)
   end
 
   defp counter_ledger(wire) do
@@ -415,7 +576,7 @@ defmodule Ingress.Nats.Publisher.WireTest do
 
   defp require_batch_hold(wire, id, stamp) do
     assert Pending.batches_inflight(wire.counter) == 1
-    assert [{^id, :batch_hold, ^stamp} = hold] = :ets.tab2list(wire.table)
+    assert [{^id, :batch_hold, 3, ^stamp} = hold] = expired_rows(wire)
     hold
   end
 

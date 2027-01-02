@@ -19,3 +19,5 @@ df2cee8532f2f71fc2471c2a2dddddd123178dd3:web/kit/lib/automations/flow-share-secr
 1db4a646022a252432e79a864836f78038a7b1ae:web/admin/tests/feature/legacy_session_test.go:generic-api-key:24
 1db4a646022a252432e79a864836f78038a7b1ae:web/dashboard/tests/feature/system_test.go:generic-api-key:110
 1db4a646022a252432e79a864836f78038a7b1ae:web/dashboard/tests/feature/session_test.go:generic-api-key:112
+12f5a61a60f47b5f674c10249fc48bb0c47bec3f:web/dashboard/handlers/songqueue/credentials_test.go:generic-api-key:18
+8d573d9b2fd5c50f2108eac7522260c674d8fefe:web/dashboard/handlers/songqueue/credentials_test.go:generic-api-key:16

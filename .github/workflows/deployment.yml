@@ -1,0 +1,21 @@
+# Copyright (c) 2026 Adam Ousmer. All rights reserved.
+# Proprietary. No license granted. See LICENSE.md.
+
+name: Production deployment
+on:
+  push:
+    branches: [deploy]
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    if: github.event.deleted == false
+    runs-on: ubuntu-24.04
+    environment: production
+    steps:
+      - name: Confirm deployed revision
+        env:
+          REVISION: ${{ github.event.after }}
+        run: test "$GITHUB_SHA" = "$REVISION"

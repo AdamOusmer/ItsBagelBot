@@ -1,17 +1,16 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import { COMMAND_NAME_MAX, COOLDOWN_MAX, PERMS, normName, type Perm } from '@bagel/kit';
+import { COMMAND_ALIASES_MAX, COMMAND_NAME_MAX, COOLDOWN_MAX, normName, permIndex, type Perm } from '@bagel/kit';
 import type { CommandDraft } from './drafts';
 
-const COMMAND_ALIASES_MAX = 25;
 const RESPONSE_COLUMN_MAX_CHARS = 2504;
 
 export const COMPOSE_PARAMS = ['compose', 'name', 'response', 'perm', 'cooldown', 'aliases', 'lang'] as const;
 
 export type ComposeLink = Pick<CommandDraft, 'name' | 'aliases' | 'response' | 'perm' | 'cooldown'>;
 
-const isPerm = (value: string): value is Perm => (PERMS as readonly string[]).includes(value);
+const isPerm = (value: string): value is Perm => permIndex(value) >= 0;
 
 export function parseComposeLink(params: URLSearchParams): ComposeLink {
   const text = (key: string) => params.get(key) ?? '';

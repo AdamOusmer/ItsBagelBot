@@ -4,10 +4,29 @@
 defmodule Ingress.Nats.PublisherPoolFailbackTest do
   use ExUnit.Case, async: false
 
-  alias Ingress.Nats.PublisherPool
+  alias Ingress.Nats.{Publisher, PublisherPool}
+  alias Ingress.TestSupport.NatsServer
+  import Ingress.EnvCase
 
   setup do
     on_exit(fn -> :persistent_term.erase({Ingress.Nats.Publisher, :n}) end)
+  end
+
+  test "a publisher starting before its broker delivers as soon as the broker recovers" do
+    port = NatsServer.free_port()
+    settings = [%{host: "127.0.0.1", port: port, no_responders: true}]
+    put_env(nats_bus: settings, publish_connections: 1, publish_wire: :single)
+    start_supervised!(PublisherPool)
+    assert {:error, :not_connected} = Publisher.enqueue("test.publisher", "early")
+    NatsServer.start(port)
+    observer = :publisher_pool_observer
+    start_supervised!(Platform.Nats.connection_child(observer, observer, settings))
+    assert eventually(fn -> Platform.Nats.connected?(observer) end)
+    {:ok, _} = Platform.Nats.subscribe(observer, self(), "test.publisher")
+    assert eventually(fn -> Publisher.enqueue("test.publisher", "fresh") == :ok end, 150)
+    assert_receive {:msg, %{body: "fresh", reply_to: inbox}}, 500
+    :ok = Platform.Nats.publish(observer, inbox, ~s({"stream":"TEST","seq":1}))
+    refute_receive {:msg, %{body: "early"}}
   end
 
   for {label, shards, names} <- [

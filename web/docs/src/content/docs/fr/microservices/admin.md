@@ -8,15 +8,15 @@ docType: reference
 
 ## Responsabilités
 
-Les actions serveur autorisent les opérateurs et appellent les services propriétaires. L’accès réseau et l’autorisation active du personnel sont deux contrôles distincts ; un échec d’autorisation ne doit pas être traité comme une réussite.
+Admin est un serveur Go qui affiche des pages Svelte 5 au moyen d’Inertia. Ses actions autorisent les opérateurs et appellent les services propriétaires. L’accès réseau et l’autorisation active du personnel sont deux contrôles distincts ; un échec d’autorisation ne doit pas être traité comme une réussite.
 
 ## Interfaces
 
-`hooks.server.ts` établit la session et vérifie la révocation du personnel. Les fonctions serveur vérifient à nouveau le statut actif et appliquent les droits requis aux actions protégées. Les opérations de tirage et de déploiement appellent leurs propriétaires ; l’indisponibilité d’un service ne prouve pas la réussite.
+`middleware/staff.go` exige une session sur chaque route non publique, puis vérifie à nouveau le statut actif du personnel auprès du service Users. Un refus met fin à la session. `access/access.go` définit les droits et les rôles appliqués aux actions protégées. Les opérations de tirage et de déploiement appellent leurs propriétaires ; l’indisponibilité d’un service ne prouve pas la réussite.
 
 ## État et dépendances
 
-Users et les autres services conservent les données métier ; Kit et UI fournissent le code partagé.
+Users et les autres services conservent les données métier. `web/console/` fournit le code serveur partagé avec le tableau de bord ; Kit et UI fournissent le code client partagé.
 
 ## Comportement en cas d’échec
 
@@ -24,8 +24,8 @@ L’autorisation est vérifiée à nouveau côté serveur. Une panne du service 
 
 ## Code
 
-Source : [web/admin/](https://github.com/AdamOusmer/ItsBagelBot/tree/main/web/admin). Voir `src/hooks.server.ts`, `src/lib/server/access.ts`, `services.ts` et `admin-action.ts`.
+Source : [web/admin/](https://github.com/AdamOusmer/ItsBagelBot/tree/main/web/admin). Voir `main.go`, `middleware/staff.go`, `access/`, `actions/`, `handlers/`, `services/` et `resources/js/pages/`.
 
 ## Validation
 
-Depuis `web/`, exécuter `bun run --filter admin check` pour les vérifications configurées ; consulter `web/admin/package.json` pour les scripts actuels.
+Depuis `web/admin/`, exécuter `go test ./...`, puis `npm ci`, `npm run check`, `npm test` et `npm run build`.

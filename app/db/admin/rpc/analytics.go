@@ -7,8 +7,8 @@ import (
 	"context"
 
 	"ItsBagelBot/app/db/admin/ent"
-	"ItsBagelBot/app/db/admin/ent/adminuser"
 	"ItsBagelBot/app/db/admin/repository"
+	"ItsBagelBot/internal/adminauth"
 	"ItsBagelBot/internal/analytics"
 	domainrpc "ItsBagelBot/internal/domain/rpc"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
@@ -31,7 +31,7 @@ func (a *adminRPC) guardedAnalytics(ctx context.Context, req usersrpc.AdminReque
 	if errMsg != "" {
 		return adminError(domainrpc.Refused(domainrpc.CodeForbidden, errMsg))
 	}
-	if rank(actor.Role) < rank(adminuser.RoleAdmin) {
+	if adminauth.Rank(adminauth.Role(actor.Role)) < adminauth.Rank(adminauth.Admin) {
 		return adminError(domainrpc.Refused(domainrpc.CodeForbidden, "forbidden: admin role or higher required"))
 	}
 	return a.analytics(ctx, req)

@@ -36,12 +36,13 @@
 </script>
 
 <Stack gap={2}>
-  <Text as="div" size="xs" tone={RATE_TONE[tone]} title={rate} style="block-size: 2lh; font-variant-numeric: tabular-nums">
+  <Text as="div" size="xs" mono tone={RATE_TONE[tone]} title={rate} style="block-size: 2lh; font-variant-numeric: tabular-nums">
     <bb-fit mode="block"><span data-fit>{rate}</span></bb-fit>
   </Text>
   <ProgressBar
     value={utilization / 100}
     {tone}
+    inset
     target={showTarget ? targetUtilization / 100 : undefined}
     label={rate}
     size="sm"

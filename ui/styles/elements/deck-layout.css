@@ -18,4 +18,27 @@
       grid-template-columns: minmax(0, 1fr) var(--deck-aside);
     }
   }
+
+  @media (min-width: 1080px) and (prefers-reduced-motion: no-preference) {
+    .bb-deck-layout--ease {
+      transition: grid-template-columns var(--bb-dur-base) var(--bb-ease-out-expo),
+        column-gap var(--bb-dur-base) var(--bb-ease-out-expo);
+    }
+
+    .bb-deck-layout--ease:not(.is-inspecting) {
+      grid-template-columns: minmax(0, 1fr) 0px;
+      column-gap: 0;
+    }
+
+    .bb-deck-layout--ease > .bb-surface--docked {
+      width: var(--deck-aside);
+      justify-self: end;
+      animation: bb-deck-enter var(--bb-dur-base) var(--bb-ease-out-expo);
+    }
+  }
+
+  @keyframes bb-deck-enter {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
 }

@@ -7,7 +7,6 @@
   import { prefersReducedMotion } from '@bagel/ui/lib/motion-query';
   import Brand from '@bagel/ui/svelte/Brand.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
   import Eyebrow from '@bagel/ui/svelte/Eyebrow.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import ProgressBar from '@bagel/ui/svelte/ProgressBar.svelte';
@@ -77,9 +76,7 @@
   <div class="layout">
     <div class="body">
       <aside class="side">
-        <Card flush>
-          <div class="side-body">{@render side()}</div>
-        </Card>
+        {@render side()}
       </aside>
       <main class="theatre">{@render children()}</main>
     </div>
@@ -125,20 +122,16 @@
   }
   .body {
     display: grid;
-    grid-template-columns: 300px minmax(0, 1fr);
-    gap: clamp(20px, 3.5vw, 56px);
+    grid-template-columns: clamp(15rem, 24vw, 20rem) minmax(0, 1fr);
+    gap: clamp(20px, 2.8vw, 44px);
     min-height: 0;
   }
   .side {
-    display: grid;
-    grid-template-rows: minmax(0, 1fr);
     align-self: start;
     min-height: 0;
     max-height: 100%;
-  }
-  .side-body {
-    max-height: 100%;
-    padding: var(--bb-space-2);
+    border-inline-end: 1px solid var(--bb-border);
+    padding-inline-end: var(--bb-space-4);
     overflow: auto;
     scrollbar-width: thin;
   }
@@ -153,6 +146,8 @@
   .meter-row {
     display: grid;
     grid-template-columns: 13ch minmax(0, 1fr) 4ch;
+    border-block-start: 1px solid var(--bb-border);
+    padding-block: var(--bb-space-3);
     align-items: center;
     gap: var(--bb-space-4);
   }
@@ -180,6 +175,12 @@
   }
 
   @media (max-width: 960px) {
+    .side {
+      padding-inline-end: 0;
+      padding-block-end: var(--bb-space-3);
+      border-inline-end: 0;
+      border-block-end: 1px solid var(--bb-border);
+    }
     .body {
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: auto minmax(0, 1fr);
@@ -193,6 +194,7 @@
     }
 
     .meter-row {
+      padding: var(--bb-space-2);
       gap: var(--bb-space-2);
     }
 

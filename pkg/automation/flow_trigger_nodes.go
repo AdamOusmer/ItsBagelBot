@@ -328,15 +328,15 @@ func fgEventNode(params map[string]any) (fgTriggerSeed, bool) {
 	return fgSubNode(kind, filters)
 }
 
-var fgTriggerReaders = map[string]func(map[string]any) (fgTriggerSeed, bool){
-	"countdown": func(params map[string]any) (fgTriggerSeed, bool) {
+var fgTriggerReaders = map[domain.TriggerType]func(map[string]any) (fgTriggerSeed, bool){
+	domain.TriggerCountdown: func(params map[string]any) (fgTriggerSeed, bool) {
 		return fgTriggerSeed{Type: "countdown.finished", Config: FlowConfig{"name": fgStr(params["name"])}}, true
 	},
-	"command": fgCommandNode,
-	"event":   fgEventNode,
-	"reward":  fgRewardNode,
-	"timer":   fgTimerNode,
-	"manual": func(map[string]any) (fgTriggerSeed, bool) {
+	domain.TriggerCommand: fgCommandNode,
+	domain.TriggerEvent:   fgEventNode,
+	domain.TriggerReward:  fgRewardNode,
+	domain.TriggerTimer:   fgTimerNode,
+	domain.TriggerManual: func(map[string]any) (fgTriggerSeed, bool) {
 		return fgTriggerSeed{Type: "schedule.manual", Config: FlowConfig{}}, true
 	},
 }

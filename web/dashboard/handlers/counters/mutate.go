@@ -6,17 +6,16 @@ package counters
 import (
 	"context"
 	"errors"
-	"strings"
 
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
 	"ItsBagelBot/pkg/catalog"
 
+	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/handlers/commands"
-	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/platform/gate"
-	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -80,8 +79,4 @@ func (p page) render(r *web.Request) *web.Response {
 		props["degraded"] = true
 	}
 	return inertia.Render(p.component, props)
-}
-
-func lowerLogin(raw string) string {
-	return strings.ToLower(strings.TrimPrefix(strings.TrimSpace(raw), "@"))
 }

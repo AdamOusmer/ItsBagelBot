@@ -13,11 +13,9 @@ import (
 	"ItsBagelBot/app/gossip/internal/engine"
 	"ItsBagelBot/app/gossip/internal/provider"
 	"ItsBagelBot/app/gossip/internal/providers"
-	"ItsBagelBot/internal/domain/invalidate"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
-	"ItsBagelBot/pkg/cache"
 	"ItsBagelBot/pkg/env/conf"
 	"ItsBagelBot/pkg/health"
 	"ItsBagelBot/pkg/ratelimit"
@@ -48,15 +46,20 @@ func main() {
 
 	h := bus.NewInvalidations(nc, conf.CacheInvalidationPrefix.Get(), log)
 	deps := buildDeps(gossipWiring{cfg: cfg, nc: nc, vc: valkeyClient, invalidations: h, log: log})
-	watchSpotify(core.Ctx, deps, h)
 
+	jobs := jobsWiring{ctx: core.Ctx, hubURL: core.NATSURL, cfg: cfg, rpc: nc, store: valkeyClient, log: log}
+	pages := jobs.prepareSongs(&deps)
+	jobs.deps = deps
 	active := providers.All(cfg, deps)
 	if len(active) == 0 {
 		log.Warn("no providers configured; gossip will answer nothing")
 	}
+	jobs.startRanked(active)
 	wiring := bus.RPCWiring{NC: nc, App: core.NR, Queue: queueGroup, Log: log}
 	svcboot.FatalIf(log, engine.Serve(wiring, cfg.SubjectPrefix, active),
 		"failed to subscribe provider endpoints")
+
+	svcboot.FatalIf(log, jobs.startSongs(wiring, pages), "failed to register song requests")
 
 	svcboot.ServeHealth(svcboot.Health{
 		Log: log, NC: nc, Service: serviceName, QueueGroup: queueGroup, ListenAddr: cfg.ListenAddr,
@@ -64,7 +67,7 @@ func main() {
 
 	logReady(active, cfg, log)
 
-	stopJobs := startJobs(jobsWiring{ctx: core.Ctx, hubURL: core.NATSURL, cfg: cfg, deps: deps, rpc: nc, store: valkeyClient, log: log})
+	stopJobs := startJobs(jobs)
 	core.Await()
 	stopJobs()
 }
@@ -87,31 +90,16 @@ func buildDeps(w gossipWiring) provider.Deps {
 	return deps
 }
 
-func watchSpotify(ctx context.Context, deps provider.Deps, h *bus.Invalidations) {
-	h.Watch(invalidate.ScopeSpotify, func(e cache.Event) {
-		ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		defer cancel()
-		key := core.Key("spotify", "token", strconv.FormatUint(e.ID, 10))
-		if err := deps.Cache.DelJSON(ctx, key); err != nil {
-			deps.Logger().Warn("spotify token cache invalidation failed", zap.Error(err))
-		}
-	})
-}
-
 func logReady(active []provider.Provider, cfg *config.Config, log *zap.Logger) {
-	names := make([]string, 0, len(active))
-	for _, p := range active {
-		names = append(names, p.Name())
-	}
 	log.Info("gossip ready",
 		zap.String("subject_prefix", cfg.SubjectPrefix),
-		zap.Strings("providers", names),
+		zap.Int("providers", len(active)),
 	)
 }
 
 // Degrade, never fail readiness: evicting the pod takes every other provider down with WARP.
 func warpCheck() health.Check {
-	return health.Degrades(health.Check{Name: "warp", Probe: core.WARPReachable})
+	return health.Degrades(health.Check{Name: "warp", Probe: core.Egress{}.WARPReachable})
 }
 
 func wireKeyResolvers(w gossipWiring, deps *provider.Deps) {

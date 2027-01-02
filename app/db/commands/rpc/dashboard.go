@@ -5,6 +5,7 @@ package rpc
 
 import (
 	"context"
+	"errors"
 	"strconv"
 
 	"go.uber.org/zap"
@@ -24,6 +25,9 @@ func SubscribeDashboard(w Wiring, prefix string) error {
 	d := &dashboardRPC{repo: w.Commands, log: w.Log}
 
 	if err := bus.ServeForUser[commandsrpc.SetActiveRequest, commandsrpc.SetActiveReply](w.RPCWiring, prefix+".set_active", d.handleSetActive); err != nil {
+		return err
+	}
+	if err := bus.ServeForUser[commandsrpc.MoveRequest](w.RPCWiring, prefix+".move", d.handleMove); err != nil {
 		return err
 	}
 	return bus.ServeVerbs(w.RPCWiring, prefix,
@@ -50,14 +54,21 @@ func (d *dashboardRPC) handleUpsert(ctx context.Context, req commandsrpc.Dashboa
 	if !ok {
 		return commandsrpc.DashboardReply{Refusal: domainrpc.Refused(domainrpc.CodeInvalid, "invalid allowed_user_id")}, nil
 	}
+	var err error
 	if isRename(req) {
-		return commandsrpc.DashboardReply{}, d.repo.Rename(ctx, id, req.OriginalName, spec)
+		err = d.repo.Rename(ctx, id, req.OriginalName, spec)
+	} else {
+		err = d.repo.UpsertContext(ctx, id, spec)
 	}
-	return commandsrpc.DashboardReply{}, d.repo.UpsertContext(ctx, id, spec)
+	return commandReply(spec.Result, err)
 }
 
 func (d *dashboardRPC) handleSetActive(ctx context.Context, req commandsrpc.SetActiveRequest, id uint64) (commandsrpc.SetActiveReply, error) {
-	row, err := d.repo.SetActive(ctx, id, req.Name, req.IsActive)
+	target := repository.CommandTarget{Name: req.Name, ExpectedID: req.ExpectedID, ExpectedRev: req.ExpectedRev}
+	row, err := d.repo.SetActive(ctx, id, target, req.IsActive)
+	if errors.Is(err, repository.ErrCommandConflict) {
+		return commandsrpc.SetActiveReply{Refusal: domainrpc.Refused(domainrpc.CodeConflict, err.Error())}, nil
+	}
 	if err != nil {
 		return commandsrpc.SetActiveReply{}, err
 	}
@@ -79,7 +90,7 @@ func (d *dashboardRPC) handleRestore(ctx context.Context, req commandsrpc.Dashbo
 	if !restored {
 		return commandsrpc.DashboardReply{Refusal: domainrpc.Refused(domainrpc.CodeConflict, "command already exists")}, nil
 	}
-	return commandsrpc.DashboardReply{Restored: true}, nil
+	return commandsrpc.DashboardReply{Restored: true, Command: spec.Result}, nil
 }
 
 func isRename(req commandsrpc.DashboardRequest) bool {
@@ -89,6 +100,8 @@ func isRename(req commandsrpc.DashboardRequest) bool {
 func specFromRequest(req commandsrpc.DashboardRequest) (repository.CommandSpec, bool) {
 	allowedUserID, ok := parseAllowedUserID(req.AllowedUserID)
 	return repository.CommandSpec{
+		Result:     new(repository.CommandView),
+		ExpectedID: req.ExpectedID, ExpectedRev: req.ExpectedRev,
 		Name:             req.Name,
 		Aliases:          req.Aliases,
 		Response:         req.Response,
@@ -111,5 +124,28 @@ func parseAllowedUserID(raw string) (uint64, bool) {
 }
 
 func (d *dashboardRPC) handleDelete(ctx context.Context, req commandsrpc.DashboardRequest, id uint64) (commandsrpc.DashboardReply, error) {
-	return commandsrpc.DashboardReply{}, d.repo.Delete(ctx, id, req.Name)
+	target := repository.CommandTarget{Name: req.Name, ExpectedID: req.ExpectedID, ExpectedRev: req.ExpectedRev}
+	return commandReply(nil, d.repo.DeleteCommand(ctx, id, target))
+}
+
+func commandReply(row *repository.CommandView, err error) (commandsrpc.DashboardReply, error) {
+	if errors.Is(err, repository.ErrCommandConflict) {
+		return commandsrpc.DashboardReply{Refusal: domainrpc.Refused(domainrpc.CodeConflict, err.Error())}, nil
+	}
+	if err != nil {
+		return commandsrpc.DashboardReply{}, err
+	}
+	return commandsrpc.DashboardReply{Command: row}, nil
+}
+
+func (d *dashboardRPC) handleMove(ctx context.Context, req commandsrpc.MoveRequest, id uint64) (commandsrpc.MoveReply, error) {
+	spec, ok := specFromRequest(req.Command)
+	if !ok {
+		return commandsrpc.MoveReply{Refusal: domainrpc.Refused(domainrpc.CodeInvalid, "invalid command")}, nil
+	}
+	reply, err := d.repo.Move(ctx, id, spec, req.Change)
+	if errors.Is(err, repository.ErrCommandConflict) {
+		return commandsrpc.MoveReply{Rejected: domainrpc.CodeConflict}, nil
+	}
+	return reply, err
 }

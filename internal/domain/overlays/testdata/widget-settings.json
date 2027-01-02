@@ -666,8 +666,225 @@
         }
       ]
     },
+    "pet": {
+      "fields": [
+        {
+          "key": "animal",
+          "type": "select",
+          "options": [
+            "rex",
+            "triceratops",
+            "stegosaurus",
+            "longneck",
+            "dragon",
+            "clownfish",
+            "shark",
+            "pufferfish",
+            "octopus",
+            "axolotl",
+            "frog",
+            "cat",
+            "corgi",
+            "bunny",
+            "capybara",
+            "redpanda",
+            "duckling",
+            "penguin"
+          ]
+        },
+        {
+          "key": "color",
+          "type": "select",
+          "options": [
+            "own",
+            "pink",
+            "mint",
+            "blue",
+            "purple"
+          ]
+        },
+        {
+          "key": "name",
+          "type": "text",
+          "limit": 16
+        },
+        {
+          "key": "clicks",
+          "type": "boolean"
+        },
+        {
+          "key": "bits",
+          "type": "boolean"
+        },
+        {
+          "key": "chat",
+          "type": "boolean"
+        }
+      ]
+    },
+    "mcsr": {
+      "fields": [
+        {
+          "key": "layout",
+          "type": "select",
+          "options": [
+            "detailed",
+            "compact",
+            "minimal",
+            "bastion"
+          ]
+        },
+        {
+          "key": "bastions",
+          "type": "list",
+          "limit": 4,
+          "options": [
+            "bridge",
+            "treasure",
+            "housing",
+            "stables"
+          ]
+        },
+        {
+          "key": "font",
+          "type": "select",
+          "options": [
+            "minecraft",
+            "modern"
+          ]
+        },
+        {
+          "key": "tint",
+          "type": "boolean"
+        },
+        {
+          "key": "background",
+          "type": "object",
+          "fields": [
+            {
+              "key": "kind",
+              "type": "select",
+              "options": [
+                "solid",
+                "linear",
+                "radial",
+                "conic",
+                "random"
+              ]
+            },
+            {
+              "key": "opacity",
+              "type": "number",
+              "max": 100
+            },
+            {
+              "key": "angle",
+              "type": "number",
+              "max": 360
+            },
+            {
+              "key": "seed",
+              "type": "number",
+              "max": 4294967295
+            },
+            {
+              "key": "fade",
+              "type": "number",
+              "max": 100
+            },
+            {
+              "key": "stops",
+              "type": "array",
+              "limit": 101,
+              "fields": [
+                {
+                  "key": "color",
+                  "type": "color"
+                },
+                {
+                  "key": "position",
+                  "type": "number",
+                  "max": 100
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
     "chatbox": {
       "fields": [
+        {
+          "key": "align",
+          "type": "select",
+          "options": [
+            "left",
+            "right"
+          ]
+        },
+        {
+          "key": "spacing",
+          "type": "number",
+          "max": 60
+        },
+        {
+          "key": "background",
+          "type": "object",
+          "fields": [
+            {
+              "key": "kind",
+              "type": "select",
+              "options": [
+                "solid",
+                "linear",
+                "radial",
+                "conic",
+                "random"
+              ]
+            },
+            {
+              "key": "opacity",
+              "type": "number",
+              "max": 100
+            },
+            {
+              "key": "angle",
+              "type": "number",
+              "max": 360
+            },
+            {
+              "key": "seed",
+              "type": "number",
+              "max": 4294967295
+            },
+            {
+              "key": "fade",
+              "type": "number",
+              "max": 100
+            },
+            {
+              "key": "stops",
+              "type": "array",
+              "limit": 101,
+              "fields": [
+                {
+                  "key": "color",
+                  "type": "color"
+                },
+                {
+                  "key": "position",
+                  "type": "number",
+                  "max": 100
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "key": "moderationDelay",
+          "type": "number",
+          "max": 30
+        },
         {
           "key": "count",
           "type": "number",
@@ -717,7 +934,8 @@
           "options": [
             "clean",
             "bubbles",
-            "boxed"
+            "boxed",
+            "studio"
           ]
         },
         {
@@ -768,6 +986,11 @@
     },
     "emotewall": {
       "fields": [
+        {
+          "key": "moderationDelay",
+          "type": "number",
+          "max": 30
+        },
         {
           "key": "motion",
           "type": "select",

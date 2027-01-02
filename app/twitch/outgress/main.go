@@ -87,8 +87,6 @@ func main() {
 	defer func() { _ = pub.Close() }()
 
 	host := podIdentity(log)
-	worker.SetNodeIdentity(cfg.RateRegion, env.Get("NODE_NAME", host))
-
 	d := &deps{invalidations: h, core: core, cfg: cfg, log: log, nrApp: nrApp, nc: nc, valkey: valkeyClient, host: host, analytics: analytics.New(valkeyClient, log, nil)}
 	defer d.analytics.Close()
 
@@ -103,8 +101,6 @@ func main() {
 
 	premium, standard, system, closeWorkers := d.newLaneWorkers(tw, limiter, registry, batch)
 	defer closeWorkers()
-
-	system.WatchTokenWarm(d.invalidations)
 
 	premiumSub, standardSub, systemSub, closeSubs := d.laneSubscribers()
 	defer closeSubs()
@@ -122,6 +118,8 @@ func main() {
 
 	premium.SetFactPublisher(pub)
 	standard.SetFactPublisher(pub)
+
+	system.WatchTokenWarm(d.invalidations)
 
 	d.startChatLanes(ctx, []bus.WeightedLane{
 		{Sub: premiumSub, Subject: cfg.PremiumSubject, Handle: premium.Process, Reserve: cfg.PremiumReserve},
@@ -147,10 +145,15 @@ func main() {
 
 func (d *deps) subscribeRPCs(tw *twitch.Client, registry *channels.Registry, system *worker.Worker, limiter ratelimit.Manager) {
 	watchAttendance := watchtime.NewStore(d.valkey)
+	extension, err := twitch.ParseExtensionKey(d.cfg.TwitchExtensionSecret)
+	if err != nil {
+		d.log.Warn("no usable extension secret, Twitch extension requests are refused", zap.Error(err))
+	}
 	rpcConfig := rpc.SubscriptionConfig{
 		RPCWiring: bus.RPCWiring{NC: d.nc, App: d.nrApp, Queue: queueGroup, Log: d.log.Named("rpc")},
 		Prefix:    d.cfg.RPCPrefix,
 		Runtime:   channelruntime.NewClient(projection.NewStore(pkg_valkey.Primary(d.valkey)), d.nc, ""),
+		Extension: extension,
 		Verify:    system.VerifyChannel,
 		Limiter:   limiter,
 		Cooldown:  rpc.ProviderCooldown{RetryAt: watchAttendance.ProviderRetryAt, ObserveReset: watchAttendance.ObserveProviderReset},
@@ -302,9 +305,12 @@ func (d *deps) newLaneWorkers(tw *twitch.Client, limiter ratelimit.Manager, regi
 		ConduitID:   d.cfg.TwitchConduitID,
 		Batch:       batch,
 		UserIDs:     worker.NewUserIDCache(d.invalidations),
+		Region:      d.cfg.RateRegion,
+		Host:        env.Get("NODE_NAME", d.host),
 
 		LoadBroadcasterToken: d.loadBroadcasterToken,
 		RewardSnapshots:      worker.NewRewardSnapshots(d.valkey),
+		ChatHealth:           registry,
 	}
 	build := func(name string, lane worker.Lane) *worker.Worker {
 		cfg := base
@@ -324,7 +330,6 @@ func (d *deps) newLaneWorkers(tw *twitch.Client, limiter ratelimit.Manager, regi
 	standard.SetModVerifier(modVerifier)
 	system.SetModVerifier(modVerifier)
 	system.SetLiveWriter(worker.NewLiveWriter(d.valkey, d.invalidations, d.cfg.LiveTTL, d.log.Named("live")))
-	system.SetStreamInfoStore(projection.NewStore(pkg_valkey.Primary(d.valkey)))
 
 	return premium, standard, system, func() {
 		modVerifier.Close()

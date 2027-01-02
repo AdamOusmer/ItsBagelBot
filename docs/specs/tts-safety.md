@@ -1,7 +1,7 @@
 # TTS content safety
 
 Date: 2026-11-22
-Status: Draft, revised after review rounds 1 and 2. Nothing in this spec is implemented yet.
+Status: Historical draft, revised after review rounds 1 and 2. Screening shipped in `internal/moderation/speech.go` and `app/twitch/sesame/engine/speech.go`, and differs from this draft: the `app/twitch/sesame/automod/` package it cites has been removed, so every channel uses the same fixed policy and there are no per-channel automod sections or term lists. See the [Sesame context](../../app/twitch/sesame/context.md) for current behavior.
 
 ## Goal
 
@@ -151,8 +151,8 @@ recipe text ──┘      (deny reply, refund)                                 
     includes the viewer name.
   - A Gossip block returns the existing `Reason: "refused"` path with a local
     reason, so the worker drops the job without retrying.
-- **Gossip needs a new `COPY internal/moderation` line** in
-  `app/gossip/Containerfile`, per AGENTS.md.
+- Gossip's image needs no build change: `app/Containerfile` copies all of
+  `internal`.
 
 ### Policy tiers
 
@@ -337,10 +337,12 @@ SourceMessageID string       `json:"source_message_id,omitempty"` // chat messag
 NotBefore       time.Time    `json:"not_before,omitzero"`         // hold end; zero means no hold
 ```
 
-- `ViewerID` comes from event data only: chatter, cheerer, resub user or
-  redeemer id. There is no login resolution.
-- `Source` is `viewer` for alerts, `!tts` and rewards, and `channel` for
-  recipes and the voice test. It drives the manual block check and telemetry.
+- `ViewerID` comes from event data only: chatter, cheerer, resub user, redeemer
+  or the viewer who started a recipe. There is no login resolution.
+- `Source` is `viewer` for alerts, `!tts`, rewards and recipes started by a
+  viewer. It is `channel` for the voice test and for recipes started by the
+  broadcaster, a timer, a countdown or the dashboard. It drives the manual block
+  check.
 - Older jobs without the new fields decode to empty values and get the floor
   in Gossip.
 - `gossiprpc.Request` is unchanged apart from the new `RefusalClass` reply

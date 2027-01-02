@@ -11,6 +11,7 @@ import (
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/analytics"
 	catalog "ItsBagelBot/internal/domain/analytics"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/valkeytest"
 	"ItsBagelBot/pkg/idempotency"
 
@@ -83,7 +84,7 @@ func TestProcessPanicReleasesTheUnfinishedEffect(t *testing.T) {
 	panicking := true
 	mutations := 0
 	m := module.NewModule("panic", module.KindCore)
-	m.On(chatType, func(ctx context.Context, c *module.Context, _ module.Emit) error {
+	m.On(eventsub.ChatMessage, func(ctx context.Context, c *module.Context, _ module.Emit) error {
 		return dedup.Effect(ctx, EffectRef{Identity: EventIdentity(&c.Env), Effect: "mutation"}, func(context.Context) error {
 			if panicking {
 				panic("injected panic")

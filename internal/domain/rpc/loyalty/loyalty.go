@@ -12,7 +12,28 @@ const InvalidateScope = invalidate.ScopeLoyalty
 
 const CounterTargetRequired = "counter_target_required"
 
+type Verb string
+
 const (
+	VerbBalanceGet          = "balance.get"
+	VerbBalanceSet          = "balance.set"
+	VerbBalanceAdd          = "balance.add"
+	VerbBalanceWager        = "balance.wager"
+	VerbBalanceTransfer     = "balance.transfer"
+	VerbBalanceReset        = "balance.reset"
+	VerbTopGet              = "top.get"
+	VerbCounterGet          = "counter.get"
+	VerbCounterCreate       = "counter.create"
+	VerbCounterSet          = "counter.set"
+	VerbCounterRename       = "counter.rename"
+	VerbCounterDelete       = "counter.delete"
+	VerbCounterEntryDelete  = "counter.entry.delete"
+	VerbCounterList         = "counter.list"
+	VerbCounterBoard        = "counter.board"
+	VerbCounterEntries      = "counter.entries"
+	VerbCounterPromoteTrial = "counter.promote_trial"
+	VerbCounterTrial        = "counter.trial"
+	VerbCounterImport       = "counter.import"
 	VerbBalanceCredit       = "balance.credit"
 	VerbBalanceDebit        = "balance.debit"
 	VerbBalanceSnapshot     = "balance.snapshot"
@@ -25,31 +46,37 @@ const (
 	VerbSnapshotCreate = "snapshot.create"
 	VerbSnapshotDrop   = "snapshot.drop"
 
+	VerbStreamRecord = "stream.record"
+	VerbStreamList   = "stream.list"
+
 	RefusalFrozen                = "frozen"
 	RefusalStalePin              = "stale_pin"
 	RefusalSnapshotGone rpc.Code = "snapshot_gone"
 )
 
 type Request struct {
-	UserID           string `json:"user_id"`
-	ViewerID         string `json:"viewer_id,omitempty"`
-	ViewerLogin      string `json:"viewer_login,omitempty"`
-	TargetViewerID   string `json:"target_viewer_id,omitempty"`
-	Name             string `json:"name,omitempty"`
-	NewName          string `json:"new_name,omitempty"`
-	Scope            string `json:"scope,omitempty"`
-	Command          string `json:"command,omitempty"`
-	RequireTarget    bool   `json:"require_target,omitempty"`
-	Value            int64  `json:"value,omitempty"`
-	Key              string `json:"key,omitempty"`
-	AccountCreatedAt *int64 `json:"account_created_at,omitempty"`
-	Won              bool   `json:"won,omitempty"`
-	CounterValue     string `json:"counter_value,omitempty"`
-	Limit            int    `json:"limit,omitempty"`
-	Offset           int    `json:"offset,omitempty"`
-	Query            string `json:"query,omitempty"`
-	FreezeID         string `json:"freeze_id,omitempty"`
-	Live             bool   `json:"live,omitempty"`
+	ChannelIDs       []string       `json:"channel_ids,omitempty"`
+	Entries          []CounterEntry `json:"entries,omitempty"`
+	Apply            bool           `json:"apply,omitempty"`
+	UserID           string         `json:"user_id"`
+	ViewerID         string         `json:"viewer_id,omitempty"`
+	ViewerLogin      string         `json:"viewer_login,omitempty"`
+	TargetViewerID   string         `json:"target_viewer_id,omitempty"`
+	Name             string         `json:"name,omitempty"`
+	NewName          string         `json:"new_name,omitempty"`
+	Scope            string         `json:"scope,omitempty"`
+	Command          string         `json:"command,omitempty"`
+	RequireTarget    bool           `json:"require_target,omitempty"`
+	Value            int64          `json:"value,omitempty"`
+	Key              string         `json:"key,omitempty"`
+	AccountCreatedAt *int64         `json:"account_created_at,omitempty"`
+	Won              bool           `json:"won,omitempty"`
+	CounterValue     string         `json:"counter_value,omitempty"`
+	Limit            int            `json:"limit,omitempty"`
+	Offset           int            `json:"offset,omitempty"`
+	Query            string         `json:"query,omitempty"`
+	FreezeID         string         `json:"freeze_id,omitempty"`
+	Live             bool           `json:"live,omitempty"`
 }
 
 type Balance struct {
@@ -138,6 +165,36 @@ type SnapshotDropped struct {
 	rpc.Refusal
 }
 
+type StreamRecordRequest struct {
+	UserID           string `json:"user_id"`
+	AccountCreatedAt int64  `json:"account_created_at"`
+	Live             bool   `json:"live"`
+	AtMs             int64  `json:"at_ms"`
+}
+
+type StreamRecorded struct {
+	Recorded bool `json:"recorded"`
+	rpc.Refusal
+}
+
+type StreamListRequest struct {
+	UserID string `json:"user_id"`
+}
+
+type StreamSession struct {
+	StartedAtMs int64 `json:"started_at_ms"`
+	EndedAtMs   int64 `json:"ended_at_ms,omitempty"`
+	Messages    int64 `json:"messages"`
+	Answered    int64 `json:"answered"`
+	Redemptions int64 `json:"redemptions"`
+	Points      int64 `json:"points"`
+}
+
+type StreamList struct {
+	Streams []StreamSession `json:"streams"`
+	rpc.Refusal
+}
+
 type BalanceSnapshotRequest struct {
 	UserID     string `json:"user_id"`
 	ViewerID   string `json:"viewer_id"`
@@ -146,6 +203,8 @@ type BalanceSnapshotRequest struct {
 
 type Reply struct {
 	FreezeStamp
+	ChannelCounters map[string][]Counter `json:"channel_counters,omitempty"`
+
 	Balance       *Balance       `json:"balance,omitempty"`
 	TargetBalance *Balance       `json:"target_balance,omitempty"`
 	Top           []Balance      `json:"top,omitempty"`

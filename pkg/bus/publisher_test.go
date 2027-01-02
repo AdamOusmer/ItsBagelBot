@@ -120,9 +120,6 @@ func TestPublishRoutesEverySubjectToItsCatalogStream(t *testing.T) {
 		{"twitch.outgress.premium", "TWITCH_OUTGRESS"},
 		{"twitch.outgress.standard", "TWITCH_OUTGRESS"},
 		{"twitch.outgress.system", "TWITCH_OUTGRESS_SYSTEM"},
-		{"youtube.outgress.premium", "YOUTUBE_OUTGRESS"},
-		{"youtube.ingress.event.standard", "YOUTUBE_INGRESS"},
-		{"youtube.ingress.status.chat.up", "YOUTUBE_INGRESS"},
 	} {
 		t.Run(tc.subject, func(t *testing.T) {
 			before := f.storedMessages(t, tc.stream)
@@ -206,7 +203,7 @@ func BenchmarkPublisherThroughput(b *testing.B) {
 	b.Setenv("NATS_LEAF_URL", "")
 	b.Setenv("NATS_HUB_URL", "")
 	b.Setenv("NATS_HUB_PUBLISH_URL", "")
-	if err := EnsureStreams(context.Background(), url, DataStreams, zap.NewNop()); err != nil {
+	if err := EnsureStreams(context.Background(), url, dataStreams(), zap.NewNop()); err != nil {
 		b.Fatal(err)
 	}
 	pub, err := NewPublisher(url, zap.NewNop())

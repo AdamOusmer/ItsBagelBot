@@ -19,8 +19,15 @@ defmodule ControlsGateway.Subjects do
   @spec revoked(String.t()) :: String.t()
   def revoked(device_id), do: "controls.revoked.#{device_id}"
 
+  @spec overlay_support(pos_integer(), pos_integer()) :: String.t()
+  def overlay_support(user_id, overlay_id),
+    do: "dev.overlay.source.#{user_id}.#{overlay_id}"
+
   @spec overlay_session(pos_integer(), String.t()) :: String.t()
   def overlay_session(user_id, kind), do: "overlays.session.#{user_id}.#{kind}"
+
+  @spec overlay_settled(pos_integer()) :: String.t()
+  def overlay_settled(user_id), do: "overlays.session.settled.#{user_id}"
 
   @spec tts_presence(pos_integer()) :: String.t()
   def tts_presence(user_id), do: "overlays.session.presence.#{user_id}"
@@ -30,4 +37,10 @@ defmodule ControlsGateway.Subjects do
 
   @spec overlay_presence(pos_integer()) :: String.t()
   def overlay_presence(user_id), do: "overlays.presence.#{user_id}"
+
+  @spec overlay_usage() :: String.t()
+  def overlay_usage, do: "overlays.usage"
+
+  @spec tts_revoked(pos_integer()) :: String.t()
+  def tts_revoked(user_id), do: "controls.tts.revoked.#{user_id}"
 end

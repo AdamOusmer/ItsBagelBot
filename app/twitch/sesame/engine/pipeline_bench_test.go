@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/codec"
@@ -17,7 +18,7 @@ import (
 
 func benchChatBody() []byte {
 	body, err := codec.Marshal(map[string]any{
-		"type":                chatType,
+		"type":                eventsub.ChatMessage,
 		"lane":                "standard",
 		"broadcaster_user_id": "123",
 		"chatter_user_id":     "999",
@@ -31,19 +32,18 @@ func benchChatBody() []byte {
 
 func silentCore() module.Module {
 	b := module.NewModule("", module.KindCore)
-	b.On(chatType, func(context.Context, *module.Context, module.Emit) error { return nil })
+	b.On(eventsub.ChatMessage, func(context.Context, *module.Context, module.Emit) error { return nil })
 	return b.Build()
 }
 
 func gatedSilent() module.Module {
 	b := module.NewModule("gated", module.KindOptIn)
-	b.On(chatType, func(context.Context, *module.Context, module.Emit) error { return nil })
+	b.On(eventsub.ChatMessage, func(context.Context, *module.Context, module.Emit) error { return nil })
 	return b.Build()
 }
 
 func benchViewsReader() fakeReader {
 	return fakeReader{modules: projection.ModuleMap([]projection.ModuleView{
-		{Name: automodModuleName, IsEnabled: true},
 		{Name: "gated", IsEnabled: true},
 	})}
 }
@@ -114,42 +114,4 @@ func BenchmarkProcessNoOutputWithRecording(b *testing.B) {
 		OutgressPremium: premiumSubj, OutgressStandard: standardSubj,
 	})
 	benchProcess(b, p, benchMsg())
-}
-
-func benchAutomodConfigBlob() codec.RawMessage {
-	blob, err := codec.Marshal(map[string]string{
-		"level":       "strict",
-		"harassment":  "on",
-		"clips_only":  "off",
-		"block_terms": "kappa scam, free follows, example.gg/x, buy viewers, cheap prime",
-		"allow_terms": "gg, poggers, kekw",
-	})
-	if err != nil {
-		panic(err)
-	}
-	return blob
-}
-
-func benchConfiguredViewsReader() fakeReader {
-	return fakeReader{modules: projection.ModuleMap([]projection.ModuleView{
-		{Name: automodModuleName, IsEnabled: true, Configs: benchAutomodConfigBlob()},
-		{Name: "gated", IsEnabled: true},
-	})}
-}
-
-func BenchmarkProcessNoOutputWithAutomodConfig(b *testing.B) {
-	p, msg := benchPipeline(b, benchConfiguredViewsReader(), gatedSilent())
-	benchProcess(b, p, msg)
-}
-
-func TestProcessWithAutomodConfigAllocCeiling(t *testing.T) {
-	p, msg := benchPipeline(t, benchConfiguredViewsReader(), gatedSilent())
-
-	avg := testing.AllocsPerRun(500, func() {
-		_ = p.Process(msg)
-	})
-
-	if avg > allocViewsCeiling {
-		t.Fatalf("configured-automod hot path allocates %.1f allocs/op, ceiling %.0f: the config cache is missing", avg, allocViewsCeiling)
-	}
 }

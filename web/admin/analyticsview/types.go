@@ -200,6 +200,13 @@ type Reliability struct {
 	Flags      DataTable `json:"flags"`
 }
 
+type Overlays struct {
+	Usage    DataTable `json:"usage"`
+	Sections []Bar     `json:"sections"`
+	Kinds    []Bar     `json:"kinds"`
+	Variants []Bar     `json:"variants"`
+}
+
 type View struct {
 	Empty       bool        `json:"empty"`
 	Period      Period      `json:"period"`
@@ -214,4 +221,5 @@ type View struct {
 	Community   Community   `json:"community"`
 	Recipes     Recipes     `json:"recipes"`
 	Reliability Reliability `json:"reliability"`
+	Overlays    Overlays    `json:"overlays"`
 }

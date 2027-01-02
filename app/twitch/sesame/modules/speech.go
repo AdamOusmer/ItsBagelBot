@@ -42,7 +42,7 @@ func (opts speechOptions) request(ctx context.Context, c *module.Context, kind v
 		Kind: kind, BroadcasterID: c.BroadcasterID, Identity: cmp.Or(c.Env.EventID, c.Env.MsgID), TraceID: bus.OriginTraceID(ctx),
 		Style: voiceplan.Style(opts.style), Voice: speechVoice(opts.voice), ViewerID: in.viewerID, Source: voiceplan.SourceViewer,
 	}
-	text, ok, err := opts.queue.Screen(ctx, req.Subject(), moderation.SpeechInput{Name: name, Message: text}, c.Speech())
+	text, ok, err := opts.queue.Screen(ctx, req.Subject(), moderation.SpeechInput{Name: name, Message: text})
 	if err != nil || !ok {
 		return engine.SpeechRequest{}, false, err
 	}
@@ -57,5 +57,5 @@ func (opts speechOptions) request(ctx context.Context, c *module.Context, kind v
 }
 
 func speechAvailable(c *module.Context) bool {
-	return c.Env.Origin != "trial" && cmp.Or(c.Env.EventID, c.Env.MsgID) != ""
+	return !c.Env.Trial() && cmp.Or(c.Env.EventID, c.Env.MsgID) != ""
 }

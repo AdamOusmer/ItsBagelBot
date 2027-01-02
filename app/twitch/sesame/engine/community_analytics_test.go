@@ -4,12 +4,12 @@
 package engine
 
 import (
-	"fmt"
 	"testing"
 	"time"
 
 	"ItsBagelBot/internal/analytics/analyticstest"
 	"ItsBagelBot/internal/channelruntime"
+
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
@@ -49,9 +49,9 @@ func TestLoyaltyWalletCountsSuccessfulDebits(t *testing.T) {
 	capture := analyticstest.New(t)
 	wallet := NewLoyaltyWallet(&recordingLoyalty{})
 	wallet.SetAnalytics(capture.Recorder)
-	_, _, err := wallet.Debit(t.Context(), 1, DuelStake{ViewerID: 2, Login: "private", Stake: 100})
+	_, _, err := wallet.Debit(t.Context(), PointDebit{BroadcasterID: 1, ViewerID: 2, ViewerLogin: "private", Value: 100})
 	require.NoError(t, err)
-	_, err = wallet.Credit(t.Context(), 1, DuelStake{ViewerID: 2, Login: "private", Stake: 100})
+	_, err = wallet.Credit(t.Context(), PointCredit{BroadcasterID: 1, ViewerID: 2, ViewerLogin: "private", Value: 100})
 	require.NoError(t, err)
 	require.Equal(t, map[string]int64{"points.flows|duel_stake": 1}, capture.Counters())
 }
@@ -98,32 +98,6 @@ func TestTimerRejectedFireAnalyticsRegression(t *testing.T) {
 			store.fire(t.Context(), at)
 			store.fire(t.Context(), at)
 			require.Equal(t, map[string]int64{"timers.ticks|" + row.result: 2}, capture.Counters())
-		})
-	}
-}
-
-func TestModerationAnalyticsFromProcess(t *testing.T) {
-	for _, row := range []struct {
-		name   string
-		shadow bool
-		cohort int
-		rule   string
-	}{
-		{"shadow", true, 0, "ip_logger"}, {"cohort shadow", true, 2, "ip_logger"},
-		{"enforced", false, 0, "ip_logger"}, {"cohort enforced", false, 2, "ip_logger"},
-	} {
-		t.Run(row.name, func(t *testing.T) {
-			run := (automodRig{shadow: row.shadow}).build()
-			capture := analyticstest.New(t)
-			run.p.analytics = capture.Recorder
-			run.pub.failErr = fmt.Errorf("publication rejected")
-			_ = run.p.Process((automodMsg{text: ipLogger.text, cohort: row.cohort}).message(t))
-			run.p.Close()
-			mode := "enforced"
-			if row.shadow {
-				mode = "shadow"
-			}
-			require.EqualValues(t, 1, capture.Counters()["automod.flags|"+row.rule+"|"+mode])
 		})
 	}
 }

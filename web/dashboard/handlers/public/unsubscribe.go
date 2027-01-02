@@ -15,9 +15,9 @@ import (
 
 	"ItsBagelBot/internal/domain/consent"
 
+	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/rpc"
 	"ItsBagelBot/web/dashboard/middleware"
-	"ItsBagelBot/web/dashboard/platform/forms"
-	"ItsBagelBot/web/dashboard/platform/rpc"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -53,6 +53,7 @@ func linkView(r *web.Request, token string) map[string]any {
 
 func unsubscribeShow(r *web.Request) *web.Response {
 	view := linkView(r, r.PathValue("token"))
+	inertia.EncryptHistory(r, false)
 	return inertia.Render(unsubscribePage, inertia.Props{"view": view}).
 		WithHeader("Cache-Control", "no-store").WithHeader("Referrer-Policy", "no-referrer")
 }

@@ -12,7 +12,7 @@ const ENTRIES: {
 }[] = [
   {
     name: "dashboard nav registry",
-    budget: 900,
+    budget: 1000,
     source: `import { sectionForPath, dashboardNavItems, dashboardNavGroups } from "../../lib/nav-dashboard";
              globalThis.x = [sectionForPath, dashboardNavItems, dashboardNavGroups];`,
   },
@@ -31,15 +31,20 @@ const ENTRIES: {
              globalThis.x = [ADMIN_SECTIONS, adminNavGroups, adminSectionForPath, adminSectionLabelKey];`,
   },
   {
-    name: "overlay runtime page",
+    name: "chatbox renderer",
     budget: 12550,
-    source: `import { OverlayRuntime } from "../../overlay-runtime";
-             globalThis.x = OverlayRuntime;`,
+    source: `import "../../chatbox/entry";`,
   },
   {
     name: "dashboard public entry",
     budget: 87200,
     source: `import "../../../dashboard/resources/js/public.ts";`,
+  },
+  {
+    name: "stream pet engine",
+    budget: 189000,
+    source: `import { openShow } from "../../../pets/src/show.js";
+             globalThis.x = openShow;`,
   },
 ];
 

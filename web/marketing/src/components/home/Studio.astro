@@ -7,6 +7,7 @@ import '@bagel/ui/styles/elements/studio-hero.css';
 import AmbientSky from '@bagel/ui/astro/AmbientSky.astro';
 import FooterSky from '@bagel/ui/astro/FooterSky.astro';
 import BolotaSvg from '../BolotaSvg.astro';
+import lake from '@bagel/kit/components/billing/lake.svg?url';
 import Header from './Header.astro';
 import { staticBolota } from '../../lib/bolota';
 ---
@@ -23,8 +24,35 @@ import { staticBolota } from '../../lib/bolota';
                 </div>
             ))}
         </div>
-        {cast.map(({ pose, name, size, tone, expression }) => (
-            <BolotaSvg class={`mascot ${pose}`} follow bolota={staticBolota(name, size, tone, expression)} expression={pose} />
-        ))}
+        <img class="shore" src={lake} alt="" fetchpriority="low" />
+        <div class="trio">
+            {cast.map(({ pose, name, size, tone, expression }) => (
+                <BolotaSvg class={`mascot ${pose}`} follow bolota={staticBolota(name, size, tone, expression)} expression={pose} />
+            ))}
+        </div>
     </div>
 </Header>
+
+<style>
+    .trio { position: absolute; inset: 0; }
+    .trio, .portrait::before { scale: .85; transform-origin: 50% 54%; }
+    .shore { display: none; }
+    @media (min-width: 901px) {
+        .shore {
+            display: block;
+            pointer-events: none;
+            position: absolute;
+            z-index: -1;
+            left: 50%;
+            transform: translateX(-50%);
+            bottom: -9%;
+            width: max(100vw, 225%);
+            max-width: none;
+            height: 95%;
+            opacity: .38;
+            mask-image: linear-gradient(transparent 32%, black 56%, transparent 92%),
+                linear-gradient(90deg, black 16%, transparent 38% 62%, black 84%);
+            mask-composite: intersect;
+        }
+    }
+</style>

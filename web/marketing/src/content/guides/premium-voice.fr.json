@@ -21,7 +21,7 @@
   "allowance.b1.rows.3.0": "VIP",
   "setup.heading": "Configurer les alertes vocales",
   "setup.b0.items.0.title": "Ouvrir Voix Premium dans le tableau de bord",
-  "setup.b0.items.0.html": "<p>Connectez-vous en tant que propriétaire de la chaîne et ouvrez <a href=\"https://dashboard.itsbagelbot.com/voice?lang=fr\">Voix Premium</a>. Activez <b>Utiliser une voix Premium pour les alertes</b>, puis enregistrez.</p>",
+  "setup.b0.items.0.html": "<p>Connectez-vous en tant que propriétaire de la chaîne et ouvrez <a href=\"https://dashboard.itsbagelbot.com/voice?lang=fr\">Voix Premium</a>. Choisissez une voix par défaut.</p>",
   "setup.b0.items.1.title": "Créer votre lien OBS",
   "setup.b0.items.1.html": "<p>Dans <b>Source navigateur OBS</b>, choisissez <b>Créer un lien</b> et copiez l’URL complète, y compris la partie après <code>#</code>. Le tableau de bord ne l’affiche qu’une fois.</p>",
   "setup.b0.items.2.title": "Ajouter une source Navigateur web dans OBS",

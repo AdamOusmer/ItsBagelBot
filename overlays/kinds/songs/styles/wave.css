@@ -1,0 +1,10 @@
+#songs[data-style="wave"] .n-widget { --n-w: 560px; --n-card-h: 148px; --n-h: 284px; --n-tray-shift: -12px; }
+#songs[data-style="wave"] .n-card { top: 0; bottom: auto; grid-template-columns: 88px minmax(0, 1fr) auto; column-gap: 20px; row-gap: var(--bb-space-1); grid-template-rows: 16px 30px 22px 16px; align-content: center; padding: 0 20px; grid-template-areas: "art eb foot" "art title title" "art artist by" "art prog prog"; }
+#songs[data-style="wave"] .n-queue { top: calc(var(--n-card-h) + var(--n-gap)); bottom: auto; }
+#songs[data-style="wave"] .n-art { display: flex; align-items: flex-end; justify-content: space-between; }
+#songs[data-style="wave"] .n-art i { width: 10px; height: 100%; border-radius: var(--bb-radius-pill); background: var(--n-accent); transform-origin: bottom; transform: scaleY(0.16); }
+#songs[data-style="wave"] .n-widget:not(.is-paused) .n-art i { animation: n-eq 1.1s ease-in-out infinite alternate; }
+#songs[data-style="wave"] .n-title { font-size: 24px; line-height: 30px; }
+#songs[data-style="wave"] .n-artist { font-size: var(--bb-text-sm); line-height: 22px; }
+#songs[data-style="wave"] .n-by { padding-left: var(--bb-space-3); line-height: 22px; }
+@keyframes n-eq { 0% { transform: scaleY(0.2); } 35% { transform: scaleY(0.9); } 65% { transform: scaleY(0.45); } 100% { transform: scaleY(1); } }

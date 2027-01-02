@@ -3,10 +3,8 @@
   // Proprietary. No license granted. See LICENSE.md.
   import { replaceState } from '$app/navigation';
   import { page } from '$app/state';
-  import Card from '@bagel/ui/svelte/Card.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
-  import Select from '@bagel/ui/svelte/Select.svelte';
-  import StatTile from '@bagel/ui/svelte/StatTile.svelte';
+  import SegmentedControl from '@bagel/ui/svelte/SegmentedControl.svelte';
   import AreaSeries from '@bagel/ui/svelte/AreaSeries.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
   import Skeleton from '@bagel/ui/svelte/Skeleton.svelte';
@@ -29,11 +27,19 @@
   let { enrollment, days }: { enrollment: EnrollmentRead; days: EnrollmentWindow } = $props();
 
   const { t, locale } = getI18n();
-  const CHART_HEIGHT = 178;
+  const CHART_HEIGHT = 208;
+  const dayLabel = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const numbers = new Intl.NumberFormat(locale);
+
+  function chartLabel(date: string) {
+    const timestamp = Date.parse(date);
+    return Number.isFinite(timestamp) ? dayLabel.format(timestamp) : date;
+  }
+
   const WINDOW_LABEL = {
-    7: 'admin.overview.window7',
-    30: 'admin.overview.window30',
-    90: 'admin.overview.window90'
+    7: 'admin.overview.signups.window7',
+    30: 'admin.overview.signups.window30',
+    90: 'admin.overview.signups.window90'
   } as const;
 
   const options = ENROLLMENT_WINDOWS.map((window) => ({
@@ -56,6 +62,7 @@
 
   function selectWindow(raw: string) {
     const next = parseEnrollmentWindow(raw);
+    if (next === selected.days) return;
     request = { source: enrollment, days: next, result: readWindow(next) };
 
     const url = new URL(location.href);
@@ -65,93 +72,72 @@
   }
 </script>
 
-{#snippet metrics(values: readonly number[] | undefined)}
-  {@const today = values?.at(-1)}
-  {@const week = today === undefined ? undefined : values?.slice(-7).reduce((sum, count) => sum + count, 0)}
-  <div class="metrics">
-    {#each [
-      { label: t('admin.overview.statToday'), delta: t('admin.overview.statTodayDelta'), value: today },
-      { label: t('admin.overview.statWeek'), delta: t('admin.overview.statWeekDelta'), value: week }
-    ] as metric (metric.label)}
-      {#if values === undefined}
-        <Skeleton variant="block" height="100%" />
-      {:else}
-        <StatTile
-          label={metric.label}
-          value={metric.value?.toLocaleString(locale) ?? '–'}
-          delta={metric.delta}
-          fitCopy
-          flat
-          inline
-          static
-        />
-      {/if}
-    {/each}
-  </div>
-{/snippet}
-
-<Card as="section">
-  <CardHead title={t('admin.overview.enrollmentTitle')} headingLevel={2}>
+<section aria-labelledby="overview-signups">
+  <CardHead title={t('admin.overview.signups.title')} headingLevel={2} headingId="overview-signups" variant="list">
     {#snippet actions()}
-      <a class="bb-card-head__more" href="/users"><bb-fit>{t('admin.overview.allUsers')}</bb-fit></a>
+      <div class="window-picker">
+        <SegmentedControl
+          even
+          plain
+          {options}
+          label={t('admin.overview.signups.window')}
+          bind:value={() => String(selected.days), selectWindow}
+        />
+      </div>
     {/snippet}
   </CardHead>
 
-  <div class="window-picker">
-    <Select
-      fill
-      {options}
-      aria-label={t('admin.overview.enrollmentWindow')}
-      bind:value={() => String(selected.days), selectWindow}
-    />
-  </div>
-
-  <div class="enrollment-body" style:--chart-height={`${CHART_HEIGHT}px`}>
+  <div style:--chart-height={`${CHART_HEIGHT}px`}>
     {#await selected.result}
       <div class="chart" role="status" aria-label={t('common.loading')} aria-busy="true">
         <Skeleton variant="block" height="100%" />
       </div>
-      {@render metrics(undefined)}
     {:then series}
       {@const values = series?.days.map((day) => day.count) ?? []}
       <div class="chart">
         {#if !series}
-          <EmptyState title={t('admin.overview.enrollmentUnavailable')} role="status" />
+          <EmptyState title={t('admin.overview.signups.unavailable')} role="status" />
         {:else if values.length < 2}
-          <EmptyState title={t('admin.overview.enrollmentEmpty')} role="status" />
+          <EmptyState title={t('admin.overview.signups.empty')} role="status" />
         {:else}
+          {@const labels = series.days.map((day) => chartLabel(day.date))}
           <AreaSeries
+            {labels}
+            formatValue={numbers.format}
             {values}
             height={CHART_HEIGHT}
-            label={t('admin.overview.enrollmentChart', { days: String(selected.days) })}
+            label={t('admin.overview.signups.chart', { days: String(selected.days) })}
           />
+          <div class="axis" aria-hidden="true">
+            <span>{labels[0]}</span>
+            <span>{labels.at(-1)}</span>
+          </div>
         {/if}
       </div>
-      {@render metrics(values)}
     {/await}
   </div>
-</Card>
+</section>
 
 <style>
   .window-picker {
-    inline-size: min(100%, 12rem);
-  }
-
-  .enrollment-body {
-    margin-block-start: var(--bb-space-4);
+    inline-size: min(100%, 15rem);
   }
 
   .chart {
+    position: relative;
     display: grid;
     align-items: center;
     block-size: var(--chart-height);
+    margin-block-start: var(--bb-space-3);
   }
 
-  .metrics {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--bb-space-4);
-    block-size: 76px;
-    margin-block-start: var(--bb-space-4);
+  .axis {
+    position: absolute;
+    inset: auto 0 0;
+    display: flex;
+    justify-content: space-between;
+    font-size: var(--bb-text-xs);
+    color: var(--bb-muted);
+    pointer-events: none;
   }
 </style>

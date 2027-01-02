@@ -3,7 +3,7 @@
   // Proprietary. No license granted. See LICENSE.md.
 
   import { getI18n } from '@bagel/kit/i18n/context';
-  import { usageTone, VOICE_TOKENS_PER_SECOND } from '@bagel/kit/voice-plan';
+  import { usageTone, VOICE_TOKENS_PER_SECOND, type CloudVoice } from '@bagel/kit/voice-plan';
   import ProgressBar from '@bagel/ui/svelte/ProgressBar.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import type { VoiceAllowance } from '#lib/wire/voice';
@@ -11,8 +11,8 @@
 
   let { allowance, voice, onVoice }: {
     allowance: VoiceAllowance;
-    voice: string;
-    onVoice: (voice: string) => void;
+    voice: CloudVoice;
+    onVoice: (voice: CloudVoice) => void;
   } = $props();
 
   const { t, locale } = getI18n();
@@ -35,19 +35,20 @@
     : t('voice.remaining', { time: duration(allowance.remaining_tokens) }));
 </script>
 
+<VoiceTuner {voice} {onVoice} />
 <div class="usage">
   <div class="usage-line">
     <Text as="span" size="sm"><bb-fit><span data-fit="">{usage}</span></bb-fit></Text>
     <Text as="span" size="xs" tone="muted"><bb-fit><span data-fit="">{t('voice.resets', { date })}</span></bb-fit></Text>
   </div>
-  <ProgressBar inset gradient tone="warning" label={t('voice.usageTitle')} aria-valuetext={usage} value={fraction} />
+  <ProgressBar gradient tone="warning" label={t('voice.usageTitle')} aria-valuetext={usage} value={fraction} />
   <Text as="span" size="xs" tone="muted"><bb-fit><span data-fit="">{footnote}</span></bb-fit></Text>
 </div>
-<VoiceTuner {voice} {onVoice} />
 
 <style>
   .usage {
-    --progress-from: var(--bb-green-glow);
+    padding-block: var(--bb-space-4);
+    --progress-gradient: var(--bb-range-fill);
     display: grid;
     gap: var(--bb-space-2);
     min-inline-size: 0;

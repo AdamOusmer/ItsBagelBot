@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"ItsBagelBot/pkg/idempotency"
+
 	"go.uber.org/zap"
 )
 
@@ -80,7 +81,6 @@ func (d *EventDedup) heartbeat() {
 
 func (d *EventDedup) acquireEffects() {
 	for {
-		time.Sleep(500 * time.Microsecond)
 		d.mu.Lock()
 		batch := d.acquiring
 		d.acquiring = nil

@@ -1,0 +1,72 @@
+.slot {
+  position: absolute;
+  width: var(--slot-width);
+  height: var(--slot-height);
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+.slot > div {
+  display: none;
+}
+
+.slot.dir-top {
+  top: 48px;
+}
+
+.slot.dir-bottom {
+  bottom: 48px;
+}
+
+.slot.dir-left {
+  left: 48px;
+}
+
+.slot.dir-right {
+  right: 48px;
+}
+
+.slot.dir-top.align-start,
+.slot.dir-bottom.align-start {
+  left: 48px;
+}
+
+.slot.dir-top.align-center,
+.slot.dir-bottom.align-center {
+  left: calc(50% - var(--slot-width) / 2);
+}
+
+.slot.dir-top.align-end,
+.slot.dir-bottom.align-end {
+  right: 48px;
+}
+
+.slot.dir-left.align-start,
+.slot.dir-right.align-start {
+  top: 48px;
+}
+
+.slot.dir-left.align-center,
+.slot.dir-right.align-center {
+  top: calc(50% - var(--slot-height) / 2);
+}
+
+.slot.dir-left.align-end,
+.slot.dir-right.align-end {
+  bottom: 48px;
+}
+
+.slot :is(.signature, .signature-ink) {
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  filter: drop-shadow(0 6px 9px #02080a66);
+  color: white;
+  white-space: nowrap;
+}
+
+.slot :is(.signature, .signature-ink) b {
+  font: 40px/1.1 'Anna Luz Cut', sans-serif;
+  letter-spacing: -.025em;
+}

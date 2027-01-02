@@ -16,7 +16,6 @@ import (
 
 func TestCommittedModuleReloadFailureEvictsCachedList(t *testing.T) {
 	client, pub, repo := setup(t)
-	t.Cleanup(func() { repo.Close(context.Background()) })
 	client.Modules.Create().SetUserID(1001).SetName("welcome").SetIsEnabled(true).ExecX(t.Context())
 	views, err := repo.List(t.Context(), 1001)
 	require.NoError(t, err)

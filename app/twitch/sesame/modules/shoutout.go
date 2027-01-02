@@ -10,7 +10,9 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/outgress"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 )
 
@@ -29,9 +31,9 @@ type raidEvent struct {
 }
 
 func Shoutout(_ engine.Deps) module.Module {
-	m := module.FromCatalog("shoutout")
+	m := module.FromCatalog(catalog.ModShoutout)
 
-	m.On("channel.raid", func(_ context.Context, c *module.Context, emit module.Emit) error {
+	m.On(eventsub.ChannelRaid, func(_ context.Context, c *module.Context, emit module.Emit) error {
 		if len(c.Env.Event) == 0 {
 			return nil
 		}

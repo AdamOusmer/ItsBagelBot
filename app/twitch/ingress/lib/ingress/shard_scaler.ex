@@ -52,7 +52,7 @@ defmodule Ingress.ShardScaler do
   @impl true
   def init(_) do
     target = TwitchConfig.conduit_shard_count()
-    Logger.info("shard_scaler started: target=#{target} on #{node()}")
+    Logger.info("shard_scaler started: target=#{target}")
     schedule_autoscale()
 
     {:ok,
@@ -159,8 +159,7 @@ defmodule Ingress.ShardScaler do
         sample,
         current_target,
         state.ticks,
-        min_s,
-        TwitchConfig.max_shards()
+        {min_s, TwitchConfig.max_shards()}
       )
 
     case action do

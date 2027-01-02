@@ -17,6 +17,10 @@
 @import '@bagel/ui/styles/elements/shell.css';
 @import '@bagel/ui/styles/elements/profile-menu.css';
 @import '@bagel/ui/styles/elements/stat-tile.css';
+@import '@bagel/ui/styles/elements/stat-row.css';
+@import '@bagel/ui/styles/elements/list-toolbar.css';
+@import '@bagel/ui/styles/elements/status-strip.css';
+@import '@bagel/ui/styles/elements/attention-list.css';
 @import '@bagel/ui/styles/elements/skeleton.css';
 @import '@bagel/ui/styles/elements/file-drop.css';
 @import '@bagel/ui/styles/elements/toggle.css';
@@ -47,7 +51,18 @@
 @import '@bagel/ui/styles/elements/var-card.css';
 @import '@bagel/ui/styles/elements/row-body.css';
 @import '@bagel/ui/styles/elements/swatch.css';
+@import '@bagel/ui/styles/elements/swap-stack.css';
 @import '@bagel/ui/styles/elements/chat-preview.css';
 @import '@bagel/ui/styles/elements/action-bar.css';
 @import '@bagel/ui/styles/elements/mark-badge.css';
-@import './notifications.css';
+@import '@bagel/ui/styles/elements/notifications.css';
+
+:root:has(.bb-shell--split-rail) {
+  --bb-page-title-rgb: var(--bb-white-rgb);
+  --bb-page-title-filter: none;
+  --bb-row-tint-rgb: var(--bb-white-rgb);
+  --bb-muted: var(--bb-muted-light);
+  --bb-depth-1: inset 0 1px 0 rgba(var(--bb-white-rgb),.045);
+  --bb-depth-2: inset 0 1px 0 rgba(var(--bb-white-rgb),.06),0 8px 16px -14px rgba(0,0,0,.32);
+  --bb-topbar-depth: var(--bb-raised-shadow);
+}

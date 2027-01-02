@@ -9,9 +9,9 @@ import (
 )
 
 const (
-	MarketingSubjectPrefix   = "rpc.internal.users.marketing"
-	MarketingSuppressSubject = MarketingSubjectPrefix + ".suppress"
-	MarketingAudienceSubject = MarketingSubjectPrefix + ".audience"
+	MarketingVerbSuppress    = "suppress"
+	MarketingVerbAudience    = "audience"
+	MarketingVerbDelivery    = "delivery"
 	MarketingAudienceMaxPage = 500
 )
 

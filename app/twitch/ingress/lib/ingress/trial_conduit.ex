@@ -2,7 +2,7 @@
 # Proprietary. No license granted. See LICENSE.md.
 
 defmodule Ingress.TrialConduit do
-  alias Ingress.Capacity
+  alias Ingress.{Capacity, Trials}
   alias Ingress.ShardScaler.Policy
 
   @min_sockets 1
@@ -61,7 +61,7 @@ defmodule Ingress.TrialConduit do
     sample = Policy.summarize_sample(target, per_socket)
 
     {target, ticks, _action} =
-      Policy.evaluate(sample, target, ticks, socket_floor(rows), @max_sockets)
+      Policy.evaluate(sample, target, ticks, {socket_floor(rows), @max_sockets})
 
     {target, ticks}
   end
@@ -104,7 +104,7 @@ defmodule Ingress.TrialConduit do
   end
 
   defp placed(rows),
-    do: Enum.filter(rows, &(&1.enabled and &1.state in ["pending", "receiving", "failed"]))
+    do: Enum.filter(rows, &(&1.enabled and Trials.placeable?(&1.state)))
 
   defp coolest(rows, target) do
     rows

@@ -5,7 +5,6 @@ package eligibility
 
 import (
 	"context"
-	"strconv"
 	"time"
 
 	"ItsBagelBot/app/twitch/sesame/engine/draw"
@@ -43,18 +42,12 @@ type Checker struct {
 	snapshots *cache.Keyed[StandingLookup, loyaltyrpc.BalanceSnapshot]
 }
 
-type viewerKey struct{ channel, viewer uint64 }
-
-func (k StandingLookup) String() string {
-	return strconv.FormatUint(k.Channel, 10) + ":" + strconv.FormatUint(k.Viewer, 10) + ":" + k.SnapshotID
-}
-
 func NewChecker(p Ports) *Checker {
 	if p.Now == nil {
 		p.Now = time.Now
 	}
 	return &Checker{ports: p, snapshots: cache.NewKeyed[StandingLookup, loyaltyrpc.BalanceSnapshot](
-		cache.DefaultCapacity, snapshotTTL+time.Second, StandingLookup.String)}
+		cache.DefaultCapacity, snapshotTTL+time.Second)}
 }
 
 func (c *Checker) Close() { c.snapshots.Close() }
@@ -94,12 +87,13 @@ func (c *Checker) Join(ctx context.Context, rules Rules, j Joiner) (Verdict, err
 }
 
 func roleRefusal(r Rules, j Joiner) Reason {
+	required, _ := module.ParsePerm(string(r.Role))
 	switch {
 	case j.Viewer == j.Channel || j.Role == module.RoleBroadcaster:
 		return ReasonBroadcaster
 	case r.ExcludeMods && j.Role.Allows(module.RoleModerator):
 		return ReasonMod
-	case !j.Role.Allows(module.ParsePerm(string(r.Role))):
+	case !j.Role.Allows(required):
 		return ReasonRole
 	default:
 		return ""

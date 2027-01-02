@@ -6,16 +6,16 @@ package repository
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"ItsBagelBot/app/db/overlays/templates"
 	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
 )
 
+var starterKeys = templates.Keys()
+
 // IsStarter reports whether key names an embedded starter document.
-func IsStarter(key string) bool {
-	_, found, _ := templates.Lookup(key)
-	return found
-}
+func IsStarter(key string) bool { return slices.Contains(starterKeys, key) }
 
 // AddStarter creates a custom overlay from the embedded starter document and returns its link token once.
 func (r *Overlays) AddStarter(ctx context.Context, userID uint64, key string) (overlaysrpc.Overlay, string, error) {

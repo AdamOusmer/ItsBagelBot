@@ -21,8 +21,8 @@ import (
 
 	transactionsrpc "ItsBagelBot/internal/domain/rpc/transactions"
 
+	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/dashboard/middleware"
-	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -56,6 +56,11 @@ func init() {
 	createBasket = demoBasket
 	billingLinks = demoLinks
 	readPrizes = demoPrizes
+	readTrial = demoTrial
+}
+
+func demoTrial(*services.Services, context.Context, string) (int, error) {
+	return transactionsrpc.TrialDays, nil
 }
 
 func demoState(*services.Services, context.Context, string) (services.BillingState, error) {

@@ -16,7 +16,6 @@ import (
 
 func TestPatchExistingNeverCreatesMissingRevisionZeroRow(t *testing.T) {
 	client, pub, repo := setup(t)
-	defer repo.Close(t.Context())
 	res, err := repo.PatchExisting(t.Context(), 2001, "triggers", true, map[string]codec.RawMessage{"message": []byte(`"{triggers:user}"`)}, 0, 123)
 	require.NoError(t, err)
 	assert.True(t, res.Conflict)
@@ -32,7 +31,6 @@ func TestPatchExistingRejectsDeletedOrReplacedRowAtSameRevision(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			client, pub, repo := setup(t)
-			defer repo.Close(t.Context())
 			ctx := t.Context()
 			old := client.Modules.Create().SetUserID(2001).SetName("triggers").SetIsEnabled(true).SetRevision(0).SetConfigs([]byte(`{"message":"{user}","rules":[]}`)).SaveX(ctx)
 			client.Modules.DeleteOneID(old.ID).ExecX(ctx)
@@ -59,7 +57,6 @@ func TestPatchExistingRejectsDeletedOrReplacedRowAtSameRevision(t *testing.T) {
 
 func TestPatchExistingUpdatesIdentifiedRowAndPreservesUnrelatedConfig(t *testing.T) {
 	client, pub, repo := setup(t)
-	defer repo.Close(t.Context())
 	ctx := t.Context()
 	row := client.Modules.Create().SetUserID(2001).SetName("triggers").SetIsEnabled(false).SetRevision(0).SetConfigs([]byte(`{"message":"{user}","rules":[]}`)).SaveX(ctx)
 	res, err := repo.PatchExisting(ctx, row.UserID, row.Name, false, map[string]codec.RawMessage{"message": []byte(`"{triggers:user}"`)}, row.Revision, row.ID)
@@ -81,7 +78,6 @@ func TestPatchExistingPreservesLoyaltyConfigAcrossAccountOwnershipChecks(t *test
 	for _, epoch := range []int64{0, 100, 101} {
 		t.Run(fmt.Sprint(epoch), func(t *testing.T) {
 			client, pub, repo := setup(t)
-			defer repo.Close(t.Context())
 			repo.SetAccountInstanceResolver(func(context.Context, uint64) (int64, error) { return 101, nil })
 			config := []byte(fmt.Sprintf(`{"__account_created_at":%d,"message":"{user}","watchtime_points":50}`, epoch))
 			row := client.Modules.Create().SetUserID(2001).SetName("loyalty").SetIsEnabled(false).SetRevision(0).SetConfigs(config).SaveX(t.Context())

@@ -1,0 +1,23 @@
+{
+  "label": "Editor comandi",
+  "tagline": "Gestisci i comandi personalizzati dalla chat e scegli chi può farlo.",
+  "description": "Chiunque può scrivere !cmd per avere il link alla lista pubblica dei comandi. Il tuo team può anche gestire i comandi personalizzati dalla chat: !cmd add, !cmd edit e !cmd remove modificano la lista, !cmd disable disattiva un comando mantenendo la risposta (comodo per una speedrun o uno stream mirato), !cmd enable lo riattiva e !cmd perm imposta chi può usare un comando. Apri un comando qui sotto per provarlo e scegliere chi può eseguirlo. Partono tutti dai moderatori e Tutti non è mai un'opzione. Spegni il modulo per fermare del tutto !cmd.",
+  "commands": {
+    "cmd": "Link alla tua lista pubblica dei comandi.",
+    "cmd_add_name_response": "Crea un comando personalizzato.",
+    "cmd_edit_name_response": "Modifica la risposta di un comando; le altre impostazioni restano.",
+    "cmd_remove_name": "Elimina un comando personalizzato (anche !cmd delete).",
+    "cmd_disable_name": "Disattiva un comando senza eliminarlo.",
+    "cmd_enable_name": "Riattiva un comando disattivato.",
+    "cmd_perm_name_level": "Imposta chi può usare un comando: everyone, sub, vip, mod, lead_mod o broadcaster."
+  },
+  "previews": {
+    "cmd": "@{user} esplora i comandi di {channel} qui: {url}",
+    "cmd_add_name_response": "@{user} il comando {command} è stato aggiunto",
+    "cmd_edit_name_response": "@{user} il comando {command} è stato modificato",
+    "cmd_remove_name": "@{user} il comando {command} è stato rimosso",
+    "cmd_disable_name": "@{user} il comando {command} è ora disattivato",
+    "cmd_enable_name": "@{user} il comando {command} è ora attivo",
+    "cmd_perm_name_level": "@{user} chi può usare {command} è ora impostato su {role}"
+  }
+}

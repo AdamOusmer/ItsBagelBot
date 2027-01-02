@@ -65,7 +65,7 @@ func checkLegacyEarnPointsCap(t *testing.T, repo *loyaltyrepo.Loyalty) {
 	require.NoError(t, repo.RestoreUser(t.Context(), 17, 100))
 	_, _, err := repo.BalanceAdjustViewer(t.Context(), loyaltyrepo.BalanceAdjustment{UserID: 17, ViewerID: 77, ViewerLogin: "viewer", Value: math.MaxInt64 - 5, Absolute: true})
 	require.NoError(t, err)
-	require.NoError(t, repo.ApplyEarned(t.Context(), data.LoyaltyEarnedDTO{BatchID: "points-cap", UserID: 17, Entries: []data.LoyaltyEarnEntry{
+	require.NoError(t, postEarnings(t.Context(), repo, 1, data.LoyaltyEarnedDTO{BatchID: "points-cap", UserID: 17, Entries: []data.LoyaltyEarnEntry{
 		{ViewerID: 77, Points: 10, WatchSeconds: 300},
 		{ViewerID: 78, Points: 20, WatchSeconds: 300},
 		{ViewerID: 79, Points: math.MaxInt64 - 1},
@@ -152,8 +152,8 @@ func TestApplyEarnedFoldsPerViewerAndDropsEmptyEntries(t *testing.T) {
 		{ViewerID: 9},
 	}}
 
-	require.NoError(t, repo.ApplyEarned(t.Context(), dto))
-	require.NoError(t, repo.ApplyEarned(t.Context(), dto))
+	require.NoError(t, postEarnings(t.Context(), repo, 1, dto))
+	require.NoError(t, postEarnings(t.Context(), repo, 1, dto))
 
 	for viewerID, want := range map[uint64]*earnedRow{
 		7: {login: "cool", name: "Cool", points: 150, watchSeconds: 301},

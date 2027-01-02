@@ -295,7 +295,7 @@ func TestDrawPhaseRefreshesActiveExpiry(t *testing.T) {
 	keys := testDrawKeys(t, testRoundID)
 	cleanDrawKeys(t, client, keys)
 	openTestDraw(t, client, keys)
-	require.NoError(t, Expire(ctx, client, keys.Active, 2*time.Second))
+	require.NoError(t, client.Do(ctx, ExpireCmd(client, keys.Active, 2)).Error())
 	got, err := keys.Shift(ctx, client, PhaseShift{From: testOpenPhase, To: "closing", TTL: testDrawTTL})
 	require.NoError(t, err)
 	require.True(t, got)
@@ -448,12 +448,12 @@ func TestDrawChannelWake(t *testing.T) {
 				Fields: []FieldValue{{Field: "kind", Value: tc.kind}, {Field: "phase", Value: tc.phase}}, DueAt: time.Hour})
 			require.NoError(t, err)
 			require.Equal(t, RoundOpened, code)
-			park := DrawSchedule{RoundID: testRoundID, Parked: true}
-			require.NoError(t, keys.Schedule(ctx, client, park))
+			later := DrawSchedule{RoundID: testRoundID, After: time.Hour}
+			require.NoError(t, keys.Schedule(ctx, client, later))
 
 			wake := DrawChannelWake{Active: keys.Active, Due: keys.Due, RoundPrefix: strings.TrimSuffix(keys.Round, testRoundID), Publish: keys.Due + ":wake"}
 			require.NoError(t, wake.Wake(ctx, client))
-			require.NoError(t, keys.Schedule(ctx, client, park))
+			require.NoError(t, keys.Schedule(ctx, client, later))
 
 			ids, _, err := (DueIndex{Key: keys.Due}).Lapsed(ctx, client, 1)
 			require.NoError(t, err)

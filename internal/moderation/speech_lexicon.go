@@ -4,8 +4,8 @@
 package moderation
 
 import (
+	"bytes"
 	"embed"
-	"strings"
 	"sync"
 	"unicode"
 )
@@ -46,8 +46,16 @@ var speechFloor = sync.OnceValue(func() *speechLexicon {
 
 func isNotLetter(r rune) bool { return !unicode.IsLetter(r) }
 
+func appendLetterWords(dst, skel []byte) []byte {
+	dst = append(dst, ' ')
+	for word := range bytes.FieldsFuncSeq(skel, isNotLetter) {
+		dst = append(append(dst, word...), ' ')
+	}
+	return dst
+}
+
 func speechKey(text string) string {
-	return strings.Join(strings.FieldsFunc(string(Normalize(nil, text)), isNotLetter), " ")
+	return string(bytes.TrimSpace(appendLetterWords(nil, Normalize(nil, text))))
 }
 
 func buildSpeechCategory(reason SpeechReason, terms []string) speechCategory {

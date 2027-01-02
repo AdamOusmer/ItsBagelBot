@@ -14,11 +14,11 @@ import (
 	"go.laravel.com/head"
 	"go.laravel.com/web"
 
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/rpc"
 	"ItsBagelBot/web/dashboard/handlers/public/board"
-	"ItsBagelBot/web/dashboard/kit"
 	"ItsBagelBot/web/dashboard/middleware"
 	"ItsBagelBot/web/dashboard/platform/loginresolver"
-	"ItsBagelBot/web/dashboard/platform/rpc"
 	"ItsBagelBot/web/dashboard/services"
 )
 

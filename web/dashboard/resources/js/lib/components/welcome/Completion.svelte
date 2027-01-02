@@ -2,7 +2,6 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
   import { onMount } from 'svelte';
-  import AudioOrb from '@bagel/ui/svelte/AudioOrb.svelte';
   import { prefersReducedMotion } from '@bagel/ui/lib/motion-query';
 
   let {
@@ -14,48 +13,30 @@
   } = $props();
 
   type Phase = 'drawing' | 'done' | 'leaving';
-  const CHARGE_MS = 880;
-  const ENERGY_START = 0.15;
-  const ENERGY_CHARGED = 0.6;
-
+  const DRAW_MS = 880;
   let phase = $state<Phase>('drawing');
-  let energy = $state(ENERGY_START);
 
   onMount(() => {
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    const later = (fn: () => void, delay: number) => timers.push(setTimeout(fn, delay));
-    let raf = 0;
-
-    const charge = (startedAt: number) => (now: number) => {
-      const progress = Math.min((now - startedAt) / CHARGE_MS, 1);
-      energy = ENERGY_START + (ENERGY_CHARGED - ENERGY_START) * (1 - (1 - progress) ** 3);
-      if (progress < 1) raf = requestAnimationFrame(charge(startedAt));
-    };
-
     if (prefersReducedMotion()) {
       phase = 'done';
-      energy = 1;
-      later(oncomplete, 900);
-    } else {
-      raf = requestAnimationFrame((now) => charge(now)(now));
-      later(() => { phase = 'done'; energy = 1; cancelAnimationFrame(raf); }, CHARGE_MS);
-      later(() => { phase = 'leaving'; }, 2000);
-      later(oncomplete, 2520);
+      const finish = setTimeout(oncomplete, 900);
+      return () => clearTimeout(finish);
     }
-
+    const drawn = setTimeout(() => (phase = 'done'), DRAW_MS);
+    const leave = setTimeout(() => (phase = 'leaving'), 2000);
+    const finish = setTimeout(oncomplete, 2520);
     return () => {
-      cancelAnimationFrame(raf);
-      timers.forEach(clearTimeout);
+      clearTimeout(drawn);
+      clearTimeout(leave);
+      clearTimeout(finish);
     };
   });
 </script>
 
 <div class="completion" class:done={phase === 'done'} class:leaving={phase === 'leaving'}>
-  <div class="aura" aria-hidden="true"></div>
   <div class="moment" role="status" aria-live="polite" aria-atomic="true">
     <div class="stage" aria-hidden="true">
       <span class="ripple"></span>
-      <div class="orb"><AudioOrb analyser={null} {energy} /></div>
       <svg class="ring" viewBox="0 0 100 100" fill="none">
         <circle class="track" cx="50" cy="50" r="48" />
         <circle class="progress" cx="50" cy="50" r="48" pathLength="100" />
@@ -68,7 +49,7 @@
 
 <style>
   .completion {
-    --stage: min(260px, 60vw, 42svh);
+    --stage: min(156px, 36vw, 30svh);
     position: fixed;
     inset: 0;
     z-index: var(--bb-z-overlay);
@@ -80,18 +61,6 @@
   }
 
   .completion.leaving { opacity: 0; }
-
-  .aura {
-    position: absolute;
-    width: min(88vw, 700px);
-    aspect-ratio: 1;
-    border-radius: var(--bb-radius-pill);
-    corner-shape: round;
-    background: radial-gradient(circle, rgba(var(--bb-green-glow-rgb), .16), rgba(var(--bb-tan-rgb), .07) 42%, transparent 70%);
-    transform: scale(.72);
-    opacity: 0;
-    animation: arrive-aura calc(var(--bb-dur-slow) * 2) var(--bb-ease-out-expo) both;
-  }
 
   .moment {
     position: relative;
@@ -109,23 +78,11 @@
 
   .leaving .stage { transform: scale(1.12); }
 
-  .orb {
-    position: absolute;
-    inset: 14px;
-    border-radius: var(--bb-radius-pill);
-    corner-shape: round;
-    overflow: hidden;
-    opacity: 0;
-    transform: scale(.6);
-    animation: orb-in calc(var(--bb-dur-slow) * 1.5) var(--bb-ease-out-expo) forwards;
-  }
-
   .ripple {
     position: absolute;
     inset: 0;
     border-radius: var(--bb-radius-pill);
-    corner-shape: round;
-    box-shadow: 0 0 0 1px var(--bb-tan-pale);
+    box-shadow: 0 0 0 1px var(--bb-green-glow);
     opacity: 0;
   }
   .done .ripple { animation: ripple calc(var(--bb-dur-slow) * 2) var(--bb-ease-out-expo) both; }
@@ -150,7 +107,7 @@
   .track { stroke: var(--bb-border-strong); stroke-width: .3; }
 
   .progress {
-    stroke: var(--bb-tan-pale);
+    stroke: var(--bb-green-glow);
     stroke-width: .9;
     stroke-dasharray: 100;
     stroke-dashoffset: 100;
@@ -195,8 +152,6 @@
   .leaving .label { opacity: 1; letter-spacing: 0; filter: none; transform: translate(-50%, 0); }
 
   @keyframes draw-circle { to { stroke-dashoffset: 0; } }
-  @keyframes orb-in { to { opacity: 1; transform: scale(1); } }
-  @keyframes arrive-aura { to { opacity: 1; transform: scale(1); } }
   @keyframes ripple {
     0% { opacity: .7; transform: scale(1); }
     100% { opacity: 0; transform: scale(1.6); }
@@ -206,15 +161,11 @@
     .completion,
     .stage,
     .label { transition: none; }
-    .aura,
-    .orb,
     .progress,
     .done .check,
     .leaving .check,
     .done .ripple { animation: none; }
     .ripple { display: none; }
-    .aura { opacity: 1; transform: none; }
-    .orb { opacity: 1; transform: none; }
     .progress,
     .check { stroke-dashoffset: 0; }
     .done .label { opacity: 1; letter-spacing: 0; filter: none; transform: translate(-50%, 0); }

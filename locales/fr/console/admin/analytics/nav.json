@@ -1,7 +1,6 @@
 {
   "community": "Communauté",
   "label": "Sections d'analyse",
-  "overview": "Aperçu",
   "growth": "Croissance",
   "engagement": "Activité",
   "retention": "Rétention",
@@ -10,5 +9,6 @@
   "commands": "Commandes",
   "audience": "Audience",
   "recipes": "Recettes",
-  "reliability": "Fiabilité"
+  "reliability": "Fiabilité",
+  "overlays": "Overlays"
 }

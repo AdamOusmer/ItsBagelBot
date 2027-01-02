@@ -1,0 +1,76 @@
+{
+  "tick": {
+    "fired": "Inviato",
+    "gated": "Bloccato dalla chat",
+    "stopped": "Fermato",
+    "floor": "Soglia contenuto",
+    "blank": "Vuoto",
+    "refused": "Rifiutato"
+  },
+  "opt": {
+    "plain": "Semplice",
+    "gated": "Vincolato alla chat",
+    "capped": "Limite esecuzioni",
+    "ends": "Data di fine",
+    "offline": "Consentito offline"
+  },
+  "runtime": {
+    "active": "Attivo",
+    "dormant": "Dormiente",
+    "blocked": "Bloccato",
+    "disabled": "Disabilitato",
+    "recovering": "In ripristino",
+    "degraded": "Degradato"
+  },
+  "game": {
+    "raffle": "Raffle",
+    "mraffle": "Multi-raffle",
+    "duel": "Duello",
+    "gamble": "Scommessa"
+  },
+  "flow": {
+    "gamble": "Scommessa",
+    "duel_stake": "Posta duello",
+    "transfer": "Trasferimento",
+    "adjust": "Rettifica",
+    "reward_grant": "Assegnazione ricompensa",
+    "raffle_payout": "Vincita raffle"
+  },
+  "feature": {
+    "channelpoints": "Punti canale",
+    "govee": "Govee"
+  },
+  "login": {
+    "started": "Avviato",
+    "ok": "Riuscito",
+    "declined": "Rifiutato",
+    "oauth": "Errore OAuth",
+    "state": "Stato non valido",
+    "bot": "Account bot",
+    "scope": "Permesso mancante",
+    "link": "Link non valido",
+    "retry": "Nuovo tentativo richiesto",
+    "banned": "Bannato"
+  },
+  "platform": {
+    "macos": "macOS",
+    "windows": "Windows",
+    "linux": "Linux"
+  },
+  "rule": {
+    "ip_logger": "IP logger",
+    "scam": "Truffa",
+    "phish": "Phishing",
+    "heuristic": "Euristica",
+    "block_term": "Termine bloccato",
+    "lex_hate": "Incitamento all'odio",
+    "lex_harassment": "Molestie",
+    "lex_sexual": "Contenuto sessuale",
+    "lex_profanity": "Turpiloquio",
+    "council_campaign": "Campagna Council",
+    "repeat": "Ripetizione",
+    "campaign": "Campagna",
+    "shield_mode": "Modalità scudo",
+    "other": "Altro"
+  }
+}

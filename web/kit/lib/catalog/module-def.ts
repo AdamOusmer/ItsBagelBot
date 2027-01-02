@@ -2,6 +2,8 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import type { VoiceAlertKind } from '../voice-plan';
+import type { Perm } from '../types';
+import type { MOD } from './catalog-constants.generated';
 
 export type ModuleFieldType = 'text' | 'textarea' | 'number' | 'select' | 'toggle' | 'timezone';
 
@@ -13,20 +15,8 @@ export interface ModuleField {
   help?: string;
   options?: readonly { value: string; label: string }[];
   hidden?: boolean;
-  followsLevel?: boolean;
   defaultOn?: boolean;
   requires?: string;
-}
-
-export const AUTOMOD_LEVEL_DEFAULTS: Record<string, Record<string, boolean>> = {
-  none: { harassment: false, sexual: false, profanity: false, style: false, links: false },
-  basic: { harassment: true, sexual: false, profanity: false, style: false, links: false },
-  moderate: { harassment: true, sexual: true, profanity: false, style: true, links: true },
-  strict: { harassment: true, sexual: true, profanity: true, style: true, links: true }
-};
-
-export function automodToggleDefault(level: string, key: string): boolean {
-  return (AUTOMOD_LEVEL_DEFAULTS[level] ?? AUTOMOD_LEVEL_DEFAULTS.moderate)[key] ?? false;
 }
 
 export interface ReplyToken {
@@ -67,7 +57,7 @@ export interface ModuleReply {
 export interface ModuleCommandInfo {
   trigger: string;
   summary: string;
-  perm?: 'mod' | 'lead_mod';
+  perm?: Extract<Perm, 'mod' | 'lead_mod'>;
   aliases?: readonly string[];
   permKey?: string;
   enableKey?: string;
@@ -75,8 +65,10 @@ export interface ModuleCommandInfo {
   preview?: string;
 }
 
+export type ModuleId = (typeof MOD)[keyof typeof MOD];
+
 export interface ModuleDef {
-  id: string;
+  id: ModuleId;
   label: string;
   tagline: string;
   description: string;
@@ -89,9 +81,10 @@ export interface ModuleDef {
   replies: readonly ModuleReply[];
   commands?: readonly ModuleCommandInfo[];
   settings?: readonly ModuleField[];
-  parent?: string;
+  parent?: ModuleId;
   href?: string;
   delegateSections?: readonly string[];
+  ownerOnly?: boolean;
 }
 
 export interface BuiltinCommandDef {
@@ -103,7 +96,7 @@ export interface BuiltinCommandDef {
   preview: string;
   previewArgs?: string;
   defaultActive: boolean;
-  defaultPerm: 'everyone' | 'sub' | 'vip' | 'mod' | 'lead_mod' | 'broadcaster';
+  defaultPerm: Perm;
   defaultCooldown: number;
   liveOnly: boolean;
   editable?: boolean;
@@ -116,6 +109,7 @@ export interface BuiltinCommandDef {
 }
 
 export function moduleDelegateSections(def: ModuleDef): readonly string[] {
+  if (def.ownerOnly) return [];
   return def.delegateSections ?? ['modules'];
 }
 

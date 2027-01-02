@@ -5,6 +5,7 @@ package engine
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -13,7 +14,6 @@ import (
 	catalog "ItsBagelBot/internal/domain/analytics"
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/internal/domain/validate"
-	"ItsBagelBot/internal/domain/voiceplan"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/internal/utils"
 	autocore "ItsBagelBot/pkg/automation"
@@ -23,41 +23,30 @@ import (
 	"go.uber.org/zap"
 )
 
-func (p *Pipeline) dispatchCommand(ctx context.Context, c *module.Context, views map[string]projection.ModuleView, emit module.Emit) error {
+func (p *Pipeline) dispatchCommand(ctx context.Context, c *module.Context, intent commandIntent, emit module.Emit) error {
 	before := c.Emitted
 	defer func() { c.CommandAnswered = c.Emitted > before }()
-	input, ok := parseCommand(c.Env.Text)
-	if !ok {
+	input, name, owners := intent.input, intent.name, intent.owners
+	if c.Env.Trial() && !trialCommand(owners) {
 		return nil
 	}
-	name := strings.ToLower(input.name)
-	owners, num := p.registry.resolveOwners(name)
-	if c.Env.Origin == "trial" && !trialCommand(owners, name) {
-		return nil
-	}
-	p.bindCommand(c, views, name)
-	if bc, ok := p.claimOwner(ctx, owners, views, c); ok {
+	c.Command = name
+	if bc, ok := p.claimOwner(ctx, intent, c); ok {
 		emittedBefore := c.Emitted
-		err := p.runBaked(ctx, c, bakedCommand{cmd: bc.Cmd, num: num, args: input.args}, emit)
+		err := p.runBaked(ctx, c, bakedCommand{cmd: bc.Cmd, num: intent.num, args: input.args}, emit)
 		return p.finishBaked(ctx, c, bakedRun{bc: bc, emittedBefore: emittedBefore, err: err})
 	}
-	if c.Env.Origin == "trial" {
+	if c.Env.Trial() {
 		return nil
 	}
 	claimed, err := p.runCustom(ctx, c, input.args, emit)
 	if claimed || err != nil {
 		return err
 	}
-	p.runAutomationCommand(ctx, c, recipeCommand{input: input, views: views}, emit)
-	return nil
-}
-
-func (p *Pipeline) bindCommand(c *module.Context, views map[string]projection.ModuleView, name string) {
-	c.Command = name
-	c.SpeechPolicy = automodConfigFrom(views, false).SpeechPolicy
-	if name == voiceplan.ChatCommand {
-		c.BlocksText = automodConfigFrom(views, false).BlocksText
+	if intent.plan.automations {
+		p.runAutomationCommand(ctx, c, input, emit)
 	}
+	return nil
 }
 
 type bakedRun struct {
@@ -73,44 +62,52 @@ func (p *Pipeline) finishBaked(ctx context.Context, c *module.Context, r bakedRu
 	return r.err
 }
 
-func trialCommand(owners []BoundCommand, name string) bool {
-	return (len(owners) > 0 && owners[0].Owner.Trial) || trialReadOnlyCommand(name)
+func trialCommand(owners []BoundCommand) bool {
+	return (len(owners) > 0 && owners[0].Owner.Trial) || slices.ContainsFunc(owners, trialReadOnly)
 }
 
-func (p *Pipeline) claimOwner(ctx context.Context, owners []BoundCommand, views map[string]projection.ModuleView, c *module.Context) (BoundCommand, bool) {
+func trialReadOnly(owner BoundCommand) bool { return owner.Cmd.TrialReadOnly }
+
+func (p *Pipeline) claimOwner(ctx context.Context, intent commandIntent, c *module.Context) (BoundCommand, bool) {
+	owners := intent.owners
 	if len(owners) == 0 {
 		return BoundCommand{}, false
 	}
-	c.ModuleLookup = p.moduleLookup(views, c)
-	c.TriggerDisabledLookup = p.triggerDisabledLookup(views)
+	c.ModuleLookup = p.moduleLookup(intent.plan.views, c)
+	c.TriggerDisabledLookup = intent.plan.disabled
 	declined := -1
-	for i, bc := range owners {
-		if !p.ownerActive(bc.Owner, views, c) {
+	for i := range owners {
+		bc := &owners[i]
+		if !intent.plan.ownerActive(&bc.Owner, c) {
 			continue
 		}
 		if bc.Cmd.When == nil || bc.Cmd.When(ctx, c) {
-			return bc, true
+			return *bc, true
 		}
 		if declined < 0 && !bc.Cmd.Yield {
 			declined = i
 		}
 	}
-	return p.fallbackOwner(owners, views, c, declined)
+	return intent.fallbackOwner(declined, c)
 }
 
-func (p *Pipeline) ownerActive(owner module.Module, views map[string]projection.ModuleView, c *module.Context) bool {
-	if !p.enabled(owner, views, c) {
-		return false
-	}
-	return owner.Kind == module.KindCore || !triggerDisabled(c.Config, module.TriggerName(c.Command))
-}
-
-func (p *Pipeline) fallbackOwner(owners []BoundCommand, views map[string]projection.ModuleView, c *module.Context, declined int) (BoundCommand, bool) {
+func (intent *commandIntent) fallbackOwner(declined int, c *module.Context) (BoundCommand, bool) {
 	if declined < 0 {
 		return BoundCommand{}, false
 	}
-	p.enabled(owners[declined].Owner, views, c)
-	return owners[declined], true
+	fallback := &intent.owners[declined]
+	enableModule(&fallback.Owner, intent.plan.views, c)
+	return *fallback, true
+}
+
+func (plan *chatPlan) ownerActive(owner *module.Module, c *module.Context) bool {
+	if !enableModule(owner, plan.views, c) {
+		return false
+	}
+	if len(c.Config) == 0 {
+		return true
+	}
+	return !c.TriggerDisabled(module.ModuleName(owner.Name), module.TriggerName(c.Command))
 }
 
 func (p *Pipeline) moduleLookup(views map[string]projection.ModuleView, c *module.Context) func(string) bool {
@@ -120,29 +117,9 @@ func (p *Pipeline) moduleLookup(views map[string]projection.ModuleView, c *modul
 			return false
 		}
 		config := c.Config
-		on := p.enabled(m, views, c)
+		on := enableModule(&m, views, c)
 		c.Config = config
 		return on
-	}
-}
-
-func (p *Pipeline) triggerDisabledLookup(views map[string]projection.ModuleView) func(module.ModuleName, module.TriggerName) bool {
-	return func(name module.ModuleName, trigger module.TriggerName) bool {
-		mv, ok := views[string(name)]
-		return ok && triggerDisabled(mv.Configs, trigger)
-	}
-}
-
-func trialReadOnlyCommand(name string) bool {
-	// Followage and uptime require registered-channel admission in Outgress.
-	// Trial chat must stop here instead of issuing lookups that cannot succeed.
-	switch name {
-	case "ping", "itsbagelbot", "clip", "accountage",
-		"bagels", "fed", "bagelcount", "bagelboard", "feedboard", "bagellb",
-		"title", "settitle", "game", "setgame", "tags", "settags", "commercial", "ad", "marker":
-		return true
-	default:
-		return false
 	}
 }
 
@@ -193,10 +170,11 @@ func (p *Pipeline) runCustom(ctx context.Context, c *module.Context, args string
 		return false, err
 	}
 
+	required, _ := module.ParsePerm(cc.Perm)
 	pass, err := p.gate(ctx, c, gateRule{
 		name:          strings.ToLower(cc.Name),
 		allowedUserID: cc.AllowedUserID,
-		perm:          module.ParsePerm(cc.Perm),
+		perm:          required,
 		liveOnly:      cc.StreamOnlineOnly,
 		cooldown:      time.Duration(cc.Cooldown) * time.Second,
 		userCooldown:  time.Duration(cc.UserCooldown) * time.Second,
@@ -222,7 +200,7 @@ func (p *Pipeline) runCustom(ctx context.Context, c *module.Context, args string
 		return true, err
 	}
 
-	p.recordUse(ctx, c, cc.Name)
+	p.recordUse(ctx, c, cc)
 	id := c.BroadcasterID
 	p.recordCommandAnalytics(ctx, c, func(ctx context.Context) {
 		p.analytics.AddContext(ctx, catalog.CommandUses, 1, catalog.CustomCommand)
@@ -265,12 +243,12 @@ func validCounterStep(n int64) bool {
 	return n != 0 && n <= counterStepMax && n >= -counterStepMax
 }
 
-func (p *Pipeline) recordUse(ctx context.Context, c *module.Context, name string) {
+func (p *Pipeline) recordUse(ctx context.Context, c *module.Context, command projection.Command) {
 	if p.uses == nil {
 		return
 	}
 	err := p.dedup.Effect(ctx, EffectRef{Identity: EventIdentity(&c.Env), Effect: effectUse}, func(ctx context.Context) error {
-		p.uses.RecordContext(ctx, useKey{userID: c.BroadcasterID, name: name})
+		p.uses.RecordContext(ctx, useKey{userID: c.BroadcasterID, name: command.Name, commandID: command.CommandID})
 		return nil
 	})
 	idempotency.Fail(ctx, err)
@@ -309,6 +287,7 @@ func (p *Pipeline) emitPreparedResponse(c *module.Context, outputs []module.Outp
 
 func (p *Pipeline) prepareCommand(o module.Output) (module.Output, bool) {
 	Translate(&o)
+	capEmitText(&o)
 	return o, !isEmptyAction(&o) && !p.floorSuppressed(&o)
 }
 
@@ -374,10 +353,16 @@ func (p *Pipeline) appendChatLines(dst []module.Output, o module.Output) []modul
 }
 
 func (p *Pipeline) claimedCounterValue(ctx context.Context, c *module.Context, b CounterBump) string {
-	bump := func() (int64, error) {
-		return p.loyalty.CounterBump(ctx, b)
-	}
-	fail := func(err error) string {
+	text, applied := "", false
+	err := p.dedup.Effect(ctx, EffectRef{Identity: EventIdentity(&c.Env), Effect: CounterEffect(b.Name)}, func(ctx context.Context) error {
+		value, known, err := p.loyalty.CounterBump(ctx, b)
+		if known {
+			text = strconv.FormatInt(value, 10)
+		}
+		applied = err == nil
+		return err
+	})
+	if err != nil {
 		idempotency.Fail(ctx, err)
 		p.log.Warn("counter token bump failed",
 			module.BIDField(c.BroadcasterID),
@@ -385,25 +370,6 @@ func (p *Pipeline) claimedCounterValue(ctx context.Context, c *module.Context, b
 			zap.Error(err),
 		)
 		return ""
-	}
-	if p.dedup == nil {
-		value, err := bump()
-		if err != nil {
-			return fail(err)
-		}
-		return strconv.FormatInt(value, 10)
-	}
-	var value int64
-	applied := false
-	err := p.dedup.Effect(ctx, EffectRef{Identity: EventIdentity(&c.Env), Effect: CounterEffect(b.Name)}, func(effectCtx context.Context) error {
-		var err error
-		value, err = p.loyalty.CounterBump(effectCtx, b)
-		applied = err == nil
-		return err
-	})
-	if err != nil {
-		idempotency.Fail(ctx, err)
-		return fail(err)
 	}
 	if !applied {
 		return CounterPeekValue(ctx, p.loyalty, CounterTarget{
@@ -413,7 +379,7 @@ func (p *Pipeline) claimedCounterValue(ctx context.Context, c *module.Context, b
 			Command:       b.Command,
 		})
 	}
-	return strconv.FormatInt(value, 10)
+	return text
 }
 
 func firstArg(args string) string {
@@ -442,7 +408,7 @@ func (p *Pipeline) gate(ctx context.Context, c *module.Context, r gateRule) (boo
 		p.recordBlocked(ctx, c, "offline", err)
 		return false, err
 	}
-	if c.Env.Origin == "trial" {
+	if c.Env.Trial() {
 		return true, nil
 	}
 	ok, err := p.cooldownOK(ctx, c, r)
@@ -463,7 +429,10 @@ func (p *Pipeline) liveOK(ctx context.Context, c *module.Context, liveOnly bool)
 	if !liveOnly {
 		return true, nil
 	}
-	return p.live.IsLive(ctx, c.BroadcasterID)
+	if c.Env.Trial() {
+		return p.live.IsLive(ctx, c.BroadcasterID)
+	}
+	return p.live.IsLiveAdmitted(ctx, c.BroadcasterID)
 }
 
 // Both windows are claimed together or not at all, so a viewer still inside
@@ -475,23 +444,23 @@ func (p *Pipeline) cooldownOK(ctx context.Context, c *module.Context, r gateRule
 	case r.userCooldown <= 0:
 		return p.cooldown.Allow(ctx, cooldownKey(c.BroadcasterID, r.name), r.cooldown)
 	case r.cooldown <= 0:
-		return p.cooldown.Allow(ctx, r.viewerCooldownKey(c), r.userCooldown)
+		return p.cooldown.Allow(ctx, ViewerCooldownKey(c, r.name), r.userCooldown)
 	default:
 		return p.cooldown.AllowAll(ctx, []CooldownWindow{
 			{Key: cooldownKey(c.BroadcasterID, r.name), TTL: r.cooldown},
-			{Key: r.viewerCooldownKey(c), TTL: r.userCooldown},
+			{Key: ViewerCooldownKey(c, r.name), TTL: r.userCooldown},
 		})
 	}
 }
 
-func (r gateRule) viewerCooldownKey(c *module.Context) string {
+func ViewerCooldownKey(c *module.Context, name string) string {
 	buf := GetBuf()
 	buf = append(buf, "cooldown:cmduser:"...)
 	buf = strconv.AppendUint(buf, c.BroadcasterID, 10)
 	buf = append(buf, ':')
 	buf = append(buf, c.Env.ChatterUserID...)
 	buf = append(buf, ':')
-	buf = append(buf, r.name...)
+	buf = append(buf, name...)
 	key := string(buf)
 	PutBuf(buf)
 	return key

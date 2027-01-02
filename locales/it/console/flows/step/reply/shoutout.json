@@ -1,0 +1,6 @@
+{
+  "label": "Shoutout",
+  "summary": "Promuovi un canale su Twitch",
+  "keywords": "shoutout so promuovi canale raid",
+  "field": { "target": { "label": "Login canale" } }
+}

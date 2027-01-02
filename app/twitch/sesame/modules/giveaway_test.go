@@ -5,17 +5,15 @@ package modules
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	"ItsBagelBot/app/twitch/sesame/automod"
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/engine/draw"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 
 	"github.com/stretchr/testify/require"
@@ -103,19 +101,19 @@ func TestGiveawayProcess(t *testing.T) {
 	}
 }
 
-const blockedGiveawayPrize = "blocked prize"
+const blockedGiveawayPrize = "grabify.link"
 
 func (tc giveawayChatCase) run(t *testing.T) {
 	store := &giveawayChatDraw{busy: tc.busy, openErr: tc.openErr}
 	pub := &variablePublisher{}
 	proj := &fakeProj{modules: []projection.ModuleView{
-		enabledVariables(engine.LoyaltyModuleName, ""),
-		enabledVariables(engine.GiveawayModuleName, `{"defaultPrize":"Mystery box","winners":2,"claimSeconds":0,
+		enabledVariables(catalog.ModLoyalty, ""),
+		enabledVariables(catalog.ModGiveaway, `{"defaultPrize":"Mystery box","winners":2,"claimSeconds":0,
    "openedMessage":"{giveaway:prize}, {giveaway:count} winners. {giveaway:requirements}",
    "presets":[{"name":"regulars","rules":{"min_follow_days":7}},{"name":"points","rules":{"min_points":100}}]}`),
 	}}
 	log := zap.NewNop()
-	deps := engine.Deps{Draw: store, Pub: pub, Proj: proj, Log: log, LoyaltyTick: giveawayChatWatch{}, Automod: giveawayTestGate(t)}
+	deps := engine.Deps{Draw: store, Pub: pub, Proj: proj, Log: log, LoyaltyTick: giveawayChatWatch{}}
 	pipe := engine.NewPipeline(deps, engine.NewRegistry(log, Giveaway(deps)), engine.Config{OutgressStandard: "outgress.standard"})
 	t.Cleanup(pipe.Close)
 	command := tc.command
@@ -157,17 +155,6 @@ func (tc giveawayChatCase) check(t *testing.T, store *giveawayChatDraw, reply st
 	require.Contains(t, reply, tc.reply)
 }
 
-func giveawayTestGate(t *testing.T) *automod.Gate {
-	t.Helper()
-	dir := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "hate.txt"), []byte(blockedGiveawayPrize+"\n"), 0600))
-	lexicon, err := automod.LoadLexiconDir(dir)
-	require.NoError(t, err)
-	gate := automod.New()
-	gate.SetLexicon(lexicon)
-	return gate
-}
-
 type giveawayVariableDraw struct {
 	engine.DrawStore
 	round draw.RoundView
@@ -187,7 +174,7 @@ func TestGiveawayRecipeTokensProcess(t *testing.T) {
 		{"settling", draw.PhaseSettling, `^closed 0 0$`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			views := []projection.ModuleView{enabledVariables(engine.GiveawayModuleName, "")}
+			views := []projection.ModuleView{enabledVariables(catalog.ModGiveaway, "")}
 			response := "{giveaway:prize|closed} {giveaway:count|0} {giveaway:left|0}"
 			got := runVariableCommand(t, response, views, &fakeGossip{}, func(d *engine.Deps) {
 				d.Draw = giveawayVariableDraw{round: draw.RoundView{Entries: 6, Round: draw.Round{
@@ -220,7 +207,7 @@ func TestGiveawayAnnouncements(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			pub := &variablePublisher{}
-			proj := &fakeProj{modules: []projection.ModuleView{enabledVariables(engine.GiveawayModuleName, tc.config)}}
+			proj := &fakeProj{modules: []projection.ModuleView{enabledVariables(catalog.ModGiveaway, tc.config)}}
 			core, logs := observer.New(zap.WarnLevel)
 			announcer := engine.NewDrawAnnouncer(engine.AnnouncementConfig{Proj: proj, Pub: pub}, zap.New(core), nil)
 			round := draw.Round{Channel: 2, Terms: draw.Terms{Kind: draw.KindGiveaway, Prize: draw.Prize{Item: "Game"}, ClaimWindow: tc.claim}}

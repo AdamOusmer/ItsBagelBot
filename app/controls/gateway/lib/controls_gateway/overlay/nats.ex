@@ -3,6 +3,7 @@
 
 defmodule ControlsGateway.Overlay.Nats do
   alias ControlsGateway.OverlayRequest
+  alias ControlsGateway.Overlays.Protocol
   alias ControlsGateway.Tts.Session
   alias Platform.Cache
   alias Platform.Nats.Planes
@@ -10,16 +11,24 @@ defmodule ControlsGateway.Overlay.Nats do
   @resolve "rpc.internal.projector.overlays.resolve"
   @cache :overlay_resolve
 
-  def resolve(hash) do
-    case Cache.get_or_load(@cache, hash, fn -> fetch(hash) end) do
-      {:ok, :not_found} -> {:not_found, :unknown_token}
+  def resolve(hash), do: lookup(hash, %{token_hash: hash}, :unknown_token)
+
+  # The key must match overlaysrpc.OwnerKey, or invalidations stop reaching this cache.
+  def resolve_owner(user_id, template) do
+    body = %{user_id: Integer.to_string(user_id), template: template}
+    lookup("owner:#{user_id}:#{template}", body, :no_overlay)
+  end
+
+  defp lookup(key, body, missing) do
+    case Cache.get_or_load(@cache, key, fn -> fetch(body) end) do
+      {:ok, :not_found} -> {:not_found, missing}
       {:ok, overlay} -> {:ok, overlay}
       {:error, reason} -> {:unavailable, reason}
     end
   end
 
-  defp fetch(hash) do
-    case OverlayRequest.request(&Planes.request/1, @resolve, %{token_hash: hash}) do
+  defp fetch(body) do
+    case OverlayRequest.request(&Planes.request/1, @resolve, body) do
       {:ok, %{"code" => "not_found"}} -> {:ok, :not_found}
       {:ok, %{"code" => code} = reply} when code not in [nil, ""] -> unavailable(reply)
       {:ok, reply} -> overlay(reply)
@@ -29,12 +38,24 @@ defmodule ControlsGateway.Overlay.Nats do
 
   def check(session) do
     case resolve(session.token_hash) do
-      {:ok, %{allowed: false}} -> {:denied, :alpha_required}
-      {:ok, overlay} -> {:ok, overlay}
-      {:not_found, _reason} -> {:denied, :not_found}
-      {:unavailable, _reason} -> :unavailable
+      {:ok, %{allowed: false}} ->
+        {:denied, :alpha_required}
+
+      {:ok, %{document: document} = overlay} ->
+        if supported?(document), do: {:ok, overlay}, else: {:denied, :not_found}
+
+      {:not_found, _reason} ->
+        {:denied, :not_found}
+
+      {:unavailable, _reason} ->
+        :unavailable
     end
   end
+
+  defp supported?(%{"kind" => "system", "template" => template} = document),
+    do: Protocol.template?(template) or ControlsGateway.Chat.wanted?(document)
+
+  defp supported?(document), do: ControlsGateway.Chat.wanted?(document)
 
   defp overlay(reply) do
     with %{
@@ -58,7 +79,8 @@ defmodule ControlsGateway.Overlay.Nats do
          revision: revision,
          allowed: allowed,
          document: document,
-         premium: premium
+         premium: premium,
+         usage: usage(reply["usage"])
        }}
     else
       _ -> {:error, :invalid_reply}
@@ -69,5 +91,10 @@ defmodule ControlsGateway.Overlay.Nats do
   defp document(false, _document), do: {:ok, nil}
   defp document(_allowed, _document), do: :error
 
-  defp unavailable(reason), do: {:error, inspect(reason, limit: 5)}
+  defp usage(%{"section" => section, "kind" => kind, "variant" => variant}),
+    do: %{section: section, kind: kind, variant: variant}
+
+  defp usage(_usage), do: nil
+
+  defp unavailable(reason), do: {:error, Platform.LogFormatter.reason(reason)}
 end

@@ -4,6 +4,7 @@ package engine
 import (
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/channelruntime"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/lifecycle"
 	"context"
 	"go.uber.org/zap"
@@ -19,14 +20,17 @@ func (p *Pipeline) runtimeAdmission(ctx context.Context, broadcasterID uint64) (
 }
 
 func isStreamLifecycle(eventType string) bool {
-	return eventType == "stream.online" || eventType == "stream.offline"
+	return eventType == eventsub.StreamOnline || eventType == eventsub.StreamOffline
 }
 
 func (p *Pipeline) recordActivity(ctx context.Context, mctx *module.Context, emission *emitState, at time.Time) {
 	if p.runtime == nil || isStreamLifecycle(mctx.Env.Type) {
 		return
 	}
-	if !mctx.Engaged && emission.ordinal == 0 {
+	if emission.wakeAttempted {
+		return
+	}
+	if !mctx.Engaged && emission.accepted == 0 {
 		return
 	}
 	activity := channelruntime.Activity{EventID: mctx.Env.EventID, At: at}
@@ -46,17 +50,18 @@ func (s *emitState) outputCanWake() bool {
 }
 
 func (p *Pipeline) wakeForOutput(ctx context.Context, state *emitState) (bool, error) {
+	if state.wakeAttempted {
+		return state.admission.AllowsRuntime(), nil
+	}
 	if p.runtime == nil || !state.outputCanWake() {
 		return true, nil
 	}
 	activity := channelruntime.Activity{EventID: state.env.EventID, At: time.Now()}
+	state.wakeAttempted = true
 	next, err := p.runtime.Engage(ctx, state.mctx.BroadcasterID, state.admission, activity)
 	if err != nil {
 		return false, err
 	}
-	if !next.AllowsRuntime() {
-		return false, nil
-	}
 	state.admission = next
-	return true, nil
+	return next.AllowsRuntime(), nil
 }

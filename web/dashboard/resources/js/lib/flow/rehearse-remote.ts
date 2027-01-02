@@ -20,4 +20,13 @@ const sortedKeys = (_key: string, value: unknown) =>
     ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)))
     : value;
 
-export const sameScenario = (a: unknown, b: unknown): boolean => JSON.stringify(a, sortedKeys) === JSON.stringify(b, sortedKeys);
+export const scenarioKey = (value: unknown): string => JSON.stringify(value, sortedKeys);
+
+export const sameScenario = (a: unknown, b: unknown): boolean => scenarioKey(a) === scenarioKey(b);
+
+export type RehearsalStatus = 'ready' | 'pending' | 'failed';
+
+export function rehearsalStatusOf(run: RehearsalRun | null, result: RehearsalResult | null, answered: boolean): RehearsalStatus {
+  if (!run || result) return 'ready';
+  return answered ? 'failed' : 'pending';
+}

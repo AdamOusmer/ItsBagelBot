@@ -4,15 +4,22 @@
 package services
 
 import (
+	"cmp"
 	"context"
+	"reflect"
+	"slices"
+	"strconv"
 	"strings"
 
 	"go.uber.org/zap"
 
+	domainrpc "ItsBagelBot/internal/domain/rpc"
+	contract "ItsBagelBot/internal/domain/rpc/projection"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
-)
 
-const ChannelPointsModule = "channelpoints"
+	"ItsBagelBot/web/console/platform/rpc"
+)
 
 type (
 	RewardAction   string
@@ -109,8 +116,10 @@ func BlankReward() Reward {
 }
 
 type RewardsView struct {
-	Enabled bool     `json:"enabled"`
-	Rewards []Reward `json:"rewards"`
+	raw      []codec.RawMessage
+	revision int
+	Enabled  bool     `json:"enabled"`
+	Rewards  []Reward `json:"rewards"`
 }
 
 type RewardResult struct {
@@ -128,8 +137,13 @@ func isJSONObject(raw codec.RawMessage) bool {
 	return false
 }
 
-func decodeRewards(stored any) []Reward {
-	encoded, _ := codec.Marshal(map[string]any{"rewards": stored})
+func decodeReward(raw codec.RawMessage) (Reward, error) {
+	reward := BlankReward()
+	err := codec.Unmarshal(raw, &reward)
+	return reward, err
+}
+
+func decodeRewards(encoded codec.RawMessage) []Reward {
 	var configs struct {
 		Rewards []codec.RawMessage `json:"rewards"`
 	}
@@ -139,32 +153,41 @@ func decodeRewards(stored any) []Reward {
 		if !isJSONObject(raw) {
 			continue
 		}
-		reward := BlankReward()
-		_ = codec.Unmarshal(raw, &reward)
+		reward, _ := decodeReward(raw)
 		rewards = append(rewards, reward)
 	}
 	return rewards
 }
 
 func (s *Services) ReadRewards(ctx context.Context, userID string) (RewardsView, error) {
-	blob, err := s.ReadModuleBlob(ctx, userID, ChannelPointsModule)
+	rows, err := s.ListModules(ctx, userID)
 	if err != nil {
 		return RewardsView{}, err
 	}
-	return RewardsView{Enabled: blob.Enabled, Rewards: decodeRewards(blob.Configs["rewards"])}, nil
+	row := ModuleRow(rows, catalog.ModChannelpoints)
+	if row == nil {
+		return RewardsView{Rewards: []Reward{}}, nil
+	}
+	return RewardsView{Enabled: row.IsEnabled, Rewards: decodeRewards(row.Configs)}, nil
 }
 
-func (s *Services) writeRewards(ctx context.Context, userID string, enabled bool, rewards []Reward) error {
-	var value any
-	if len(rewards) > 0 {
-		value = rewards
+func (s *Services) editRewards(ctx context.Context, userID string, edit func(*RewardsView)) error {
+	patch := func(rows []contract.ModuleView) (ModulePatch, error) {
+		view, err := editableRewards(rows)
+		if err != nil {
+			return ModulePatch{}, err
+		}
+		edit(&view)
+		var value any
+		if len(view.Rewards) > 0 {
+			value = view.Rewards
+		}
+		return ModulePatch{IsEnabled: view.Enabled, Partial: map[string]any{"rewards": value}}, nil
 	}
-	_, err := s.PatchModule(ctx, ModulePatch{
-		UserID:    userID,
-		Name:      ChannelPointsModule,
-		IsEnabled: enabled,
-		Partial:   map[string]any{"rewards": value},
-	})
+	err := s.editModule(ctx, userID, catalog.ModChannelpoints, patch)
+	if rpc.CodeOf(err) == rpc.CodeConflict {
+		return s.editModule(ctx, userID, catalog.ModChannelpoints, patch)
+	}
 	return err
 }
 
@@ -187,52 +210,211 @@ func (s *Services) CreateReward(ctx context.Context, userID string, draft Reward
 		return RewardResult{Failure: failure}, err
 	}
 	created := mergeTwitch(remote, draft)
-	current, err := s.ReadRewards(ctx, userID)
+	err = s.editRewards(ctx, userID, func(view *RewardsView) {
+		view.Enabled = len(view.Rewards) == 0 || view.Enabled
+		view.Rewards = append(view.Rewards, created)
+	})
 	if err != nil {
-		return RewardResult{}, err
-	}
-	enabled := len(current.Rewards) == 0 || current.Enabled
-	if err := s.writeRewards(ctx, userID, enabled, append(current.Rewards, created)); err != nil {
 		return RewardResult{}, err
 	}
 	s.ensureRewardCounter(ctx, userID, created)
 	return RewardResult{Reward: &created}, s.PublishEventSubEnsureOptional(ctx, userID)
 }
 
-func replaceOrAppend(rewards []Reward, updated Reward) []Reward {
-	for i := range rewards {
-		if rewards[i].ID == updated.ID {
-			if updated.Extra == nil {
-				updated.Extra = rewards[i].Extra
-			}
-			rewards[i] = updated
-			return rewards
-		}
+func replaceReward(rewards []Reward, updated Reward) []Reward {
+	at := slices.IndexFunc(rewards, func(r Reward) bool { return r.ID == updated.ID })
+	if at < 0 {
+		return rewards
 	}
-	return append(rewards, updated)
+	if updated.Extra == nil {
+		updated.Extra = rewards[at].Extra
+	}
+	rewards[at] = updated
+	return rewards
+}
+
+func (s *Services) missingReward(ctx context.Context, userID string, id RewardID) (*RewardFailure, error) {
+	stored, err := s.RewardsForEditing(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if _, found := stored.FindReward(id); !found {
+		return &RewardFailure{Code: domainrpc.CodeNotFound}, nil
+	}
+	return nil, nil
 }
 
 func (s *Services) UpdateReward(ctx context.Context, userID string, draft Reward) (RewardResult, error) {
 	if draft.ID == "" {
 		return RewardResult{Failure: &RewardFailure{Error: "missing reward id"}}, nil
 	}
+	if failure, err := s.missingReward(ctx, userID, RewardID(draft.ID)); failure != nil || err != nil {
+		return RewardResult{Failure: failure}, err
+	}
 	remote, failure, err := s.remoteReward(ctx, rewardUpdate, rewardRequest(userID, RewardID(draft.ID), toWire(draft)))
 	if err != nil || failure != nil {
 		return RewardResult{Failure: failure}, err
 	}
 	updated := mergeTwitch(remote, draft)
-	current, err := s.ReadRewards(ctx, userID)
+	err = s.editRewards(ctx, userID, func(view *RewardsView) { view.Rewards = replaceReward(view.Rewards, updated) })
 	if err != nil {
-		return RewardResult{}, err
-	}
-	if err := s.writeRewards(ctx, userID, current.Enabled, replaceOrAppend(current.Rewards, updated)); err != nil {
 		return RewardResult{}, err
 	}
 	s.ensureRewardCounter(ctx, userID, updated)
 	return RewardResult{Reward: &updated}, nil
 }
 
+func (v RewardsView) FindReward(id RewardID) (Reward, bool) {
+	for _, reward := range v.Rewards {
+		if reward.ID == string(id) {
+			return reward, true
+		}
+	}
+	return Reward{}, false
+}
+
+func (s *Services) RewardsForEditing(ctx context.Context, userID string) (RewardsView, error) {
+	rows, err := s.ListModulesForEditing(ctx, userID)
+	if err != nil {
+		return RewardsView{}, err
+	}
+	return editableRewards(rows)
+}
+
+func editableRewards(rows []contract.ModuleView) (RewardsView, error) {
+	row := ModuleRow(rows, catalog.ModChannelpoints)
+	if row == nil {
+		return RewardsView{}, nil
+	}
+	if len(row.Configs) == 0 {
+		return RewardsView{Enabled: row.IsEnabled, revision: row.Revision}, nil
+	}
+	var stored struct {
+		Rewards  []codec.RawMessage `json:"rewards"`
+		Revision int                `json:"__rev"`
+	}
+	if err := codec.Unmarshal(row.Configs, &stored); err != nil {
+		return RewardsView{}, err
+	}
+	view := RewardsView{Enabled: row.IsEnabled, raw: stored.Rewards, revision: cmp.Or(row.Revision, stored.Revision)}
+	view.Rewards = make([]Reward, 0, len(stored.Rewards))
+	for _, raw := range stored.Rewards {
+		reward, err := decodeReward(raw)
+		if err != nil {
+			return RewardsView{}, err
+		}
+		view.Rewards = append(view.Rewards, reward)
+	}
+	return view, nil
+}
+
+func (s *Services) pushVisibility(ctx context.Context, userID string, id RewardID, visible bool) (*RewardFailure, error) {
+	request := rewardRequest(userID, id, nil)
+	request.IsEnabled = &visible
+	reply, err := s.CallReward(ctx, rewardUpdate, request)
+	if err != nil {
+		return nil, err
+	}
+	return rewardRefusal(reply)
+}
+
+func (s *Services) SetRewardVisibility(ctx context.Context, userID string, current RewardsView, target Reward) (RewardResult, error) {
+	if failure, err := s.pushVisibility(ctx, userID, RewardID(target.ID), target.IsEnabled); failure != nil || err != nil {
+		return RewardResult{Failure: failure}, err
+	}
+	result, err := s.patchVisibility(ctx, userID, current, target)
+	if err != nil || !result.Conflict {
+		return RewardResult{Reward: &target}, err
+	}
+	latest, err := s.RewardsForEditing(ctx, userID)
+	if err != nil {
+		return RewardResult{}, err
+	}
+	return s.reconcileVisibility(ctx, userID, latest, visibilityChange{revision: current.revision, target: target})
+}
+
+type visibilityChange struct {
+	revision int
+	target   Reward
+}
+
+func (s *Services) reconcileVisibility(ctx context.Context, userID string, latest RewardsView, change visibilityChange) (RewardResult, error) {
+	conflict := RewardResult{Failure: &RewardFailure{Code: domainrpc.CodeConflict}}
+	if latest.revision <= change.revision {
+		return conflict, nil
+	}
+	target := change.target
+	reward, ok := latest.FindReward(RewardID(target.ID))
+	if !ok {
+		return conflict, nil
+	}
+	if reward.IsEnabled == target.IsEnabled {
+		return RewardResult{Reward: &reward}, nil
+	}
+	reward.IsEnabled = target.IsEnabled
+	confirmed, err := s.confirmVisibility(ctx, userID, reward, target)
+	if err != nil || !confirmed {
+		return conflict, err
+	}
+	result, err := s.patchVisibility(ctx, userID, latest, reward)
+	if result.Conflict {
+		return conflict, nil
+	}
+	return RewardResult{Reward: &reward}, err
+}
+
+func (s *Services) confirmVisibility(ctx context.Context, userID string, latest, target Reward) (bool, error) {
+	if reflect.DeepEqual(latest, target) {
+		return true, nil
+	}
+	if target.IsEnabled && latest.Action != target.Action {
+		return false, nil
+	}
+	return s.remoteVisibilityMatches(ctx, userID, target)
+}
+
+func (s *Services) remoteVisibilityMatches(ctx context.Context, userID string, target Reward) (bool, error) {
+	reply, err := s.CallReward(ctx, rewardList, rewardRequest(userID, "", nil))
+	if err != nil {
+		return false, err
+	}
+	if failure, err := rewardRefusal(reply); failure != nil || err != nil {
+		return false, err
+	}
+	for _, remote := range reply.Rewards {
+		if remote.ID == target.ID {
+			return remote.IsEnabled == target.IsEnabled, nil
+		}
+	}
+	return false, nil
+}
+
+func (s *Services) patchVisibility(ctx context.Context, userID string, current RewardsView, target Reward) (ModulePatchResult, error) {
+	index := slices.IndexFunc(current.Rewards, func(r Reward) bool { return r.ID == target.ID })
+	if index < 0 || index >= len(current.raw) {
+		return ModulePatchResult{Conflict: true}, nil
+	}
+	var fields map[string]codec.RawMessage
+	if err := codec.Unmarshal(current.raw[index], &fields); err != nil {
+		return ModulePatchResult{}, err
+	}
+	fields["isEnabled"] = codec.RawMessage(strconv.FormatBool(target.IsEnabled))
+	edited, err := codec.Marshal(fields)
+	if err != nil {
+		return ModulePatchResult{}, err
+	}
+	rewards := slices.Clone(current.raw)
+	rewards[index] = edited
+	return s.PatchModule(ctx, ModulePatch{
+		UserID: userID, Name: catalog.ModChannelpoints, IsEnabled: current.Enabled, ExpectedRev: &current.revision,
+		Partial: map[string]any{"rewards": rewards},
+	})
+}
+
 func (s *Services) DeleteReward(ctx context.Context, userID string, id RewardID) (RewardResult, error) {
+	if failure, err := s.missingReward(ctx, userID, id); failure != nil || err != nil {
+		return RewardResult{Failure: failure}, err
+	}
 	reply, err := s.CallReward(ctx, rewardDelete, rewardRequest(userID, id, nil))
 	if err != nil {
 		return RewardResult{}, err
@@ -241,15 +423,7 @@ func (s *Services) DeleteReward(ctx context.Context, userID string, id RewardID)
 	if err != nil || failure != nil {
 		return RewardResult{Failure: failure}, err
 	}
-	current, err := s.ReadRewards(ctx, userID)
-	if err != nil {
-		return RewardResult{}, err
-	}
-	kept := make([]Reward, 0, len(current.Rewards))
-	for _, reward := range current.Rewards {
-		if reward.ID != string(id) {
-			kept = append(kept, reward)
-		}
-	}
-	return RewardResult{}, s.writeRewards(ctx, userID, current.Enabled, kept)
+	return RewardResult{}, s.editRewards(ctx, userID, func(view *RewardsView) {
+		view.Rewards = slices.DeleteFunc(view.Rewards, func(r Reward) bool { return r.ID == string(id) })
+	})
 }

@@ -21,7 +21,7 @@ export const SPACES: readonly Space[] = [
     featured: ['guides/getting-started', 'guides/testing', 'reference/sesame-module-builder'],
     groups: [
       { label: 'space.groupDevelopment', pages: ['guides/getting-started', 'guides/testing', 'reference/sesame-module-builder'] },
-      { label: 'space.groupValidation', pages: ['infrastructure/observability', 'infrastructure/performance', 'qa', 'qa/outgress-hot-path-canary', 'qa/monkey', 'qa/ai-review'] },
+      { label: 'space.groupValidation', pages: ['infrastructure/observability', 'infrastructure/performance', 'qa', 'qa/outgress-hot-path-canary', 'qa/monkey', 'qa/monkey/0001-2026-12-14-chat', 'qa/ai-review'] },
     ],
   },
   {

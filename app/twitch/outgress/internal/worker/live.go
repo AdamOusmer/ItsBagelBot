@@ -39,9 +39,8 @@ func NewLiveWriter(client valkey.Client, h *bus.Invalidations, ttl time.Duration
 }
 
 func (w *LiveWriter) Write(ctx context.Context, broadcasterID string, isLive bool) error {
-	key := livekey.KeyString(broadcasterID)
 	version := livekey.VersionNow()
-	slot := pkg_valkey.VersionedSlot{Key: key, VerKey: livekey.VerKeyString(broadcasterID)}
+	slot := livekey.Slot(broadcasterID)
 
 	var err error
 	if isLive {

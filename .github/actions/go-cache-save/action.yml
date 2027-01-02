@@ -1,0 +1,42 @@
+# Copyright (c) 2026 Adam Ousmer. All rights reserved.
+# Proprietary. No license granted. See LICENSE.md.
+
+name: Save Go test caches
+description: Trim and save a Go test job's build cache and delete the ones it replaces. Main pushes only.
+
+inputs:
+  prefix:
+    description: The prefix the build cache was restored with
+    required: true
+  token:
+    description: Token with actions write access, to delete replaced caches
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # Untrimmed, the cache only grows until the repository's 10 GB limit evicts
+    # every other cache.
+    - name: Trim Go build cache
+      shell: bash
+      run: |
+        before=$(du -sh ~/.cache/go-build | cut -f1)
+        find ~/.cache/go-build -mindepth 2 -type f ! -newer "$RUNNER_TEMP/go-cache-marker" -delete
+        echo "Go build cache: $before before trim, $(du -sh ~/.cache/go-build | cut -f1) after"
+
+    - name: Save Go build cache
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/go-build
+        key: ${{ inputs.prefix }}${{ github.sha }}
+
+    - name: Delete replaced build caches
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        PREFIX: ${{ inputs.prefix }}
+      run: |
+        set -euo pipefail
+        gh cache list --repo "$GITHUB_REPOSITORY" --key "$PREFIX" --ref refs/heads/main \
+          --sort created_at --order desc --limit 100 --json id --jq '.[1:][].id' |
+          while read -r id; do gh cache delete --repo "$GITHUB_REPOSITORY" "$id"; done

@@ -248,7 +248,7 @@ func TestRecipesV2DefinitionToEffects(t *testing.T) {
 		s.streamOffline(t, single)
 		require.Eventually(t, func() bool { return len(s.helix.patches(single)) == before+1 }, settle, 20*time.Millisecond)
 		patch := s.helix.patches(single)[before]
-		assert.Equal(t, map[string]any{"is_enabled": true, "cost": float64(100), "is_paused": false, "is_global_cooldown_enabled": false}, patchKeys(t, patch.Body))
+		assert.Equal(t, map[string]any{"is_enabled": true, "cost": float64(100)}, patchKeys(t, patch.Body))
 		assert.Equal(t, rewardState{Enabled: true, Cost: 100}, s.helix.reward(rewardRef{single, rewardID}))
 		require.Eventually(t, func() bool { return !snapshotExists(t, s, single) }, settle, 20*time.Millisecond, "the snapshot clears")
 

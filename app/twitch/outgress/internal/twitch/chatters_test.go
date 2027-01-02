@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"ItsBagelBot/internal/domain/rpc/manage"
+
 	"github.com/stretchr/testify/require"
 )
 
@@ -145,7 +147,7 @@ func TestChatters429PreservesProviderReset(t *testing.T) {
 	_, err := c.GetChattersPage(ctx, ChattersPageRequest{BroadcasterID: "123", ModeratorID: "456", Cursor: ""})
 	var denied *AdmissionError
 	require.True(t, errors.As(err, &denied))
-	require.Equal(t, "rate_limited", denied.Code)
+	require.EqualValues(t, "rate_limited", denied.Code)
 	require.LessOrEqual(t, denied.RetryAt.Sub(reset), time.Millisecond)
 	require.LessOrEqual(t, reset.Sub(denied.RetryAt), time.Millisecond)
 }
@@ -199,8 +201,8 @@ func TestChattersRejectsMalformedSuccessEnvelope(t *testing.T) {
 }
 
 func TestReadyCredentialsRevalidateAdmissionBeforeHTTP(t *testing.T) {
-	for _, code := range []string{"inactive", "rate_limited"} {
-		t.Run(code, func(t *testing.T) {
+	for _, code := range []manage.ChattersCode{manage.ChattersInactive, manage.ChattersRateLimited} {
+		t.Run(string(code), func(t *testing.T) {
 			entered := make(chan struct{})
 			release := make(chan struct{})
 			source := &Source{refresh: func(context.Context) (string, time.Duration, error) {

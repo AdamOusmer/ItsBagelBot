@@ -9,7 +9,7 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
-	"ItsBagelBot/web/dashboard/platform/session"
+	"ItsBagelBot/web/console/platform/session"
 )
 
 func goodbye(r *web.Request) *web.Response {

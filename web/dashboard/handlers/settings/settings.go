@@ -13,10 +13,10 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
-	"ItsBagelBot/web/dashboard/kit"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/middleware"
 	"ItsBagelBot/web/dashboard/platform/lazyprop"
-	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -66,7 +66,10 @@ func sessionReplayChoice(r *web.Request, svc *services.Services, s *session.Sess
 		return nil
 	}
 	account, err := svc.AccountState(r.Context(), s.UserID)
-	return err == nil && account.SessionReplay != nil && *account.SessionReplay
+	if err != nil {
+		return map[string]any{"enabled": nil}
+	}
+	return map[string]any{"enabled": account.SessionReplay != nil && *account.SessionReplay}
 }
 
 func savedLocale(raw string, err error) string {
@@ -85,6 +88,7 @@ type pageData struct {
 	grant           *outcome[bool]
 	devices         *outcome[[]services.DeviceGrantView]
 	pages           *outcome[services.PageFlags]
+	billing         *outcome[services.BillingState]
 }
 
 func loadPage(r *web.Request, svc *services.Services, self string) pageData {
@@ -99,6 +103,7 @@ func loadPage(r *web.Request, svc *services.Services, self string) pageData {
 		grant:         gather(&wg, func() (bool, error) { return svc.HasGrant(ctx, self) }),
 		devices:       gather(&wg, func() ([]services.DeviceGrantView, error) { return svc.DeviceGrantList(ctx, self) }),
 		pages:         gather(&wg, func() (services.PageFlags, error) { return svc.PageToggles(ctx, self) }),
+		billing:       gather(&wg, func() (services.BillingState, error) { return svc.BillingState(ctx, self) }),
 	}
 	wg.Wait()
 	return data
@@ -115,11 +120,23 @@ func (d pageData) twitchConnected() any {
 	return d.grant.value
 }
 
+func (d pageData) subscriptionRunning() bool {
+	billing := d.billing.or(services.BillingState{})
+	return billing.SubscriptionRef != nil && !billing.CancelPending
+}
+
 func nonNil[T any](items []T) []T {
 	if items == nil {
 		return []T{}
 	}
 	return items
+}
+
+func knownList[T any](o *outcome[[]T]) any {
+	if o.err != nil {
+		return nil
+	}
+	return nonNil(o.value)
 }
 
 func show(r *web.Request) *web.Response {
@@ -131,8 +148,8 @@ func show(r *web.Request) *web.Response {
 	memo := sync.OnceValue(func() pageData { return loadPage(r, svc, s.UserID) })
 	prop := func(pick func(pageData) any) *inertia.Prop { return lazyprop.Pick(memo, pick) }
 	return inertia.Render("Settings", inertia.Props{
-		"given":             prop(func(d pageData) any { return nonNil(d.given.or(nil)) }),
-		"received":          prop(func(d pageData) any { return nonNil(d.access.or(nil)) }),
+		"given":             prop(func(d pageData) any { return knownList(d.given) }),
+		"received":          prop(func(d pageData) any { return knownList(d.access) }),
 		"grantableSections": kit.GrantableSections,
 		"notifications":     prop(func(d pageData) any { return nonNil(d.notifications.or(services.NotificationsView{}).Notifications) }),
 		"savedLocale":       prop(func(d pageData) any { return savedLocale(d.locale.value, d.locale.err) }),
@@ -141,12 +158,13 @@ func show(r *web.Request) *web.Response {
 		"pages": prop(func(d pageData) any {
 			return d.pages.or(services.PageFlags{Commands: true, Leaderboard: true, SongQueue: true})
 		}),
-		"twitchConnected": prop(pageData.twitchConnected),
-		"degraded":        prop(func(d pageData) any { return d.degraded() }),
-		"deviceGrants":    prop(func(d pageData) any { return nonNil(d.devices.or(nil)) }),
-		"devicesDegraded": prop(func(d pageData) any { return d.devices.err != nil }),
-		"fetchKeys":       prop(func(d pageData) any { return nonNil(d.fetches.or(services.FetchKeyList{}).Keys) }),
-		"fetchKeyRefs":    prop(func(d pageData) any { return fetchKeyRefs(d.fetches.or(services.FetchKeyList{})) }),
+		"twitchConnected":     prop(pageData.twitchConnected),
+		"subscriptionRunning": prop(func(d pageData) any { return d.subscriptionRunning() }),
+		"degraded":            prop(func(d pageData) any { return d.degraded() }),
+		"deviceGrants":        prop(func(d pageData) any { return nonNil(d.devices.or(nil)) }),
+		"devicesDegraded":     prop(func(d pageData) any { return d.devices.err != nil }),
+		"fetchKeys":           prop(func(d pageData) any { return nonNil(d.fetches.or(services.FetchKeyList{}).Keys) }),
+		"fetchKeyRefs":        prop(func(d pageData) any { return fetchKeyRefs(d.fetches.or(services.FetchKeyList{})) }),
 	})
 }
 

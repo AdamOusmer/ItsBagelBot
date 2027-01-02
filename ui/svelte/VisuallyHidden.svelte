@@ -7,7 +7,7 @@
 
   type Own = {
     focusable?: boolean;
-    as?: 'span' | 'div' | 'p' | 'a';
+    as?: 'span' | 'div' | 'p' | 'a' | 'h2' | 'caption';
     class?: string;
     children: Snippet;
   };

@@ -8,11 +8,12 @@ import (
 	"strings"
 	"time"
 
+	"ItsBagelBot/internal/domain/invalidate"
 	fetchkeyrpc "ItsBagelBot/internal/domain/rpc/fetchkey"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 
-	"ItsBagelBot/web/dashboard/platform/fabric"
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/platform/fabric"
+	"ItsBagelBot/web/console/platform/rpc"
 )
 
 const fetchTestTimeout = 8 * time.Second
@@ -38,7 +39,7 @@ type FetchTestReply struct {
 	Sample string   `json:"sample"`
 }
 
-func fetchesKey(userID twitchID) string { return "fetches:" + userID }
+func fetchesKey(userID twitchID) string { return fabric.FamilyFetches.Key(userID) }
 
 func (s *Services) FetchList(ctx context.Context, userID twitchID, fresh bool) (FetchList, error) {
 	if fresh {
@@ -62,7 +63,7 @@ func (s *Services) writeFetches(ctx context.Context, userID, verb string, body a
 	if err != nil {
 		return err
 	}
-	s.Fabric.Broadcast(ctx, "fetches", userID)
+	s.Fabric.Broadcast(ctx, invalidate.ScopeFetches, userID)
 	return nil
 }
 
@@ -83,7 +84,7 @@ func (s *Services) FetchDefDelete(ctx context.Context, userID, name string) erro
 }
 
 func (s *Services) FetchKeyDelete(ctx context.Context, userID, label string) error {
-	return s.writeFetches(ctx, userID, "fetch_delete", fetchkeyrpc.FetchDeleteRequest{UserID: userID, Kind: "key", Name: label})
+	return s.writeFetches(ctx, userID, "fetch_delete", fetchkeyrpc.FetchDeleteRequest{UserID: userID, Kind: "key", Label: label})
 }
 
 func (s *Services) FetchKeySet(ctx context.Context, userID, label, value string) (string, error) {
@@ -91,7 +92,7 @@ func (s *Services) FetchKeySet(ctx context.Context, userID, label, value string)
 	if err != nil {
 		return "", err
 	}
-	s.Fabric.Broadcast(ctx, "fetches", userID)
+	s.Fabric.Broadcast(ctx, invalidate.ScopeFetches, userID)
 	return reply.Last4, nil
 }
 
@@ -106,7 +107,7 @@ func fetchStatusOf(raw gossiprpc.FetchStatus) string {
 func (s *Services) FetchRehearse(ctx context.Context, userID twitchID, def FetchDefInput) (FetchTestReply, error) {
 	body := gossiprpc.Request{
 		ChannelID: userID,
-		Def:       &gossiprpc.FetchDef{Name: def.Name, URL: def.URL, JSONPath: def.JSONPath, KeyLabel: def.KeyLabel},
+		Def:       &gossiprpc.FetchDef{Name: def.Name, URL: def.URL, JSONPath: def.JSONPath, KeyLabel: def.KeyLabel, IsActive: true},
 		DryRun:    true,
 		Fresh:     true,
 	}

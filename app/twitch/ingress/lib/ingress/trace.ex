@@ -4,7 +4,7 @@
 defmodule Ingress.Trace do
   @moduledoc false
 
-  alias Ingress.Config
+  alias Ingress.{Config, Metrics}
 
   # Wire contract with pkg/bus/ingress_trace.go; both sides change together.
   @header "bagel-ingress"
@@ -15,13 +15,15 @@ defmodule Ingress.Trace do
   def notification(enqueued_at, _payload, meta, fun) when is_function(fun, 0) do
     now = System.monotonic_time()
 
+    wait_us = micros(max(now - enqueued_at, 0))
+    Metrics.observe(:queue, wait_us)
+
     Process.put(@context_key, %{
-      trace_id: random_hex(16),
-      span_id: random_hex(8),
+      identity: nil,
       started: now,
       started_us: System.os_time(:microsecond),
-      wait_us: micros(max(now - enqueued_at, 0)),
-      message_id: message_id(Map.get(meta, :msg_id)),
+      wait_us: wait_us,
+      message_id: Map.get(meta, :msg_id),
       steps: []
     })
 
@@ -29,18 +31,19 @@ defmodule Ingress.Trace do
       fun.()
     after
       Process.delete(@context_key)
+      Metrics.observe(:notification, micros(System.monotonic_time() - now))
     end
   end
 
   def trace_headers do
-    case Process.get(@context_key) do
+    case trace_context() do
       nil -> []
       context -> headers(context)
     end
   end
 
   def hold do
-    case Process.get(@context_key) do
+    case trace_context() do
       nil -> nil
       context -> Map.put(context, :held_at, System.monotonic_time())
     end
@@ -50,11 +53,32 @@ defmodule Ingress.Trace do
 
   def held_headers(%{held_at: held_at, started: started} = context) do
     step = {"squash", micros(held_at - started), micros(System.monotonic_time() - held_at)}
+    Metrics.observe(:squash, elem(step, 2))
     headers(%{context | steps: [step | context.steps]})
   end
 
-  defp headers(context),
-    do: [{"traceparent", traceparent(context)}, {@header, header_value(context)}]
+  defp trace_context do
+    case Process.get(@context_key) do
+      %{identity: nil} = context ->
+        context = %{
+          context
+          | identity: :crypto.strong_rand_bytes(24),
+            message_id: message_id(context.message_id)
+        }
+
+        Process.put(@context_key, context)
+        context
+
+      context ->
+        context
+    end
+  end
+
+  defp headers(context) do
+    <<trace::binary-size(32), span::binary>> = Base.encode16(context.identity, case: :lower)
+    parent = "00-" <> trace <> "-" <> span <> "-01"
+    [{"traceparent", parent}, {@header, header_value(context)}]
+  end
 
   def headers_for(subject, headers) do
     if chat_lane?(subject), do: headers || trace_headers(), else: []
@@ -75,16 +99,22 @@ defmodule Ingress.Trace do
     after
       step = {name, micros(step_start - started), micros(System.monotonic_time() - step_start)}
 
+      observe(name, elem(step, 2))
+
       with %{steps: steps} = context <- Process.get(@context_key) do
         Process.put(@context_key, %{context | steps: [step | steps]})
       end
     end
   end
 
-  defp chat_lane?(subject),
-    do: subject in [Config.lane_subject(:premium), Config.lane_subject(:standard)]
+  defp observe("route", us), do: Metrics.observe(:route, us)
+  defp observe("broadcaster_status.request", us), do: Metrics.observe(:broadcaster_status, us)
+  defp observe(_, _), do: :ok
 
-  defp traceparent(context), do: "00-#{context.trace_id}-#{context.span_id}-01"
+  defp chat_lane?(subject) do
+    lanes = Config.hot_path().lane_subjects
+    subject == lanes.premium or subject == lanes.standard
+  end
 
   defp header_value(context) do
     ended_us = context.started_us + micros(System.monotonic_time() - context.started)
@@ -107,6 +137,4 @@ defmodule Ingress.Trace do
   defp message_id(_id), do: ""
 
   defp micros(native), do: System.convert_time_unit(native, :native, :microsecond)
-
-  defp random_hex(bytes), do: bytes |> :crypto.strong_rand_bytes() |> Base.encode16(case: :lower)
 end

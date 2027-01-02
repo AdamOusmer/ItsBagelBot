@@ -17,12 +17,13 @@ import (
 	domain "ItsBagelBot/internal/domain/consent"
 	"ItsBagelBot/pkg/catalog"
 
+	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/handlers/consent"
 	"ItsBagelBot/web/dashboard/handlers/settings"
+	"ItsBagelBot/web/dashboard/handlers/songqueue"
 	"ItsBagelBot/web/dashboard/middleware"
-	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/platform/gate"
-	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -70,11 +71,11 @@ func show(r *web.Request) *web.Response {
 		consentProp = consent.Fields()
 	}
 	return inertia.Render("Welcome", inertia.Props{
-		"name": cmp.Or(current.DisplayName, current.Login), "login": current.Login,
+		"name": cmp.Or(current.DisplayName, current.Login), "login": current.Login, "board": current.EffectiveID(),
 		"connected": settings.ConnectedSources(r), "accepted": accepted, "consent": consentProp,
 		"askEmails": askEmails,
 		"askReplay": gate.NeedsReplayChoice(state, current), "replay": gate.SessionReplay(svc, state, current),
-		"spotify": spotifySetup(r, svc, current.UserID),
+		"spotify": songqueue.SetupProps(r, svc, current.UserID),
 	})
 }
 

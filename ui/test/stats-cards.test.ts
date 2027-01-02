@@ -82,17 +82,17 @@ test('RankingCard: preserves caller order, compares real values and supports nam
 });
 
 test('RankingCard: zero, negative and nonfinite values do not produce invalid bar widths', async () => {
-  const items = [0, -2, NaN, Infinity].map((value, index) => ({ id: `${index}`, label: `Item ${index}`, value, valueLabel: '—' }));
+  const items = [0, -2, NaN, Infinity].map((value, index) => ({ id: `${index}`, label: `Item ${index}`, value, valueLabel: '-' }));
   const html = await pair(RankingCard, AstroRankingCard, { title: 'Totals', items });
   expect(html.match(/style="width:0%"/g)).toHaveLength(4);
   expect(html).not.toContain('NaN');
   expect(html).not.toContain('Infinity');
 });
 
-test('RankingCard: compact is an opt-in modifier on the root', async () => {
+test.each(['compact', 'plain'])('RankingCard: %s is an opt-in modifier on the root', async (modifier) => {
   const items = [{ id: 'a', label: 'A', value: 1, valueLabel: '1' }];
-  const html = await pair(RankingCard, AstroRankingCard, { title: 'Dense', items, compact: true });
-  expect(html).toContain('class="bb-ranking-card bb-ranking-card--compact"');
+  const html = await pair(RankingCard, AstroRankingCard, { title: 'Dense', items, [modifier]: true });
+  expect(html).toContain(`class="bb-ranking-card bb-ranking-card--${modifier}"`);
 });
 
 test('RankingCard: fractional values compare to their largest value', async () => {

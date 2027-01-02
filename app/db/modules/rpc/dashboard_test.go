@@ -4,11 +4,13 @@
 package rpc
 
 import (
+	"strings"
 	"testing"
 
 	"ItsBagelBot/app/db/modules/ent"
 	"ItsBagelBot/app/db/modules/ent/enttest"
 	"ItsBagelBot/app/db/modules/repository"
+	domainrpc "ItsBagelBot/internal/domain/rpc"
 	modulesrpc "ItsBagelBot/internal/domain/rpc/modules"
 	"ItsBagelBot/internal/testdb"
 	"ItsBagelBot/pkg/bus/bustest"
@@ -41,4 +43,8 @@ func TestModuleActionsReturnCommittedRows(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, conflict.Conflict)
 	require.Empty(t, conflict.Modules)
+	oversized := codec.RawMessage(`{"option":"` + strings.Repeat("a", 16<<10) + `"}`)
+	refused, err := d.handlePatch(t.Context(), modulesrpc.DashboardRequest{Name: "queue", Configs: oversized}, 1001)
+	require.NoError(t, err)
+	require.Equal(t, domainrpc.CodeInvalid, refused.Code)
 }

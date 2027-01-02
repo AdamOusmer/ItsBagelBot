@@ -30,7 +30,7 @@ func TestGuardSkipsOnlyPublicPaths(t *testing.T) {
 }
 
 func TestCSRFExemptsOnlyTheMailAndWebhookPaths(t *testing.T) {
-	want := []string{"webhooks/*", "oauth/desktop/token", "u/*", "lang", "cursor", "auth/logout"}
+	want := []string{"webhooks/*", "oauth/desktop/token", "u/*", "lang", "auth/logout"}
 	if len(appmiddleware.CSRFExcept) != len(want) {
 		t.Fatalf("CSRFExcept = %v, want %v", appmiddleware.CSRFExcept, want)
 	}

@@ -136,28 +136,45 @@ func (x *actionExec) newRunVars() runVars {
 	return runVars{
 		ready: true,
 		auto:  x.automationScope(),
-		pure:  autocore.Pure{Locale: c.Locale, Now: x.ports.clock},
+		pure:  x.pureScope(),
 		msg:   messageVars(run),
 	}
 }
 
-func (x *actionExec) expand(text string) string {
+func (x *actionExec) pureScope() autocore.Pure {
+	pure := autocore.Pure{Locale: x.context().Locale, Now: x.ports.clock}
+	if x.repeatable() {
+		pure.IntN = x.roll
+	}
+	return pure
+}
+
+func (x *actionExec) expand(text string) string { return x.expandWith(textRender{}, text) }
+
+func (x *actionExec) expandForOutgress(text string) string {
+	return x.expandWith(textRender{literalBraces: true}, text)
+}
+
+func (x *actionExec) scoped(r textRender) textRender {
+	run := commandRun{c: x.context(), command: x.run.Plan.Automation.ID, args: x.run.Args}
+	r.lex = x.lex
+	r.chainOf = func(toks []tmpl.Token) autocore.Chain {
+		return append(autocore.Chain{x.automationScope(), x.variableScope(), x.pureScope()}, x.ports.scope.commandChain(x.ctx, run, toks)...)
+	}
+	r.onErr = logScopeFailure(x.ports.log, run.c)
+	return r
+}
+
+func (x *actionExec) expandWith(r textRender, text string) string {
 	if strings.IndexByte(text, '{') < 0 {
 		return text
 	}
-	run := commandRun{c: x.context(), command: x.run.Plan.Automation.ID, args: x.run.Args}
-	r := textRender{
-		lex: x.lex,
-		chainOf: func(toks []tmpl.Token) autocore.Chain {
-			return append(autocore.Chain{x.automationScope(), x.variableScope()}, x.ports.scope.commandChain(x.ctx, run, toks)...)
-		},
-		onErr: logScopeFailure(x.ports.log, run.c),
-	}
+	r = x.scoped(r)
 	flat, toks := r.tokens(x.ctx, text)
 	switch {
 	case !hasVarToken(toks):
 		return flat
-	case x.resident(toks):
+	case !r.literalBraces && x.resident(toks):
 		return x.renderResident(toks)
 	}
 	return r.render(x.ctx, toks)

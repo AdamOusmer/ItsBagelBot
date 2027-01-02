@@ -2,10 +2,11 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
-  import '@bagel/ui/styles/elements/collapse.css';
+  import Collapse from '@bagel/ui/svelte/Collapse.svelte';
   import { getI18n, PERMS, tPerm } from '@bagel/kit';
   import { MAX_SPEECH_RUNES } from '@bagel/kit/voice-plan';
-  import Card from '@bagel/ui/svelte/Card.svelte';
+  import Section from '@bagel/ui/svelte/Section.svelte';
+  import Disclosure from '@bagel/ui/svelte/Disclosure.svelte';
   import Divider from '@bagel/ui/svelte/Divider.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Input from '@bagel/ui/svelte/Input.svelte';
@@ -52,16 +53,16 @@
   </div>
 {/snippet}
 
-<Card as="section" flush aria-labelledby="voice-chat">
+<Section class="voice-section" size="flush" aria-labelledby="voice-chat">
   <div class="section-head">
-    <Heading level={6} as="h2" variant="eyebrow" id="voice-chat">
+    <Heading level={5} as="h2" id="voice-chat">
       <bb-fit><span data-fit="">{t('voice.chat.title')}</span></bb-fit>
     </Heading>
     <span class="autosave"><Text as="span" size="xs" tone="muted">{t('modules.autoSaveNote')}</Text></span>
   </div>
   {@render toggleRow(master)}
-  <div class="bb-collapse" class:is-open={on} aria-hidden={!on} inert={!on}>
-  <div>
+  <Collapse open={on}>
+  <div class="command-fields">
   {#each toggles as toggle (toggle.key)}
     {@render toggleRow(toggle)}
   {/each}
@@ -74,34 +75,39 @@
         onchange={(event) => onChange('permission', event.currentTarget.value)} />
     </div>
   </div>
-  {#each numberFields as field (field.key)}
-    <Divider flush />
-    <div class="setting-row">
-      <label class="tr-text" for="voice-chat-{field.key}"><Text as="span" size="sm">{field.label}</Text></label>
-      <SaveStatus state={stateOf(field.key)} />
-      <Input id="voice-chat-{field.key}" type="number" min={field.min} max={field.max} step={1} required value={values[field.key]}
-        onchange={(event: Event & { currentTarget: HTMLInputElement }) => onChange(field.key, event.currentTarget.value)}
-        onkeydown={blurOnEnter} />
-    </div>
-  {/each}
   <Divider flush />
-  <div class="setting-row overrides">
-    <VoiceOverrideFields style={values.style} voice={values.voice} onChange={(key, value) => onChange(key, value)} />
+  <Disclosure size="sm" summary={t('voice.sections.chatLimits')}>
+    {#each numberFields as field (field.key)}
+      <Divider flush />
+      <div class="setting-row">
+        <label class="tr-text" for="voice-chat-{field.key}"><Text as="span" size="sm">{field.label}</Text></label>
+        <SaveStatus state={stateOf(field.key)} />
+        <Input id="voice-chat-{field.key}" type="number" min={field.min} max={field.max} step={1} required value={values[field.key]}
+          onchange={(event: Event & { currentTarget: HTMLInputElement }) => onChange(field.key, event.currentTarget.value)}
+          onkeydown={blurOnEnter} />
+      </div>
+    {/each}
+  </Disclosure>
+  <Disclosure size="sm" summary={t('voice.sections.style')}>
+    <div class="setting-row overrides">
+      <VoiceOverrideFields style={values.style} voice={values.voice} onChange={(key, value) => onChange(key, value)} />
+    </div>
+  </Disclosure>
   </div>
-  </div>
-  </div>
-</Card>
+  </Collapse>
+</Section>
 
 <style>
-  .section-head { display: flex; align-items: center; gap: 12px; padding: 12px 18px; }
+  .command-fields { position: relative; }
+  .section-head { display: flex; align-items: center; gap: 12px; padding-bottom: var(--bb-space-3); }
   .autosave { margin-left: auto; }
   .tr-text { display: flex; flex-direction: column; gap: 3px; margin-right: auto; min-width: 0; }
   .setting-row {
-    --input-w: min(260px, 44vw);
+    --input-w: 8rem;
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 14px 18px;
+    padding-block: var(--bb-space-4);
   }
   .setting-row.toggle, .setting-row.overrides { display: block; }
   .setting-picker { width: min(260px, 44vw); }

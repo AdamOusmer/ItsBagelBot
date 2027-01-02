@@ -2,7 +2,6 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import { fillBolotas } from '@bagel/ui/lib/enhance/bolota';
-import { enhanceCursor } from '@bagel/ui/lib/enhance/cursor';
 import { enhanceFooter } from '@bagel/ui/lib/enhance/footer';
 import { enhanceLanguageSwitcher } from '@bagel/ui/lib/enhance/language-switcher';
 import { enhanceLightField } from '@bagel/ui/lib/enhance/light-field';
@@ -23,7 +22,6 @@ export function enhanceShell(): void {
   enhanceNav();
   enhanceLanguageSwitcher();
   enhanceReadingProgress();
-  enhanceCursor();
   enhanceLightField();
   enhanceFooter();
   observeReveal(document);

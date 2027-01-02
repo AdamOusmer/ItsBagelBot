@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import { moduleDef, type ModuleState } from '@bagel/kit';
+import { catalogIndexable, moduleDef, type ModuleState } from '@bagel/kit';
 
 export type ModuleStateWire = Omit<ModuleState, 'def'> & { id: string };
 
@@ -12,6 +12,6 @@ export function toWire({ def, ...state }: ModuleState): ModuleStateWire {
 export function hydrateModules(wire: readonly ModuleStateWire[]): ModuleState[] {
   return wire.flatMap(({ id, ...state }) => {
     const def = moduleDef(id);
-    return def ? [{ def, ...state }] : [];
+    return def && catalogIndexable(def) ? [{ def, ...state }] : [];
   });
 }

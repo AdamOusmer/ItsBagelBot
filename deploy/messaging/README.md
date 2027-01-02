@@ -24,7 +24,7 @@ publishes through its own role, `overlays_feed_bus` (`OVERLAYS_FEED_BUS_JWT` and
 `OVERLAYS_FEED_BUS_NKEY_SEED` in the `overlays` Doppler project): custom alerts to
 `overlays.<tier>.custom.<user_id>` and the core, unreplayed
 `overlays.state.<user_id>` frames (stats, subathon, control) that the reader
-subscribes and forwards to the open custom overlay streams. The `controls_gateway_rpc` reader only
+subscribes for open song overlay streams, which forward only `songs` frames. The `controls_gateway_rpc` reader only
 binds: it pulls from the two durables, acks on `$JS.ACK`, reads
 `OBJ_OVERLAYS_MEDIA`, and publishes and subscribes `overlays.session.<user_id>.<kind>` to
 hand each clip to the open overlay streams of that user.

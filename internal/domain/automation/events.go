@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/pkg/codec"
 )
 
@@ -48,27 +49,27 @@ func kind(name eventName, fields ...EventField) EventKind {
 }
 
 var eventKinds = []EventKind{
-	kind("channel.unban_request.create", viewer(text("id", "id"), text("text", "text"))...),
-	kind("channel.follow", viewer()...),
-	kind("channel.subscribe", viewer(text("tier", "tier"), text("is_gift", "is_gift"))...),
-	kind("channel.subscription.message", viewer(
+	kind(eventsub.ChannelUnbanRequest, viewer(text("id", "id"), text("text", "text"))...),
+	kind(eventsub.ChannelFollow, viewer()...),
+	kind(eventsub.ChannelSubscribe, viewer(text("tier", "tier"), text("is_gift", "is_gift"))...),
+	kind(eventsub.ChannelSubMessage, viewer(
 		text("tier", "tier"), num("months", "cumulative_months"), num("streak", "streak_months"),
 		text("message", "message.text"))...),
-	kind("channel.subscription.gift", viewer(
+	kind(eventsub.ChannelSubGift, viewer(
 		text("tier", "tier"), num("amount", "total"), num("total", "cumulative_total"),
 		text("anonymous", "is_anonymous"))...),
-	kind("channel.cheer", viewer(
+	kind(eventsub.ChannelCheer, viewer(
 		num("amount", "bits"), text("message", "message"), text("anonymous", "is_anonymous"))...),
-	kind("channel.raid",
+	kind(eventsub.ChannelRaid,
 		text("user", "from_broadcaster_user_name"), text("login", "from_broadcaster_user_login"),
 		text("user_id", "from_broadcaster_user_id"), num("viewers", "viewers")),
-	kind("channel.ad_break.begin", num("seconds", "duration_seconds"), text("automatic", "is_automatic")),
-	kind("channel.channel_points_custom_reward_redemption.add", viewer(
+	kind(eventsub.ChannelAdBreakBegin, num("seconds", "duration_seconds"), text("automatic", "is_automatic")),
+	kind(eventsub.RewardRedemption, viewer(
 		text("reward", "reward.title"), text("reward_id", "reward.id"), num("cost", "reward.cost"),
 		text("input", "user_input"))...),
-	kind("channel.update", text("title", "title"), text("category", "category_name"), text("category_id", "category_id")),
-	kind("stream.online", text("type", "type")),
-	kind("stream.offline"),
+	kind(eventsub.ChannelUpdate, text("title", "title"), text("category", "category_name"), text("category_id", "category_id")),
+	kind(eventsub.StreamOnline, text("type", "type")),
+	kind(eventsub.StreamOffline),
 }
 
 var eventIndex map[string]EventKind

@@ -13,7 +13,7 @@ import (
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/importer"
 
-	"ItsBagelBot/web/dashboard/platform/forms"
+	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -157,7 +157,7 @@ func refOf(value any) (ref *flow.FlowRef, ok bool) {
 }
 
 func alertRef(value any) (*flow.FlowRef, bool) {
-	for _, key := range flow.AlertKeys {
+	for _, key := range flow.AlertKeys() {
 		if value == string(key) {
 			return &flow.FlowRef{Layer: "alert", Alert: key}, true
 		}

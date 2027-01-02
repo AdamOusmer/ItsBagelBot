@@ -105,11 +105,6 @@ type Presence struct {
 	State    PresenceState `json:"state"`
 }
 
-type StateFrame struct {
-	Type feed.Frame `json:"type"`
-	Data any        `json:"data"`
-}
-
 // FeedControlArgs carries the arguments of the actions that take any: EventID for replay,
 // Kind and Fields for test, Seconds for subathon_add.
 type FeedControlArgs struct {

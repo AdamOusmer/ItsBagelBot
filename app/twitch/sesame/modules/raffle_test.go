@@ -10,6 +10,7 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine/draw"
 	"ItsBagelBot/app/twitch/sesame/engine/eligibility"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -63,14 +64,14 @@ func (tc raffleJoinCase) run(t *testing.T) {
 	checker := eligibility.NewChecker(eligibility.Ports{})
 	t.Cleanup(checker.Close)
 	store := &fakeDraw{joinable: tc.open, kind: draw.KindRaffle}
-	proj := &fakeProj{modules: []projection.ModuleView{enabledVariables(raffleModuleName, tc.config)}}
+	proj := &fakeProj{modules: []projection.ModuleView{enabledVariables(catalog.ModRaffle, tc.config)}}
 	deps := engine.Deps{Draw: store, Eligibility: checker, Proj: proj}
 	if tc.queue != nil {
 		deps.Queue = tc.queue
 	}
 	m := Draw(deps)
 	c := chatCtx("42", "alice")
-	c.ModuleLookup = func(name string) bool { return name == raffleModuleName || tc.queueModuleOn(name) }
+	c.ModuleLookup = func(name string) bool { return name == catalog.ModRaffle || tc.queueModuleOn(name) }
 	if tc.repeat {
 		runChat(t, m, c, "!join")
 	}
@@ -85,5 +86,5 @@ func (tc raffleJoinCase) run(t *testing.T) {
 }
 
 func (tc raffleJoinCase) queueModuleOn(name string) bool {
-	return tc.queueOn && name == queueModuleName
+	return tc.queueOn && name == catalog.ModQueue
 }

@@ -71,13 +71,11 @@ config :ingress,
   special_user_ids: MapSet.new(split_csv.(System.get_env("TWITCH_SPECIAL_USER_IDS"))),
   bot_user_id: System.get_env("TWITCH_BOT_USER_ID"),
   lane_subject_premium:
-    System.get_env("NATS_SUBJECT_LANE_PREMIUM", "twitch.ingress.event.premium"),
+    System.get_env("NATS_INGRESS_PREMIUM_SUBJECT", "twitch.ingress.event.premium"),
   lane_subject_standard:
-    System.get_env("NATS_SUBJECT_LANE_STANDARD", "twitch.ingress.event.standard"),
+    System.get_env("NATS_INGRESS_STANDARD_SUBJECT", "twitch.ingress.event.standard"),
   lane_subject_stream: System.get_env("NATS_SUBJECT_LANE_STREAM", "twitch.ingress.event.stream"),
   automod_trial_subject: System.get_env("NATS_SUBJECT_AUTOMOD_TRIAL"),
-  invalidation_subject:
-    System.get_env("NATS_CACHE_INVALIDATION_SUBJECT", "cache.invalidate.status"),
   admin_subject: System.get_env("NATS_ADMIN_SUBJECT", "twitch.ingress.admin.shards.get"),
   scale_subject: System.get_env("NATS_SCALE_SUBJECT", "twitch.ingress.admin.shards.scale"),
   autoscale_subject:
@@ -167,13 +165,8 @@ if level = System.get_env("LOG_LEVEL") do
   config :logger, level: String.to_existing_atom(level)
 end
 
-# Ingress preserves its existing log-forwarder and error reporting.
-config :new_relic_agent,
-       Platform.NewRelic.runtime_config("itsbagelbot-twitch-ingress",
-         logs_in_context: :forwarder,
-         error_collector: true
-       )
+config :new_relic_agent, Platform.NewRelic.runtime_config("itsbagelbot-twitch-ingress")
 
-if System.get_env("NEW_RELIC_LICENSE_KEY", "") != "" do
-  config :logger, :default_formatter, format: "$message\n", metadata: []
+if config_env() == :prod do
+  config :logger, :default_formatter, format: {Platform.LogFormatter, :format}
 end

@@ -16,6 +16,7 @@ spec:
     mode: HEAD
     secretRef:
       name: git-signing-keys
+  sparseCheckout: [deploy]
   ignore: |
     /*
     !/deploy/

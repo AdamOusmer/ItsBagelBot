@@ -10,6 +10,7 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/channelruntime"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/domain/lifecycle"
 	"ItsBagelBot/internal/domain/outgress"
@@ -98,9 +99,9 @@ func moderationWireCases() []wireCase {
 		},
 		{
 			name:    "a warning carries its target and reason",
-			out:     module.Output{Type: outgress.TypeWarn, BroadcasterID: "77", TargetUserID: "999", Reason: "automod:lex:harassment:x"},
+			out:     module.Output{Type: outgress.TypeWarn, BroadcasterID: "77", TargetUserID: "999", Reason: "manual warning"},
 			want:    outgress.Message{Type: outgress.TypeWarn, BroadcasterID: "77", Locale: "fr"},
-			payload: `{"data":{"user_id":"999","reason":"automod:lex:harassment:x"}}`,
+			payload: `{"data":{"user_id":"999","reason":"manual warning"}}`,
 		},
 		{
 			name:    "shield mode activates",
@@ -134,7 +135,7 @@ func TestEmittedOutputsKeepTheirWireShapes(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			pub := &fakePublisher{}
 			emitting := module.NewModule("", module.KindCore)
-			emitting.On(chatType, func(ctx context.Context, c *module.Context, emit module.Emit) error {
+			emitting.On(eventsub.ChatMessage, func(ctx context.Context, c *module.Context, emit module.Emit) error {
 				c.EnsureLocale(ctx)
 				out := tc.out
 				emit(&out)

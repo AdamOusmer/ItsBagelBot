@@ -1,0 +1,218 @@
+{
+  "op": {
+    "eq": "è uguale a",
+    "ne": "è diverso da",
+    "gt": "è maggiore di",
+    "gte": "è almeno",
+    "lt": "è minore di",
+    "lte": "è al massimo",
+    "contains": "contiene",
+    "starts": "inizia con",
+    "exists": "è impostata su qualsiasi valore",
+    "not_exists": "non è impostata"
+  },
+  "role": {
+    "label": "Livello utente",
+    "summary": "Controlla il ruolo dello spettatore",
+    "warning": "I ruoli sono noti solo per i trigger di chat e i conti alla rovescia. Con questo trigger tutti contano come spettatori.",
+    "remove": "Rimuovi controllo, mantieni passaggi Consentiti",
+    "everyoneNote": "Tutti passano, quindi questo controllo non blocca mai.",
+    "field": {
+      "level": {
+        "label": "Almeno",
+        "option": {
+          "everyone": "Tutti",
+          "sub": "Abbonato",
+          "vip": "VIP",
+          "mod": "Moderatore",
+          "lead_mod": "Moderatore principale",
+          "broadcaster": "Streamer"
+        }
+      }
+    },
+    "out": {
+      "yes": "Consentito",
+      "no": "Bloccato"
+    }
+  },
+  "user": {
+    "label": "Lista spettatori",
+    "summary": "Consenti o blocca spettatori selezionati",
+    "repick": "Riseleziona per salvare tramite ID",
+    "removeViewer": "Rimuovi {name}",
+    "field": {
+      "mode": {
+        "label": "Modalità",
+        "option": {
+          "only": "Solo questi spettatori",
+          "except": "Tutti tranne questi"
+        }
+      },
+      "users": {
+        "label": "Spettatori",
+        "placeholder": "itsbagelbot"
+      }
+    },
+    "out": {
+      "yes": "Passa",
+      "no": "Bloccato"
+    }
+  },
+  "compare": {
+    "label": "Confronta valore",
+    "summary": "Confronta due numeri o parti di testo",
+    "field": {
+      "left": {
+        "label": "Valore",
+        "placeholder": "{bits}"
+      },
+      "op": {
+        "label": "È",
+        "option": {
+          "gte": "almeno",
+          "lt": "minore di",
+          "eq": "uguale a",
+          "contains": "contiene"
+        }
+      },
+      "right": {
+        "label": "Questo valore",
+        "placeholder": "1000"
+      },
+      "matchCase": {
+        "label": "Distingui maiuscole"
+      }
+    },
+    "out": {
+      "yes": "Sì",
+      "no": "No"
+    }
+  },
+  "chance": {
+    "alwaysNote": "Passa sempre.",
+    "label": "Probabilità casuale",
+    "summary": "Passa solo una parte delle volte",
+    "field": {
+      "percent": {
+        "label": "Probabilità",
+        "unit": "%"
+      }
+    },
+    "out": {
+      "yes": "Riuscito",
+      "no": "Mancato"
+    }
+  },
+  "live": {
+    "label": "Live o offline",
+    "summary": "Controlla se la tua live è in diretta",
+    "field": {
+      "state": {
+        "label": "La live è",
+        "option": {
+          "live": "In diretta",
+          "offline": "Offline"
+        }
+      }
+    },
+    "line": {
+      "live": "La live è in diretta",
+      "offline": "La live è offline"
+    },
+    "out": {
+      "yes": "In diretta",
+      "no": "Offline"
+    }
+  },
+  "category": {
+    "label": "Categoria di gioco",
+    "summary": "Controlla la categoria impostata sul canale",
+    "field": {
+      "mode": {
+        "label": "Modalità",
+        "option": {
+          "allow": "È una di",
+          "deny": "Non è una di"
+        }
+      },
+      "games": {
+        "label": "Giochi",
+        "hint": "Usa la categoria impostata sul tuo canale, anche quando sei offline."
+      }
+    },
+    "line": {
+      "allow": "Il gioco è {games}",
+      "deny": "Il gioco non è {games}"
+    },
+    "out": {
+      "yes": "Corrisponde",
+      "no": "Altro gioco"
+    }
+  },
+  "pattern": {
+    "label": "Il testo del comando corrisponde",
+    "summary": "Confronta le parole dopo un comando in chat",
+    "field": {
+      "pattern": {
+        "label": "Pattern",
+        "hint": "Un pattern per le parole dopo il comando, ad esempio ^[0-9]+$."
+      }
+    },
+    "line": "Il testo del comando corrisponde a {pattern}",
+    "out": {
+      "yes": "Corrisponde",
+      "no": "Nessuna corrispondenza"
+    }
+  },
+  "follow": {
+    "label": "Ti segue",
+    "summary": "Controlla da quanto tempo lo spettatore ti segue",
+    "field": {
+      "minDays": {
+        "label": "Da almeno",
+        "unit": "giorni"
+      }
+    },
+    "line": "Ti segue da almeno {minDays} giorni",
+    "lineAny": "Ti segue",
+    "viewerNote": "Conosce solo gli spettatori che avviano questa ricetta.",
+    "out": {
+      "yes": "Ti segue",
+      "no": "Non ti segue"
+    }
+  },
+  "accountAge": {
+    "label": "Età account",
+    "summary": "Controlla quanto è vecchio l'account Twitch dello spettatore",
+    "field": {
+      "minDays": {
+        "label": "Almeno",
+        "unit": "giorni"
+      }
+    },
+    "line": "L'account ha almeno {minDays} giorni",
+    "out": {
+      "yes": "Abbastanza vecchio",
+      "no": "Troppo recente"
+    }
+  },
+  "counter": {
+    "label": "Valore contatore",
+    "summary": "Controlla il valore attuale di un contatore con nome",
+    "field": {
+      "counter": {
+        "label": "Contatore"
+      },
+      "op": {
+        "label": "È"
+      },
+      "value": {
+        "label": "Valore"
+      }
+    },
+    "out": {
+      "yes": "Sì",
+      "no": "No"
+    }
+  }
+}

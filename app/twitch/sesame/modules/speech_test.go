@@ -4,15 +4,18 @@
 package modules
 
 import (
+	"context"
 	"testing"
 
 	"ItsBagelBot/app/twitch/sesame/engine"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/internal/domain/voiceplan"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/bus/bustest"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 
 	"github.com/stretchr/testify/assert"
@@ -28,10 +31,9 @@ type speechCase struct {
 	ttsRow     string
 	rewardRow  string
 	alertsRow  string
-	blocked    string
-	automodOff bool
 	free       bool
 	noMinutes  bool
+	listErr    error
 	offline    bool
 	customTTS  bool
 	wantJob    speechExpectation
@@ -52,23 +54,19 @@ func TestPremiumSpeechSurfaces(t *testing.T) {
 		{name: "tts off leaves a custom command with the same name", env: chat, customTTS: true, wantChat: "custom tts"},
 		{name: "tts stays locked for free channels", env: chat, ttsRow: "{}", free: true},
 		{name: "tts locked for free channels yields to a custom command", env: chat, ttsRow: "{}", free: true, customTTS: true, wantChat: "custom tts"},
-		{name: "tts blocked text replies when asked", env: chat, ttsRow: `{"replyDenied":"true"}`, blocked: `{"block_terms":"stream"}`,
+		{name: "tts rejects harassment", env: ttsChat("!tts go die"), ttsRow: `{"replyDenied":"true"}`,
 			wantChat: "That message can't be read aloud."},
-		{name: "tts blocked viewer name replies when asked", env: chat, ttsRow: `{"replyDenied":"true"}`, blocked: `{"block_terms":"viewer"}`,
+		{name: "tts floor applies", env: ttsChat("!tts please kys"), ttsRow: `{"replyDenied":"true"}`,
 			wantChat: "That message can't be read aloud."},
-		{name: "tts floor applies with automod disabled", env: ttsChat("!tts please kys"), ttsRow: `{"replyDenied":"true"}`, automodOff: true,
-			wantChat: "That message can't be read aloud."},
-		{name: "tts allow term cannot unblock the floor", env: ttsChat("!tts please kys"), ttsRow: `{"replyDenied":"true"}`, blocked: `{"allow_terms":"kys"}`,
-			wantChat: "That message can't be read aloud."},
-		{name: "tts banter and game violence pass", env: ttsChat("!tts headshot, you are trash, gg ez"), ttsRow: "{}", automodOff: true,
+		{name: "tts banter and game violence pass", env: ttsChat("!tts headshot, you are trash, gg ez"), ttsRow: "{}",
 			wantKind: voiceplan.SpeechChat, wantJob: speechExpectation{"Viewer said: headshot, you are trash, gg ez", "warm, friendly, upbeat", ""}},
 		{name: "tts strips links before speaking", env: ttsChat("!tts look https://example.com/x now"), ttsRow: "{}",
 			wantKind: voiceplan.SpeechChat, wantJob: speechExpectation{"Viewer said: look now", "warm, friendly, upbeat", ""}},
-		{name: "speak reward refunds a blocked name", env: speakRedemption("great stream"), rewardRow: speakReward, blocked: `{"block_terms":"viewer"}`,
-			wantStatus: outgress.RedemptionCanceled},
-		{name: "speak reward refunds floor text", env: speakRedemption("kys"), rewardRow: speakReward, automodOff: true,
+		{name: "speak reward refunds floor text", env: speakRedemption("kys"), rewardRow: speakReward,
 			wantStatus: outgress.RedemptionCanceled},
 		{name: "tts without minutes stays silent by default", env: chat, ttsRow: "{}", noMinutes: true},
+		{name: "tts is refused when blocked viewers cannot be read", env: chat, ttsRow: `{"replyDenied":"true"}`, listErr: context.DeadlineExceeded,
+			wantChat: "Text to speech is out of minutes right now."},
 		{name: "speak reward queues the redemption text and fulfills", env: speakRedemption("great stream"), rewardRow: speakReward,
 			wantKind: voiceplan.SpeechReward, wantJob: speechExpectation{"Viewer said: great stream", "calm, gentle, relaxed", "Puck"},
 			wantStatus: outgress.RedemptionFulfilled},
@@ -100,14 +98,13 @@ func speakRedemption(input string) lane.Envelope {
 		"id": "redeem-1", "broadcaster_user_id": "2", "user_id": "7", "user_login": "viewer", "user_name": "Viewer",
 		"user_input": input, "reward": map[string]any{"id": speechRewardID, "title": "Speak", "cost": 100},
 	})
-	return lane.Envelope{Type: engine.RedemptionAddType, Lane: "standard", MsgID: "redeem-1", EventID: "redeem-1", BroadcasterUserID: "2", Event: event}
+	return lane.Envelope{Type: eventsub.RewardRedemption, Lane: "standard", MsgID: "redeem-1", EventID: "redeem-1", BroadcasterUserID: "2", Event: event}
 }
 
 func (tc speechCase) views() []projection.ModuleView {
 	views := []projection.ModuleView{
 		{Name: "alerts", IsEnabled: true, Configs: []byte(tc.alertsRow)},
-		{Name: "automod", IsEnabled: !tc.automodOff, Configs: []byte(tc.blocked)},
-		{Name: channelPointsModuleName, IsEnabled: tc.rewardRow != "", Configs: []byte(tc.rewardRow)},
+		{Name: catalog.ModChannelpoints, IsEnabled: tc.rewardRow != "", Configs: []byte(tc.rewardRow)},
 	}
 	if tc.ttsRow != "" {
 		views = append(views, projection.ModuleView{Name: voiceplan.ChatCommand, IsEnabled: true, Configs: []byte(tc.ttsRow)})
@@ -119,7 +116,7 @@ func (tc speechCase) user() projection.User {
 	if tc.free {
 		return projection.User{IsActive: true, Status: "free"}
 	}
-	return projection.User{IsActive: true, Status: "premium"}
+	return projection.User{IsActive: true, Status: "paid"}
 }
 
 func (tc speechCase) commands() map[string]projection.Command {
@@ -130,13 +127,13 @@ func (tc speechCase) commands() map[string]projection.Command {
 }
 
 func (tc speechCase) run(t *testing.T) {
-	voice := &capturedVoice{enabled: !tc.noMinutes}
+	voice := &capturedVoice{enabled: !tc.noMinutes, listErr: tc.listErr}
 	pub := bustest.NewPublisher()
 	d := engine.Deps{
 		AlertVoice: voice, Live: &fakeLive{live: !tc.offline}, Pub: pub, Log: zap.NewNop(), Cooldown: engine.NoopCooldown{},
 		Proj: &fakeProj{user: tc.user(), modules: tc.views(), commands: tc.commands()},
 	}
-	p := engine.NewPipeline(d, engine.NewRegistry(d.Log, TTS(d), ChannelPoints(d), Automod(d)), engine.Config{OutgressStandard: "out"})
+	p := engine.NewPipeline(d, engine.NewRegistry(d.Log, TTS(d), ChannelPoints(d)), engine.Config{OutgressStandard: "out"})
 	t.Cleanup(p.Close)
 	processAlertEnvelope(t, p, tc.env)
 	tc.assertJob(t, voice)

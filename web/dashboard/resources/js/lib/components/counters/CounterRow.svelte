@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import VisuallyHidden from '@bagel/ui/svelte/VisuallyHidden.svelte';
   import '@bagel/ui/styles/elements/row-body.css';
   import ManagementRow from '@bagel/ui/svelte/ManagementRow.svelte';
   import Tag from '@bagel/ui/svelte/Tag.svelte';
@@ -51,7 +52,7 @@
       <span class="bb-row-body__meta">
         {#if isChannel}
           <span class="bb-row-body__val">
-            <span class="bb-sr-only">{t('counters.colValue')} </span>{formatCounterValue(c.value)}
+            <VisuallyHidden>{t('counters.colValue')} </VisuallyHidden>{formatCounterValue(c.value)}
           </span>
         {:else}
           <Text as="span" size="xs" tone="muted">{perScopeNote}</Text>

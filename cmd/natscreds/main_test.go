@@ -160,6 +160,7 @@ func assertVoiceWriterCredential(t *testing.T, h *harness, keys *natsacl.Keys) {
 func assertActivations(t *testing.T, keys *natsacl.Keys) {
 	t.Helper()
 	want := map[string][]string{
+		"BUS": {"CONTROLS_GATEWAY_RPC chat.presence.*"},
 		"WORKER_RPC": {
 			"PROJECTOR_RPC rpc.internal.projector.overlays.tts.settings",
 			"PROJECTOR_RPC rpc.internal.projector.overlays.tts.settings.node.*",
@@ -169,6 +170,7 @@ func assertActivations(t *testing.T, keys *natsacl.Keys) {
 			"USERS_RPC rpc.internal.users.voice.record.node.*",
 		},
 		"CONTROLS_GATEWAY_RPC": {
+			"BUS chat.premium.*", "BUS chat.standard.*", "BUS chat.moderation.*",
 			"PROJECTOR_RPC rpc.internal.projector.overlays.tts.resolve",
 			"PROJECTOR_RPC rpc.internal.projector.overlays.tts.resolve.node.*",
 			"PROJECTOR_RPC rpc.internal.projector.overlays.tts.check",
@@ -200,6 +202,8 @@ func assertActivations(t *testing.T, keys *natsacl.Keys) {
 			"WORKER_RPC rpc.voice.test.node.*",
 		},
 		"GOSSIP_RPC": {
+			"WORKER_RPC rpc.internal.sesame.song",
+			"WORKER_RPC rpc.internal.sesame.song.node.*",
 			"USERS_RPC rpc.internal.users.voice.record",
 			"USERS_RPC rpc.internal.users.voice.record.node.*",
 		},

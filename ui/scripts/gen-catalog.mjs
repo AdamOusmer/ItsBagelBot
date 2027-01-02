@@ -18,7 +18,7 @@ const FAMILY = {
   Field: 'Controls', FieldError: 'Controls', Input: 'Controls',
   Select: 'Controls', Textarea: 'Controls', Checkbox: 'Controls', RadioGroup: 'Controls',
   SegmentedControl: 'Controls', SearchInput: 'Controls',
-  SwitchRow: 'Controls', Slider: 'Controls', FileDrop: 'Controls', PickerOption: 'Controls', ColorPicker: 'Controls',
+  SwitchRow: 'Controls', Slider: 'Controls', GradientStops: 'Controls', FileDrop: 'Controls', PickerOption: 'Controls', ColorPicker: 'Controls',
   Badge: 'Feedback', StatusDot: 'Feedback', Chip: 'Feedback', Tag: 'Feedback', ToastHost: 'Feedback',
   AlertBanner: 'Feedback', Skeleton: 'Feedback', SkeletonStack: 'Feedback',
   EmptyState: 'Feedback', Modal: 'Feedback', ConfirmDialog: 'Feedback', Tooltip: 'Feedback',
@@ -31,16 +31,17 @@ const FAMILY = {
   Card: 'Data', CardHead: 'Data', DeckList: 'Data', ManagementRow: 'Data',
   OverviewGrid: 'Data', StatTile: 'Data', AreaSeries: 'Data', Table: 'Data', Icon: 'Data',
   LogTail: 'Data', CounterCard: 'Data', CommunityCard: 'Data', RankingCard: 'Data', HaloPanel: 'Data', DonateCard: 'Data',
-  FactList: 'Data', Fact: 'Data', StepCard: 'Data', LinkRow: 'Navigation', DeckLayout: 'Layout', Disclosure: 'Layout', Pager: 'Navigation',
-  StudioScene: 'Motion', FooterSky: 'Motion', LightField: 'Motion', AudioOrb: 'Motion', BackgroundOrbs: 'Motion', AuroraBg: 'Motion', Cursor: 'Motion',
+  FactList: 'Data', Fact: 'Data', StepCard: 'Data', LinkRow: 'Navigation', DeckLayout: 'Layout', Collapse: 'Layout', Disclosure: 'Layout', Pager: 'Navigation',
+  StudioScene: 'Motion', FooterSky: 'Motion', LightField: 'Motion', AudioOrb: 'Motion', BackgroundOrbs: 'Motion', AuroraBg: 'Motion',
   ReadingProgress: 'Motion', NavProgress: 'Motion', CardAtmosphere: 'Motion', Brackets: 'Motion', Sky: 'Motion', AmbientSky: 'Motion',
   Stepper: 'Navigation', PhaseProgress: 'Navigation', Spinner: 'Feedback', LineSeries: 'Data', Mark: 'Feedback', ChatPreview: 'Data',
   ProfileMenu: 'Navigation', SkipLink: 'Navigation', Popover: 'Feedback', CopySurface: 'Controls',
-  SetupStage: 'Layout', SetupStep: 'Layout', SetupNote: 'Feedback', VarCard: 'Data',
+  SetupStage: 'Layout', SetupActions: 'Layout', SetupStep: 'Layout', SetupNote: 'Feedback', VarCard: 'Data',
   Well: 'Layout', Window: 'Layout', JsonTree: 'Data', SwapStack: 'Layout',
   IconTile: 'Data', MarkBadge: 'Data', ActionBar: 'Navigation',
   RoundBadge: 'Feedback', Timeline: 'Data', TimelineItem: 'Data', AvatarPlate: 'Data',
-  EditorStage: 'Layout', Bolota: 'Data', CanvasCard: 'Data', OverlayCanvas: 'Data',
+  EditorStage: 'Layout', Bolota: 'Data', CanvasCard: 'Data', OverlayCanvas: 'Data', StatRow: 'Data',
+  ListToolbar: 'Navigation', StatusStrip: 'Feedback', AttentionList: 'Feedback',
 };
 
 const ADAPTER_NOTE = {
@@ -48,6 +49,7 @@ const ADAPTER_NOTE = {
   JsonTree: 'Astro only: static rendering of a parsed response; the dashboard builds the same `bb-json-tree` markup from client state.',
   Window: 'Astro only: a static frame around a screenshot-like body; the title and actions are named slots.',
   PickerPanel: 'Svelte only: interactive anchored dropdown that becomes a modal sheet on mobile.',
+  GradientStops: 'Svelte only. Edit gradient colors and positions with the keyboard or pointer.',
   ColorPicker: 'Svelte only: the plane, hue rail and open panel need a client; Astro pages use `Input type="color"`.',
   ToastHost: 'Svelte only: it subscribes to the toast store, and a host with nothing to subscribe to renders nothing.',
   ConfirmDialog: 'Svelte only: a composition of Modal + Button with no CSS of its own, and its two callbacks are the element.',
@@ -61,7 +63,35 @@ const ADAPTER_NOTE = {
   Stepper: 'Clickable steps (`onSelect`) are Svelte only; Astro renders the static rail.',
   LineSeries: 'Width tracking, crosshair and tooltip are Svelte only; Astro renders a static 800px chart.',
   EditorStage: 'Svelte only: floating chrome driven by pan/zoom and viewport state (sheet mode, grip, bound element refs) that only a client has.',
+  Dock: 'Astro renders the group buttons only; the group menus open from the Svelte adapter.',
   OverlayCanvas: 'Svelte only: pointer drag, resize handles and snapping guides run against live client state; a static page has nothing to drag.',
+  StatRow: 'Svelte only: the summary line under a console page head, whose values load after the page.',
+  ListToolbar: 'Svelte only: live search, filters and tabs above a console list.',
+  StatusStrip: 'Svelte only: the overview status line, which loads after the page.',
+  AttentionList: 'Svelte only: open issues on a console overview, read from live data.',
+};
+
+const KEYBOARD = {
+  Select: 'Arrows, Home, End, PageUp and PageDown move, typing jumps, Enter or Space picks, Esc closes and refocuses the trigger. Engine: `lib/select.ts`, `lib/overlay-stack.ts`',
+  PickerPanel: 'Esc closes the newest panel and refocuses the anchor, Tab leaves and closes it on desktop, the mobile sheet traps focus. Engine: `lib/overlay-stack.ts`',
+  Modal: 'Esc closes the topmost modal, Tab stays inside, focus returns to the opener. Engine: `lib/overlay-stack.ts`',
+  ConfirmDialog: 'Modal keys, with Cancel taking first focus; danger confirms use role alertdialog. Engine: `lib/overlay-stack.ts`',
+  InspectorSurface: 'The sheet form traps focus and Esc closes the topmost overlay; the docked form is page content. Engine: `lib/overlay-stack.ts`',
+  Popover: 'Esc closes it while focus is inside and returns focus to the trigger. Engine: `lib/overlay-stack.ts`',
+  ProfileMenu: 'Arrows, Home, End and typing move between items, ArrowDown or ArrowUp on a trigger opens the menu, Esc or Tab closes it and refocuses the trigger. Engine: `lib/menu-keys.ts`',
+  Dock: 'Svelte group menus take the ProfileMenu keys and Esc returns focus to the group button. Engine: `lib/menu-keys.ts`',
+  Rail: 'The chevron toggles its sub list and closed sub links leave the tab order. Engine: none, native buttons and links',
+  MobileMenu: 'Opening focuses the first link, Tab cycles between the toggle and the menu, Esc closes and refocuses the toggle. Engine: `lib/nav-menu.ts`',
+  Hamburger: 'Enter or Space toggles the mobile menu. Engine: `lib/nav-menu.ts`',
+  LanguageSwitcher: 'ArrowDown or ArrowUp on the trigger opens on the current language, arrows, Home, End and typing move, Esc closes. Engine: `lib/lang-switch.ts`',
+  SegmentedControl: 'Arrows and Home or End move and select, one tab stop. Engine: `lib/roving-focus.ts`',
+  RadioGroup: 'Native radio or checkbox keys. Engine: the browser',
+  Slider: 'Arrows step, PageUp and PageDown step by ten, Home and End jump to the limits. Engine: `lib/slider.ts`',
+  ColorPicker: 'Arrows nudge the plane and hue, Shift or PageUp and PageDown step by ten, Home and End jump, Enter in the hex field closes. Engine: inline, `lib/overlay-stack.ts`',
+  Tooltip: 'Esc dismisses it without moving focus. Engine: `lib/tooltip.ts`',
+  Disclosure: 'Enter or Space on the summary toggles it. Engine: `lib/disclosure.ts`',
+  OverlayCanvas: 'Arrows nudge the selected box and Shift moves faster. Engine: `lib/box-transform.ts`',
+  AreaSeries: 'Arrows move the marker and Esc clears it. Engine: inline',
 };
 
 const PROP_RE = /^\s*(?:\/\*\*.*\*\/\s*)?([A-Za-z_$][\w$]*)(\??)\s*:\s*(.+);\s*$/;
@@ -163,6 +193,15 @@ if (unclassified.length) {
   process.exit(1);
 }
 
+const unknownKeyboard = Object.keys(KEYBOARD).filter((n) => !names.includes(n));
+if (unknownKeyboard.length) {
+  console.error(
+    `gen-catalog: KEYBOARD names unknown block(s): ${unknownKeyboard.join(', ')}\n` +
+      'Each KEYBOARD key must match an adapter name.',
+  );
+  process.exit(1);
+}
+
 const FAMILIES = ['Typography', 'Layout', 'Controls', 'Feedback', 'Navigation', 'Data', 'Motion'];
 
 const rows = names.map((name) => {
@@ -179,6 +218,7 @@ const rows = names.map((name) => {
     status: sv && as ? 'stable' : `${sv ? 'svelte' : 'astro'}-only`,
     contract: [...new Set([...contractOf(sv ?? ''), ...contractOf(as ?? '')])].sort().join(', '),
     note: ADAPTER_NOTE[name] ?? '',
+    keys: KEYBOARD[name] ?? '',
   };
 });
 
@@ -186,7 +226,7 @@ let body = `<!-- GENERATED by scripts/gen-catalog.mjs. Do not edit by hand.
      Run \`bun scripts/gen-catalog.mjs\` after adding or changing an adapter;
      \`bun run check\` fails when this file is stale. -->
 
-# @bagel/ui — block catalog
+# @bagel/ui block catalog
 
 Every block the library ships, by family. **${rows.length}** blocks;
 **${rows.filter((r) => r.adapters.includes('+')).length}** ship both adapters.
@@ -207,9 +247,11 @@ for (const family of FAMILIES) {
   for (const row of inFamily) {
     const props = row.props.length
       ? row.props.map((p) => `\`${p.name}\`: ${p.type}`).join('<br>')
-      : '—';
-    const adapters = row.note ? `${row.adapters}<br>*${row.note}*` : row.adapters;
-    body += `| **${row.name}** | ${props} | ${adapters} | ${row.status} | ${row.contract ? `\`${row.contract}\`` : '—'} |\n`;
+      : 'none';
+    const adapters = [row.adapters, row.note && `*${row.note}*`, row.keys && `*Keyboard: ${row.keys}*`]
+      .filter(Boolean)
+      .join('<br>');
+    body += `| **${row.name}** | ${props} | ${adapters} | ${row.status} | ${row.contract ? `\`${row.contract}\`` : 'none'} |\n`;
   }
 }
 

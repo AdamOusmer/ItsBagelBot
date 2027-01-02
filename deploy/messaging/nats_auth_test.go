@@ -27,9 +27,10 @@ var stepdownStreams = map[string][]string{
 }
 
 var pullFetchStreams = map[string][]string{
-	"loyalty_bus": {"DATA"},
-	"automod_bus": {"TWITCH_AUTOMOD_TRIAL"},
-	"worker_bus":  {"TWITCH_INGRESS", "TWITCH_INGRESS_PREMIUM", "TWITCH_INGRESS_RETRY", "TWITCH_INGRESS_STANDARD"},
+	"commands_bus": {"DATA"},
+	"loyalty_bus":  {"DATA"},
+	"automod_bus":  {"TWITCH_AUTOMOD_TRIAL"},
+	"worker_bus":   {"TWITCH_INGRESS", "TWITCH_INGRESS_PREMIUM", "TWITCH_INGRESS_RETRY", "TWITCH_INGRESS_STANDARD"},
 }
 
 var pausedConsumerStreams = map[string][]string{
@@ -63,6 +64,9 @@ func expectedJetStreamSubjects(grants streamGrants) []string {
 		}
 	}
 	for _, stream := range grants.consumerStreams {
+		if stream == "DATA" {
+			set[jetStreamAPI+"STREAM.MSG.GET.DATA_DEFERRALS"] = struct{}{}
+		}
 		for _, subject := range []string{
 			jetStreamAPI + "STREAM.INFO." + stream,
 			jetStreamAPI + "CONSUMER.INFO." + stream + ".>",
@@ -87,7 +91,8 @@ func expectedJetStreamSubjects(grants streamGrants) []string {
 }
 
 var exactLaneGrants = map[string][]string{
-	"loyalty_bus": {"$JS.API.CONSUMER.UNPIN.DATA.>"},
+	"commands_bus": {"$JS.API.CONSUMER.UNPIN.DATA.>"},
+	"loyalty_bus":  {"$JS.API.CONSUMER.UNPIN.DATA.>"},
 	"worker_bus": {
 		"$JS.API.CONSUMER.CREATE.TTS_JOBS.tts-worker",
 		"$JS.API.CONSUMER.INFO.TTS_JOBS.tts-worker",
@@ -138,9 +143,9 @@ func TestServiceBusJetStreamPermissionsAreExact(t *testing.T) {
 	owners := map[string][]string{
 		"automod_bus":   {"TWITCH_AUTOMOD_TRIAL"},
 		"overlays_bus":  {"CHANNEL_EVENTS"},
-		"users_bus":     {"DATA", "DATA_DLQ"},
+		"users_bus":     {"DATA", "DATA_DLQ", "DATA_DEFERRALS"},
 		"worker_bus":    {"TTS_JOBS", "INGRESS_DLQ", "TWITCH_INGRESS", "TWITCH_INGRESS_PREMIUM", "TWITCH_INGRESS_RETRY", "TWITCH_INGRESS_STANDARD"},
-		"projector_bus": {"DATA", "DATA_DLQ"},
+		"projector_bus": {"DATA", "DATA_DLQ", "DATA_DEFERRALS"},
 		"outgress_bus":  {"TWITCH_OUTGRESS", "TWITCH_OUTGRESS_SYSTEM"},
 	}
 	serviceUsers := []string{
@@ -203,9 +208,9 @@ func TestCoordinationBucketPublishIsolation(t *testing.T) {
 
 func TestRuntimeStreamOwnershipMatchesACL(t *testing.T) {
 	want := map[string][]string{
-		"users":     {"[]bus.StreamSpec{bus.DataStream, bus.DataDeadLetterStream}"},
+		"users":     {"bus.DataOwnerStreams()"},
 		"sesame":    {"bus.IngressLaneSpecs()"},
-		"projector": {"[]bus.StreamSpec{bus.DataStream, bus.DataDeadLetterStream}"},
+		"projector": {"bus.DataOwnerStreams()"},
 		"overlays":  {"[]bus.StreamSpec{bus.ChannelEventsStream}"},
 		"outgress": {
 			"[]bus.StreamSpec{bus.OutgressStream, bus.OutgressSystemStream}",

@@ -71,7 +71,7 @@ func TestModuleSaveProjectsCommittedSnapshotBeforeReply(t *testing.T) {
 	require.NoError(t, store.SetModules(ctx, 1001, before))
 	committed, err := repo.SetNow(ctx, repository.ModuleWrite{UserID: 1001, Name: "queue", Enabled: true, Configs: codec.RawMessage(`{}`)})
 	require.NoError(t, err)
-	d := &Dashboard{store: store, writeGate: make(chan struct{}, 1), invalidations: bus.NewInvalidations(nil, "", nil)}
+	d := &Dashboard{store: store, invalidations: bus.NewInvalidations(nil, "", nil)}
 	reply := d.handleModulesReplace(ctx, projectorrpc.DashboardRequest{UserID: "1001", Modules: committed})
 	require.Empty(t, reply.Error)
 	actual, projected, err := store.GetModulesPrimary(ctx, 1001)

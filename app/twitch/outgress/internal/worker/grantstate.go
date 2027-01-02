@@ -5,12 +5,14 @@ package worker
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"time"
 
 	"ItsBagelBot/app/twitch/outgress/internal/twitch"
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/internal/domain/rpc/manage"
+	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 
 	"go.uber.org/zap"
 )
@@ -29,6 +31,20 @@ func (w *Worker) callTwitch(ctx context.Context, id twitch.Identity, broadcaster
 	res, err := w.twitch.ExecuteAs(ctx, id, broadcasterID, call)
 	w.noteGrantHealth(ctx, id, broadcasterID, err)
 	return res, err
+}
+
+func (w *Worker) guardedCall(ctx context.Context, id twitch.Identity, broadcasterID string, call func(context.Context) error) error {
+	err := w.admittedCall(ctx, broadcasterID, call)
+	w.noteGrantHealth(ctx, id, broadcasterID, err)
+	return err
+}
+
+func (w *Worker) admittedCall(ctx context.Context, broadcasterID string, call func(context.Context) error) error {
+	guarded, err := w.channelAttemptContext(ctx, broadcasterID)
+	if err != nil {
+		return err
+	}
+	return call(guarded)
 }
 
 func (w *Worker) noteGrantHealth(ctx context.Context, id twitch.Identity, broadcasterID string, err error) {
@@ -80,7 +96,7 @@ func (w *Worker) setGrantState(ctx context.Context, broadcasterID string, state 
 
 	if w.lifecycleNC != nil {
 		if state == manage.GrantDead {
-			_ = w.observeGrant(ctx, grantObservation{userID: broadcasterID, action: "grant_missing", eventID: "dead-grant"})
+			_ = w.observeGrant(ctx, grantObservation{userID: broadcasterID, action: usersrpc.LifecycleGrantMissing, eventID: "dead-grant"})
 		}
 		return
 	}
@@ -119,17 +135,15 @@ func (w *Worker) channelAttemptContext(ctx context.Context, broadcasterID string
 		return ctx, nil
 	}
 	fence, present := ctx.Value(admissionFenceKey{}).(admissionFence)
-	payload := &outgress.Message{BroadcasterID: broadcasterID, AccountCreatedAt: fence.incarnation, AdmissionGeneration: fence.generation}
 	if !present {
+		payload := &outgress.Message{BroadcasterID: broadcasterID}
 		if err := w.stampCurrent(ctx, payload); err != nil {
 			return ctx, err
 		}
 		fence = admissionFence{payload.AccountCreatedAt, payload.AdmissionGeneration}
 		ctx = context.WithValue(ctx, admissionFenceKey{}, fence)
 	}
-	if err := w.checkAttemptAdmission(ctx, payload); err != nil {
-		return ctx, err
-	}
+	// The Twitch client checks this fence before and after credential acquisition on every attempt.
 	return twitch.WithChannelAdmission(ctx, func(ctx context.Context) error {
 		p := &outgress.Message{BroadcasterID: broadcasterID, AccountCreatedAt: fence.incarnation, AdmissionGeneration: fence.generation}
 		return w.checkAttemptAdmission(ctx, p)
@@ -138,7 +152,7 @@ func (w *Worker) channelAttemptContext(ctx context.Context, broadcasterID string
 func (w *Worker) checkAttemptAdmission(ctx context.Context, payload *outgress.Message) error {
 	allowed, err := w.admitPayload(ctx, payload)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", errAdmissionUnread, err)
 	}
 	if !allowed {
 		return errLifecycleStopped

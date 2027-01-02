@@ -2,42 +2,50 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
   import { untrack } from 'svelte';
+  import { livePoll } from '@bagel/kit/live-poll';
+  import ListToolbar from '@bagel/ui/svelte/ListToolbar.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
-  import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
+  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import SearchInput from '@bagel/ui/svelte/SearchInput.svelte';
-  import Chip from '@bagel/ui/svelte/Chip.svelte';
-  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
-  import Grid from '@bagel/ui/svelte/Grid.svelte';
-  import Stack from '@bagel/ui/svelte/Stack.svelte';
   import DeckLayout from '@bagel/ui/svelte/DeckLayout.svelte';
   import DeckList from '@bagel/ui/svelte/DeckList.svelte';
   import InspectorSurface from '@bagel/ui/svelte/InspectorSurface.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
-  import Skeleton from '@bagel/ui/svelte/Skeleton.svelte';
+  import SkeletonStack from '@bagel/ui/svelte/SkeletonStack.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
   import type { AuditEntry, AuditPageResult } from '#lib/wire/audit';
   import { deferred } from '@bagel/kit/inertia';
-  import AuditRow from '#lib/components/audit/AuditRow.svelte';
+  import FilterTabs from '#lib/components/FilterTabs.svelte';
+  import AuditRow from'#lib/components/audit/AuditRow.svelte';
   import AuditDetail from '#lib/components/audit/AuditDetail.svelte';
   import { auditCsv } from '#lib/components/audit/csv';
   import { applyStreamed } from '#lib/streamed-load';
+  import { localDates } from '#lib/local-dates';
   import { downloadCsv } from '@bagel/ui/lib/csv';
-  import { AUDIT_KINDS, KIND_LABEL, auditKind, auditKindCounts, type AuditKind } from '#lib/components/audit/audit-kinds';
+  import {
+    AUDIT_KINDS,
+    KIND_LABEL,
+    auditActionLabel,
+    auditKind,
+    auditKindCounts,
+    type AuditFilter
+  } from '#lib/components/audit/audit-kinds';
 
   let data = $props();
 
-  const { t } = getI18n();
-  const FILTERS = ['all', ...AUDIT_KINDS] as const;
+  const { locale, t } = getI18n();
+  const { day } = localDates(locale);
 
-  let search = $state(untrack(() => data.search));
-  let kinds = $state<AuditKind[]>([]);
+  const submittedSearch = $derived(data.search);
+  let search = $state(untrack(() => submittedSearch));
+  let kind = $state<AuditFilter>('all');
   let selectedId = $state<number | null>(null);
 
   $effect(() => {
-    search = data.search;
+    search = submittedSearch;
     closeInspector();
   });
 
@@ -62,8 +70,17 @@
   const term = $derived(searchRead?.term ?? data.search);
   const more = $derived(trail?.firstPage === firstPage ? trail : undefined);
   const loaded = $derived(first ? [...first.entries, ...(more?.entries ?? [])] : []);
-  const rows = $derived(kinds.length ? loaded.filter((entry) => kinds.includes(auditKind(entry.action))) : loaded);
+  const rows = $derived(kind === 'all' ? loaded : loaded.filter((entry) => auditKind(entry.action) === kind));
+  const days = $derived([...Map.groupBy(rows, (entry) => day(entry.created_at))]);
   const counts = $derived(auditKindCounts(loaded));
+  const kindOptions = $derived([
+    { value: 'all', label: t(KIND_LABEL.all), count: first && loaded.length },
+    ...AUDIT_KINDS.filter((value) => value !== 'other' || counts.has(value)).map((value) => ({
+      value,
+      label: t(KIND_LABEL[value]),
+      count: first && (counts.get(value) ?? 0)
+    }))
+  ]);
   const selected = $derived(rows.find((entry) => entry.id === selectedId));
   const page = $derived(more?.page ?? first?.page);
   const hasMore = $derived(more?.hasMore ?? first?.has_more);
@@ -99,6 +116,21 @@
     }
   }
 
+  $effect(() => {
+    const source = firstPage;
+    const query = term;
+    let stopped = false;
+    const stop = livePoll(async () => {
+      if (document.hidden || !first || more || selectedId !== null) return false;
+      const value = await fetchPage(first.page, query);
+      if (!stopped && !value.error && !more && selectedId === null && source === firstPage) {
+        resolved = { source, value };
+      }
+      return false;
+    }, { firstDelayMs: 15_000, delayMs: () => 15_000, timeoutMs: Infinity, refreshOnVisible: true });
+    return () => { stopped = true; stop(); };
+  });
+
   async function loadMore(page: number, loaded: AuditEntry[]) {
     if (more?.busy) return;
     const current = more ?? {
@@ -120,15 +152,6 @@
     trail = { ...settled, busy: false, error: next.error ?? '' };
   }
 
-  function toggleKind(kind: AuditKind | 'all') {
-    closeInspector();
-    if (kind === 'all') {
-      kinds = [];
-      return;
-    }
-    kinds = kinds.includes(kind) ? kinds.filter((active) => active !== kind) : [...kinds, kind];
-  }
-
   function closeInspector() {
     selectedId = null;
   }
@@ -137,102 +160,68 @@
     selectedId = selectedId === entry.id ? null : entry.id;
   }
 
-  function exportCsv(rows: AuditEntry[]) {
-    const suffix = term ? '-' + term : '';
-    const filter = kinds.length ? kinds.join('-') : 'all';
-    downloadCsv('audit-' + filter + suffix + '.csv', auditCsv(rows));
+  function exportCsv() {
+    downloadCsv(['audit', kind, term].filter(Boolean).join('-') + '.csv', auditCsv(rows));
   }
 </script>
 
 <section class="screen active">
-  <PageHead eyebrow={t('admin.audit.eyebrow')} description={t('admin.audit.description')}>
+  <PageHead compact description={t('admin.audit.description')}>
     {t('admin.audit.titlePre')}<em>{t('admin.audit.titleEm')}</em>
+    {#snippet trailing()}
+      <Button variant="secondary" onclick={exportCsv} disabled={rows.length === 0}>{t('admin.audit.exportCsv')}</Button>
+    {/snippet}
   </PageHead>
 
-  <Stack gap={3}>
-    <Stack gap={2}>
-      <Cluster justify="between" nowrap>
-        <Text as="span" id="audit-kinds" size="xs" tone="muted" style="inline-size: min(10rem, 45%);">
-          <bb-fit><span data-fit>{t('admin.audit.kindFilter')}</span></bb-fit>
-        </Text>
-        <div class="stats">
-          <Text as="div" size="xs" tone="muted" mono>
-            {#if first}
-              <bb-fit><span data-fit>{t('admin.audit.stats', {
-                loaded: String(loaded.length),
-                failed: String(loaded.filter((entry) => !entry.ok).length)
-              })}</span></bb-fit>
-            {:else}
-              <Skeleton width="min(19ch, 100%)" />
-            {/if}
-          </Text>
-        </div>
-      </Cluster>
-      <Grid min="8rem" gap={2} role="group" aria-labelledby="audit-kinds">
-        {#each FILTERS as kind (kind)}
-          {@const count = kind === 'all' ? loaded.length : counts.get(kind) ?? 0}
-          <Chip
-            pressed={kind === 'all' ? kinds.length === 0 : kinds.includes(kind)}
-            onclick={() => toggleKind(kind)}
-            disabled={!first}
-            style="min-inline-size: 0; justify-content: space-between;"
-          >
-            <span class="kind-label"><bb-fit><span data-fit>{t(KIND_LABEL[kind])}</span></bb-fit></span>
-            <span class="kind-count"><bb-fit>{first ? count : ''}</bb-fit></span>
-          </Chip>
-        {/each}
-      </Grid>
-    </Stack>
-    <PageToolbar>
-      {#snippet leading()}
-        <div style="inline-size: 15rem; max-inline-size: 100%;">
-          <SearchInput
-            tall
-            fill
-            bind:value={search}
-            placeholder={t('admin.audit.searchPlaceholder')}
-            aria-label={t('admin.audit.searchPlaceholder')}
-            debounceMs={350}
-            onValueChange={loadSearch}
-          />
-        </div>
-      {/snippet}
-      {#snippet trailing()}
-        <Button variant="secondary" onclick={() => exportCsv(rows)} disabled={rows.length === 0} style="--btn-w: 9rem; --btn-justify: center;">
-          <bb-fit><span data-fit>{t('admin.audit.exportCsv')}</span></bb-fit>
-        </Button>
-      {/snippet}
-    </PageToolbar>
-  </Stack>
+  <ListToolbar>
+    {#snippet searchField()}
+      <SearchInput
+        fill
+        bind:value={search}
+        placeholder={t('admin.audit.searchPlaceholder')}
+        clearLabel={t('common.searchClear')}
+        aria-label={t('admin.audit.searchPlaceholder')}
+        debounceMs={350}
+        onValueChange={loadSearch}
+      />
+    {/snippet}
+    <FilterTabs
+      options={kindOptions}
+      bind:value={kind}
+      onValueChange={closeInspector}
+      label={t('admin.audit.kindFilter')}
+      countWidth="3ch"
+    />
+  </ListToolbar>
 
   {#if issue}
     <AlertBanner>{t('admin.audit.unreachable', { error: issue })}</AlertBanner>
   {/if}
 
-  <DeckLayout inspecting={selected !== undefined} width="380px">
-    <DeckList>
+  <DeckLayout easeOpen inspecting={selected !== undefined} width="380px">
+    <DeckList plain>
       {#if !first}
-        <div aria-hidden="true">
-          {#each Array(data.pageSize) as _, i (i)}
-            <div class="row-skeleton">
-              <Skeleton variant="block" width="26px" height="26px" />
-              <Skeleton width="18ch" />
-            </div>
+        <SkeletonStack rows={10} height="3.25rem" />
+      {:else if rows.length}
+        <div class="days" role="group" aria-label={t('admin.audit.listLabel')}>
+          {#each days as [label, entries] (label)}
+            <section>
+              <CardHead variant="list" headingLevel={2} title={label} count={entries.length} />
+              <ul class="bb-list">
+                {#each entries as entry (entry.id)}
+                  <li>
+                    <AuditRow
+                      {entry}
+                      selected={selectedId === entry.id}
+                      controls="audit-inspector"
+                      onselect={() => openEntry(entry)}
+                    />
+                  </li>
+                {/each}
+              </ul>
+            </section>
           {/each}
         </div>
-      {:else if rows.length}
-        <ul class="bb-list" aria-label={t('admin.audit.listLabel')}>
-          {#each rows as entry (entry.id)}
-            <li>
-              <AuditRow
-                {entry}
-                selected={selectedId === entry.id}
-                controls="audit-inspector"
-                onselect={() => openEntry(entry)}
-              />
-            </li>
-          {/each}
-        </ul>
       {:else if loaded.length}
         <EmptyState title={t('admin.audit.emptyKind')} body={t('admin.audit.emptyKindBody')} />
       {:else if term && !issue}
@@ -252,7 +241,7 @@
           </Button>
         </div>
         <div class="page-control" class:visible={atCap} inert={!atCap} aria-hidden={!atCap}>
-          <Text size="xs" tone="muted" mono>{t('admin.audit.pageCap', { max: String(data.maxPages) })}</Text>
+          <Text size="xs" tone="muted">{t('admin.audit.pageCap', { max: String(data.maxPages) })}</Text>
         </div>
       </div>
     </DeckList>
@@ -260,7 +249,7 @@
     {#if selected}
       <InspectorSurface
         open
-        title={t('admin.audit.inspectorTitle', { action: selected.action })}
+        title={auditActionLabel(selected.action, t)}
         controls="audit-inspector"
         closeLabel={t('admin.close')}
         onClose={closeInspector}
@@ -272,35 +261,18 @@
 </section>
 
 <style>
-  .stats {
-    inline-size: min(19ch, 50%);
-    text-align: end;
+  .days {
+    display: grid;
+    gap: var(--bb-space-6);
+    min-inline-size: 0;
   }
 
-  .kind-label {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .kind-count {
-    flex: 0 0 4ch;
-    text-align: end;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .row-skeleton {
-    display: flex;
-    align-items: center;
-    gap: var(--bb-space-3);
-    padding-inline: 14px;
-    min-height: 63px;
-    border-bottom: 1px solid var(--bb-border);
-  }
+  .days > section { min-inline-size: 0; }
 
   .page-controls {
     display: grid;
     place-items: center;
-    padding: var(--bb-space-2);
+    padding: var(--bb-space-4);
     text-align: center;
   }
 

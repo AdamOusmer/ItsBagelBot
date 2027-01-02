@@ -10,7 +10,7 @@
 <script lang="ts">
   import '../styles/elements/profile-menu.css';
   import type { Snippet } from 'svelte';
-  import { menuKeys } from '../lib/menu-keys';
+  import { menuKeys, menuTriggerKey } from '../lib/menu-keys';
   import { hasOpenOverlay } from '../lib/overlay-stack';
   import { getUiI18n } from './i18n';
   import Icon from './Icon.svelte';
@@ -37,9 +37,7 @@
     feedback?: ProfileMenuLink;
     menuLabel?: string;
     triggerLabel?: string;
-    // Rail only: fold a collapsed-away help row's items into the account
-    // dropdown, so they stay reachable from the one trigger that still shows.
-    helpInAccount?: boolean;
+    compactHelp?: boolean;
     avatar: Snippet<[ProfileAvatar]>;
     class?: string;
   };
@@ -65,7 +63,7 @@
     feedback,
     menuLabel = i18n.t('profile.menu'),
     triggerLabel,
-    helpInAccount = false,
+    compactHelp = false,
     avatar,
     class: className = '',
     ...rest
@@ -88,7 +86,6 @@
   const trigger = $derived(triggerLabel ?? `${name} · ${caption}`);
   const hasHelp = $derived(help.length > 0 || Boolean(feedback));
   const hasTopbarHelp = $derived(help.length > 0 || more.length > 0);
-  const showHelpInAccount = $derived(helpInAccount && hasHelp);
 
   // The rail's foot-menu is `bottom: calc(100% + 8px)` off its own root, which
   // can sit anywhere in a short window; cap it to the space actually above
@@ -96,7 +93,8 @@
   // that instead.
   $effect(() => {
     const isOpen = open || helpOpen;
-    if (!isOpen || !footMenuEl || !railRootEl) return;
+    if (!isOpen || !footMenuEl) return;
+    if (!railRootEl) return;
     const top = railRootEl.getBoundingClientRect().top;
     footMenuEl.style.setProperty('--profile-rail-menu-max', `${Math.max(top - 8, 120)}px`);
   });
@@ -115,6 +113,14 @@
     open = false;
     helpOpen = false;
   }
+
+  const triggerKey = (help: boolean) => (event: KeyboardEvent) =>
+    menuTriggerKey(event, () => {
+      open = !help;
+      helpOpen = help;
+    });
+  const accountKey = triggerKey(false);
+  const helpKey = triggerKey(true);
 
   function opener() {
     if (helpOpen) return helpTrigger;
@@ -223,6 +229,7 @@
     aria-controls={open ? accountMenuId : undefined}
     bind:this={topTrigger}
     onclick={toggleAccount}
+    onkeydown={accountKey}
     onpointerenter={hover(true)}
     onpointerleave={hover(false)}
     {...rest}
@@ -249,25 +256,28 @@
 {:else}
   <div class={['bb-profile-rail__side-foot', className || null].filter(Boolean).join(' ')} bind:this={railRootEl} {...rest}>
     {#if hasHelp}
-      <div class="bb-profile-rail__help">
-        {#if help.length}
+      <div class="bb-profile-rail__help" class:bb-profile-rail__help--compact={compactHelp}>
+        {#if help.length || compactHelp}
           <button
             class="bb-profile-rail__help-btn"
             class:bb-profile-rail__open={helpOpen}
             type="button"
+            aria-label={compactHelp ? helpName : undefined}
+            title={compactHelp ? helpName : undefined}
             aria-expanded={helpOpen}
             aria-haspopup="menu"
             aria-controls={helpOpen ? helpMenuId : undefined}
             bind:this={helpTrigger}
-            onclick={toggleHelp}>{helpName}</button
+            onclick={toggleHelp}
+            onkeydown={helpKey}>{#if compactHelp}<Icon name="headset" size={18} />{:else}<bb-fit>{helpName}</bb-fit>{/if}</button
           >
         {/if}
-        {#if feedback}
+        {#if feedback && !compactHelp}
           <a
             class="bb-profile-rail__help-btn"
             href={feedback.href}
             target={feedback.external ? '_blank' : undefined}
-            rel={feedback.external ? 'noopener noreferrer' : undefined}>{feedback.label}</a
+            rel={feedback.external ? 'noopener noreferrer' : undefined}><bb-fit>{feedback.label}</bb-fit></a
           >
         {/if}
       </div>
@@ -276,6 +286,7 @@
     {#if helpOpen}
       <div class="bb-profile-rail__foot-menu" bind:this={footMenuEl} id={helpMenuId} role="menu" aria-label={helpName} use:menuKeys={closeToTrigger}>
         {#each help as line (line.href)}{@render helpLine(line)}{/each}
+        {#if compactHelp && feedback}{@render moreLine(feedback)}{/if}
       </div>
     {/if}
     <button
@@ -287,10 +298,11 @@
       aria-controls={open ? accountMenuId : undefined}
       bind:this={railTrigger}
       onclick={toggleAccount}
+      onkeydown={accountKey}
       onpointerenter={hover(true)}
       onpointerleave={hover(false)}
     >
-      <span class="bb-profile-rail__avatar">{@render avatar({ name, size: 34, active: hovered || open, item: false })}</span>
+      <span class="bb-profile-rail__avatar">{@render avatar({ name, size: 30, active: hovered || open, item: false })}</span>
       <span class="bb-profile-rail__who"><b>{name}</b><span>{caption}</span></span>
       <span class="bb-profile-rail__chev" class:bb-profile-rail__open={open} aria-hidden="true"
         ><Icon name="chevron" size={14} /></span
@@ -301,11 +313,6 @@
         {@render head()}
         {#if links.length}{@render list()}{/if}
         {#if exit}{@render exitLink(exit)}{/if}
-        {#if showHelpInAccount}
-          <div class="bb-profile__section" aria-hidden="true">{helpGroupName}</div>
-          {#each help as line (line.href)}{@render helpLine(line)}{/each}
-          {#if feedback}{@render moreLine(feedback)}{/if}
-        {/if}
         {@render logoutLine()}
       </div>
     {/if}

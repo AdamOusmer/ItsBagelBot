@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import SetupActions from '@bagel/ui/svelte/SetupActions.svelte';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { onMount } from 'svelte';
   import { TERMS_VERSION } from '@bagel/kit/consent';
@@ -55,10 +56,10 @@
     <bb-fit mode="block"><span class="bb-prose bb-prose-inline">{@html t('onboarding.consentLabel')}</span></bb-fit>
   </Checkbox>
 
-  <div class="bb-setup-actions">
+  <SetupActions>
     {#if onback}<Button variant="ghost" onclick={onback} disabled={busy}>{t('onboarding.back')}</Button>{/if}
     <Button type="submit" disabled={mounted && !accepted} {busy}>{t('consent.continue')}</Button>
-  </div>
+  </SetupActions>
   <div class="status" role="status">{status ?? ''}</div>
 </form>
 

@@ -60,6 +60,7 @@ spec:
         podAntiAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
             - topologyKey: kubernetes.io/hostname
+              matchLabelKeys: [pod-template-hash]
               labelSelector:
                 matchLabels:
                   app: users
@@ -91,7 +92,7 @@ spec:
       priorityClassName: bagel-service
       containers:
         - name: users
-          image: ghcr.io/adamousmer/itsbagelbot/users:main-1796949206-8bc0c0b27f82@sha256:818dc45fd9884e3664e1d39d1a17a3da4b4d0ab1913da0ed1504efe0d3ceceb7
+          image: ghcr.io/adamousmer/itsbagelbot/users:main-1798901829-3459d4b5a6a4@sha256:9fd5a11d62f9d10cf4f20b089af4b32eb9243175588fd2b997b6c3c3baa60c14
           imagePullPolicy: IfNotPresent
           env:
             - name: NATS_HOST

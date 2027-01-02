@@ -80,5 +80,12 @@
   "month": "Mois",
   "via": "Source",
   "started": "Connexions lancées",
-  "signup": "Nouveaux comptes"
+  "signup": "Nouveaux comptes",
+  "overlay": "Overlay",
+  "minutes": "Minutes",
+  "opens": "Ouvertures",
+  "shows": "Affichages du badge",
+  "adds": "Ajoutés",
+  "removes": "Supprimés",
+  "restyles": "Changements de style"
 }

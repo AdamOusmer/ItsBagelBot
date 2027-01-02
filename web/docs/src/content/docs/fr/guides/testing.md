@@ -22,7 +22,7 @@ Le workflow Go (`.github/workflows/main.yml`) lance les tests par groupes avec l
 
 ## Lancer les vérifications web et ingress
 
-Pour le web :
+Pour Kit, Marketing, Docs et AI :
 
 ```sh
 cd web
@@ -30,6 +30,18 @@ bun install --frozen-lockfile
 bun run check
 bun run test
 ```
+
+Le tableau de bord et Admin sont des modules Go distincts avec une interface npm; ni l'espace de travail Bun ni la commande `go test ./...` à la racine ne les couvrent. Depuis `web/dashboard/` ou `web/admin/` :
+
+```sh
+npm ci
+npm run check
+npm test
+npm run build
+go test ./...
+```
+
+Lancez `go test ./...` depuis `web/console/` pour modifier le code partagé par les deux consoles.
 
 Pour la documentation, lancez `bun run build` depuis `web/docs/`. Pour l'entrée Twitch, lancez `mix deps.get` puis `mix test` depuis `app/twitch/ingress/`. La CI utilise `MIX_ENV=test` pour ses tests (`.github/workflows/ingress.yml`). Consultez le workflow concerné pour son environnement complet et ses autres vérifications; les tests unitaires locaux ne remplacent pas les tests d'intégration ou de bout en bout.
 

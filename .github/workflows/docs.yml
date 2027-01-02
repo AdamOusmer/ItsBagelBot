@@ -41,7 +41,7 @@ jobs:
         run: bun run check:content
       - name: Check French coverage
         working-directory: .
-        run: python3 scripts/translations.py check --strict fr
+        run: bun scripts/translations/main.ts check --strict fr
       - name: Cache diagram browser
         id: pw-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

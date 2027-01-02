@@ -1,0 +1,5 @@
+{
+  "name": "Volte usato",
+  "hint": "quante volte questo comando è stato usato, esclusa questa; {uses} è la stessa cosa (approssimativo)",
+  "desc": "Quante volte questo comando è stato usato nel tuo canale, escluso l'uso attuale. Conta ogni utilizzo, indipendentemente dal nome digitato, e non richiede contatori. {uses} è la forma precedente dello stesso valore. Il totale è approssimativo: il bot raggruppa i conteggi, quindi può essere indietro fino a un minuto."
+}

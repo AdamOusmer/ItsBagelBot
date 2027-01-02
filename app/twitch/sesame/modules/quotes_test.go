@@ -12,9 +12,13 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	modulesrpc "ItsBagelBot/internal/domain/rpc/modules"
+	"ItsBagelBot/internal/moderation"
+	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/zap"
 )
 
 type fakeQuotes struct {
@@ -145,6 +149,7 @@ func TestQuotes(t *testing.T) {
 		{name: "addPerm sub still blocks a viewer", text: `!quote "no badge here"`, who: "alice", config: `{"addPerm":"sub"}`, silent: true},
 		{name: "addPerm everyone lets a viewer save", text: `!quote "anyone can save"`, who: "alice", config: `{"addPerm":"everyone"}`,
 			contains: []string{"added"}, want: []string{"anyone can save"}},
+		{name: "an unknown addPerm still blocks a viewer", text: `!quote "open door"`, who: "alice", config: `{"addPerm":"owner"}`, silent: true},
 		{name: "quoteadd saves plain text", text: "!quoteadd no quoting needed here", who: "mod_amy", badge: "moderator", contains: []string{"added"}, want: []string{"no quoting needed here"}},
 		{name: "quoteadd still unwraps a quoted body", text: `!quoteadd "still unwraps"`, who: "mod_amy", badge: "moderator", contains: []string{"added"}, want: []string{"still unwraps"}},
 		{name: "the addquote alias saves", text: "!addquote via the alias", who: "mod_amy", badge: "moderator", contains: []string{"added"}, want: []string{"via the alias"}},
@@ -182,6 +187,32 @@ func TestQuotes(t *testing.T) {
 			if tc.cooldown != nil {
 				assert.Equal(t, tc.claims, tc.cooldown.claims)
 			}
+		})
+	}
+}
+
+func TestQuoteSearchRepliesPassTheOutgoingFloor(t *testing.T) {
+	cases := []struct {
+		name string
+		term string
+		want []string
+	}{
+		{"an ordinary term is repeated", "bagels", []string{`No quote matching "bagels".`}},
+		{"floor content is never repeated", moderation.EmbeddedLexicon().Terms(moderation.CatHate)[0], nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			pub := &variablePublisher{}
+			d := engine.Deps{
+				Proj:   &fakeProj{modules: []projection.ModuleView{enabledVariables(catalog.ModQuotes, "")}},
+				Quotes: newFakeQuotes("one"), Pub: pub, Cooldown: engine.NoopCooldown{}, Log: zap.NewNop(),
+			}
+			pipe := engine.NewPipeline(d, engine.NewRegistry(d.Log, Quotes(d)), engine.Config{OutgressStandard: "outgress.standard"})
+			t.Cleanup(pipe.Close)
+
+			require.NoError(t, drawChatCall{command: "quote " + tc.term, viewer: "9"}.process(t, pipe, 2))
+
+			assert.Equal(t, tc.want, drawReplies(t, pub))
 		})
 	}
 }

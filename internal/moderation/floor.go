@@ -9,11 +9,11 @@ import (
 )
 
 var (
-	IPLoggerDomains = []string{
+	ipLoggerDomains = []string{
 		"grabify.link", "iplogger.org", "iplogger.com", "iplogger.ru",
 		"2no.co", "yip.su", "blasze.com", "stopify.co", "ps3cfw.com", "ipgrabber",
 	}
-	ScamTerms = []string{
+	scamTerms = []string{
 		"free bits", "free gift sub", "free nitro", "cheap followers",
 		"cheap viewers", "buy followers", "claim your prize",
 	}
@@ -44,16 +44,16 @@ type floorHit struct {
 }
 
 var ipLoggerPatterns = func() [][]byte {
-	out := make([][]byte, len(IPLoggerDomains))
-	for i, d := range IPLoggerDomains {
+	out := make([][]byte, len(ipLoggerDomains))
+	for i, d := range ipLoggerDomains {
 		out[i] = Normalize(nil, d)
 	}
 	return out
 }()
 
 var scamPhrases = func() [][][]byte {
-	out := make([][][]byte, len(ScamTerms))
-	for i, t := range ScamTerms {
+	out := make([][][]byte, len(scamTerms))
+	for i, t := range scamTerms {
 		words := strings.Fields(t)
 		seq := make([][]byte, len(words))
 		for w, word := range words {
@@ -106,7 +106,7 @@ func matchDomain(v skelBuf) floorHit {
 				break
 			}
 			if domainBounded(v, s, s+len(d)) {
-				return floorHit{FloorIPLogger, IPLoggerDomains[di]}
+				return floorHit{FloorIPLogger, ipLoggerDomains[di]}
 			}
 			i = s + 1
 		}
@@ -125,7 +125,7 @@ func matchScam(v skelBuf) floorHit {
 	for start, end, ok := nextFloorToken(v, 0); ok; start, end, ok = nextFloorToken(v, end) {
 		for pi := range scamPhrases {
 			if phraseAt(v, start, end, scamPhrases[pi]) {
-				return floorHit{FloorScam, ScamTerms[pi]}
+				return floorHit{FloorScam, scamTerms[pi]}
 			}
 		}
 	}
@@ -199,16 +199,21 @@ func CheckFloor(text string) (string, bool) {
 		return "", false
 	}
 
+	if term, hit := floorTerm(skel); hit {
+		return term, true
+	}
+	spaced := strings.Map(spaceJoinedMark, text)
+	if spaced == text {
+		return "", false
+	}
+	return floorTerm(Normalize(skel, spaced))
+}
+
+func floorTerm(skel []byte) (string, bool) {
 	if h := matchDomain(skelBuf(skel)); h.kind != FloorNone {
 		return h.term, true
 	}
-
-	padded := make([]byte, 0, len(skel)+2)
-	padded = append(padded, ' ')
-	padded = append(padded, skel...)
-	padded = append(padded, ' ')
-	if cat, term := EmbeddedLexicon().Scan(padded, true); cat == CatHate {
-		return term, true
-	}
-	return "", false
+	words := make([]byte, 0, len(skel)+2)
+	cat, term := EmbeddedLexicon().Scan(appendLetterWords(words, skel), true)
+	return term, cat == CatHate
 }

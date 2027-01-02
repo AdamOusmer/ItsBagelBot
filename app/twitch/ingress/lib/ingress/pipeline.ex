@@ -2,15 +2,12 @@
 # Proprietary. No license granted. See LICENSE.md.
 
 defmodule Ingress.Pipeline do
-  require Logger
-
-  alias Ingress.{BroadcasterCache, Config, Metrics, Nats, Squash, Trace}
+  alias Ingress.{BroadcasterCache, ChatFork, Config, Metrics, Nats, Squash, Trace}
 
   @type decision :: :special | :command | :chat
 
-  @type lane :: :premium | :standard | :stream | :drop
-
   @stream_types ["stream.online", "stream.offline"]
+  @removal_types ChatFork.removal_types()
 
   def handle_event(payload, meta) do
     decision = Trace.span("route", fn -> route(payload, meta) end)
@@ -21,6 +18,9 @@ defmodule Ingress.Pipeline do
 
       {:publish_many, publishes} ->
         Enum.each(publishes, fn {subject, message} -> publish_one(subject, message) end)
+
+      :fork ->
+        :fork
 
       :squash ->
         Metrics.count("Squashed")
@@ -37,35 +37,44 @@ defmodule Ingress.Pipeline do
   end
 
   defp publish_one(subject, message) do
-    Metrics.count("Published/#{message.lane}")
+    Metrics.count(published_metric(message.lane))
     Nats.publish_acked(subject, message)
   end
 
-  @spec notification_payload(binary() | map()) :: map()
-  def notification_payload(frame) when is_binary(frame),
-    do: Platform.Sift.decode!(frame)["payload"] || %{}
+  defp published_metric(:premium), do: "Published/premium"
+  defp published_metric(:standard), do: "Published/standard"
+  defp published_metric(:stream), do: "Published/stream"
 
-  def notification_payload(payload), do: payload
+  @spec notification_payload(binary() | map()) :: map()
+  def notification_payload(frame) when is_binary(frame) do
+    case Platform.Sift.decode(frame) do
+      {:ok, %{"payload" => %{} = payload}} -> payload
+      _ -> %{}
+    end
+  end
+
+  def notification_payload(%{} = payload), do: payload
+  def notification_payload(_), do: %{}
 
   @spec route(map(), map()) ::
-          {:publish, String.t(), map()} | {:publish_many, [{String.t(), map()}]} | :drop
-  def route(payload, meta), do: do_route(payload, meta, Config.hot_path())
+          {:publish, String.t(), map()}
+          | {:publish_many, [{String.t(), map()}]}
+          | :fork
+          | :squash
+          | :oversized
+          | :drop
+  def route(%{"subscription" => %{"type" => type}, "event" => %{} = event}, meta)
+      when is_binary(type) and type != "",
+      do: do_route(type, event, meta, Config.hot_path())
 
-  defp do_route(%{"subscription" => %{"type" => type}, "event" => event}, meta, hot)
-       when type in @stream_types do
-    event_lane = event_lane(event)
+  def route(_payload, _meta), do: :drop
 
-    body = %{
-      type: type,
-      event: event,
-      shard_id: meta.shard_id,
-      msg_id: meta.msg_id,
-      received_at: meta.ts
-    }
+  defp do_route(type, event, meta, hot) when type in @stream_types do
+    body = event_body(type, event, meta)
 
     publishes =
       [{hot.lane_subjects.stream, Map.put(body, :lane, :stream)}] ++
-        case event_lane do
+        case event_lane(event) do
           :drop -> []
           lane -> [{Map.fetch!(hot.lane_subjects, lane), Map.put(body, :lane, lane)}]
         end
@@ -73,58 +82,39 @@ defmodule Ingress.Pipeline do
     {:publish_many, publishes}
   end
 
-  defp do_route(
-         %{"subscription" => %{"type" => "channel.chat.message"}, "event" => event},
-         meta,
-         hot
-       ) do
-    text = get_in(event, ["message", "text"]) || ""
-
-    cond do
-      byte_size(text) > hot.max_chat_text_bytes ->
-        :oversized
-
-      true ->
-        case decide(text, event["chatter_user_id"], hot.special_user_ids) do
-          :special ->
-            case BroadcasterCache.lane(event["broadcaster_user_id"]) do
-              :drop -> :drop
-              _ -> chat_message(:premium, event, text, meta, hot)
-            end
-
-          :command ->
-            broadcaster_lane_publish(event, text, meta, hot)
-
-          :chat ->
-            plain_chat(event, text, meta, hot)
-        end
+  defp do_route("channel.chat.message", event, meta, hot) do
+    case chat_text(event) do
+      nil -> :drop
+      text when byte_size(text) > hot.max_chat_text_bytes -> :oversized
+      text -> admitted_chat(event, %{text: text, meta: meta, hot: hot})
     end
   end
 
-  defp do_route(%{"subscription" => %{"type" => type}, "event" => event}, meta, hot) do
-    lane = event_lane(event)
+  defp do_route(type, event, meta, _hot) when type in @removal_types do
+    ChatFork.removal(type, event, meta)
+    :fork
+  end
 
-    case lane do
+  defp do_route(type, event, meta, hot) do
+    case event_lane(event) do
       :drop ->
         :drop
 
       lane ->
-        {:publish, Map.fetch!(hot.lane_subjects, lane),
-         %{
-           type: type,
-           lane: lane,
-           event: event,
-           shard_id: meta.shard_id,
-           msg_id: meta.msg_id,
-           received_at: meta.ts
-         }}
+        body = type |> event_body(event, meta) |> Map.put(:lane, lane)
+        {:publish, Map.fetch!(hot.lane_subjects, lane), body}
     end
   end
 
-  defp do_route(payload, _meta, _hot) do
-    Logger.warning("notification without subscription/event: #{inspect(payload)}")
-    :drop
-  end
+  defp chat_text(%{
+         "broadcaster_user_id" => <<_, _::binary>>,
+         "chatter_user_id" => <<_, _::binary>>,
+         "message" => %{"text" => text}
+       })
+       when is_binary(text),
+       do: text
+
+  defp chat_text(_event), do: nil
 
   @spec decide(String.t(), String.t() | nil, Enumerable.t()) :: decision()
   def decide(text, chatter_id, special_user_ids) do
@@ -147,27 +137,39 @@ defmodule Ingress.Pipeline do
     event["broadcaster_user_id"] || event["to_broadcaster_user_id"]
   end
 
-  defp broadcaster_lane_publish(event, text, meta, hot) do
-    case BroadcasterCache.lane(event["broadcaster_user_id"]) do
-      :drop -> :drop
-      lane -> chat_message(lane, event, text, meta, hot)
-    end
+  defp event_body(type, event, meta) do
+    %{
+      type: type,
+      event: event,
+      shard_id: meta.shard_id,
+      msg_id: meta.msg_id,
+      received_at: meta.ts
+    }
   end
 
-  defp plain_chat(event, text, meta, hot) do
+  defp admitted_chat(event, chat) do
     case BroadcasterCache.lane(event["broadcaster_user_id"]) do
       :drop ->
         :drop
 
       lane ->
-        case Squash.observe_chat(lane, event, text, meta) do
-          :buffered -> :squash
-          :first -> chat_message(lane, event, text, meta, hot)
-        end
+        ChatFork.chat(lane, event, chat.meta)
+        decision = decide(chat.text, event["chatter_user_id"], chat.hot.special_user_ids)
+        bot_chat(decision, lane, event, chat)
     end
   end
 
-  defp chat_message(lane, event, text, meta, hot) do
+  defp bot_chat(:special, _lane, event, chat), do: chat_message(:premium, event, chat)
+  defp bot_chat(:command, lane, event, chat), do: chat_message(lane, event, chat)
+
+  defp bot_chat(:chat, lane, event, chat) do
+    case Squash.observe_chat(lane, event, chat.text, chat.meta) do
+      :buffered -> :squash
+      :first -> chat_message(lane, event, chat)
+    end
+  end
+
+  defp chat_message(lane, event, %{text: text, meta: meta, hot: hot}) do
     subject = Map.fetch!(hot.lane_subjects, lane)
 
     message = %{
@@ -214,11 +216,12 @@ defmodule Ingress.Pipeline do
         meta,
         ingested_at
       ) do
-    text = get_in(event, ["message", "text"]) || ""
     hot = Config.hot_path()
 
-    if text != "" and byte_size(text) <= hot.max_chat_text_bytes do
-      {:publish, _subject, message} = chat_message(:standard, event, text, meta, hot)
+    with text when is_binary(text) <- chat_text(event),
+         true <- text != "" and byte_size(text) <= hot.max_chat_text_bytes do
+      {:publish, _subject, message} =
+        chat_message(:standard, event, %{text: text, meta: meta, hot: hot})
 
       %{
         kind: "chat_input",
@@ -228,6 +231,8 @@ defmodule Ingress.Pipeline do
         ingested_at: not_before_source(ingested_at, meta.ts),
         envelope: message |> Map.drop([:ts, :shard_id]) |> first_message(event)
       }
+    else
+      _ -> nil
     end
   end
 
@@ -277,26 +282,22 @@ defmodule Ingress.Pipeline do
 
   def emote_spans(_event), do: []
 
-  defp spans(fragments) do
-    {spans, _offset} =
-      Enum.flat_map_reduce(fragments, 0, fn fragment, offset ->
-        width = codepoint_width(fragment["text"])
+  defp spans(fragments), do: spans(fragments, 0, [])
 
-        spans =
-          if fragment["type"] in @emote_fragment_types do
-            [%{id: fragment_id(fragment), begin: offset, end: offset + width}]
-          else
-            []
-          end
+  defp spans([], _offset, acc), do: Enum.reverse(acc)
 
-        {spans, offset + width}
-      end)
+  defp spans([%{"text" => text} = fragment | rest], offset, acc) when is_binary(text) do
+    next = offset + codepoint_width(text, 0)
 
-    spans
+    if fragment["type"] in @emote_fragment_types do
+      span = %{id: fragment_id(fragment), begin: offset, end: next}
+      spans(rest, next, [span | acc])
+    else
+      spans(rest, next, acc)
+    end
   end
 
-  defp codepoint_width(text) when is_binary(text), do: codepoint_width(text, 0)
-  defp codepoint_width(_text), do: 0
+  defp spans(_invalid, _offset, _acc), do: []
 
   defp codepoint_width(<<c, rest::binary>>, n) when c < 0x80 or c >= 0xC0,
     do: codepoint_width(rest, n + 1)

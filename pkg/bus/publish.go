@@ -12,6 +12,13 @@ import (
 	"go.uber.org/zap"
 )
 
+type publishDeduplicationKey struct{}
+
+// Only opt in for immutable batches that reuse a stream-unique ID within the duplicate window.
+func WithPublishDeduplication(ctx context.Context) context.Context {
+	return context.WithValue(ctx, publishDeduplicationKey{}, true)
+}
+
 type publishPartitionKey struct{}
 
 func WithPublishPartition(ctx context.Context, partition string) context.Context {
@@ -37,7 +44,7 @@ type Publisher interface {
 }
 
 func NewPublisher(url string, log *zap.Logger) (Publisher, error) {
-	return newPublisherPool(url, log)
+	return newPublisherPool(endpoint(url), log)
 }
 
 func PublishJSON(ctx context.Context, pub Publisher, subject string, payload any) error {
@@ -64,16 +71,6 @@ func PublishCore(ctx context.Context, nc *nats.Conn, subject string, payload []b
 	err := nc.Publish(subject, payload)
 	endMessagingSegment(segment, err)
 	return err
-}
-
-// QueueSubscribeCore hands each core message to one member of the queue group; a body that does not decode is dropped.
-func QueueSubscribeCore[T any](nc *nats.Conn, subject, queue string, handle func(subject string, body T)) (*nats.Subscription, error) {
-	return nc.QueueSubscribe(subject, queue, func(msg *nats.Msg) {
-		var body T
-		if codec.Unmarshal(msg.Data, &body) == nil {
-			handle(msg.Subject, body)
-		}
-	})
 }
 
 type Publication struct {

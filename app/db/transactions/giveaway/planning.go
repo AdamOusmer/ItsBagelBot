@@ -7,6 +7,7 @@ import (
 	"ItsBagelBot/app/db/transactions/ent"
 	"ItsBagelBot/app/db/transactions/ent/giveawayaward"
 	"ItsBagelBot/app/db/transactions/ent/giveawayfulfillmentplan"
+	"ItsBagelBot/internal/domain/rpc/giveaways"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 )
 
@@ -92,7 +93,7 @@ func (e *Engine) ensurePlanRow(ctx context.Context, tx *ent.Tx, awardID string, 
 }
 
 func (e *Engine) projectFulfillmentPlan(ctx context.Context, tx *ent.Tx, award *ent.GiveawayAward, row *ent.GiveawayFulfillmentPlan) (*ent.GiveawayAward, error) {
-	return tx.GiveawayAward.UpdateOneID(award.ID).Where(giveawayaward.VersionEQ(award.Version)).SetPlannedStart(row.StartAt).SetPlannedEnd(row.EndAt).SetState("preparing").SetBillingState("pending").SetVersion(award.Version + 1).SetUpdatedAt(e.now()).Save(ctx)
+	return tx.GiveawayAward.UpdateOneID(award.ID).Where(giveawayaward.VersionEQ(award.Version)).SetPlannedStart(row.StartAt).SetPlannedEnd(row.EndAt).SetState(string(giveaways.AwardPreparing)).SetBillingState(string(giveaways.BillingPending)).SetVersion(award.Version + 1).SetUpdatedAt(e.now()).Save(ctx)
 }
 
 func (p fulfillmentPlan) matches(row *ent.GiveawayFulfillmentPlan) bool {

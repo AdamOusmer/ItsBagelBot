@@ -3,57 +3,55 @@
   // Proprietary. No license granted. See LICENSE.md.
 
   import { untrack } from 'svelte';
+  import type { CloudVoice } from '@bagel/kit/voice-plan';
   import { getI18n } from '@bagel/kit/i18n/context';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
-  import { voiceOptions } from '#lib/components/voice/voice-options';
+  import { wheelPosition, wheelVoices } from '#lib/components/voice/voice-options';
 
   let { voice, playing, onSelect, onPlay }: {
-    voice: string;
-    playing: string | null;
-    onSelect: (voice: string) => void;
-    onPlay: (voice: string) => void;
+    voice: CloudVoice;
+    playing: CloudVoice | null;
+    onSelect: (voice: CloudVoice) => void;
+    onPlay: (voice: CloudVoice) => void;
   } = $props();
 
   const ROW_PX = 44;
-  const SETTLE_MS = 260;
   const MOVES: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 };
 
   const { t } = getI18n();
-  const options = voiceOptions(t);
-  const span = options.length;
-  const items = [0, 1, 2].flatMap((copy) => options.map((option) => ({ value: option.value, copy })));
+  const span = wheelVoices.length;
+  const items = [0, 1, 2].flatMap((copy) => wheelVoices.map((value) => ({ value, copy })));
 
   let wheel = $state<HTMLDivElement>();
-  let center = $state(untrack(() => span + Math.max(0, options.findIndex((option) => option.value === voice))));
-  let position = $state(untrack(() => center));
-  let settle: ReturnType<typeof setTimeout> | undefined;
+  const initialRow = (value: CloudVoice) => span + Math.max(0, wheelVoices.indexOf(value));
+  let position = $state(untrack(() => initialRow(voice)));
+  const center = $derived(Math.round(position));
   const focused = $derived(items[center].value);
 
   $effect(() => {
-    if (wheel) wheel.scrollTop = untrack(() => center) * ROW_PX;
-    return () => clearTimeout(settle);
+    if (!wheel) return;
+    const selected = voice;
+    if (wheel.scrollTop && untrack(() => focused) === selected) return;
+    const row = initialRow(selected);
+    position = row;
+    wheel.scrollTop = row * ROW_PX;
   });
 
-  const inMiddleCopy = (index: number) => index >= span && index < span * 2;
-
-  function recenter() {
-    if (!wheel || inMiddleCopy(center)) return;
-    wheel.scrollTop += (center < span ? span : -span) * ROW_PX;
+  function select(index: number) {
+    if (!wheel) return;
+    position = wheelPosition(index);
+    if (position !== index) wheel.scrollTop = position * ROW_PX;
+    if (focused !== voice) onSelect(focused);
   }
 
   function onscroll() {
-    if (!wheel) return;
-    position = wheel.scrollTop / ROW_PX;
-    center = Math.min(items.length - 1, Math.max(0, Math.round(position)));
-    clearTimeout(settle);
-    settle = setTimeout(() => {
-      recenter();
-      if (focused !== voice) onSelect(focused);
-    }, SETTLE_MS);
+    if (wheel) select(wheel.scrollTop / ROW_PX);
   }
 
-  function scrollTo(index: number) {
-    wheel?.scrollTo({ top: index * ROW_PX, behavior: 'smooth' });
+  function move(index: number) {
+    if (!wheel) return;
+    wheel.scrollTop = index * ROW_PX;
+    select(index);
   }
 
   function onkeydown(event: KeyboardEvent) {
@@ -64,7 +62,7 @@
     }
     if (!(event.key in MOVES)) return;
     event.preventDefault();
-    scrollTo(Math.min(items.length - 1, Math.max(0, center + MOVES[event.key])));
+    move(center + MOVES[event.key]);
   }
 
   const itemStyle = (index: number) => {
@@ -73,12 +71,12 @@
   };
 </script>
 
-<div class="wheel" bind:this={wheel} role="listbox" tabindex="0" aria-label={t('voice.choose')}
+<div class="wheel" bind:this={wheel} data-lenis-prevent role="listbox" tabindex="0" aria-label={t('voice.choose')}
   aria-activedescendant="voice-wheel-1-{focused}" {onscroll} {onkeydown}>
   {#each items as item, i (`${item.copy}-${item.value}`)}
     <button type="button" id="voice-wheel-{item.copy}-{item.value}" role="option" aria-selected={i === center}
       aria-hidden={item.copy !== 1} tabindex="-1" class="item" class:center={i === center} style={itemStyle(i)}
-      onclick={() => (i === center ? onPlay(item.value) : scrollTo(i))}>
+      onclick={() => (i === center ? onPlay(item.value) : move(i))}>
       <span class="dot" class:on={item.value === voice}></span>
       <span class="name">{item.value}</span>
       <span class="play" aria-hidden="true"><Icon name={playing === item.value ? 'stop' : 'play'} /></span>
@@ -92,6 +90,7 @@
     --rows: var(--wheel-rows, 5);
     block-size: calc(var(--row) * var(--rows));
     overflow-y: auto;
+    overscroll-behavior-y: contain;
     scroll-snap-type: y mandatory;
     scrollbar-width: none;
     padding-block: calc(var(--row) * (var(--rows) - 1) / 2);
@@ -102,7 +101,6 @@
   .wheel::-webkit-scrollbar { display: none; }
   .wheel:focus-visible { box-shadow: 0 0 0 2px rgba(var(--bb-tan-rgb), 0.5); }
   .item {
-    --bb-cursor: quiet;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"go.laravel.com/laraveltest"
+
 	"ItsBagelBot/internal/adminauth"
 
 	admintests "ItsBagelBot/web/admin/tests"
@@ -16,11 +18,13 @@ import (
 type exchange struct {
 	name    string
 	role    adminauth.Role
+	env     map[string]string
 	path    string
 	form    url.Values
 	replies map[string]string
 	status  int
 	json    map[string]any
+	absent  []string
 	sent    map[string]string
 	unsent  []string
 }
@@ -34,7 +38,7 @@ func runExchanges(t *testing.T, cases []exchange) {
 
 func runExchange(t *testing.T, c exchange) {
 	t.Helper()
-	g := admintests.NewRig(t, c.role, nil)
+	g := admintests.NewRig(t, c.role, nil, laraveltest.Env(c.env))
 	for subject, reply := range c.replies {
 		g.Answer(t, subject, reply)
 	}
@@ -46,6 +50,9 @@ func runExchange(t *testing.T, c exchange) {
 	res.AssertStatus(c.status)
 	for path, want := range c.json {
 		res.AssertJSONPath(path, want)
+	}
+	for _, path := range c.absent {
+		res.AssertJSONMissingPath(path)
 	}
 	assertSeen(t, g, c)
 }

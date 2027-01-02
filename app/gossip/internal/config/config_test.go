@@ -55,6 +55,13 @@ func (tc temperatureCase) check(t *testing.T) {
 	assert.Equal(t, tc.want, cfg.GeminiTTSTemperature)
 }
 
+func TestFetchProjectionFollowsTheCommandsServiceSubject(t *testing.T) {
+	t.Setenv("NATS_INTERNAL_PROJECTION_COMMANDS_FETCHES_SUBJECT", "moved")
+	cfg, err := config.Load()
+	require.NoError(t, err)
+	assert.Equal(t, "moved", cfg.FetchProjectionSubject)
+}
+
 func TestProductionFromAppEnv(t *testing.T) {
 	for _, tc := range []struct {
 		name, appEnv string

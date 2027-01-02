@@ -1,0 +1,5 @@
+{
+  "name": "Nome dello spettatore",
+  "hint": "chi ha eseguito il comando",
+  "desc": "Chiunque abbia usato il comando. Funziona anche {sender}."
+}

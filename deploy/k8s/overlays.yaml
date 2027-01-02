@@ -60,6 +60,7 @@ spec:
         podAntiAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
             - topologyKey: kubernetes.io/hostname
+              matchLabelKeys: [pod-template-hash]
               labelSelector:
                 matchLabels:
                   app: overlays
@@ -67,6 +68,7 @@ spec:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
           whenUnsatisfiable: DoNotSchedule
+          nodeTaintsPolicy: Honor
           matchLabelKeys: [pod-template-hash]
           labelSelector:
             matchLabels:
@@ -91,7 +93,7 @@ spec:
       priorityClassName: bagel-service
       containers:
         - name: overlays
-          image: ghcr.io/adamousmer/itsbagelbot/overlays:main-1796948122-9ce0e87729b0@sha256:74ab42c31b78e1027fde8e145e16174a3b2f4a7506883c60969340a426bcac10
+          image: ghcr.io/adamousmer/itsbagelbot/overlays:main-1798901829-3459d4b5a6a4@sha256:22b6e8949028a5a4a43c3d17ae53b5d2e55c510b9c300569ceccdbb521e29810
           imagePullPolicy: IfNotPresent
           env:
             - name: NATS_HOST

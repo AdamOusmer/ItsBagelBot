@@ -16,10 +16,6 @@ import (
 	"go.uber.org/zap"
 )
 
-func init() {
-	validate.CheckFloor = moderation.CheckFloor
-}
-
 func floorSlur(t *testing.T) string {
 	t.Helper()
 	terms := moderation.EmbeddedLexicon().Terms(moderation.CatHate)

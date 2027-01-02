@@ -60,9 +60,9 @@ describe('Button, ButtonLink and IconButton', () => {
     },
     {
       name: 'a static button is a span with no button semantics',
-      props: { as: 'span', variant: 'secondary', style: '--bb-cursor: follow' },
+      props: { as: 'span', variant: 'secondary', style: '--gap: 8px' },
       slots: { default: 'Open guide' },
-      html: `<span class="bb-btn bb-btn--secondary bb-btn--static" style="--bb-cursor: follow">${MARK}<span class="bb-btn__content">Open guide</span></span>`,
+      html: `<span class="bb-btn bb-btn--secondary bb-btn--static" style="--gap: 8px">${MARK}<span class="bb-btn__content">Open guide</span></span>`,
     },
   ]);
 
@@ -279,6 +279,14 @@ describe('RadioGroup', () => {
         `<span class="bb-choice__top"><span class="bb-choice__tick" aria-hidden="true">${CHECK_ICON}</span></span>` +
         '<span class="bb-choice__label">Deploy</span><span class="bb-choice__desc">Ship main</span>' +
         '<span class="bb-choice__meta">5 stages</span></label></div>',
+    },
+    {
+      name: 'tiles drop the tick and fit the label',
+      props: { name: 'k', value: 'v2', variant: 'cards', tiles: true, options: [{ value: 'v2', label: 'v2.0.0' }] },
+      html:
+        '<div class="bb-choices bb-choices--cards bb-choices--tiles" role="radiogroup" aria-label="Options">' +
+        '<label class="bb-choice"><input class="bb-choice__input" type="radio" name="k" value="v2" checked>' +
+        '<span class="bb-choice__label"><bb-fit>v2.0.0</bb-fit></span></label></div>',
     },
     {
       name: 'rows scroll inside their own border',

@@ -5,20 +5,17 @@
 *
 !go.mod
 !go.sum
-!internal/activity
-!internal/adminauth
-!internal/analytics
-!internal/chatvolume
-!internal/domain
-!internal/projection
-!internal/utils
-!internal/watchtime
+!internal
 !pkg
 !ui
 !locales
+!overlays
+!brand/symbols.go
+!brand/motion/gif/symbol/*-256.gif
 !web/tsconfig.base.json
 !web/sorted-readdir.mjs
 !web/kit
+!web/console
 !web/dashboard
 
 **/node_modules

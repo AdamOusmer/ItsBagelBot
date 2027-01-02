@@ -9,21 +9,22 @@ import (
 	"net/url"
 	"time"
 
+	"ItsBagelBot/internal/domain/account"
 	transactionsrpc "ItsBagelBot/internal/domain/rpc/transactions"
 
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/platform/rpc"
 )
 
 const checkoutTimeout = 16 * time.Second
 
 type BillingState struct {
-	Active          bool          `json:"active"`
-	Status          AccountStatus `json:"status"`
-	ExpiresAt       *string       `json:"expiresAt"`
-	Source          string        `json:"source"`
-	SubscriptionRef *string       `json:"subscriptionRef"`
-	CancelPending   bool          `json:"cancelPending"`
-	PaymentFailed   *bool         `json:"paymentFailed,omitempty"`
+	Active          bool           `json:"active"`
+	Status          account.Status `json:"status"`
+	ExpiresAt       *string        `json:"expiresAt"`
+	Source          string         `json:"source"`
+	SubscriptionRef *string        `json:"subscriptionRef"`
+	CancelPending   bool           `json:"cancelPending"`
+	PaymentFailed   *bool          `json:"paymentFailed,omitempty"`
 }
 
 func (s *Services) BillingState(ctx context.Context, userID string) (BillingState, error) {
@@ -33,9 +34,17 @@ func (s *Services) BillingState(ctx context.Context, userID string) (BillingStat
 	}
 	failed := reply.SubscriptionPaymentFailed
 	return BillingState{
-		Active: reply.Active, Status: normalizeStatus(reply.Status), ExpiresAt: reply.ExpiresAt, Source: reply.Source,
+		Active: reply.Active, Status: normalizeStatus(reply.Status), ExpiresAt: expiryText(reply.ExpiresAt), Source: reply.Source,
 		SubscriptionRef: reply.SubscriptionRef, CancelPending: reply.SubscriptionCancelPending, PaymentFailed: &failed,
 	}, nil
+}
+
+func expiryText(at *time.Time) *string {
+	if at == nil {
+		return nil
+	}
+	text := at.Format(time.RFC3339Nano)
+	return &text
 }
 
 type CheckoutBasket struct {
@@ -53,6 +62,12 @@ func (s *Services) CheckoutBasketCreate(ctx context.Context, req transactionsrpc
 		return CheckoutBasket{}, errors.New("basket create returned no ident")
 	}
 	return CheckoutBasket{Ident: reply.Ident, CheckoutURL: httpsURL(reply.CheckoutURL), RecipientLogin: reply.RecipientLogin}, nil
+}
+
+func (s *Services) TrialDays(ctx context.Context, userID string) (int, error) {
+	subject := s.Config.Subjects.Transactions + "." + transactionsrpc.VerbTrialOffer
+	reply, err := rpc.Request[transactionsrpc.TrialOfferReply](ctx, s.RPC, rpc.Call{Subject: subject, Body: transactionsrpc.TrialOfferRequest{UserID: userID}, Timeout: rpc.ReadTimeout})
+	return reply.TrialDays, err
 }
 
 type BillingLinks struct {

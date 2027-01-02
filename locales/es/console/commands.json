@@ -58,6 +58,7 @@
   "errNameTaken": "Ya tienes !{name}. Elige otro nombre o ábrelo.",
   "errAliasTaken": "Otro comando personalizado o integrado ya usa uno de los nombres alternativos.",
   "errUnavailable": "No se pudieron comprobar tus comandos existentes. Inténtalo de nuevo en un momento.",
+  "errChanged": "Este comando se modificó o eliminó desde que lo abriste. Guarda ahora para conservar tu versión.",
   "openExisting": "Abrirlo",
   "sortLabel": "Ordenar comandos",
   "sortUses": "Más usados",

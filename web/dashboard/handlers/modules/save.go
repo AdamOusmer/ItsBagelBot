@@ -14,10 +14,10 @@ import (
 	"go.laravel.com/web"
 	"go.uber.org/zap"
 
-	"ItsBagelBot/web/dashboard/kit"
-	"ItsBagelBot/web/dashboard/platform/forms"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/platform/gate"
-	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 

@@ -6,6 +6,7 @@ defmodule Ingress.Nats.PublisherPool do
 
   alias Ingress.Config
   alias Ingress.Config.Publish, as: PublishConfig
+  alias Ingress.Nats.Connections
 
   @spec start_link(term()) :: Supervisor.on_start()
   def start_link(_opts), do: Supervisor.start_link(__MODULE__, [], name: __MODULE__)
@@ -20,7 +21,9 @@ defmodule Ingress.Nats.PublisherPool do
         conn = connection_name(i)
 
         [
-          Platform.Nats.connection_child({:pub_conn, i}, conn, Config.nats_bus()),
+          Platform.Nats.connection_child({:pub_conn, i}, conn, Config.nats_bus(),
+            backoff_period: 250 + :rand.uniform(250)
+          ),
           Supervisor.child_spec(
             {Ingress.Nats.Publisher, [index: i, conn: conn]},
             id: {:publisher, i}
@@ -46,6 +49,7 @@ defmodule Ingress.Nats.PublisherPool do
           []
       end
 
-    [{:gnat_bus, fn -> Platform.Nats.stop(:gnat_bus) end} | pool]
+    bus = Connections.bus()
+    [{bus, fn -> Platform.Nats.stop(bus) end} | pool]
   end
 end

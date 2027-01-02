@@ -3,7 +3,7 @@
 
 import { intactSpan } from '../engine/tmpl';
 import { intactSpanWithFallback } from '../engine/tmpl-fallback';
-import { isRFC3339, validCalendarDay, validClock } from './validate';
+import { isRFC3339, validCalendarDay, validClock } from './calendar';
 
 export type Concept =
   | 'user'

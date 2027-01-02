@@ -17,5 +17,18 @@
   "skipFailed": "Could not skip the track. Try again in a moment.",
   "skipNoDevice": "No active Spotify device. Start playing something first.",
   "skipPremium": "Skipping needs Spotify Premium.",
-  "skipReauth": "Spotify no longer accepts this connection. Reconnect it and try again."
+  "skipReauth": "Spotify no longer accepts this connection. Reconnect it and try again.",
+  "select": "Select {position}. {title}",
+  "removeSelected": "Remove selected ({count})",
+  "clearAll": "Clear all",
+  "removeTitle": "Remove requests ({count})?",
+  "removeBody": "Waiting requests will be canceled. Removing an unconfirmed request only clears it from Bagel. It may still play on Spotify.",
+  "remove": "Remove",
+  "removed": "Bagel queue updated.",
+  "removeFailed": "Could not remove the requests. Try again.",
+  "waiting": "Waiting in Bagel",
+  "checking": "Checking Spotify",
+  "review": "Unconfirmed, check Spotify",
+  "sent": "Sent to Spotify",
+  "changed": "The queue changed. Check the remaining requests."
 }

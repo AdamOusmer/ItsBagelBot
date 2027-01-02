@@ -6,8 +6,10 @@ import (
 	"testing"
 
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/projection"
+
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
@@ -17,7 +19,7 @@ func TestLifecycleActivityRequiresAHandledCommand(t *testing.T) {
 	p := customCommandPipeline(projection.Command{}, nil)
 	p.proj = fakeReader{}
 	c := &module.Context{Env: chatEnv("!unknown", ""), BroadcasterID: 1}
-	require.NoError(t, p.dispatchCommand(ctx, c, nil, func(*module.Output) {}))
+	require.NoError(t, p.dispatchCommand(ctx, c, commandIntentForTest(p, c), func(*module.Output) {}))
 	require.False(t, c.Engaged, "unknown commands must not keep unused accounts active")
 
 	cmd := module.Command{Name: "silent", Run: func(context.Context, *module.Context, string, module.Emit) error { return nil }}
@@ -38,7 +40,7 @@ func TestLifecycleActivityRequiresEnabledViewerFeature(t *testing.T) {
 		{"enabled silent feature", "channel.subscribe", true, false, true},
 		{"disabled feature", "channel.subscribe", false, false, false},
 		{"failed feature", "channel.subscribe", true, true, false},
-		{"unused raw chat", chatType, true, false, false},
+		{"unused raw chat", eventsub.ChatMessage, true, false, false},
 		{"stream ordering handled by projector", "stream.online", true, false, false},
 		{"scheduled work", "timer.fired", true, false, false},
 	} {
@@ -51,7 +53,7 @@ func TestLifecycleActivityRequiresEnabledViewerFeature(t *testing.T) {
 			}}}
 			p := &Pipeline{registry: NewRegistry(zap.NewNop(), m), log: zap.NewNop()}
 			c := &module.Context{Env: lane.Envelope{Type: tc.event}}
-			p.runHandlers(context.Background(), map[string]projection.ModuleView{"feature": {IsEnabled: tc.enabled}}, c, func(*module.Output) {})
+			p.runHandlers(context.Background(), map[string]projection.ModuleView{"feature": {IsEnabled: tc.enabled}}, &emitState{mctx: c}, func(*module.Output) {})
 			require.Equal(t, tc.want, c.Engaged)
 		})
 	}
@@ -75,7 +77,7 @@ func TestLifecycleActivityIgnoresSilentDefaultsAndAdBreaks(t *testing.T) {
 			}}}
 			p := &Pipeline{registry: NewRegistry(zap.NewNop(), m), log: zap.NewNop()}
 			c := &module.Context{Env: lane.Envelope{Type: tc.event}}
-			p.runHandlers(context.Background(), map[string]projection.ModuleView{"alerts": {IsEnabled: true}}, c, func(*module.Output) { c.Emitted++ })
+			p.runHandlers(context.Background(), map[string]projection.ModuleView{"alerts": {IsEnabled: true}}, &emitState{mctx: c}, func(*module.Output) { c.Emitted++ })
 			require.Equal(t, tc.want, c.Engaged)
 		})
 	}

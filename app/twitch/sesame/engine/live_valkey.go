@@ -73,7 +73,7 @@ func NewValkeyLiveStore(client valkey.Client, nc *nats.Conn, pub bus.Publisher, 
 		pub:        pub,
 		cfg:        cfg,
 		log:        log,
-		cache:      cache.NewKeyed[uint64, bool](liveCacheCapacity, cfg.CacheTTL, livekey.Key).InvalidateOn(cfg.Invalidations, func(e cache.Event) []uint64 { return []uint64{e.ID} }, invalidate.ScopeLive),
+		cache:      cache.NewKeyed[uint64, bool](liveCacheCapacity, cfg.CacheTTL).InvalidateOn(cfg.Invalidations, func(e cache.Event) []uint64 { return []uint64{e.ID} }, invalidate.ScopeLive),
 		rpcTimeout: 1500 * time.Millisecond,
 	}
 }
@@ -90,6 +90,10 @@ func (s *ValkeyLiveStore) IsLive(ctx context.Context, broadcasterID uint64) (boo
 			return false, nil
 		}
 	}
+	return s.IsLiveAdmitted(ctx, broadcasterID)
+}
+
+func (s *ValkeyLiveStore) IsLiveAdmitted(ctx context.Context, broadcasterID uint64) (bool, error) {
 	return s.cache.GetOrLoad(ctx, broadcasterID, func(ctx context.Context) (bool, error) {
 		return s.loadLive(ctx, broadcasterID)
 	})

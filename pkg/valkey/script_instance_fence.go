@@ -18,6 +18,7 @@ var instanceFenceRestoreScript = valkey_go.NewLuaScript(`
   return 1
  end
  redis.call('HINCRBY',KEYS[1],'epoch',1)
+ if prior>0 or redis.call('HGET',KEYS[1],'deleted')=='1' then redis.call('HSET',KEYS[1],'recreated','1') end
  redis.call('HSET',KEYS[1],'instance',ARGV[1]); redis.call('HDEL',KEYS[1],'deleted','state_revision','loyalty_revision')
  redis.call('DEL',KEYS[2],KEYS[3],KEYS[4])
  return 1`)

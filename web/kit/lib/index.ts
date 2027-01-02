@@ -12,7 +12,6 @@ export { default as ErrorView } from '../components/ErrorView.svelte';
 export { default as NotificationBell } from '../components/NotificationBell.svelte';
 
 export { initLenis, countUp } from './actions';
-export { customCursor } from './cursor';
 
 export { setI18n, getI18n, type I18n } from './i18n/context';
 export type { MessageKey } from './i18n/keys';

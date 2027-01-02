@@ -13,6 +13,7 @@ import (
 	"github.com/nats-io/nats.go"
 	"go.uber.org/zap"
 
+	"ItsBagelBot/internal/domain/account"
 	"ItsBagelBot/internal/domain/invalidate"
 	rpcprojection "ItsBagelBot/internal/domain/rpc/projection"
 	projectorrpc "ItsBagelBot/internal/domain/rpc/projector"
@@ -24,6 +25,7 @@ import (
 const (
 	statusCacheCapacity int64 = 4096
 	statusCacheTTL            = 30 * time.Second
+	tierPrefix                = "tier:"
 )
 
 type statusEntry struct {
@@ -41,48 +43,22 @@ type statusRPC struct {
 }
 
 type StatusConfig struct {
-	Store             *projection.Store
-	Subject           string
-	UsersTopic        string
-	InvalidateSubject string
-	Invalidations     cache.Feed
+	Store         *projection.Store
+	Subject       string
+	UsersTopic    string
+	Invalidations cache.Feed
 }
 
 func SubscribeStatus(w bus.RPCWiring, cfg StatusConfig) error {
 	s := &statusRPC{
 		valkey:     cfg.Store,
-		views:      cache.New[statusEntry](statusCacheCapacity, statusCacheTTL).InvalidateOn(cfg.Invalidations, cache.UserKeys("tier:"), invalidate.ScopeUserProjection, invalidate.ScopeLive),
+		views:      cache.New[statusEntry](statusCacheCapacity, statusCacheTTL).InvalidateOn(cfg.Invalidations, cache.UserKeys(tierPrefix), invalidate.ScopeUserProjection, invalidate.ScopeLive),
 		nc:         w.NC,
 		usersTopic: cfg.UsersTopic,
 		log:        w.Log,
 	}
 
-	if err := s.subscribeInvalidation(cfg.InvalidateSubject); err != nil {
-		return err
-	}
-
 	return bus.QueueSubscribeJSON[projectorrpc.StatusRequest, projectorrpc.StatusReply](w.NC, cfg.Subject, w.Queue, 1500*time.Millisecond, w.App, w.Log, s.handleGet)
-}
-
-func (s *statusRPC) subscribeInvalidation(subject string) error {
-	if subject == "" {
-		return nil
-	}
-	_, err := s.nc.Subscribe(subject, func(msg *nats.Msg) {
-		id, err := strconv.ParseUint(string(msg.Data), 10, 64)
-		if err == nil {
-			s.Invalidate(id)
-		}
-	})
-	return err
-}
-
-func tierKey(id uint64) string {
-	return "tier:" + strconv.FormatUint(id, 10)
-}
-
-func (s *statusRPC) Invalidate(id uint64) {
-	s.views.Invalidate(tierKey(id))
 }
 
 func (s *statusRPC) handleGet(ctx context.Context, req projectorrpc.StatusRequest) projectorrpc.StatusReply {
@@ -109,12 +85,10 @@ func (s *statusRPC) handleGet(ctx context.Context, req projectorrpc.StatusReques
 }
 
 func tierFromStatus(status string) string {
-	switch strings.ToLower(status) {
-	case "premium", "vip", "paid":
+	if account.Status(strings.ToLower(status)).Premium() {
 		return "premium"
-	default:
-		return "standard"
 	}
+	return "standard"
 }
 
 func (s *statusRPC) tierFromValkey(ctx context.Context, id uint64) (statusEntry, bool) {
@@ -156,7 +130,7 @@ func (s *statusRPC) fetchUserFallback(ctx context.Context, id uint64) (statusEnt
 }
 
 func (s *statusRPC) tierOf(ctx context.Context, id uint64) (statusEntry, error) {
-	return s.views.GetOrLoad(ctx, tierKey(id), func(ctx context.Context) (statusEntry, error) {
+	return s.views.GetOrLoad(ctx, cache.UserKey(tierPrefix, id), func(ctx context.Context) (statusEntry, error) {
 		if entry, found := s.tierFromValkey(ctx, id); found {
 			return entry, nil
 		}

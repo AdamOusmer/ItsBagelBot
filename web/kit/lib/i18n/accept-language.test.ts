@@ -5,7 +5,7 @@ import { describe, expect, test } from 'bun:test';
 import { matchAcceptLanguage } from './accept-language';
 
 describe('matchAcceptLanguage', () => {
-  const LOCALES = ['de', 'en', 'es', 'fr', 'pt-br', 'ru'];
+  const LOCALES = ['de', 'en', 'es', 'fr', 'it', 'pt-br', 'ru'];
   const match = (header: string | null) => matchAcceptLanguage(header, LOCALES);
 
   test('matches a region locale exactly', () => {

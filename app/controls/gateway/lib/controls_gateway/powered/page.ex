@@ -2,34 +2,17 @@
 # Proprietary. No license granted. See LICENSE.md.
 
 defmodule ControlsGateway.Powered.Page do
-  alias ControlsGateway.{Config, Http}
-  alias ControlsGateway.Overlay.Runtime
+  alias ControlsGateway.Http
+  alias ControlsGateway.Powered.Assets
 
-  @path Path.expand("../../../priv/powered/page.html", __DIR__)
+  @path Path.join(Assets.root(), "shell.html")
   @external_resource @path
-  @client_path Path.expand("../../../priv/overlay/client.js", __DIR__)
-  @external_resource @client_path
-  @client File.read!(@client_path)
-  @html @path
-        |> File.read!()
-        |> String.replace("{{overlay_client}}", fn _ -> @client end)
-        |> String.replace("__OVERLAY_RUNTIME__", Runtime.path())
-
-  [head, tail] = :binary.split(@html, "__OVERLAY_SANDBOX__")
-  @head head
-  @tail tail
-
-  inline_hash = fn tag ->
-    [[_, body]] = Regex.scan(~r/<#{tag}>(.*?)<\/#{tag}>/s, @html)
-    Base.encode64(:crypto.hash(:sha256, body))
-  end
-
-  @script_hash inline_hash.("script")
-  @style_hash inline_hash.("style")
+  @html File.read!(@path)
+  @version Base.encode16(:crypto.hash(:sha256, [@html, Assets.digest()]), case: :lower)
+  @page String.replace(@html, "__OVERLAY_VERSION__", @version)
 
   @cdn "https://cdn.itsbagelbot.com"
-  @policy "default-src 'none'; script-src 'sha256-#{@script_hash}'; " <>
-            "style-src 'sha256-#{@style_hash}'; " <>
+  @policy "default-src 'none'; script-src 'self'; style-src 'self'; " <>
             "img-src 'self' #{@cdn}; media-src #{@cdn}; font-src 'self'; " <>
             "connect-src 'self'; base-uri 'none'; form-action 'none'; " <>
             "frame-ancestors "
@@ -42,24 +25,41 @@ defmodule ControlsGateway.Powered.Page do
     "x-content-type-options" => "nosniff"
   }
 
-  def reply(conn), do: send_page(conn, policy())
+  def version, do: @version
 
-  def reply_overlay(conn), do: send_page(conn, overlay_policy())
+  def reply(conn), do: send_page(conn, policy(), @headers)
+
+  def reply_overlay(conn) do
+    headers = Map.put(@headers, "cache-control", "no-store")
+
+    if Regex.match?(~r/(?:^|&)fresh=[a-f0-9-]{36}(?:&|$)/, conn.query_string) do
+      send_page(conn, overlay_policy(), headers, fresh_assets())
+    else
+      send_page(conn, overlay_policy(), headers)
+    end
+  end
+
+  defp fresh_assets do
+    nonce = Base.url_encode64(:crypto.strong_rand_bytes(16), padding: false)
+    page = @page
+
+    Regex.replace(~r{((?:src|href|content)="/powered/[^"]+)"}, page, fn _, url ->
+      separator = if String.contains?(url, "?"), do: "&amp;", else: "?"
+      url <> separator <> "fresh=" <> nonce <> ~s(")
+    end)
+  end
 
   def frame_ancestors, do: "https://dashboard.itsbagelbot.com" <> dev_ancestors()
 
-  defp send_page(conn, policy) do
-    headers = Map.put(@headers, "content-security-policy", policy)
-    Http.reply(conn, 200, headers, [@head, Config.sandbox_origin(), @tail])
+  defp send_page(conn, policy, headers, body \\ @page) do
+    headers = Map.put(headers, "content-security-policy", policy)
+    Http.reply(conn, 200, headers, body)
   end
 
   defp overlay_policy do
-    origin = Config.sandbox_origin()
-
-    "default-src 'none'; script-src 'self' 'sha256-#{@script_hash}'; " <>
-      "style-src 'sha256-#{@style_hash}'; " <>
+    "default-src 'none'; script-src 'self'; style-src 'self'; " <>
       "img-src 'self' #{@cdn} https://static-cdn.jtvnw.net https://i.scdn.co; media-src #{@cdn}; " <>
-      "font-src 'self' #{@cdn}; connect-src 'self' #{@cdn}; frame-src #{origin}; " <>
+      "font-src 'self' #{@cdn}; connect-src 'self'; " <>
       "base-uri 'none'; form-action 'none'; " <>
       "frame-ancestors " <> frame_ancestors()
   end

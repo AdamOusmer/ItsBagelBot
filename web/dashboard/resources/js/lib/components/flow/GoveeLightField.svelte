@@ -1,6 +1,8 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
+  import Collapse from '@bagel/ui/svelte/Collapse.svelte';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { invalidate } from '$app/navigation';
   import { page } from '$app/state';
@@ -8,7 +10,6 @@
   import { deferred } from '@bagel/kit/inertia';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import '@bagel/ui/styles/elements/collapse.css';
   import Checkbox from '@bagel/ui/svelte/Checkbox.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
   import Label from '@bagel/ui/svelte/Label.svelte';
@@ -114,7 +115,7 @@
 </script>
 
 {#await lights}
-  <div class="row"><Spinner /><Text size="sm" tone="muted">{t('flows.lightField')}</Text></div>
+  <Cluster gap={2} nowrap><Spinner /><Text size="sm" tone="muted">{t('flows.lightField')}</Text></Cluster>
 {:then { keyPresent, devices, code }}
   {#if (!keyPresent && !keySaved) || code === 'key_rejected'}
     <form class="key" method="POST" action="/govee?/saveKey" use:enhance={submit}>
@@ -150,9 +151,9 @@
           onchange={(e) => choose(lights, e.currentTarget.value)}
         />
       </Field>
-      <div id="{id}-look" class="bb-collapse" class:is-open={Boolean(mismatch)} aria-hidden={!mismatch} inert={!mismatch}>
+      <Collapse open={Boolean(mismatch)} id="{id}-look">
         <div><div class="look-text"><Text as="small" size="xs" tone="muted"><HeldText text={lookText} /></Text></div></div>
-      </div>
+      </Collapse>
       {#if device && others.length}
         <fieldset class="more">
           <Label as="legend">{t('govee.groupLightsLabel')}</Label>
@@ -177,11 +178,6 @@
 {/await}
 
 <style>
-  .row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
   .look-text { padding-block-start: var(--bb-space-1); }
   .more :global(.light-option) { transition: opacity 0.15s ease; }
   @media (prefers-reduced-motion: reduce) {

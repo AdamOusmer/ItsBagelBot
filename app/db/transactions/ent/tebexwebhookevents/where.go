@@ -79,6 +79,21 @@ func UserID(v uint64) predicate.TebexWebhookEvents {
 	return predicate.TebexWebhookEvents(sql.FieldEQ(FieldUserID, v))
 }
 
+// CoversUntil applies equality check predicate on the "covers_until" field. It's identical to CoversUntilEQ.
+func CoversUntil(v time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldEQ(FieldCoversUntil, v))
+}
+
+// RecurringReference applies equality check predicate on the "recurring_reference" field. It's identical to RecurringReferenceEQ.
+func RecurringReference(v string) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldEQ(FieldRecurringReference, v))
+}
+
+// OccurredAt applies equality check predicate on the "occurred_at" field. It's identical to OccurredAtEQ.
+func OccurredAt(v time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldEQ(FieldOccurredAt, v))
+}
+
 // Error applies equality check predicate on the "error" field. It's identical to ErrorEQ.
 func Error(v string) predicate.TebexWebhookEvents {
 	return predicate.TebexWebhookEvents(sql.FieldEQ(FieldError, v))
@@ -302,6 +317,181 @@ func UserIDIsNil() predicate.TebexWebhookEvents {
 // UserIDNotNil applies the NotNil predicate on the "user_id" field.
 func UserIDNotNil() predicate.TebexWebhookEvents {
 	return predicate.TebexWebhookEvents(sql.FieldNotNull(FieldUserID))
+}
+
+// CoversUntilEQ applies the EQ predicate on the "covers_until" field.
+func CoversUntilEQ(v time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldEQ(FieldCoversUntil, v))
+}
+
+// CoversUntilNEQ applies the NEQ predicate on the "covers_until" field.
+func CoversUntilNEQ(v time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldNEQ(FieldCoversUntil, v))
+}
+
+// CoversUntilIn applies the In predicate on the "covers_until" field.
+func CoversUntilIn(vs ...time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldIn(FieldCoversUntil, vs...))
+}
+
+// CoversUntilNotIn applies the NotIn predicate on the "covers_until" field.
+func CoversUntilNotIn(vs ...time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldNotIn(FieldCoversUntil, vs...))
+}
+
+// CoversUntilGT applies the GT predicate on the "covers_until" field.
+func CoversUntilGT(v time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldGT(FieldCoversUntil, v))
+}
+
+// CoversUntilGTE applies the GTE predicate on the "covers_until" field.
+func CoversUntilGTE(v time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldGTE(FieldCoversUntil, v))
+}
+
+// CoversUntilLT applies the LT predicate on the "covers_until" field.
+func CoversUntilLT(v time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldLT(FieldCoversUntil, v))
+}
+
+// CoversUntilLTE applies the LTE predicate on the "covers_until" field.
+func CoversUntilLTE(v time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldLTE(FieldCoversUntil, v))
+}
+
+// CoversUntilIsNil applies the IsNil predicate on the "covers_until" field.
+func CoversUntilIsNil() predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldIsNull(FieldCoversUntil))
+}
+
+// CoversUntilNotNil applies the NotNil predicate on the "covers_until" field.
+func CoversUntilNotNil() predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldNotNull(FieldCoversUntil))
+}
+
+// RecurringReferenceEQ applies the EQ predicate on the "recurring_reference" field.
+func RecurringReferenceEQ(v string) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldEQ(FieldRecurringReference, v))
+}
+
+// RecurringReferenceNEQ applies the NEQ predicate on the "recurring_reference" field.
+func RecurringReferenceNEQ(v string) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldNEQ(FieldRecurringReference, v))
+}
+
+// RecurringReferenceIn applies the In predicate on the "recurring_reference" field.
+func RecurringReferenceIn(vs ...string) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldIn(FieldRecurringReference, vs...))
+}
+
+// RecurringReferenceNotIn applies the NotIn predicate on the "recurring_reference" field.
+func RecurringReferenceNotIn(vs ...string) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldNotIn(FieldRecurringReference, vs...))
+}
+
+// RecurringReferenceGT applies the GT predicate on the "recurring_reference" field.
+func RecurringReferenceGT(v string) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldGT(FieldRecurringReference, v))
+}
+
+// RecurringReferenceGTE applies the GTE predicate on the "recurring_reference" field.
+func RecurringReferenceGTE(v string) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldGTE(FieldRecurringReference, v))
+}
+
+// RecurringReferenceLT applies the LT predicate on the "recurring_reference" field.
+func RecurringReferenceLT(v string) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldLT(FieldRecurringReference, v))
+}
+
+// RecurringReferenceLTE applies the LTE predicate on the "recurring_reference" field.
+func RecurringReferenceLTE(v string) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldLTE(FieldRecurringReference, v))
+}
+
+// RecurringReferenceContains applies the Contains predicate on the "recurring_reference" field.
+func RecurringReferenceContains(v string) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldContains(FieldRecurringReference, v))
+}
+
+// RecurringReferenceHasPrefix applies the HasPrefix predicate on the "recurring_reference" field.
+func RecurringReferenceHasPrefix(v string) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldHasPrefix(FieldRecurringReference, v))
+}
+
+// RecurringReferenceHasSuffix applies the HasSuffix predicate on the "recurring_reference" field.
+func RecurringReferenceHasSuffix(v string) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldHasSuffix(FieldRecurringReference, v))
+}
+
+// RecurringReferenceIsNil applies the IsNil predicate on the "recurring_reference" field.
+func RecurringReferenceIsNil() predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldIsNull(FieldRecurringReference))
+}
+
+// RecurringReferenceNotNil applies the NotNil predicate on the "recurring_reference" field.
+func RecurringReferenceNotNil() predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldNotNull(FieldRecurringReference))
+}
+
+// RecurringReferenceEqualFold applies the EqualFold predicate on the "recurring_reference" field.
+func RecurringReferenceEqualFold(v string) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldEqualFold(FieldRecurringReference, v))
+}
+
+// RecurringReferenceContainsFold applies the ContainsFold predicate on the "recurring_reference" field.
+func RecurringReferenceContainsFold(v string) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldContainsFold(FieldRecurringReference, v))
+}
+
+// OccurredAtEQ applies the EQ predicate on the "occurred_at" field.
+func OccurredAtEQ(v time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldEQ(FieldOccurredAt, v))
+}
+
+// OccurredAtNEQ applies the NEQ predicate on the "occurred_at" field.
+func OccurredAtNEQ(v time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldNEQ(FieldOccurredAt, v))
+}
+
+// OccurredAtIn applies the In predicate on the "occurred_at" field.
+func OccurredAtIn(vs ...time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldIn(FieldOccurredAt, vs...))
+}
+
+// OccurredAtNotIn applies the NotIn predicate on the "occurred_at" field.
+func OccurredAtNotIn(vs ...time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldNotIn(FieldOccurredAt, vs...))
+}
+
+// OccurredAtGT applies the GT predicate on the "occurred_at" field.
+func OccurredAtGT(v time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldGT(FieldOccurredAt, v))
+}
+
+// OccurredAtGTE applies the GTE predicate on the "occurred_at" field.
+func OccurredAtGTE(v time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldGTE(FieldOccurredAt, v))
+}
+
+// OccurredAtLT applies the LT predicate on the "occurred_at" field.
+func OccurredAtLT(v time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldLT(FieldOccurredAt, v))
+}
+
+// OccurredAtLTE applies the LTE predicate on the "occurred_at" field.
+func OccurredAtLTE(v time.Time) predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldLTE(FieldOccurredAt, v))
+}
+
+// OccurredAtIsNil applies the IsNil predicate on the "occurred_at" field.
+func OccurredAtIsNil() predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldIsNull(FieldOccurredAt))
+}
+
+// OccurredAtNotNil applies the NotNil predicate on the "occurred_at" field.
+func OccurredAtNotNil() predicate.TebexWebhookEvents {
+	return predicate.TebexWebhookEvents(sql.FieldNotNull(FieldOccurredAt))
 }
 
 // ErrorEQ applies the EQ predicate on the "error" field.

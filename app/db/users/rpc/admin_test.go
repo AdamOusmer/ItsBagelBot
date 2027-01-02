@@ -166,8 +166,8 @@ func TestAdminUserListCountsFilteredRows(t *testing.T) {
 			ids:  []uint64{6005},
 		},
 		{
-			name: "live limit one counts registered users",
-			req:  usersrpc.AdminRequest{Page: 1, Limit: 1, OnlyLive: true, LiveIDs: []uint64{6001, 6003, 7000}},
+			name: "live limit one excludes inactive, banned and unknown users",
+			req:  usersrpc.AdminRequest{Page: 1, Limit: 1, OnlyLive: true, LiveIDs: []uint64{6001, 6003, 6004, 6005, 7000}},
 			meta: pageMeta{1, 1, 2, 2, true},
 			ids:  []uint64{6003},
 		},

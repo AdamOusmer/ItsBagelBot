@@ -1,0 +1,14 @@
+{
+  "backToAll": "Tutte le release",
+  "eyebrow": "Changelog",
+  "title": "Le novità.",
+  "desc": "Cosa cambia per te, release dopo release. Alpha, beta e pre-release hanno il loro tag. Le note complete sono su GitHub.",
+  "metaTitle": "Changelog di ItsBagelBot | Aggiornamenti Bot Twitch",
+  "metaDesc": "Leggi le note di rilascio di ItsBagelBot su comandi, moduli, integrazioni e modifiche alla dashboard. Segui ogni release con il link a GitHub.",
+  "releaseLink": "Release su GitHub",
+  "empty": "Ancora niente nel forno.",
+  "tag.alpha": "Alpha",
+  "tag.beta": "Beta",
+  "tag.prerelease": "Pre-release",
+  "tag.release": "Release"
+}

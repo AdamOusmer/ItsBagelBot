@@ -4,12 +4,33 @@
 package services
 
 import (
+	"cmp"
 	"context"
 	"slices"
+	"strings"
 
 	contract "ItsBagelBot/internal/domain/rpc/projection"
 	"ItsBagelBot/pkg/catalog"
 )
+
+type TriggerEdit struct {
+	Before *string
+	Next   string
+}
+
+type SavedTriggers struct {
+	List     string
+	Revision int
+}
+
+func (e TriggerEdit) appliedTo(stored string, allowed catalog.TriggerSet) string {
+	without := func(list, names string) string {
+		return catalog.ToggleTriggersInList(list, strings.Split(names, ","), true, allowed)
+	}
+	before := *cmp.Or(e.Before, &stored)
+	kept := without(stored, without(before, e.Next))
+	return catalog.ToggleTriggersInList(kept, strings.Split(without(e.Next, before), ","), false, allowed)
+}
 
 func emptyIfNil[T any](items []T) []T {
 	if items == nil {
@@ -18,38 +39,52 @@ func emptyIfNil[T any](items []T) []T {
 	return items
 }
 
-func moduleRow(rows []contract.ModuleView, name string) (contract.ModuleView, bool) {
+func ModuleRow(rows []contract.ModuleView, name string) *contract.ModuleView {
 	at := slices.IndexFunc(rows, func(row contract.ModuleView) bool { return row.Name == name })
 	if at < 0 {
-		return contract.ModuleView{}, false
+		return nil
 	}
-	return rows[at], true
+	row := rows[at]
+	return &row
 }
 
-func (s *Services) ModuleParentEnabled(ctx context.Context, userID, parentID string) (bool, error) {
+func (s *Services) SaveDisabledTriggers(ctx context.Context, userID twitchID, moduleID string, edit TriggerEdit) (SavedTriggers, error) {
+	def, _ := catalog.Module(moduleID)
+	saved := SavedTriggers{}
+	err := s.editModule(ctx, userID, moduleID, func(rows []contract.ModuleView) (ModulePatch, error) {
+		blob := ModuleBlobFromRows(rows, moduleID)
+		_, revision := ModuleEditState(ModuleRow(rows, moduleID))
+		saved.List = edit.appliedTo(configText(blob.Configs, catalog.DisabledTriggersKey), def.AllowedTriggers())
+		saved.Revision = revision + 1
+		return ModulePatch{IsEnabled: blob.Enabled, Partial: map[string]any{catalog.DisabledTriggersKey: saved.List}, configOnly: true}, nil
+	})
+	return saved, err
+}
+
+func (s *Services) ModuleParentEnabled(ctx context.Context, userID twitchID, parentID string) (bool, error) {
 	rows, err := s.ListModules(ctx, userID)
-	row, _ := moduleRow(rows, parentID)
-	return row.IsEnabled, err
+	row := ModuleRow(rows, parentID)
+	return row != nil && row.IsEnabled, err
 }
 
-func (s *Services) DisableChildren(ctx context.Context, userID, parentID string) error {
+func (s *Services) DisableChildren(ctx context.Context, userID twitchID, parentID string) error {
 	rows, err := s.ListModules(ctx, userID)
 	if err != nil {
 		return err
 	}
 	for _, child := range catalog.Children(parentID) {
-		row, found := moduleRow(rows, child.ID)
-		if !found || !row.IsEnabled {
+		row := ModuleRow(rows, child.ID)
+		if row == nil || !row.IsEnabled {
 			continue
 		}
-		if _, err := s.PatchModule(ctx, ModulePatch{UserID: userID, Name: child.ID, IsEnabled: false, Partial: map[string]any{}}); err != nil {
+		if _, err := s.SetModuleEnabled(ctx, userID, child.ID, false); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func (s *Services) ApplyFeaturePreset(ctx context.Context, userID string, preset catalog.FeaturePreset, picked []string) ([]catalog.FeatureChange, error) {
+func (s *Services) ApplyFeaturePreset(ctx context.Context, userID twitchID, preset catalog.FeaturePreset, picked []string) ([]catalog.FeatureChange, error) {
 	if preset == catalog.PresetImport {
 		return nil, nil
 	}

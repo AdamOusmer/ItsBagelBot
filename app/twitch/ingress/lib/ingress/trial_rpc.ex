@@ -5,6 +5,7 @@ defmodule Ingress.TrialRpc do
   @moduledoc false
   require Logger
   alias Ingress.{Rpc, Trials}
+  alias Ingress.Nats.Connections
   alias Platform.Sift
 
   def reply_list do
@@ -78,7 +79,7 @@ defmodule Ingress.TrialRpc do
 
   defp stop_unchecked(id) do
     with {:error, reason} <- Trials.stop(id, "registration_check_unavailable") do
-      Logger.warning("trial unchecked stop failed for #{id}: #{inspect(reason)}")
+      Logger.warning("trial unchecked stop failed: #{Platform.LogFormatter.reason(reason)}")
     end
   end
 
@@ -88,7 +89,7 @@ defmodule Ingress.TrialRpc do
         %{error: "already_registered"}
 
       {:error, reason} ->
-        Logger.warning("trial promotion failed for #{id}: #{inspect(reason)}")
+        Logger.warning("trial promotion failed: #{Platform.LogFormatter.reason(reason)}")
         %{error: "unavailable"}
     end
   end
@@ -99,7 +100,8 @@ defmodule Ingress.TrialRpc do
   def registered?(id) do
     request = Sift.encode_to_iodata!(%{user_id: id})
 
-    result = Rpc.request(:gnat, "rpc.internal.users.get", request, receive_timeout: 2_000)
+    result =
+      Rpc.request(Connections.rpc(), "rpc.internal.users.get", request, receive_timeout: 2_000)
 
     with {:ok, %{body: body}} <- result,
          {:ok, response} <- Sift.decode(body) do

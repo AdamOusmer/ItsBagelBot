@@ -7,7 +7,9 @@ import (
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/monitor"
 	"bytes"
+	"cmp"
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -18,8 +20,6 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -65,13 +65,7 @@ func guardedDialContext(ctx context.Context, network, addr string) (net.Conn, er
 
 func newSharedTransport() *http.Transport {
 	t := http.DefaultTransport.(*http.Transport).Clone()
-	t.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
-		if allowPlainHTTPUpstreamsForTests.Load() {
-			var d net.Dialer
-			return d.DialContext(ctx, network, addr)
-		}
-		return guardedDialContext(ctx, network, addr)
-	}
+	t.DialContext = guardedDialContext
 	t.MaxIdleConns = 200
 	t.MaxIdleConnsPerHost = 32
 	t.IdleConnTimeout = idleConnTimeout
@@ -88,6 +82,7 @@ type HTTPClient struct {
 	headers map[string]string
 	lane    Lane
 	hc      *http.Client
+	egress  Egress
 }
 
 type Lane uint8
@@ -106,12 +101,17 @@ func (l Lane) String() string {
 
 func (c *HTTPClient) Lane() Lane { return c.lane }
 
-func ProviderClient(lane Lane, base string, headers map[string]string, timeout time.Duration) *HTTPClient {
-	return newHTTPClient(lane, base, headers, timeout)
+type Egress struct {
+	// AllowPlainHTTP turns the SSRF gate off; only loopback test upstreams may set it.
+	AllowPlainHTTP bool
+	WARPProxy      string
+	WARPTLS        *tls.Config
 }
 
-// Keep unexported: a direct caller skips the Builder's WARP lane choice.
-func newHTTPClient(lane Lane, base string, headers map[string]string, timeout time.Duration) *HTTPClient {
+const defaultWARPProxy = "127.0.0.1:40000"
+
+// ProviderClient must be reached through the provider Builder, which chooses the WARP lane.
+func (e Egress) ProviderClient(lane Lane, base string, headers map[string]string, timeout time.Duration) *HTTPClient {
 	if timeout <= 0 {
 		timeout = 10 * time.Second
 	}
@@ -119,26 +119,14 @@ func newHTTPClient(lane Lane, base string, headers map[string]string, timeout ti
 		base:    base,
 		headers: headers,
 		lane:    lane,
-		hc:      &http.Client{Timeout: timeout, Transport: monitor.ExternalTransport(transportFor(lane)), CheckRedirect: redirectPolicy},
+		egress:  e,
+		hc:      &http.Client{Timeout: timeout, Transport: monitor.ExternalTransport(e.transportFor(lane)), CheckRedirect: e.redirectPolicy},
 	}
 }
 
-func transportFor(lane Lane) http.RoundTripper {
-	if lane == LaneWARP {
-		return warpTransport
-	}
-	return sharedTransport
-}
-
-var warpProxyAddr = "127.0.0.1:40000"
-
-func SetWARPProxyAddrForTests(addr string) { warpProxyAddr = addr }
-
-func WARPProxyAddr() string { return warpProxyAddr }
-
-func WARPReachable(ctx context.Context) error {
+func (e Egress) WARPReachable(ctx context.Context) error {
 	var d net.Dialer
-	conn, err := d.DialContext(ctx, "tcp", warpProxyAddr)
+	conn, err := d.DialContext(ctx, "tcp", e.warpAddr())
 	if err != nil {
 		return fmt.Errorf("%w: %v", ErrWARPDown, err)
 	}
@@ -146,55 +134,78 @@ func WARPReachable(ctx context.Context) error {
 	return nil
 }
 
-var warpTransport = newWARPTransport()
+func (e Egress) SSRFCheck(u *url.URL) error {
+	if e.AllowPlainHTTP {
+		return nil
+	}
+	return ssrfCheck(u)
+}
 
-func newWARPTransport() *http.Transport {
+func (e Egress) warpAddr() string { return cmp.Or(e.WARPProxy, defaultWARPProxy) }
+
+func (e Egress) transportFor(lane Lane) http.RoundTripper {
+	direct, warp := sharedTransport, warpTransport
+	if e != (Egress{}) {
+		direct, warp = e.newDirectTransport(), e.newWARPTransport()
+	}
+	if lane == LaneWARP {
+		return warp
+	}
+	return direct
+}
+
+func (e Egress) newDirectTransport() *http.Transport {
 	t := newSharedTransport()
-	t.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
-		host, port, err := net.SplitHostPort(addr)
-		if err != nil {
-			return nil, fmt.Errorf("warp dial addr %q: %w", addr, err)
-		}
-		target := addr
-		// CONNECT to the pinned IP, never the hostname: a second lookup reopens DNS rebinding.
-		if !allowPlainHTTPUpstreamsForTests.Load() {
-			ip, rerr := resolveAllowed(ctx, host)
-			if rerr != nil {
-				return nil, rerr
-			}
-			target = net.JoinHostPort(ip.String(), port)
-		}
-		d, ok := currentWARPDialer().(proxy.ContextDialer)
-		if !ok {
-			panic("core: warp socks dialer lacks ContextDialer")
-		}
-		return d.DialContext(ctx, network, target)
+	if e.AllowPlainHTTP {
+		t.DialContext = (&net.Dialer{}).DialContext
 	}
 	return t
 }
 
-var (
-	warpDialMu   sync.Mutex
-	warpDialAddr string
-	warpDial     proxy.Dialer = mustSOCKSDialer("127.0.0.1:40000")
-)
+var warpTransport = Egress{}.newWARPTransport()
 
-func currentWARPDialer() proxy.Dialer {
-	warpDialMu.Lock()
-	defer warpDialMu.Unlock()
-	if warpDialAddr != warpProxyAddr {
-		warpDial = mustSOCKSDialer(warpProxyAddr)
-		warpDialAddr = warpProxyAddr
+func (e Egress) newWARPTransport() *http.Transport {
+	t := newSharedTransport()
+	if e.WARPTLS != nil {
+		t.TLSClientConfig = e.WARPTLS
 	}
-	return warpDial
+	socks := mustSOCKSDialer(e.warpAddr())
+	t.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		target, err := e.warpTarget(ctx, addr)
+		if err != nil {
+			return nil, err
+		}
+		return socks.DialContext(ctx, network, target)
+	}
+	return t
 }
 
-func mustSOCKSDialer(addr string) proxy.Dialer {
+// CONNECT to the pinned IP, never the hostname: a second lookup reopens DNS rebinding.
+func (e Egress) warpTarget(ctx context.Context, addr string) (string, error) {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return "", fmt.Errorf("warp dial addr %q: %w", addr, err)
+	}
+	if e.AllowPlainHTTP {
+		return addr, nil
+	}
+	ip, err := resolveAllowed(ctx, host)
+	if err != nil {
+		return "", err
+	}
+	return net.JoinHostPort(ip.String(), port), nil
+}
+
+func mustSOCKSDialer(addr string) proxy.ContextDialer {
 	d, err := proxy.SOCKS5("tcp", addr, nil, proxy.Direct)
 	if err != nil {
 		panic("core: warp socks dialer: " + err.Error())
 	}
-	return d
+	contextual, ok := d.(proxy.ContextDialer)
+	if !ok {
+		panic("core: warp socks dialer lacks ContextDialer")
+	}
+	return contextual
 }
 
 // The WARP lane must fail closed on this; a direct fallback exposes the cluster IP.
@@ -208,14 +219,14 @@ var (
 )
 
 // Every hop must re-run the gate, or a redirect pivots to an internal host.
-func redirectPolicy(req *http.Request, via []*http.Request) error {
+func (e Egress) redirectPolicy(req *http.Request, via []*http.Request) error {
 	if len(via) >= maxRedirectHops {
 		return fmt.Errorf("%w after %d hops", ErrTooManyRedirects, len(via))
 	}
 	if prev := via[len(via)-1].URL.Scheme; prev == "https" && req.URL.Scheme == "http" {
 		return fmt.Errorf("%w to %s", ErrHTTPSDowngrade, req.URL.Host)
 	}
-	return SSRFCheck(req.URL)
+	return e.SSRFCheck(req.URL)
 }
 
 func transportShape(u *url.URL) error {
@@ -231,10 +242,7 @@ func transportShape(u *url.URL) error {
 	return nil
 }
 
-func SSRFCheck(u *url.URL) error {
-	if allowPlainHTTPUpstreamsForTests.Load() {
-		return nil
-	}
+func ssrfCheck(u *url.URL) error {
 	if err := transportShape(u); err != nil {
 		return err
 	}
@@ -253,11 +261,6 @@ func SSRFCheck(u *url.URL) error {
 	}
 	return nil
 }
-
-// Only _test.go files may set this: it turns the SSRF gate off process-wide.
-var allowPlainHTTPUpstreamsForTests atomic.Bool
-
-func SetSSRFCheckForTests(enabled bool) { allowPlainHTTPUpstreamsForTests.Store(!enabled) }
 
 type ErrBlockedAddress struct {
 	Addr netip.Addr
@@ -428,7 +431,7 @@ func (c *HTTPClient) openChecked(ctx context.Context, r Request) (*http.Response
 	if err != nil {
 		return nil, err
 	}
-	if err := SSRFCheck(req.URL); err != nil {
+	if err := c.egress.SSRFCheck(req.URL); err != nil {
 		return nil, err
 	}
 	return c.roundTrip(ctx, req, r.NoRedirects)
@@ -512,7 +515,7 @@ func (c *HTTPClient) Do(ctx context.Context, r Request, out any) error {
 	if err != nil {
 		return err
 	}
-	if err := SSRFCheck(req.URL); err != nil {
+	if err := c.egress.SSRFCheck(req.URL); err != nil {
 		return err
 	}
 

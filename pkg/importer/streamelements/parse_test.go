@@ -133,6 +133,37 @@ func TestAccessLevelMapping(t *testing.T) {
 	}
 }
 
+func TestKeywordsBecomeTriggersOnlyForEveryoneCommands(t *testing.T) {
+	modWarning := importer.WarnDiag(-1, "trigger_access_skipped",
+		`command "shout" requires accessLevel 500 (Moderator); its keywords were skipped because trigger words answer everyone`)
+	trigger := importer.ManifestTrigger{Phrase: "hype", Response: "/announce hi"}
+	cases := []struct {
+		name         string
+		level        int
+		keywords     []any
+		wantPerm     catalog.Perm
+		wantTriggers []importer.ManifestTrigger
+		wantDiags    []importer.Diagnostic
+	}{
+		{"everyone keeps its keyword", 100, []any{"hype"}, catalog.PermEveryone, []importer.ManifestTrigger{trigger}, nil},
+		{"moderator keywords share one warning", 500, []any{"hype", "wave"}, catalog.PermMod, nil, []importer.Diagnostic{modWarning}},
+		{"moderator without keywords is silent", 500, []any{}, catalog.PermMod, nil, nil},
+		{"moderator with a blank keyword is silent", 500, []any{" "}, catalog.PermMod, nil, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			res := parseDoc(t, commandsDoc(t, map[string]any{
+				"command": "shout", "reply": "/announce hi", "accessLevel": tc.level, "keywords": tc.keywords,
+			}))
+			runChecks(t, []check{
+				{"command permission", res.Manifest.Commands[0].Permission, tc.wantPerm},
+				{"triggers", res.Manifest.Triggers, tc.wantTriggers},
+				{"diagnostics", res.Diagnostics, tc.wantDiags},
+			})
+		})
+	}
+}
+
 func TestAccessLevelLabelUsesStreamElementsVocabulary(t *testing.T) {
 	res := parseDoc(t, `{"commands":[{"command":"x","reply":"y","accessLevel":300,"cooldown":{"global":0}}],"timers":[]}`)
 	if !hasDiag(res.Diagnostics, "command_permission_unmapped", "Regular") {

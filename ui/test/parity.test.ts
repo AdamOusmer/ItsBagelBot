@@ -8,8 +8,6 @@ import { render } from 'svelte/server';
 import { experimental_AstroContainer } from 'astro/container';
 import SvelteFixture from './fixture.svelte';
 import AstroFixture from './fixture.astro';
-import SvelteCursor from '../svelte/Cursor.svelte';
-import AstroCursor from '../astro/Cursor.astro';
 import SvelteLightField from '../svelte/LightField.svelte';
 import AstroLightField from '../astro/LightField.astro';
 import SvelteNavLink from '../svelte/NavLink.svelte';
@@ -55,25 +53,6 @@ test('the two adapters agree', async () => {
     await container.renderToString(AstroFixture, { props: { text: 'parity' } }),
   );
   expect(svelte).toBe(astro);
-});
-
-const CURSOR_HTML =
-  '<div class="bb-cursor" aria-hidden="true"></div>' +
-  '<div class="bb-cursor-fill" aria-hidden="true"></div>' +
-  '<div class="bb-cursor-ring" aria-hidden="true"><svg aria-hidden="true"><rect width="100%" height="100%" vector-effect="non-scaling-stroke"></rect></svg></div>';
-
-test('cursor: both adapters emit the contract markup', async () => {
-  const container = await experimental_AstroContainer.create();
-  const svelte = normalise(render(SvelteCursor, { props: {} }).body);
-  const astro = normalise(await container.renderToString(AstroCursor, { props: {} }));
-
-  expect(svelte).toBe(CURSOR_HTML);
-  expect(astro).toBe(CURSOR_HTML);
-});
-
-test('cursor: the svelte adapter renders nothing when disabled', () => {
-  const { body } = render(SvelteCursor, { props: { enabled: false } });
-  expect(normalise(body)).toBe('');
 });
 
 const LIGHT_FIELD_HTML =
@@ -392,6 +371,14 @@ describe('CardHead', () => {
   });
 
   contract({
+    name: 'list heading with a count',
+    svelte: SvelteCardHead,
+    astro: AstroCardHead,
+    props: { variant: 'list', count: 0, headingLevel: 2 },
+    html: '<div class="bb-card-head bb-card-head--list"><h2 class="bb-card-head__title">Recent</h2><span class="bb-card-head__count">0</span></div>',
+  });
+
+  contract({
     name: 'with an action link on the contract class',
     svelte: SvelteCardHead,
     astro: AstroCardHead,
@@ -518,6 +505,16 @@ const PAIRS: {
       '<div class="bb-stat"><div class="bb-stat__head">' +
       '<span class="bb-stat__label bb-fit-box"><bb-fit><span data-fit>Messages</span></bb-fit></span></div>' +
       '<div class="bb-stat__value"><span>12,904</span></div></div>',
+  },
+  {
+    name: 'StatTile with a fitted text value',
+    svelte: SvelteStatTile,
+    astro: AstroStatTile,
+    props: { label: 'Access', value: 'Everyone', fitCopy: true, static: true, text: true },
+    html:
+      '<div class="bb-stat bb-stat--static bb-stat--text"><div class="bb-stat__head">' +
+      '<span class="bb-stat__label bb-fit-box"><bb-fit><span data-fit>Access</span></bb-fit></span></div>' +
+      '<div class="bb-stat__value bb-fit-box"><bb-fit><span data-fit>Everyone</span></bb-fit></div></div>',
   },
   {
     name: 'Switch',
@@ -658,6 +655,13 @@ const REMAINING: {
     html: '<div class="bb-card bb-deck-list"></div>',
   },
   {
+    name: 'DeckList: plain',
+    svelte: SvelteDeckList,
+    astro: AstroDeckList,
+    props: { plain: true },
+    html: '<div class="bb-card bb-deck-list bb-deck-list--plain"></div>',
+  },
+  {
     name: 'DeckList: as section',
     svelte: SvelteDeckList,
     astro: AstroDeckList,
@@ -685,7 +689,7 @@ const REMAINING: {
     props: {},
     html:
       '<div class="bb-row row-shell">' +
-      '<button class="bb-row__primary" type="button" style="--bb-cursor: quiet" aria-expanded="false"></button>' +
+      '<button class="bb-row__primary" type="button" aria-expanded="false"></button>' +
       '</div>',
   },
   {
@@ -695,7 +699,7 @@ const REMAINING: {
     props: { selected: true, expanded: true, controls: 'insp', disabled: true, accent: true },
     html:
       '<div class="bb-row row-shell bb-row--accent is-selected is-off">' +
-      '<button class="bb-row__primary" type="button" style="--bb-cursor: quiet" aria-expanded="true" aria-controls="insp" aria-current="true"></button>' +
+      '<button class="bb-row__primary" type="button" aria-expanded="true" aria-controls="insp" aria-current="true"></button>' +
       '</div>',
   },
   {
@@ -705,7 +709,17 @@ const REMAINING: {
     props: { wrap: true, stackActions: true },
     html:
       '<div class="bb-row row-shell bb-row--wrap bb-row--stack-actions">' +
-      '<button class="bb-row__primary" type="button" style="--bb-cursor: quiet" aria-expanded="false"></button>' +
+      '<button class="bb-row__primary" type="button" aria-expanded="false"></button>' +
+      '</div>',
+  },
+  {
+    name: 'ManagementRow: corner actions',
+    svelte: SvelteManagementRow,
+    astro: AstroManagementRow,
+    props: { cornerActions: true },
+    html:
+      '<div class="bb-row row-shell bb-row--corner-actions">' +
+      '<button class="bb-row__primary" type="button" aria-expanded="false"></button>' +
       '</div>',
   },
   {
@@ -769,7 +783,7 @@ const REMAINING: {
     props: { open: true, label: 'Celebration' },
     html:
       '<div class="bb-modal" style="z-index: 200">' +
-      '<button class="bb-modal__backdrop" type="button" aria-label="Close" style="--bb-cursor: quiet"></button>' +
+      '<button class="bb-modal__backdrop" type="button" aria-label="Close"></button>' +
       '<div class="bb-modal__card" role="dialog" aria-modal="true" tabindex="-1" aria-label="Celebration" data-lenis-prevent></div>' +
       '</div>',
   },
@@ -1216,9 +1230,9 @@ const PRIMITIVES: {
     name: "Stack",
     svelte: SvelteStack,
     astro: AstroStack,
-    props: {"gap":6,"align":"center"},
+    props: {"gap":6,"align":"center","hideWhenInert":"reserve"},
     slot: "x",
-    html: "<div class=\"bb-stack bb-stack--6 bb-stack--center\">x</div>",
+    html: "<div class=\"bb-stack bb-stack--6 bb-stack--center bb-stack--reserve\">x</div>",
   },
   {
     name: "Cluster",

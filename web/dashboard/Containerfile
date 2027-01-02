@@ -8,6 +8,7 @@ FROM docker.io/library/node:26.13.0-bookworm-slim@sha256:add5c17c14752c54d2f3d51
 WORKDIR /src
 COPY ui ui
 COPY web/kit web/kit
+COPY overlays/kinds/chatbox overlays/kinds/chatbox
 COPY web/dashboard/package.json web/dashboard/package-lock.json web/dashboard/
 RUN cd web/dashboard && npm ci --no-audit --no-fund
 COPY locales locales
@@ -16,22 +17,21 @@ COPY web/dashboard web/dashboard
 ARG BUILD_VERSION=dev
 ENV BUILD_VERSION=$BUILD_VERSION
 RUN cd web/dashboard && npm run build
-FROM docker.io/library/golang:1.27.4-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea AS build
+FROM docker.io/library/golang:1.27.5-bookworm@sha256:d4287285014a0f2664e06158c254c19ac707abbdc2120e66cf6a5b6b6d29ed8f AS build
 WORKDIR /src
 COPY go.mod go.sum ./
+COPY pkg/policy/go.mod pkg/policy/go.mod
+COPY web/console/go.mod web/console/go.sum web/console/
 COPY web/dashboard/go.mod web/dashboard/go.sum web/dashboard/
 RUN cd web/dashboard && for i in 1 2 3 4 5; do go mod download && exit 0; echo "go mod download failed (attempt $i/5), retrying..." >&2; sleep $((i * 3)); done; exit 1
-COPY internal/activity internal/activity
-COPY internal/adminauth internal/adminauth
-COPY internal/analytics internal/analytics
-COPY internal/chatvolume internal/chatvolume
-COPY internal/domain internal/domain
-COPY internal/projection internal/projection
-COPY internal/utils internal/utils
-COPY internal/watchtime internal/watchtime
+COPY internal internal
+COPY overlays overlays
+COPY brand/symbols.go brand/
+COPY brand/motion/gif/symbol/*-256.gif brand/motion/gif/symbol/
 COPY pkg pkg
 COPY locales locales
 COPY ui/templates ui/templates
+COPY web/console web/console
 COPY web/dashboard web/dashboard
 # cgo stays on: the Streamlabs Chatbot importer opens uploaded SQLite files through go-sqlite3, which needs glibc at run time.
 RUN cd web/dashboard && CGO_ENABLED=1 go build -trimpath -ldflags="-s -w" -o /dashboard .

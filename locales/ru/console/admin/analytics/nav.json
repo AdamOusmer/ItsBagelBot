@@ -1,7 +1,6 @@
 {
   "community": "Сообщество",
   "label": "Разделы аналитики",
-  "overview": "Обзор",
   "growth": "Рост",
   "engagement": "Активность",
   "retention": "Удержание",
@@ -10,5 +9,6 @@
   "commands": "Команды",
   "audience": "Аудитория",
   "recipes": "Рецепты",
-  "reliability": "Надёжность"
+  "reliability": "Надёжность",
+  "overlays": "Оверлеи"
 }

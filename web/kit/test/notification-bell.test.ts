@@ -47,7 +47,7 @@ describe('NotificationBell trigger', () => {
 
 describe('NotificationBell source contract', () => {
   const source = read('../components/NotificationBell.svelte');
-  const css = read('../styles/notifications.css');
+  const css = read('../../../ui/styles/elements/notifications.css');
 
   test.each([
     ['the panel is a labelled non-modal dialog the trigger controls', ['role="dialog"', 'aria-modal="false"', 'aria-labelledby={titleId}', 'aria-controls={open ? panelId : undefined}']],

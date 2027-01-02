@@ -31,5 +31,7 @@ flowchart LR
 | `app/db/loyalty` | Balances, watchtime and counters |
 | `app/db/transactions` | Billing, giveaways and awards |
 | `app/db/notifications` | Notifications |
+| `app/db/overlays` | Overlay documents, settings and link tokens |
+| `app/db/admin` | Staff membership, audit history and aggregate analytics |
 
 See [database](/data-and-state/database/), [caching and committed writes](/data-and-state/caching/), [code design](/data-and-state/design/) and [projection](/data-and-state/projection/). Event definitions are in `internal/domain/event/data`; stream configuration is in `pkg/bus/streams.go`. A durable consumer can resume only while its messages remain retained; the stream is not an indefinite event log.

@@ -3,6 +3,5 @@
   "waiting": "Ожидание",
   "succeeded": "Успешно",
   "failed": "Ошибка",
-  "cancelled": "Отменено",
-  "verify_failed": "Развёрнуто, проверка не пройдена"
+  "cancelled": "Отменено"
 }

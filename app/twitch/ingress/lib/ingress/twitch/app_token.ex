@@ -34,7 +34,7 @@ defmodule Ingress.Twitch.AppToken do
           {:reply, {:ok, token}, %{token: token, expires_at: now + expires_in_s * 1000}}
 
         {:error, reason} ->
-          Logger.error("twitch app token fetch failed: #{inspect(reason)}")
+          Logger.error("twitch app token fetch failed: #{Platform.LogFormatter.reason(reason)}")
           {:reply, {:error, reason}, %{token: nil, expires_at: 0}}
       end
     end

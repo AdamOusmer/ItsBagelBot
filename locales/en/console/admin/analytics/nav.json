@@ -1,7 +1,6 @@
 {
   "community": "Community",
   "label": "Analytics sections",
-  "overview": "Overview",
   "growth": "Growth",
   "engagement": "Engagement",
   "retention": "Retention",
@@ -10,5 +9,6 @@
   "commands": "Commands",
   "audience": "Audience",
   "recipes": "Recipes",
-  "reliability": "Reliability"
+  "reliability": "Reliability",
+  "overlays": "Overlays"
 }

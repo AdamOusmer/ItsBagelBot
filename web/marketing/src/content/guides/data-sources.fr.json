@@ -150,7 +150,7 @@
   "limits.b1.rows.12.0": "Redirections",
   "limits.b1.rows.12.1": "Jusqu’à 3 sauts, chacun restant en https.",
   "limits.b1.rows.13.0": "Un hôte qui échoue en série",
-  "limits.b1.rows.13.1": "Cinq échecs de transport d’affilée et cet hôte est mis au repos 60 secondes.",
+  "limits.b1.rows.13.1": "Cinq échecs de connexion d’affilée et cet hôte est mis au repos 60 secondes.",
   "limits.b1.rows.2.0": "Adresse web",
   "limits.b1.rows.2.1": "https uniquement, absolue, jusqu’à 512 caractères.",
   "limits.b1.rows.3.0": "Adresses refusées",

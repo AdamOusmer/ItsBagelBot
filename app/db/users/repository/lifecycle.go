@@ -2,6 +2,7 @@ package repository
 
 import (
 	"ItsBagelBot/app/db/users/ent"
+	"ItsBagelBot/app/db/users/ent/user"
 	"ItsBagelBot/internal/domain/lifecycle"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"ItsBagelBot/pkg/db"
@@ -39,21 +40,20 @@ func LegacyLifecycle(u *ent.User, now time.Time) lifecycle.State {
 }
 
 func (r *Users) setDesiredEnabled(ctx context.Context, id uint64, enabled bool) error {
-	action := "disable"
+	action := usersrpc.LifecycleDisable
 	if enabled {
-		action = "enable"
+		action = usersrpc.LifecycleEnable
 	}
 	_, err := r.Lifecycle(ctx, usersrpc.LifecycleRequest{UserID: id, Action: action})
 	return err
 }
 
-// ResumeAfterReconnect restarts recovery that was parked until the owner granted the missing scopes.
-func (r *Users) ResumeAfterReconnect(ctx context.Context, id uint64) error {
+func (r *Users) Resume(ctx context.Context, id uint64, action usersrpc.LifecycleAction) error {
 	view, err := r.Get(ctx, id)
 	if err != nil {
 		return err
 	}
-	_, err = r.Lifecycle(ctx, usersrpc.LifecycleRequest{UserID: id, AccountCreatedAt: view.AccountCreatedAt, Action: "grant_saved"})
+	_, err = r.Lifecycle(ctx, usersrpc.LifecycleRequest{UserID: id, AccountCreatedAt: view.AccountCreatedAt, Action: action})
 	return err
 }
 
@@ -63,9 +63,9 @@ func (r *Users) ResumeAfterReconnect(ctx context.Context, id uint64) error {
 
 func (r *Users) Lifecycle(ctx context.Context, req usersrpc.LifecycleRequest) (usersrpc.LifecycleReply, error) {
 	switch req.Action {
-	case "erase_claim", "erase_ack":
+	case usersrpc.LifecycleEraseClaim, usersrpc.LifecycleEraseAck:
 		return r.lifecycleErase(ctx, req)
-	case "due":
+	case usersrpc.LifecycleDue:
 		return r.lifecycleDue(ctx)
 	}
 	for attempt := 0; attempt < 8; attempt++ {
@@ -96,7 +96,7 @@ func legacyEngagementSeed(row *ent.User, req usersrpc.LifecycleRequest) bool {
 	if row.Lifecycle != nil {
 		return false
 	}
-	if req.Action != "engage" {
+	if req.Action != usersrpc.LifecycleEngage {
 		return false
 	}
 	return !req.ObservedAt.IsZero()
@@ -111,9 +111,9 @@ func (m lifecycleMutation) readRequest() (usersrpc.LifecycleReply, bool, error) 
 		return reply, true, nil
 	}
 	switch req.Action {
-	case "get":
+	case usersrpc.LifecycleGet:
 		return reply, true, nil
-	case "notice_eligible":
+	case usersrpc.LifecycleNoticeEligible:
 		reply.Applied = m.noticeEligible()
 		return reply, true, nil
 	}
@@ -123,7 +123,7 @@ func (m lifecycleMutation) readRequest() (usersrpc.LifecycleReply, bool, error) 
 	return reply, false, nil
 }
 func (m lifecycleMutation) missingIncarnation() bool {
-	if m.request.Action == "enable" || m.request.Action == "disable" {
+	if m.request.Action == usersrpc.LifecycleEnable || m.request.Action == usersrpc.LifecycleDisable {
 		return false
 	}
 	return m.request.AccountCreatedAt == 0
@@ -144,7 +144,12 @@ func (m lifecycleMutation) noticeEligible() bool {
 	return m.state.DesiredEnabled
 }
 func (r *Users) lifecycleAttempt(ctx context.Context, req usersrpc.LifecycleRequest) (usersrpc.LifecycleReply, bool, error) {
-	row, err := db.WithRead(ctx, func(ctx context.Context) (*ent.User, error) { return r.client.User.Get(ctx, req.UserID) })
+	row, err := db.WithRead(ctx, func(ctx context.Context) (*ent.User, error) {
+		return r.client.User.Query().Where(user.IDEQ(req.UserID)).Select(
+			user.FieldID, user.FieldLifecycle, user.FieldIsActive, user.FieldBanned,
+			user.FieldCreatedAt, user.FieldStateRevision, user.FieldOnboarded,
+		).Only(ctx)
+	})
 	if err != nil {
 		return usersrpc.LifecycleReply{}, false, err
 	}
@@ -153,7 +158,7 @@ func (r *Users) lifecycleAttempt(ctx context.Context, req usersrpc.LifecycleRequ
 		return reply, false, err
 	}
 	reply := m.reply()
-	changed, err := transitionLifecycle(&m.state, req, m.now, row.Banned)
+	changed, err := transitionLifecycle(&m.state, req, m.now, accountStanding{serviceBanned: row.Banned, onboarded: row.Onboarded})
 	if err != nil || !changed {
 		return reply, false, err
 	}

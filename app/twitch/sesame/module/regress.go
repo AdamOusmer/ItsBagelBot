@@ -3,6 +3,8 @@
 
 package module
 
+import "ItsBagelBot/internal/domain/event/lane"
+
 type Regress int
 
 const (
@@ -14,19 +16,19 @@ const (
 func (r Regress) String() string {
 	switch r {
 	case RegressPremium:
-		return "premium"
+		return string(lane.Premium)
 	case RegressStream:
-		return "stream"
+		return string(lane.Stream)
 	default:
-		return "standard"
+		return string(lane.Standard)
 	}
 }
 
-func RegressFromLane(lane string) Regress {
-	switch lane {
-	case "premium":
+func RegressFromLane(name lane.Name) Regress {
+	switch name {
+	case lane.Premium:
 		return RegressPremium
-	case "stream":
+	case lane.Stream:
 		return RegressStream
 	default:
 		return RegressStandard

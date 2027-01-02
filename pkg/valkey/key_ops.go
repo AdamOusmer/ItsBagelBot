@@ -5,19 +5,9 @@ package valkey
 
 import (
 	"context"
-	"time"
 
 	valkey_go "github.com/valkey-io/valkey-go"
 )
-
-// Expire sets a key's TTL; a missing key is not an error.
-func Expire(ctx context.Context, client valkey_go.Client, key string, ttl time.Duration) error {
-	err := client.Do(ctx, client.B().Expire().Key(key).Seconds(int64(ttl.Seconds())).Build()).Error()
-	if valkey_go.IsValkeyNil(err) {
-		return nil
-	}
-	return err
-}
 
 // TTLSeconds is the server's own TTL command: positive seconds left, -1 for no expiry, -2 for a missing key.
 func TTLSeconds(ctx context.Context, client valkey_go.Client, key string) (int64, error) {

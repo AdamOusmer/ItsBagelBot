@@ -10,6 +10,7 @@ import (
 	"ItsBagelBot/app/db/users/ent"
 	"ItsBagelBot/app/db/users/ent/premiumgrant"
 	"ItsBagelBot/app/db/users/ent/user"
+	"ItsBagelBot/internal/domain/account"
 	"ItsBagelBot/pkg/cache"
 	"ItsBagelBot/pkg/db"
 
@@ -59,7 +60,7 @@ func (r *Users) restoreGrantPaid(ctx context.Context, u *ent.User) error {
 }
 
 func billingOwnsAccess(u *ent.User) bool {
-	return u.SubscriptionSource == "tebex" || u.SubscriptionSource == "admin"
+	return u.SubscriptionSource == string(account.SourceTebex) || u.SubscriptionSource == string(account.SourceAdmin)
 }
 
 func hasCoveringGrant(ctx context.Context, grants *ent.PremiumGrantClient, userID uint64, now time.Time) (bool, error) {
@@ -90,13 +91,13 @@ func (r *Users) writeAccessStatus(ctx context.Context, u *ent.User, status user.
 func (r *Users) accessStatusUpdate(u *ent.User, status user.Status) *ent.UserUpdate {
 	q := r.client.User.Update().Where(
 		user.IDEQ(u.ID), user.StatusEQ(u.Status), user.StatusNEQ(user.StatusVip),
-		user.SubscriptionSourceEQ(u.SubscriptionSource), user.SubscriptionSourceNotIn("tebex", "admin"),
+		user.SubscriptionSourceEQ(u.SubscriptionSource), user.SubscriptionSourceNotIn(string(account.SourceTebex), string(account.SourceAdmin)),
 		user.CreatedAtEQ(u.CreatedAt),
 	).SetStatus(status)
 	if status == user.StatusPaid && u.SubscriptionSource == "" {
-		q.SetSubscriptionSource("giveaway")
+		q.SetSubscriptionSource(string(account.SourceGiveaway))
 	}
-	if status == user.StatusFree && u.SubscriptionSource == "giveaway" {
+	if status == user.StatusFree && u.SubscriptionSource == string(account.SourceGiveaway) {
 		q.SetSubscriptionSource("")
 	}
 	return q
@@ -119,7 +120,7 @@ func (r *Users) freeUsersWithCoveringGrant(ctx context.Context, now time.Time) (
 	return db.WithQuery(ctx, func(ctx context.Context) ([]*ent.User, error) {
 		return r.client.User.Query().Where(
 			user.StatusEQ(user.StatusFree),
-			user.SubscriptionSourceNotIn("tebex", "admin"),
+			user.SubscriptionSourceNotIn(string(account.SourceTebex), string(account.SourceAdmin)),
 			user.HasPremiumGrantsWith(
 				premiumgrant.StateEQ(premiumgrant.StateCommitted),
 				premiumgrant.StartAtLTE(now),

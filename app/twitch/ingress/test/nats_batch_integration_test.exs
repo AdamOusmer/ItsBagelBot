@@ -38,9 +38,7 @@ defmodule Ingress.NatsCohortIntegrationTest do
   end
 
   defp publish_cohort(ctx) do
-    for n <- 1..3 do
-      assert Publisher.enqueue("twitch.ingress.event.standard", ~s({"n":#{n}})) == :ok
-    end
+    enqueue_burst()
 
     assert eventually(fn -> :atomics.get(ctx.counter, @idx_pending) == 0 end)
   end

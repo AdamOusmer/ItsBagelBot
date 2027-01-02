@@ -21,7 +21,6 @@ type prefField uint8
 
 const (
 	prefLocale prefField = iota
-	prefCursor
 	prefCreatorCode
 )
 
@@ -33,7 +32,6 @@ type prefKey struct {
 type prefWrite struct {
 	userID uint64
 	field  prefField
-	flag   bool
 	str    string
 	code   *string
 }
@@ -63,10 +61,6 @@ func (r *Users) queuePref(ctx context.Context, id uint64, field prefField, w pre
 	return r.preferences.Submit(context.WithoutCancel(ctx), w)
 }
 
-func (r *Users) SetCustomCursor(ctx context.Context, id uint64, on bool) error {
-	return r.queuePref(ctx, id, prefCursor, prefWrite{flag: on})
-}
-
 func (r *Users) SetLocale(ctx context.Context, id uint64, locale string) error {
 	return r.queuePref(ctx, id, prefLocale, prefWrite{str: locale})
 }
@@ -75,8 +69,6 @@ func applyPref(u *ent.UserUpdateOne, w prefWrite) {
 	switch w.field {
 	case prefLocale:
 		u.SetLocale(w.str)
-	case prefCursor:
-		u.SetCustomCursor(w.flag)
 	case prefCreatorCode:
 		applyCreatorCode(u, w.code)
 	}
@@ -94,7 +86,7 @@ func (r *Users) flushPrefs(ctx context.Context, items []prefWrite) error {
 	ctx, txn, _ := r.beginFlush(ctx, "flush user preferences")
 	defer endFlush(txn)
 	err := r.persistPrefs(ctx, groupByUser(items))
-	txnNotice(txn, err)
+	monitor.NoticeError(txn, err)
 	return err
 }
 
@@ -107,10 +99,7 @@ func (r *Users) afterPreferences(ctx context.Context, items []prefWrite) {
 
 func (r *Users) invalidatePrefs(id uint64, writes []prefWrite) {
 	for _, w := range writes {
-		switch w.field {
-		case prefCursor:
-			r.invalidations.Publish(invalidate.ScopeCursor, id)
-		case prefLocale:
+		if w.field == prefLocale {
 			r.invalidations.Publish(invalidate.ScopeLocale, id)
 		}
 	}
@@ -149,12 +138,6 @@ func writeUserPrefs(ctx context.Context, tx *ent.Tx, id uint64, writes []prefWri
 
 func unpersistablePrefErr(err error) bool {
 	return ent.IsValidationError(err) || ent.IsConstraintError(err) || ent.IsNotFound(err)
-}
-
-func txnNotice(txn *newrelic.Transaction, err error) {
-	if txn != nil {
-		txn.NoticeError(err)
-	}
 }
 
 func (r *Users) announcePref(ctx context.Context, log *zap.Logger, id uint64) {

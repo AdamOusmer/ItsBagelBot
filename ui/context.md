@@ -1,6 +1,6 @@
 # Design library context
 
-Use [shared terminology](../CONTEXT.md) and the [context map](../CONTEXT-MAP.md).
+For unfamiliar terms see [shared terminology](../CONTEXT.md). For ownership see the [context map](../CONTEXT-MAP.md).
 `@bagel/ui` is a standalone source package with its own lockfile and checks, outside `web/`.
 
 ## Responsibility and boundaries
@@ -49,7 +49,7 @@ Svelte `setUiI18n` and Astro `uiI18n(Astro)` resolve locale without product-spec
 - [lib/overlay-stack.ts](lib/overlay-stack.ts): overlay order, portals, anchors, containment and focus traps.
 - [lib/inspector-machine.ts](lib/inspector-machine.ts): pure draft/save transitions;
   `svelte/inspector.svelte.ts` and `discard-guard.svelte.ts` adapt state/navigation behavior.
-- `lib/light-field.ts`, `cursor-engine.ts`, `reveal.ts`, `decode.ts`:
+- `lib/light-field.ts`, `reveal.ts`, `decode.ts`:
   reusable visual effects; keep mount/dispose cleanup and reduced-motion behavior intact.
 - [lib/raf-loop.ts](lib/raf-loop.ts): shared animation subscription/wake scheduling.
 - [lib/box-transform.ts](lib/box-transform.ts): drag/resize/snap math for `svelte/OverlayCanvas.svelte`.
@@ -90,6 +90,29 @@ Svelte `setUiI18n` and Astro `uiI18n(Astro)` resolve locale without product-spec
   down to its box (parent or `.bb-fit-box` ancestor, a hook class with no style); the box owns geometry. The
   consumer calls `defineTextFit()` once and the element registers itself on connect. Fit text stays
   hidden until fitted.
+
+## Keyboard contract
+
+Every interactive block follows one engine per pattern. The catalog's `Keyboard` line names the engine and keys.
+
+| Pattern | Engine |
+| --- | --- |
+| Action or account menu | `lib/menu-keys.ts` |
+| Listbox, combobox, option typeahead | `lib/select.ts` |
+| Roving radio or toolbar | `lib/roving-focus.ts` |
+| Modal, sheet, anchored panel | `lib/overlay-stack.ts` |
+| Slider | `lib/slider.ts` |
+| Popover list of links | `lib/lang-switch.ts` |
+| Full-screen navigation menu | `lib/nav-menu.ts` |
+
+- Esc closes only the topmost overlay (`isTopmost`, `hasOpenOverlay`) and keyboard closes return focus to the opener.
+- Every list answers Home, End and typing; a searchable list leaves Home and End to its text field.
+  Tab leaves a non-modal popup and is trapped inside a modal one.
+- Global shortcuts never fire while the user is typing (`isTyping` in `lib/hotkeys.ts`).
+- Adding or changing a widget: pick the engine from the table, add its `KEYBOARD` line in `scripts/gen-catalog.mjs`,
+  test the engine through `test/dom-fakes.ts`, and do not add a keydown listener inline in an adapter.
+- Which block for which job: dropdown is `Select`, confirmation is `ConfirmDialog`, anchored panel is `PickerPanel`,
+  account or action menu is `ProfileMenu` with `menuKeys`, small segmented choice is `SegmentedControl`.
 
 ## Focused commands
 

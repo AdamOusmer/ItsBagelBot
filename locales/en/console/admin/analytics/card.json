@@ -55,5 +55,9 @@
   "donationKinds": "Ko-fi payments by type",
   "stops": "Bot stops per day",
   "inactive": "Inactive accounts per day",
-  "dormant": "Dormant channels per day"
+  "dormant": "Dormant channels per day",
+  "overlayUsage": "Overlay usage",
+  "overlaySections": "Overlay minutes by section",
+  "overlayKinds": "Overlay minutes by kind",
+  "overlayVariants": "Overlay minutes by style"
 }

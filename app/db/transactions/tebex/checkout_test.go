@@ -6,6 +6,7 @@ package tebex
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -58,11 +59,28 @@ func TestCheckoutReadUsesBasicAuthAndActualStatusObject(t *testing.T) {
 	})
 	payment, err := client.GetRecurring(context.Background(), "tbx-r-99")
 	require.NoError(t, err)
-	assert.Equal(t, "Active", payment.Status)
-	assert.Equal(t, "P1M", payment.Interval)
 	require.NotNil(t, payment.NextPaymentDate)
-	assert.Equal(t, time.UTC, payment.NextPaymentDate.Location())
-	assert.True(t, payment.CanProtect("tbx-r-99"))
+	assert.Equal(t, []any{"Active", "P1M", time.UTC, true},
+		[]any{payment.Status, payment.Interval, payment.NextPaymentDate.Location(), payment.CanProtect("tbx-r-99")})
+}
+
+func TestCheckoutReadTellsAnUnknownAgreementFromAFailedLookup(t *testing.T) {
+	for status, unknown := range map[int]bool{
+		http.StatusNotFound:            true,
+		http.StatusUnauthorized:        false,
+		http.StatusInternalServerError: false,
+	} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			client := checkoutFixture(t, func(*http.Request) (*http.Response, error) {
+				reply := response("")
+				reply.StatusCode = status
+				return reply, nil
+			})
+			_, err := client.GetRecurring(t.Context(), "tbx-r-99")
+			require.Error(t, err)
+			assert.Equal(t, unknown, errors.Is(err, ErrAgreementNotFound))
+		})
+	}
 }
 
 func TestCheckoutMutationGateMakesNoRequest(t *testing.T) {
@@ -101,8 +119,7 @@ func TestCheckoutPauseUsesAbsoluteBoundaryAndReadBack(t *testing.T) {
 	payment, err := client.PauseRecurring(context.Background(), "tbx-r-99", until)
 	require.NoError(t, err)
 	assert.True(t, payment.ProtectedThrough("tbx-r-99", until))
-	assert.Equal(t, 2, reads)
-	assert.Equal(t, 1, writes)
+	assert.Equal(t, [2]int{2, 1}, [2]int{reads, writes})
 	_, err = client.PauseRecurring(context.Background(), "tbx-r-99", until)
 	require.NoError(t, err)
 	assert.Equal(t, 1, writes, "retry must recognize the existing absolute pause")
@@ -149,4 +166,29 @@ func TestCheckoutDoesNotExposeProviderErrorData(t *testing.T) {
 	require.ErrorIs(t, err, ErrCheckoutUnknown)
 	assert.NotContains(t, err.Error(), "customer@example.com")
 	assert.NotContains(t, err.Error(), "private-request-detail")
+}
+
+func TestCheckoutCancelNeedsTebexToConfirmIt(t *testing.T) {
+	const agreement = `{"reference":"99","status":{"active":1,"description":"%s"},"interval":"P1M","next_payment_date":null,"cancelled_at":null,"cancellation_requested_at":%s}`
+	for name, tc := range map[string]struct {
+		status int
+		body   string
+		want   error
+	}{
+		"requested":         {http.StatusOK, fmt.Sprintf(agreement, "Active", `"2026-12-26 10:00:00"`), nil},
+		"already expired":   {http.StatusOK, fmt.Sprintf(agreement, "Expired", "null"), nil},
+		"unknown agreement": {http.StatusNotFound, "{}", nil},
+		"left running":      {http.StatusOK, fmt.Sprintf(agreement, "Paused", "null"), ErrNotCancelled},
+	} {
+		t.Run(name, func(t *testing.T) {
+			client := checkoutFixture(t, func(r *http.Request) (*http.Response, error) {
+				assert.Equal(t, "DELETE /api/recurring-payments/tbx-r-99", r.Method+" "+r.URL.Path)
+				reply := response(tc.body)
+				reply.StatusCode = tc.status
+				return reply, nil
+			})
+			client.cfg.EnableMutations = false
+			require.ErrorIs(t, client.CancelRecurring(t.Context(), "tbx-r-99"), tc.want)
+		})
+	}
 }

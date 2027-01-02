@@ -7,8 +7,8 @@ import (
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/pkg/importer"
 
+	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/dashboard/handlers/channelpoints"
-	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/services"
 )
 

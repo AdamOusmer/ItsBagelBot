@@ -11,8 +11,8 @@ import (
 
 	"go.laravel.com/web"
 
+	"ItsBagelBot/web/console/kit"
 	"ItsBagelBot/web/dashboard/handlers/public/stats"
-	"ItsBagelBot/web/dashboard/kit"
 	"ItsBagelBot/web/dashboard/middleware"
 )
 

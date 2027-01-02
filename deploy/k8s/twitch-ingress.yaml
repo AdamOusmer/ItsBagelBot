@@ -79,6 +79,7 @@ spec:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
           whenUnsatisfiable: DoNotSchedule
+          nodeTaintsPolicy: Honor
           matchLabelKeys: [pod-template-hash]
           labelSelector:
             matchLabels:
@@ -103,7 +104,7 @@ spec:
       priorityClassName: bagel-service
       containers:
         - name: ingress
-          image: ghcr.io/adamousmer/itsbagelbot/twitch-ingress:main-1796274510-7d8108a882eb@sha256:54376a3d9ef4ad310aa4db0e7c0047f6056739ec3c118f5b57ba7cb5ffe6875d
+          image: ghcr.io/adamousmer/itsbagelbot/core/twitch-ingress:v1.4.0@sha256:41118b56130b59900ab3f0c7e7623307aaf0f0176368016a7cad6aeab8076b2b
           imagePullPolicy: IfNotPresent
           envFrom:
             - secretRef:
@@ -169,8 +170,6 @@ spec:
                   key: BAGELBOT_ERLANG_COOKIE
             - name: NEW_RELIC_APP_NAME
               value: "ItsBagelBot-Ingress"
-            - name: NEW_RELIC_LOGS_IN_CONTEXT
-              value: "forwarder"
             - name: INGRESS_DISPATCHER_MAX_RUNNING
               value: "512"
             - name: INGRESS_DISPATCHER_MAX_QUEUE
@@ -193,7 +192,7 @@ spec:
           resources:
             requests:
               cpu: 300m
-              memory: 384Mi
+              memory: 160Mi
             limits:
               cpu: "2"
               memory: 1Gi

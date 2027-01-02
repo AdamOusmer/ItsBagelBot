@@ -43,31 +43,6 @@ func TestLangEndpoint(t *testing.T) {
 	}
 }
 
-// Original: web/admin/test/settings-endpoints.test.ts (POST /cursor).
-func TestCursorEndpoint(t *testing.T) {
-	cases := []struct {
-		name, contentType, body string
-		status                  int
-		saved                   string
-	}{
-		{"saves on", "application/json", `{"enabled":true}`, http.StatusNoContent, "1"},
-		{"saves off", "application/json; charset=utf-8", `{"enabled":false}`, http.StatusNoContent, "0"},
-		{"malformed JSON", "application/json", `{`, http.StatusBadRequest, ""},
-		{"a missing setting", "application/json", `{}`, http.StatusBadRequest, ""},
-		{"a non boolean setting", "application/json", `{"enabled":"true"}`, http.StatusBadRequest, ""},
-		{"a plain text body", "text/plain", `{"enabled":true}`, http.StatusBadRequest, ""},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			client := admintests.NewRig(t, adminauth.Moderator, nil).Client.WithHeader("Origin", adminOrigin)
-			res := client.PostBody("/cursor", tc.contentType, []byte(tc.body)).AssertStatus(tc.status)
-			if cookieMismatch(res.Cookie("bagel_cursor"), tc.saved) {
-				t.Fatalf("cursor cookie = %v, want %q", res.Cookie("bagel_cursor"), tc.saved)
-			}
-		})
-	}
-}
-
 func cookieMismatch(cookie *http.Cookie, want string) bool {
 	if want == "" {
 		return false

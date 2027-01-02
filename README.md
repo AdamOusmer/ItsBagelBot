@@ -105,11 +105,11 @@ The bot and its data run on servers in Canada powered by hydro-electricity. The 
 - **Timers** that post on a cadence while the stream is live.
 - **Loyalty points**, watchtime, counters and leaderboards.
 - **Giveaways and raffles**, including Premium time as a prize.
-- **Moderation** with AutoMod rules and banned-word filters on incoming chat, plus a safety check on every reply the bot sends.
+- **Safety checks** on the replies the bot sends and on text read aloud.
 - **Automations** built from steps and conditions in the dashboard.
-- **Overlays and voice alerts** for OBS, including text-to-speech.
+- **Overlays and voice alerts** for OBS, including song requests, a Chatbox and text-to-speech.
 - **Integrations** such as game stats, quotes and Govee lights on channel point redemptions.
-- **English and French** across the site, dashboard and chat replies.
+- **Several languages** in the dashboard and chat replies: English, French, German, Spanish, Brazilian Portuguese and Russian. The technical docs are in English and French.
 
 Finished features are free. Modules still in beta open to Premium channels first.
 
@@ -131,7 +131,7 @@ flowchart LR
     VK -.-> SES
     VK -.-> WEB
     WEB["Dashboard and admin"] <--> NATS
-    DESK["Desktop app"] <--> CTRL["Controls gateway"] <--> NATS
+    OBS(["OBS browser sources"]) <--> CTRL["Controls gateway"] <--> NATS
     STR(["Streamer"]) -- Cloudflare --> WEB
 ```
 
@@ -144,14 +144,14 @@ The [architecture guide](web/docs/src/content/docs/architecture/index.md) explai
 | Service | Role |
 | --- | --- |
 | **Twitch Ingress** (Elixir/OTP) | Manages EventSub through Twitch conduits, then normalizes, filters and publishes events to the bus. |
-| **Sesame** (Go) | The Twitch engine: chat, commands, modules, timers, variables and moderation. |
+| **Sesame** (Go) | The Twitch engine: chat, commands, modules, timers, variables and outgoing reply checks. |
 | **Twitch Outgress** (Go) | Sends chat messages and runs Twitch API actions with per-broadcaster rate limits and the bot token lifecycle. |
 | **Data services** (Go) | Users, Admin, Commands, Modules, Loyalty, Transactions, Notifications and Overlays. Each owns one MySQL schema and answers RPC for its data. |
 | **Projector** (Go) | Folds data-owner events into shared Valkey read models and serves cache-oriented reads. |
 | **Gossip** (Go) | Gateway for external APIs, with caching, upstream budgets and credential resolution. A WARP sidecar serves its untrusted HTTP route. |
-| **Controls gateway** (Elixir) | WebSocket endpoint for the desktop app. Verifies device tokens and relays events and commands over NATS. |
+| **Controls gateway** (Elixir) | Serves the OBS overlay pages and streams speech, alerts, song updates and live chat to them. Its desktop WebSocket route is not mounted yet. |
 | **Desktop app** (Go, Wails, Svelte) | Early desktop client. It currently ships the sign-in screen. |
-| **Web consoles** (SvelteKit, Astro, Bun) | The dashboard and admin console use SvelteKit. The marketing site and docs use Astro. |
+| **Web** (Go, Svelte, Astro) | The dashboard and admin console are Go servers that render Svelte pages through Inertia. The marketing site and docs use Astro. |
 | **Release** (Go, GitHub Actions) | Tags, builds and pins a release, then moves the `deploy` branch that Flux syncs to the cluster. |
 
 [CONTEXT-MAP.md](CONTEXT-MAP.md) lists every owner with its local guide.
@@ -163,7 +163,7 @@ The [architecture guide](web/docs/src/content/docs/architecture/index.md) explai
 | `app/` | Service implementations. |
 | `internal/` | Shared product contracts and engine support. |
 | `pkg/` | Reusable runtime packages: bus, database, Valkey, boot, crypto and rate limiting. Services use these instead of opening their own backend clients. |
-| `web/` | Bun workspace for the SvelteKit consoles, Astro sites and `@bagel/kit`. |
+| `web/` | The Go consoles and their shared server code, plus a Bun workspace for the Astro sites and `@bagel/kit`. |
 | `ui/` | Shared components and design tokens (`@bagel/ui`). |
 | `locales/` | Translated catalogs for chat, consoles, website and docs. |
 | `deploy/` | Kubernetes manifests and cluster configuration. Not needed to understand the command engine. |

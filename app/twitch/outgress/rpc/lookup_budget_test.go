@@ -70,6 +70,14 @@ func ageLookupRoutes() []lookupBudgetRoute {
 				return lookupBudgetReply{message: reply.Error, retryAt: reply.RetryAtUnixMilli}
 			},
 		},
+		{
+			name: "viewer logins", buckets: appLookupKeys, provider: "helix:app",
+			path: "/helix/users?login=alice&login=bob", token: "Bearer app",
+			handle: func(ctx context.Context, m *Manage) lookupBudgetReply {
+				reply := m.handleAccountAge(ctx, outgressrpc.AccountAgeRequest{TargetLogins: []string{"alice", "bob"}})
+				return lookupBudgetReply{message: reply.Error, retryAt: reply.RetryAtUnixMilli}
+			},
+		},
 	}
 }
 
@@ -229,4 +237,15 @@ func TestFollowageByLoginChargesAppThenBot(t *testing.T) {
 	}, reply)
 	require.Equal(t, len(attempts), calls)
 	require.Equal(t, []lookupBucketKeys{appLookupKeys, botLookupKeys}, lookupCharges(limiter))
+}
+
+func TestBatchLookupMatchesByLoginWithoutGuessingMissingUsers(t *testing.T) {
+	api := twitch.NewClient("client", twitch.NewStaticTokenSource("app"), nil, nil)
+	api.SetTransport(chatterRevocationTransport(func(req *http.Request) (*http.Response, error) {
+		body := `{"data":[{"login":"bob","id":"8"},{"login":"alice","id":"7"}]}`
+		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body))}, nil
+	}))
+	m := newTestManage(api)
+	reply := m.handleAccountAge(t.Context(), outgressrpc.AccountAgeRequest{TargetLogins: []string{"alice", "missing", "bob"}})
+	require.Equal(t, map[string]string{"alice": "7", "bob": "8"}, reply.ViewerIDs)
 }

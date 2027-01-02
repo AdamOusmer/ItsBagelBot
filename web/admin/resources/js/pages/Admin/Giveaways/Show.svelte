@@ -26,7 +26,7 @@
       <CampaignDetails giveaway={data.giveaway} alerts={deferred(data.alerts)} result={form} />
     {/key}
   {:else}
-    <PageHead title={t('admin.giveaways.detail')} />
+    <PageHead compact title={t('admin.giveaways.detail')} />
     <PageToolbar leading={back} />
     <AlertBanner tone="danger">{t('admin.giveaways.unavailable')}</AlertBanner>
   {/if}

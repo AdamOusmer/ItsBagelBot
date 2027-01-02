@@ -27,11 +27,42 @@ defmodule Ingress.Nats.CohortSender do
     collect(reference, length(assignments), [])
   end
 
+  @spec publish_body(pid(), GenServer.server(), [Wire.message()], pos_integer()) ::
+          :ok | {:error, term()}
+  def publish_body(worker, connection, messages, timeout) do
+    reference = :erlang.monitor(:process, worker, [{:alias, :demonitor}])
+    send(worker, {:publish, reference, reference, connection, {:body, messages}, timeout})
+
+    receive do
+      {:published, ^reference, result} ->
+        Process.demonitor(reference, [:flush])
+        result
+
+      {:DOWN, ^reference, :process, ^worker, _reason} ->
+        {:error, :sender_down}
+    after
+      timeout ->
+        Process.demonitor(reference, [:flush])
+        discard_late_reply(reference)
+    end
+  end
+
+  defp discard_late_reply(reference) do
+    receive do
+      {:published, ^reference, result} -> result
+    after
+      0 -> {:error, :publish_timeout}
+    end
+  end
+
   @spec stop([pid()]) :: :ok
   def stop(workers) do
     Enum.each(workers, &send(&1, :stop))
     :ok
   end
+
+  defp assign(requests, [worker]), do: [{worker, requests}]
+  defp assign([request], [worker | _]), do: [{worker, [request]}]
 
   defp assign(requests, workers) do
     lane_count = min(length(requests), length(workers))
@@ -67,12 +98,15 @@ defmodule Ingress.Nats.CohortSender do
     end
   end
 
-  defp publish_lane(connection, requests, timeout) do
-    {tokens, messages} =
-      Enum.unzip(
-        for {token, subject, payload, opts} <- requests, do: {token, {subject, payload, opts}}
-      )
+  defp publish_lane(connection, {:body, messages}, timeout) do
+    connection
+    |> Wire.safe_pub_many(messages, timeout)
+    |> Enum.find(:ok, &(&1 != :ok))
+  end
 
-    Enum.zip(tokens, Wire.safe_pub_many(connection, messages, timeout))
+  defp publish_lane(connection, requests, timeout) do
+    messages = for {_token, subject, payload, opts} <- requests, do: {subject, payload, opts}
+    results = Wire.safe_pub_many(connection, messages, timeout)
+    Enum.zip_with(requests, results, fn {token, _, _, _}, result -> {token, result} end)
   end
 end

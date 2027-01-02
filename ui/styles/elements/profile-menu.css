@@ -15,24 +15,52 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     transition: color var(--bb-dur-fast) ease, background var(--bb-dur-fast) ease;
   }
+  .bb-shell--split-rail .bb-profile-rail__help { gap: 6px; margin: 0 0 10px; }
+  .bb-shell--split-rail .bb-profile-rail__help-btn {
+    min-height: 34px;
+    padding-inline: 4px;
+    font-size: 12.5px;
+    color: var(--bb-white);
+    background: rgba(var(--bb-white-rgb), .065);
+    box-shadow: var(--bb-depth-1);
+  }
+  .bb-shell--split-rail .bb-profile-rail__help-btn:is(:hover, [aria-expanded="true"]) {
+    background: rgba(var(--bb-white-rgb), .12);
+  }
   .bb-profile-rail__help-btn:hover, .bb-profile-rail__help-btn.bb-profile-rail__open {
     color: var(--bb-white); background: rgba(var(--bb-tan-rgb), 0.1);
   }
-  .bb-profile-rail__account { display: flex; align-items: center; gap: 10px; padding: 6px 8px; }
+  .bb-profile-rail__help.bb-profile-rail__help--compact {
+    justify-content: center;
+    margin: 0 0 4px;
+  }
+  .bb-profile-rail__help--compact .bb-profile-rail__help-btn {
+    flex: 0 0 40px;
+    height: 40px;
+    padding: 0;
+    color: var(--bb-muted-light);
+    background: none;
+    box-shadow: none;
+  }
+  .bb-profile-rail__help--compact .bb-profile-rail__help-btn:is(:hover, :focus-visible, [aria-expanded="true"]) {
+    color: var(--bb-white);
+    background: rgba(var(--bb-white-rgb), .08);
+  }
+  .bb-profile-rail__account { display: flex; align-items: center; gap: 11px; padding: 8px 9px; }
   .bb-profile-rail__account--btn {
     width: 100%; text-align: left;
     background: none; border: none; border-radius: var(--bb-radius-sm); cursor: pointer;
     transition: background var(--bb-dur-fast) ease;
   }
   .bb-profile-rail__account--btn:hover, .bb-profile-rail__account--btn.bb-profile-rail__open { background: rgba(var(--bb-tan-rgb), 0.1); }
-  .bb-profile-rail__avatar { width: 34px; height: 34px; border-radius: 50%; corner-shape: round; flex-shrink: 0;
+  .bb-profile-rail__avatar { width: 30px; height: 30px; border-radius: 50%; corner-shape: round; flex-shrink: 0;
     background: var(--bb-avatar-gradient); position: relative;
     display: flex; align-items: center; justify-content: center; overflow: hidden; }
   .bb-profile-rail__who { line-height: 1.2; min-width: 0; flex: 1; display: block; }
   .bb-profile-rail__who b { font-size: 13px; font-weight: 600; color: var(--bb-white); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .bb-profile-rail__who span { font-family: var(--bb-font-mono); font-size: 10px; letter-spacing: 0.08em; color: var(--bb-tan); }
 
-  .bb-profile-rail__chev { flex: none; display: flex; color: var(--bb-muted); }
+  .bb-profile-rail__chev { flex: none; display: flex; margin-inline-start: auto; color: var(--bb-muted); }
   .bb-profile-rail__chev svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transform: rotate(-90deg); transition: transform var(--bb-dur-base) var(--bb-ease-out-expo); }
   .bb-profile-rail__chev.bb-profile-rail__open svg { transform: rotate(90deg); }
   .bb-profile-rail__chev .bb-icon { transform: rotate(-180deg); }
@@ -110,17 +138,15 @@
 
   .bb-rail.bb-rail--collapsible .bb-profile-rail__account {
     overflow: hidden;
-    padding-left: var(--rail-avatar-pad);
+    padding-left: var(--rail-logo-pad);
     transition: padding-left var(--rail-fold), background var(--bb-dur-fast) ease;
   }
   .bb-rail.bb-rail--collapsible .bb-profile-rail__who { flex: none; }
   .bb-rail.bb-rail--collapsible .bb-profile-rail__who,
-  .bb-rail.bb-rail--collapsible .bb-profile-rail__chev,
-  .bb-rail.bb-rail--collapsible .bb-profile-rail__help { transition: opacity 180ms ease 90ms; }
+  .bb-rail.bb-rail--collapsible .bb-profile-rail__chev { transition: opacity 180ms ease 90ms; }
 
   .bb-rail.bb-rail--collapsed .bb-profile-rail__who,
-  .bb-rail.bb-rail--collapsed .bb-profile-rail__chev,
-  .bb-rail.bb-rail--collapsed .bb-profile-rail__help {
+  .bb-rail.bb-rail--collapsed .bb-profile-rail__chev {
     opacity: 0; pointer-events: none; transition: opacity 140ms ease;
   }
   .bb-rail.bb-rail--collapsed .bb-profile-rail__foot-menu { right: auto; width: 240px; }
@@ -130,8 +156,7 @@
     .bb-profile-rail__chev svg { transition: none; }
     .bb-rail.bb-rail--collapsible .bb-profile-rail__account,
     .bb-rail.bb-rail--collapsible .bb-profile-rail__who,
-    .bb-rail.bb-rail--collapsible .bb-profile-rail__chev,
-    .bb-rail.bb-rail--collapsible .bb-profile-rail__help { transition: none; }
+    .bb-rail.bb-rail--collapsible .bb-profile-rail__chev { transition: none; }
   }
 
   .bb-profile-topbar__operator {

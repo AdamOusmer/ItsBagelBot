@@ -9,6 +9,7 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
+	"ItsBagelBot/pkg/catalog"
 )
 
 const (
@@ -35,7 +36,7 @@ type clashroyaleConfig struct {
 
 func ClashRoyale(d engine.Deps) module.Module {
 	statsRun := externalCommand[clashroyaleConfig, gossiprpc.ClashRoyaleStatsReply]{
-		route:      clashRoute("stats"),
+		route:      clashRoute(gossiprpc.EndpointStats),
 		enabled:    func(c clashroyaleConfig) string { return c.StatsEnabled },
 		message:    func(c clashroyaleConfig) string { return c.StatsMessage },
 		fallback:   defaultClashStatsTemplate,
@@ -68,7 +69,7 @@ func ClashRoyale(d engine.Deps) module.Module {
 		preferName: true,
 	}.run(d)
 
-	m := module.FromCatalog("clashroyale")
+	m := module.FromCatalog(catalog.ModClashroyale)
 	m.Command("cr").
 		Run(subDispatch(statsRun, map[string]module.RunFunc{
 			"decks": decksRun, "deck": decksRun,
@@ -83,7 +84,7 @@ func ClashRoyale(d engine.Deps) module.Module {
 }
 
 func clashRoute(endpoint string) engine.GossipRoute {
-	return engine.GossipRoute{Provider: "clashroyale", Endpoint: endpoint}
+	return engine.GossipRoute{Provider: gossiprpc.ProviderClashRoyale, Endpoint: endpoint}
 }
 
 func clashRankedSpecial(_ statsCall[clashroyaleConfig], r *gossiprpc.ClashRoyaleRankedReply) (string, bool) {

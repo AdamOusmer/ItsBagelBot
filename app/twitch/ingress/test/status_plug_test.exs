@@ -2,7 +2,7 @@
 # Proprietary. No license granted. See LICENSE.md.
 
 defmodule Ingress.StatusPlugTest do
-  use ExUnit.Case, async: true
+  use ExUnit.Case, async: false
   import Plug.Test
   import Plug.Conn
 
@@ -32,7 +32,7 @@ defmodule Ingress.StatusPlugTest do
     {:ok, body} = Platform.Sift.decode(conn.resp_body)
     assert body["service"] == "ingress"
     assert body["status"] == "down"
-    assert Enum.map(body["checks"], & &1["name"]) == ["nats_rpc", "nats_bus"]
+    assert Enum.map(body["checks"], & &1["name"]) == ["nats_rpc", "nats_bus", "subscriptions"]
     refute Enum.any?(body["checks"], & &1["ok"])
   end
 
@@ -40,6 +40,9 @@ defmodule Ingress.StatusPlugTest do
     names = [:gnat, :gnat_bus]
     for name <- names, do: Process.register(spawn(fn -> Process.sleep(:infinity) end), name)
     on_exit(fn -> Enum.each(names, &release_name/1) end)
+
+    assert call("/readyz").status == 503
+    start_supervised!({Platform.Nats.SubscriptionRecovery, connections: names})
 
     conn = call("/status")
     assert conn.status == 200

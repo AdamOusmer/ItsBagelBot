@@ -12,13 +12,14 @@ import (
 	"go.laravel.com/web"
 	"go.uber.org/zap"
 
+	"ItsBagelBot/internal/domain/account"
 	transactionsrpc "ItsBagelBot/internal/domain/rpc/transactions"
 
+	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/rpc"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/middleware"
 	"ItsBagelBot/web/dashboard/platform/actionerrors"
-	"ItsBagelBot/web/dashboard/platform/forms"
-	"ItsBagelBot/web/dashboard/platform/rpc"
-	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -44,9 +45,13 @@ const (
 	packageSingle       = "single"
 )
 
-var premiumHeldErrors = []string{"that user already has premium", "that account already has premium coverage"}
+const (
+	premiumCovered     = "This account already has Premium coverage. Subscribing again is blocked while the current prize or plan is being reconciled."
+	agreementMayCharge = "This account has a Tebex subscription that may still charge. Open Manage subscription to check or cancel it."
+	checkoutClosed     = "Subscriptions are not available right now."
+)
 
-type actor struct{ id, login string }
+var premiumHeldErrors = []string{"that user already has premium", "that account already has premium coverage"}
 
 type denial struct {
 	status  int
@@ -74,30 +79,15 @@ func refuse(r *web.Request, status int, message string) *denial {
 	return &denial{status: status, message: say(r, message)}
 }
 
-func billingActor(s *session.Session) (actor, bool) {
-	if s.DelegateOf == "" {
-		return actor{id: s.UserID, login: s.Login}, true
-	}
-	if !slices.Contains(s.Sections, sectionBilling) {
-		return actor{}, false
-	}
-	login := s.DelegateLogin
-	if login == "" {
-		login = s.Login
-	}
-	return actor{id: s.DelegateOf, login: login}, true
-}
-
-func authorize(r *web.Request) (actor, *denial) {
+func authorize(r *web.Request) (string, *denial) {
 	current := session.Current(r)
 	if current == nil {
-		return actor{}, refuse(r, http.StatusUnauthorized, "Not signed in.")
+		return "", refuse(r, http.StatusUnauthorized, "Not signed in.")
 	}
-	who, ok := billingActor(current)
-	if !ok {
-		return actor{}, refuse(r, http.StatusForbidden, "You do not have access to manage billing.")
+	if !session.HasOwnerAccess(current) && !slices.Contains(current.Sections, string(sectionBilling)) {
+		return "", refuse(r, http.StatusForbidden, "You do not have access to manage billing.")
 	}
-	return who, nil
+	return current.EffectiveID(), nil
 }
 
 func subscribePlan(raw string) checkoutPlan {
@@ -163,15 +153,21 @@ func unverified(r *web.Request) *denial {
 	return refuse(r, http.StatusBadGateway, "Could not verify the current plan. Try again in a moment.")
 }
 
-func premiumHeld(r *web.Request, ownerID string) *denial {
-	held := loadBoard(r.Context(), services.From(r.Context()), ownerID)
-	if held.degraded {
+func premiumHeld(r *web.Request, held board) *denial {
+	if held.uncertain() {
 		return unverified(r)
 	}
-	if held.account.Status == "free" && !hasPendingPrize(held.prizes) {
+	if held.account.Status == account.Free && !hasUndeliveredPrize(held.prizes) {
 		return nil
 	}
-	return refuse(r, http.StatusConflict, "This account already has Premium coverage. Subscribing again is blocked while the current prize or plan is being reconciled.")
+	return refuse(r, http.StatusConflict, premiumCovered)
+}
+
+func managedByTebex(state services.BillingState) bool {
+	if state.SubscriptionRef != nil {
+		return true
+	}
+	return state.Status == account.Paid && state.Source == string(account.SourceTebex)
 }
 
 func tebexSubscriptionMissing(r *web.Request, ownerID string) *denial {
@@ -179,24 +175,39 @@ func tebexSubscriptionMissing(r *web.Request, ownerID string) *denial {
 	if err != nil {
 		return unverified(r)
 	}
-	if state.Status == "paid" && state.Source == "tebex" {
+	if managedByTebex(state) {
 		return nil
 	}
 	return refuse(r, http.StatusConflict, "There is no Tebex subscription to cancel for this account.")
+}
+
+func basketFailure(state services.BillingState, err error) (checkoutResult, string) {
+	if err == nil {
+		return resultUnavailable, checkoutClosed
+	}
+	result := checkoutError(err)
+	if result != resultBlocked {
+		return result, checkoutClosed
+	}
+	if managedByTebex(state) {
+		return result, agreementMayCharge
+	}
+	return result, premiumCovered
 }
 
 func subscribe(r *web.Request) *web.Response {
 	svc := services.From(r.Context())
 	form, _ := r.Bind[checkoutForm]()
 	plan := subscribePlan(form.Plan)
-	who, denied := authorize(r)
+	ownerID, denied := authorize(r)
 	if denied != nil {
 		return checkoutFailure(r, failure{plan, resultRejected, denied.status, map[string]any{"error": denied.message}})
 	}
-	if blocked := premiumHeld(r, who.id); blocked != nil {
+	held := loadBoard(r.Context(), svc, ownerID)
+	if blocked := premiumHeld(r, held); blocked != nil {
 		return checkoutFailure(r, failure{plan, coverageResult(blocked.status), blocked.status, map[string]any{"error": blocked.message}})
 	}
-	request := transactionsrpc.BasketCreateRequest{UserID: who.id, Username: who.login, IPAddress: r.IP(), PackageType: packageOf(plan)}
+	request := transactionsrpc.BasketCreateRequest{UserID: ownerID, IPAddress: r.IP(), PackageType: packageOf(plan)}
 	basket, err := createBasket(svc, r.Context(), request)
 	if err != nil {
 		svc.Log.Error("billing basket create failed", zap.Error(err))
@@ -204,15 +215,12 @@ func subscribe(r *web.Request) *web.Response {
 	if basket.CheckoutURL != "" {
 		return checkoutRedirect(r, plan, basket.CheckoutURL)
 	}
-	result := resultUnavailable
-	if err != nil {
-		result = checkoutError(err)
-	}
-	return checkoutFailure(r, failure{plan, result, http.StatusServiceUnavailable, map[string]any{"error": say(r, "Subscriptions are not available right now.")}})
+	result, message := basketFailure(*held.account, err)
+	return checkoutFailure(r, failure{plan, result, http.StatusServiceUnavailable, map[string]any{"error": say(r, message)}})
 }
 
 func cancel(r *web.Request) *web.Response {
-	who, denied := authorize(r)
+	ownerID, denied := authorize(r)
 	if denied != nil {
 		return forms.Fail(r, denied.status, map[string]any{"error": denied.message})
 	}
@@ -220,7 +228,7 @@ func cancel(r *web.Request) *web.Response {
 	if target == nil {
 		return forms.Fail(r, http.StatusServiceUnavailable, map[string]any{"error": say(r, "Subscription management is not available right now.")})
 	}
-	if blocked := tebexSubscriptionMissing(r, who.id); blocked != nil {
+	if blocked := tebexSubscriptionMissing(r, ownerID); blocked != nil {
 		return forms.Fail(r, blocked.status, map[string]any{"error": blocked.message})
 	}
 	return external(r, *target)

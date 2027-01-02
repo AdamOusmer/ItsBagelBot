@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"strconv"
+	"strings"
 
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/channelruntime"
@@ -22,18 +23,25 @@ import (
 )
 
 type emitState struct {
-	admission  channelruntime.Snapshot
-	subject    string
-	replayBase string
-	locale     string
-	mctx       *module.Context
-	env        *lane.Envelope
-	baseDone   bool
-	ordinal    int
-	accepted   int
-	needsFlush bool
-	err        error
-	legacy     *idempotency.Handoff
+	emit          module.Emit
+	pipeline      *Pipeline
+	ctx           context.Context
+	partition     string
+	intent        commandIntent
+	publishCtx    context.Context
+	admission     channelruntime.Snapshot
+	subject       string
+	replayBase    string
+	locale        string
+	mctx          *module.Context
+	env           *lane.Envelope
+	baseDone      bool
+	ordinal       int
+	accepted      int
+	needsFlush    bool
+	wakeAttempted bool
+	err           error
+	legacy        *idempotency.Handoff
 }
 
 func (s *emitState) replayID() string {
@@ -75,30 +83,39 @@ func outputCount(o *module.Output) int {
 }
 
 func (p *Pipeline) newEmit(ctx context.Context, partition string, state *emitState) module.Emit {
-	ctx = bus.WithPublishPartition(ctx, partition)
-	return func(o *module.Output) {
-		if state.err != nil {
-			return
-		}
-		if !p.prepareEmission(ctx, state, o) {
-			return
-		}
-		state.countOutput()
-		replayID := state.replayID()
-		accepted, err := p.publishOutput(ctx, state, replayID, o)
-		if err != nil {
-			state.err = err
-			state.fail(ctx, err)
-			return
-		}
-		if !accepted {
-			return
-		}
-		state.acceptOutput(o)
-		if replayID == "" {
-			state.needsFlush = true
-			state.joinLegacy(ctx)
-		}
+	state.pipeline, state.ctx, state.partition = p, ctx, partition
+	if state.emit == nil {
+		state.emit = state.send
+	}
+	return state.emit
+}
+
+func (s *emitState) send(o *module.Output) {
+	if s.err != nil {
+		s.fail(s.ctx, s.err)
+		return
+	}
+	if !s.pipeline.prepareEmission(s.ctx, s, o) {
+		return
+	}
+	s.countOutput()
+	replayID := s.replayID()
+	if s.publishCtx == nil {
+		s.publishCtx = bus.WithPublishPartition(s.ctx, s.partition)
+	}
+	accepted, err := s.pipeline.publishOutput(s.publishCtx, s, replayID, o)
+	if err != nil {
+		s.err = err
+		s.fail(s.ctx, err)
+		return
+	}
+	if !accepted {
+		return
+	}
+	s.acceptOutput(o)
+	if replayID == "" {
+		s.needsFlush = true
+		s.joinLegacy(s.ctx)
 	}
 }
 
@@ -142,6 +159,7 @@ func (s *emitState) fail(ctx context.Context, err error) {
 	if s.mctx == nil {
 		return
 	}
+	s.mctx.Failure = err
 	if s.mctx.EffectContext != nil {
 		idempotency.Fail(s.mctx.EffectContext, err)
 	}
@@ -161,22 +179,56 @@ func (p *Pipeline) laneSubject(regress module.Regress) string {
 	return p.outgressStandard
 }
 
+func (p *Pipeline) filterBatch(batch *module.Output) {
+	kept := batch.Items[:0]
+	for i := range batch.Items {
+		if p.floorSuppressed(&batch.Items[i]) {
+			continue
+		}
+		kept = append(kept, batch.Items[i])
+	}
+	clear(batch.Items[len(kept):])
+	batch.Items = kept
+}
+
 func (p *Pipeline) floorSuppressed(o *module.Output) bool {
-	if o.Text == "" {
-		return false
+	if o.Type == outgress.TypeBatch {
+		p.filterBatch(o)
+		return len(o.Items) == 0
 	}
-	switch o.Type {
-	case outgress.TypeChat, outgress.TypeAnnounce, outgress.TypePin:
-	default:
-		return false
-	}
-	term, hit := moderation.CheckFloor(o.Text)
+	term, hit := moderation.CheckFloor(publicText(o))
 	if hit {
 		p.log.Warn("suppressed outgoing message carrying floor content",
 			zap.String("term", term),
 			zap.String("broadcaster_id", o.BroadcasterID))
 	}
 	return hit
+}
+
+var droppedMarks = strings.NewReplacer("}", "", "|", "")
+
+func publicText(o *module.Output) string {
+	switch o.Type {
+	case outgress.TypeChat, outgress.TypeAnnounce, outgress.TypePin, outgress.TypeChannelUpdate:
+		return o.Text
+	case outgress.TypeClip:
+		return o.To + " " + o.Template + " " + o.Text + " " + droppedMarks.Replace(o.Text)
+	default:
+		return actionText(o.Action)
+	}
+}
+
+func actionText(action any) string {
+	switch a := action.(type) {
+	case outgress.Whisper:
+		return a.Message
+	case outgress.PollCreate:
+		return a.Title + " " + strings.Join(a.Choices, " ")
+	case outgress.PredictionCreate:
+		return a.Title + " " + strings.Join(a.Outcomes, " ")
+	default:
+		return ""
+	}
 }
 
 func (p *Pipeline) publishOutput(ctx context.Context, state *emitState, replayID string, o *module.Output) (bool, error) {
@@ -193,13 +245,13 @@ func (p *Pipeline) publishOutput(ctx context.Context, state *emitState, replayID
 }
 
 func (p *Pipeline) encodeOutput(ctx context.Context, state *emitState, o *module.Output) ([]byte, error) {
-	encodeSegment := startStage(ctx, "sesame.output.encode")
+	encodeSegment := startStage(ctx, stageOutputEncode)
 	output, err := buildOutgressMessage(o)
 	if err != nil {
 		endStage(encodeSegment, "error")
 		return nil, err
 	}
-	if state.env != nil && state.env.Origin == "trial" {
+	if state.env != nil && state.env.Trial() {
 		p.addTrial(ctx, state.env.BroadcasterUserID, "blocked", int64(markTrialOutput(&output, state.env.TrialGeneration)))
 	}
 	if state.admission.Registered {

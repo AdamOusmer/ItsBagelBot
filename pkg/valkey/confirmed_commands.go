@@ -12,20 +12,21 @@ import (
 
 var confirmedCommands = NewScript(`
 local offset = tonumber(ARGV[1])
+local applied = tonumber(redis.call('GET', KEYS[1]) or '0')
 local pos = 2
-redis.call('HSET', KEYS[1], 'started', '1')
-redis.call('EXPIRE', KEYS[1], 7200)
 while pos <= #ARGV do
   local size = tonumber(ARGV[pos])
-  local command = {}
-  for i = 1, size do command[i] = ARGV[pos+i] end
-  if redis.call('HEXISTS', KEYS[1], tostring(offset)) == 0 then
-    redis.call(unpack(command))
-    redis.call('HSET', KEYS[1], tostring(offset), '1')
+  if offset >= applied then
+    local reply = redis.pcall(unpack(ARGV, pos + 1, pos + size))
+    if type(reply) == 'table' and reply.err then
+      redis.call('SET', KEYS[1], offset, 'EX', 7200)
+      return reply
+    end
   end
   pos = pos + size + 1
   offset = offset + 1
 end
+if offset > applied then redis.call('SET', KEYS[1], offset, 'EX', 7200) end
 return 1
 `)
 

@@ -4,15 +4,16 @@
 package middleware
 
 import (
-	"net/http"
 	"slices"
 	"strings"
 
 	"go.laravel.com/web"
 
-	"ItsBagelBot/web/dashboard/platform/session"
+	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/session"
 
 	"ItsBagelBot/web/admin/access"
+	"ItsBagelBot/web/admin/services"
 )
 
 var (
@@ -32,22 +33,23 @@ func isPublicRoute(path string) bool {
 	return slices.ContainsFunc(publicPrefixes, func(prefix string) bool { return underPrefix(path, prefix) })
 }
 
-func see(location string) *web.Response {
-	return web.Redirect(location).WithStatus(http.StatusSeeOther)
-}
-
 // StaffGate is the only check every route shares; Inertia partial reloads and JSON routes skip page handlers' own gates.
 func StaffGate() web.Middleware {
 	return web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
 		if isPublicRoute(r.URL.Path) {
 			return next(r)
 		}
-		if session.Current(r) == nil {
-			return see("/login")
+		current := session.Current(r)
+		if current == nil {
+			return forms.SeeOther("/login")
 		}
 		if access.RequireAdmin(r) == nil {
 			r.Session().Invalidate()
-			return see("/login?e=denied")
+			return forms.SeeOther("/login?e=denied")
+		}
+		if services.From(r.Context()).Revocations.IsRevoked(r.Context(), *current) {
+			r.Session().Invalidate()
+			return forms.SeeOther("/login")
 		}
 		return next(r)
 	})

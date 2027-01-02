@@ -5,15 +5,18 @@ package engine
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"time"
 
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/analytics"
 	catalog "ItsBagelBot/internal/domain/analytics"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/valkeytest"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/idempotency"
+
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
@@ -67,7 +70,9 @@ func TestReporterGenerationOutlivesHandlerCutoff(t *testing.T) {
 			require.Empty(t, renewable)
 			require.True(t, bus.SubscriberHealthy(b.sub))
 			duplicateRan := false
-			require.NoError(t, p.dedup.Effect(t.Context(), EffectRef{Identity: "twitch-chat", Effect: EffectEarn}, func(context.Context) error {
+			peer, cancel := context.WithTimeout(t.Context(), time.Second)
+			defer cancel()
+			require.NoError(t, p.dedup.Effect(peer, EffectRef{Identity: "twitch-chat", Effect: EffectEarn}, func(context.Context) error {
 				duplicateRan = true
 				return nil
 			}))
@@ -81,23 +86,28 @@ func TestReporterGenerationOutlivesHandlerCutoff(t *testing.T) {
 }
 
 func TestDeferredExecutionRetainsDeliveryBeforeItsFirstGeneration(t *testing.T) {
-	b := newCompletionBroker(t, 100*time.Millisecond)
+	const ackWait = 500 * time.Millisecond
+	b := newCompletionBroker(t, ackWait)
 	release := make(chan struct{})
 	m := module.NewModule("deferred", module.KindCore)
-	m.On(chatType, func(ctx context.Context, _ *module.Context, _ module.Emit) error {
+	m.On(eventsub.ChatMessage, func(ctx context.Context, _ *module.Context, _ module.Emit) error {
 		go idempotency.Async(ctx, func(context.Context) error { <-release; return nil })()
 		return nil
 	})
 	p := NewPipeline(Deps{Proj: fakeReader{}, Live: liveAlways{}, Cooldown: NoopCooldown{}, Pub: b.pub, Log: zap.NewNop(), Seq: NewSequencer()}, NewRegistry(zap.NewNop(), m.Build()), Config{})
 	t.Cleanup(p.Close)
+	finish := sync.OnceFunc(func() { close(release) })
+	t.Cleanup(finish)
 	b.publish(t)
 	msg := b.receive(t)
 	require.NoError(t, p.Process(msg))
 	select {
 	case <-b.messages:
 		t.Fatal("deferred execution was redelivered")
-	case <-time.After(600 * time.Millisecond):
+	case <-time.After(6 * ackWait):
 	}
-	close(release)
+	assertPendingCompletion(t, msg)
+	require.True(t, bus.DeliveryAlive(msg.Context()))
+	finish()
 	awaitCompletion(t, msg, true)
 }

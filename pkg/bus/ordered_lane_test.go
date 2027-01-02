@@ -197,6 +197,52 @@ func TestConsumeOrderedPinsOneConsumerAndFailsOver(t *testing.T) {
 	require.Equal(t, sequentialInts(10, 20), standby.delivered(subject))
 }
 
+func TestConsumeOrderedDoesNotStealBetweenLegacyPulls(t *testing.T) {
+	f := newBusFixture(t)
+	subject := orderedSubject("pull")
+	group := "ordered-" + nuid.Next()
+	f.appendMessage(t, subject, "0")
+	cfg := laneConsumerConfig(subject, group, durableName(group, subject), 5)
+	cfg.DeliverSubject, cfg.DeliverGroup = "", ""
+	before, err := f.js.AddConsumer(DataStream.Name, cfg)
+	require.NoError(t, err)
+	recorder := &orderedRecorder{}
+	_, err = ConsumeOrdered(t.Context(), orderedTestConfig(f.url, group, 1, subject), recorder.handle)
+	require.ErrorContains(t, err, "explicit pull consumer cutover")
+	after, err := f.js.ConsumerInfo(DataStream.Name, cfg.Name)
+	require.NoError(t, err)
+	require.Equal(t, before.Created, after.Created)
+}
+
+func TestConsumeOrderedProtectsBothSidesOfLegacyHandoff(t *testing.T) {
+	fixture := newBusFixture(t)
+	subject := orderedSubject("handoff")
+	group := "ordered-" + nuid.Next()
+	fixture.appendMessage(t, subject, "0")
+	cfg := LaneConfig{URL: fixture.url, Stream: DataStream.Name, Subject: subject, Group: group, NakDelay: time.Second}
+	legacy, err := NewLaneSubscriber(cfg, zap.NewNop())
+	require.NoError(t, err)
+	incoming, err := legacy.Subscribe(t.Context(), subject)
+	require.NoError(t, err)
+	msg := <-incoming
+	recorder := &orderedRecorder{}
+	ordered := orderedTestConfig(fixture.url, group, 5, subject)
+	standby := openOrdered(t, ordered, recorder.handle)
+	require.True(t, standby.Healthy())
+	require.True(t, msg.Ack())
+	fixture.publishRange(t, subject, 1, 2)
+	require.True(t, (<-incoming).Ack())
+	require.Empty(t, recorder.delivered(subject))
+	require.NoError(t, legacy.Close())
+
+	fixture.publishRange(t, subject, 2, 4)
+	require.Eventually(t, func() bool {
+		return slices.Contains(recorder.delivered(subject), 3)
+	}, orderedTestTimeout, 20*time.Millisecond)
+	_, err = NewLaneSubscriber(cfg, zap.NewNop())
+	require.ErrorContains(t, err, "newer contract")
+}
+
 func TestConsumeOrderedConvertsLegacyDurableAtTheAckFloor(t *testing.T) {
 	fixture := newBusFixture(t)
 	subject := orderedSubject("legacy")
@@ -232,4 +278,88 @@ func TestConsumeOrderedConvertsLegacyDurableAtTheAckFloor(t *testing.T) {
 
 	require.Eventually(t, func() bool { return len(recorder.delivered(subject)) >= 5 }, orderedTestTimeout, 20*time.Millisecond)
 	require.Equal(t, sequentialInts(3, 8), recorder.delivered(subject))
+}
+
+func TestConsumeOrderedRecoversBacklogWithInvalidHeaders(t *testing.T) {
+	fixture := newBusFixture(t)
+	subject := orderedSubject("backlog")
+	fixture.appendMessage(t, subject, "1")
+	fixture.appendMessage(t, subject, "2", "junk", "a", "junk", "b")
+	fixture.appendMessage(t, subject, "3")
+	recorder := &orderedRecorder{}
+	openOrdered(t, orderedTestConfig(fixture.url, "ordered-"+nuid.Next(), 3, subject), recorder.handle)
+	require.Eventually(t, func() bool { return len(recorder.delivered(subject)) >= 3 }, orderedTestTimeout, 20*time.Millisecond)
+	require.Equal(t, []int{1, 2, 3}, recorder.delivered(subject))
+}
+
+func TestConsumeOrderedRestoresDeletedDurable(t *testing.T) {
+	fixture := newBusFixture(t)
+	subject := orderedSubject("recreate")
+	group := "ordered-" + nuid.Next()
+	recorder := &orderedRecorder{}
+	openOrdered(t, orderedTestConfig(fixture.url, group, 2, subject), recorder.handle)
+	fixture.publishRange(t, subject, 0, 2)
+	require.Eventually(t, func() bool { return len(recorder.delivered(subject)) == 2 }, orderedTestTimeout, 20*time.Millisecond)
+	require.NoError(t, fixture.js.DeleteConsumer(DataStream.Name, durableName(group, subject)))
+	fixture.publishRange(t, subject, 2, 4)
+	require.Eventually(t, func() bool { return slices.Contains(recorder.delivered(subject), 3) }, orderedTestTimeout, 20*time.Millisecond)
+	delivered := recorder.delivered(subject)
+	require.Equal(t, []int{2, 3}, delivered[len(delivered)-2:])
+}
+
+func TestConsumeOrderedBoundsWorkAndExposesStalls(t *testing.T) {
+	fixture := newBusFixture(t)
+	subject := orderedSubject("stall")
+	entered := make(chan time.Duration, 1)
+	release := make(chan struct{})
+	c := openOrdered(t, orderedTestConfig(fixture.url, "ordered-"+nuid.Next(), 1, subject), func(ctx context.Context, _ OrderedBatch) error {
+		deadline, _ := ctx.Deadline()
+		entered <- time.Until(deadline)
+		select {
+		case <-release:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	})
+	fixture.publishRange(t, subject, 0, 1)
+	select {
+	case remaining := <-entered:
+		require.Positive(t, remaining)
+		require.Less(t, remaining, orderedPinnedTTL)
+	case <-time.After(orderedTestTimeout):
+		t.Fatal("no ordered delivery")
+	}
+	c.lanes[0].unresolvedSince.Store(time.Now().Add(-laneUnhealthyAfter).UnixNano())
+	require.False(t, c.Healthy())
+	close(release)
+	require.Eventually(t, c.Healthy, orderedTestTimeout, 10*time.Millisecond)
+}
+
+func TestConsumeOrderedDrainsLargerPendingBatchAfterResize(t *testing.T) {
+	fixture := newBusFixture(t)
+	subject := orderedSubject("resize")
+	group := "ordered-" + nuid.Next()
+	fixture.publishRange(t, subject, 0, 6)
+	rejected := make(chan struct{}, 1)
+	first := openOrdered(t, orderedTestConfig(fixture.url, group, 6, subject), func(ctx context.Context, batch OrderedBatch) error {
+		select {
+		case rejected <- struct{}{}:
+		default:
+		}
+		return errors.New("leave outstanding batch")
+	})
+	select {
+	case <-rejected:
+	case <-time.After(orderedTestTimeout):
+		t.Fatal("no initial delivery")
+	}
+	require.NoError(t, first.Close())
+	info, err := fixture.js.ConsumerInfo(DataStream.Name, durableName(group, subject))
+	require.NoError(t, err)
+	require.Equal(t, 6, info.NumAckPending)
+	recorder := &orderedRecorder{}
+	openOrdered(t, orderedTestConfig(fixture.url, group, 2, subject), recorder.handle)
+	require.Eventually(t, func() bool { return len(recorder.delivered(subject)) >= 6 }, orderedTestTimeout, 20*time.Millisecond)
+	require.Equal(t, sequentialInts(0, 6), recorder.delivered(subject))
 }

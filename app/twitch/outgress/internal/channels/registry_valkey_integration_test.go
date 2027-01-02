@@ -67,7 +67,7 @@ func TestMarkBlockedDoesNotRevertAConcurrentSetSubState(t *testing.T) {
 	ch, found, err := r.Get(ctx, "42")
 	require.NoError(t, err)
 	require.True(t, found)
-	require.Equal(t, "banned", ch.SubState)
+	require.EqualValues(t, "banned", ch.SubState)
 	require.Equal(t, "concurrent update", ch.SubError)
 	require.Equal(t, manage.GrantDead, ch.GrantState)
 	require.False(t, ch.BlockedAt.IsZero())
@@ -152,4 +152,16 @@ func TestUnhealthySetDropsErasedAndExpiredChannels(t *testing.T) {
 	require.NoError(t, client.Do(ctx, client.B().Zadd().Key(hotIndexKey).ScoreMember().ScoreMember(float64(time.Now().Add(-time.Hour).Unix()), "2").Build()).Error())
 	require.NoError(t, r.PruneHot(ctx))
 	require.Empty(t, unhealthyMembers(t, r))
+}
+
+func TestChatDropIsStoredAndCleared(t *testing.T) {
+	r := New(valkeytest.Spawn(t))
+	for _, code := range []string{"followers_only_mode", ""} {
+		require.NoError(t, r.SetChatDrop(t.Context(), "42", code))
+		ch, found, err := r.Get(t.Context(), "42")
+		require.NoError(t, err)
+		require.True(t, found && ch.Enabled)
+		require.Equal(t, code, ch.ChatDropCode)
+		require.WithinDuration(t, time.Now(), ch.ChatDroppedAt, 5*time.Second)
+	}
 }

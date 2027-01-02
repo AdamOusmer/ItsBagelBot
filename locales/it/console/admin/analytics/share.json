@@ -1,0 +1,9 @@
+{
+  "ofTotal": "{share} del totale",
+  "ofAccounts": "{share} degli account",
+  "ofBotEnabled": "{share} degli account con il bot attivo",
+  "ofCommands": "{share} dei comandi personalizzati",
+  "ofChannels": "{share} dei canali",
+  "ofAttempts": "{share} dei tentativi di comando",
+  "roles": "{owner} proprietario · {delegate} delegato"
+}

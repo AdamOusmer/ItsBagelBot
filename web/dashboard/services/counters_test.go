@@ -6,17 +6,19 @@ package services_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"testing"
 
+	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus/bustest"
 
 	"github.com/valkey-io/valkey-go"
 	"go.uber.org/zap"
 
-	"ItsBagelBot/web/dashboard/platform/fabric"
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/platform/fabric"
+	"ItsBagelBot/web/console/platform/rpc"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -35,7 +37,7 @@ func countersServices(t *testing.T) (*services.Services, func(subject string, re
 	return svc, func(subject string, replies ...string) { bustest.Respond(t, nc, subject, replies...) }
 }
 
-func testValkey(t *testing.T) valkey.Client {
+func testProjection(t *testing.T) *projection.Store {
 	t.Helper()
 	address := os.Getenv("VALKEY_TEST_ADDR")
 	if address == "" {
@@ -46,7 +48,7 @@ func testValkey(t *testing.T) valkey.Client {
 		t.Fatal(err)
 	}
 	t.Cleanup(client.Close)
-	return client
+	return projection.NewStore(client)
 }
 
 func TestRenamingACounterAnswersByTheReply(t *testing.T) {
@@ -163,7 +165,7 @@ type quotesSeen struct {
 
 func TestQuotesViewReadsThePageStateFromTheModuleRow(t *testing.T) {
 	svc, respond := countersServices(t)
-	svc.Valkey = testValkey(t)
+	svc.Projection = testProjection(t)
 	respond("t.projector.modules.get", `{"modules":[{"name":"quotes","is_enabled":true,"configs":{"addPerm":"vip","disabledTriggers":"quote"}}]}`)
 	respond("t.modules.quote.list", `{"quotes":[{"number":1,"text":"hi","created_at":"2026-11-01T12:00:00.000Z"}]}`)
 	view, err := svc.ReadQuotes(context.Background(), "7")
@@ -177,11 +179,45 @@ func TestQuotesViewReadsThePageStateFromTheModuleRow(t *testing.T) {
 
 func TestATimerListWithNoRowReadsAsDisabledAndEmpty(t *testing.T) {
 	svc, respond := countersServices(t)
-	svc.Valkey = testValkey(t)
+	svc.Projection = testProjection(t)
 	respond("t.projector.modules.get", `{"modules":[]}`)
 	view, err := svc.ReadTimers(context.Background(), "7")
 	if got := [3]any{err, view.Enabled, view.Timers != nil && len(view.Timers) == 0}; got != [3]any{nil, false, true} {
 		t.Fatalf("view %+v err %v", view, err)
+	}
+}
+
+func TestAnOlderTimerIsReadWithEveryField(t *testing.T) {
+	svc, respond := countersServices(t)
+	svc.Projection = testProjection(t)
+	respond("t.projector.modules.get", `{"modules":[{"name":"timers","is_enabled":true,"configs":{"timers":[{"id":"t-1","message":"hi"}]}}]}`)
+	view, err := svc.ReadTimers(context.Background(), "7")
+	const want = `{"id":"t-1","message":"hi","intervalSeconds":600,"enabled":false,"minChatLines":0,"chatWindowMinutes":5,"allowOffline":false,"maxFiresPerStream":0,"endsAt":""}`
+	if got := fmt.Sprintf("%s %v", view.Timers, err); got != "["+want+"] <nil>" {
+		t.Fatalf("timers %s", got)
+	}
+}
+
+func TestParseTimerID(t *testing.T) {
+	cases := []struct {
+		name string
+		id   string
+		ok   bool
+	}{
+		{"a new timer has none", "", true},
+		{"a saved timer keeps its own", "0b9f3c52-6f0e-4b53-9d0a-2f3f1f6f7a11", true},
+		{"a recipe timer id is not a chat timer", "auto:0b9f3c52-6f0e-4b53-9d0a-2f3f1f6f7a11", false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			draft := services.ParseTimer(`{"id":"` + c.id + `","message":"hi"}`)
+			if (draft != nil) != c.ok {
+				t.Fatalf("draft %+v, want parsed %v", draft, c.ok)
+			}
+			if draft != nil && draft.ID != c.id {
+				t.Fatalf("id %q, want %q", draft.ID, c.id)
+			}
+		})
 	}
 }
 

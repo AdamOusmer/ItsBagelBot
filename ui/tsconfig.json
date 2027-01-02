@@ -17,6 +17,8 @@
   },
   "include": [
     "lib/**/*.ts",
+    "drawings/**/*.ts",
+    "drawings/**/*.svelte",
     "svelte/**/*.ts",
     "astro/**/*.ts",
     "scripts/**/*.ts",

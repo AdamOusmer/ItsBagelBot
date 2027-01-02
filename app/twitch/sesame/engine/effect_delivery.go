@@ -6,14 +6,16 @@ package engine
 import (
 	"context"
 	"sync"
+	"time"
 
 	"ItsBagelBot/pkg/bus"
 )
 
 type effectDelivery struct {
-	mu    sync.Mutex
-	ctx   context.Context
-	local bool
+	mu           sync.Mutex
+	ctx          context.Context
+	local        bool
+	confirmUntil time.Time
 }
 
 func (d *effectDelivery) sourceExpired() bool {
@@ -25,7 +27,13 @@ func (d *effectDelivery) sourceExpired() bool {
 func (d *effectDelivery) alive() bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return !d.local && bus.DeliveryAlive(d.ctx)
+	if d.local {
+		return false
+	}
+	if !d.confirmUntil.IsZero() {
+		return time.Now().Before(d.confirmUntil)
+	}
+	return bus.DeliveryAlive(d.ctx)
 }
 
 func (d *effectDelivery) compact() {
@@ -37,7 +45,11 @@ func (d *effectDelivery) compact() {
 func (d *effectDelivery) hold() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if !d.local {
-		bus.HoldDelivery(d.ctx)
+	if d.local {
+		return
 	}
+	if retention := bus.DeliveryEffectRetention(d.ctx); retention > 0 {
+		d.confirmUntil = time.Now().Add(retention)
+	}
+	bus.HoldDelivery(d.ctx)
 }

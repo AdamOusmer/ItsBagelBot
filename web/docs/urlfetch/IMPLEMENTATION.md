@@ -10,7 +10,7 @@ This is an authoring note for the implemented custom-fetch path, not the earlier
 - Sesame resolves `{urlfetch:...}` tokens through the Gossip RPC client. `app/twitch/sesame/engine/urlfetch.go` handles concurrent requests, effect claims, failures and external-value sanitization; `urlfetch_test.go` covers fallback behavior. Its token limit is eight, not the three suggested by the old proposal.
 - Gossip's custom provider implements fetch and post in `app/gossip/internal/providers/custom/`. It obtains definitions and keys through provider dependencies, applies admission and caching, and limits returned values. Its HTTP client and URL checks are in `app/gossip/internal/core/http.go`.
 - The provider builder defaults to the WARP lane, and the custom provider does not declare itself trusted. The WARP transport fails closed when its proxy is unavailable; see `app/gossip/internal/provider/builder.go` and `app/gossip/internal/core/http.go`. Code establishes this behavior, not the availability or configuration of a particular deployed sidecar.
-- The dashboard command route and shared kit components are the starting points for the authoring surface. Inspect `web/dashboard/src/routes/(app)/commands/` and `web/kit/lib/` rather than assuming the proposed separate `/commands/fetches` route exists.
+- The dashboard command route and shared kit components are the starting points for the authoring surface. Inspect `web/dashboard/handlers/commands/` (including `fetches.go`), `web/dashboard/resources/js/pages/Commands.svelte` and `web/kit/lib/` before changing it.
 
 ## Future changes
 

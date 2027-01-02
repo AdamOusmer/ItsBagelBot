@@ -5,13 +5,8 @@ package worker
 
 import (
 	"context"
-	"errors"
-	"fmt"
-	"time"
 
 	"ItsBagelBot/app/twitch/outgress/internal/twitch"
-	"ItsBagelBot/internal/activity"
-	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/internal/domain/outgress"
 
 	"go.uber.org/zap"
@@ -27,14 +22,10 @@ func (w *Worker) processRedemptionUpdate(ctx context.Context, payload *outgress.
 		return err
 	}
 
-	err := w.twitch.UpdateRedemptionStatus(ctx, payload.BroadcasterID, payload.RewardID, payload.RedemptionID, payload.Status)
+	err := w.guardedCall(ctx, twitch.IdentityBroadcaster, payload.BroadcasterID, func(ctx context.Context) error {
+		return w.twitch.UpdateRedemptionStatus(ctx, payload.BroadcasterID, payload.RewardID, payload.RedemptionID, payload.Status)
+	})
 	if err == nil {
-		activity.Emit(ctx, payload.BroadcasterID, activity.Row{
-			Kind: activity.KindReward,
-			Text: fmt.Sprintf(i18n.T(payload.Locale, "activity.reward.redemption"), payload.Status),
-			Meta: payload.RewardID,
-			At:   time.Now(),
-		})
 		return nil
 	}
 	if redemptionPermanent(err) {
@@ -80,5 +71,9 @@ func validRedemptionStatus(status string) bool {
 }
 
 func redemptionPermanent(err error) bool {
-	return isPermanent(err) || errors.Is(err, twitch.ErrMissingScope) || errors.Is(err, twitch.ErrNoUserToken)
+	switch twitch.Classify(err) {
+	case twitch.Rejected, twitch.DeadCredential:
+		return true
+	}
+	return false
 }

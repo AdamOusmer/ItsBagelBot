@@ -8,7 +8,7 @@ import (
 	"errors"
 	"slices"
 
-	"ItsBagelBot/web/dashboard/platform/oauth"
+	"ItsBagelBot/web/console/platform/oauth"
 )
 
 var (

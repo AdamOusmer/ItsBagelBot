@@ -1,14 +1,51 @@
 {
   "join": {
     "user": {
-      "name": "Participante",
-      "hint": "Quién entró en la cola",
-      "desc": "Quién entró en la cola."
+      "name": "Espectador",
+      "hint": "El espectador en la cola",
+      "desc": "El espectador en la cola."
     },
     "pos": {
       "name": "Posición en la cola",
       "hint": "Su puesto en la cola",
       "desc": "Su puesto en la cola."
+    },
+    "count": {
+      "name": "En la cola",
+      "hint": "Cuántos espectadores están en la cola",
+      "desc": "Cuántos espectadores están en la cola."
+    },
+    "wait": {
+      "name": "Tiempo restante",
+      "hint": "Cuánto falta para que jueguen",
+      "desc": "Cuánto falta para que jueguen. Vacío cuando no hay duración de partida configurada."
+    },
+    "channel": {
+      "name": "Canal",
+      "hint": "El nombre de tu canal",
+      "desc": "El nombre de tu canal."
+    }
+  },
+  "already": {
+    "user": {
+      "name": "Espectador",
+      "hint": "El espectador en la cola",
+      "desc": "El espectador en la cola."
+    },
+    "pos": {
+      "name": "Posición en la cola",
+      "hint": "Su puesto en la cola",
+      "desc": "Su puesto en la cola."
+    },
+    "count": {
+      "name": "En la cola",
+      "hint": "Cuántos espectadores están en la cola",
+      "desc": "Cuántos espectadores están en la cola."
+    },
+    "wait": {
+      "name": "Tiempo restante",
+      "hint": "Cuánto falta para que jueguen",
+      "desc": "Cuánto falta para que jueguen. Vacío cuando no hay duración de partida configurada."
     },
     "channel": {
       "name": "Canal",
@@ -18,7 +55,7 @@
   },
   "next": {
     "target": {
-      "name": "Siguiente jugador",
+      "name": "Siguientes jugadores",
       "hint": "A quién le toca jugar después",
       "desc": "A quién le toca jugar después."
     },
@@ -29,8 +66,25 @@
     },
     "user": {
       "name": "Autor del comando",
-      "hint": "El moderador que llamó al siguiente jugador",
-      "desc": "El moderador que ejecutó !queue next."
+      "hint": "El moderador que llamó a los siguientes jugadores",
+      "desc": "El moderador que llamó a los siguientes jugadores."
+    },
+    "channel": {
+      "name": "Canal",
+      "hint": "El nombre de tu canal",
+      "desc": "El nombre de tu canal."
+    }
+  },
+  "boost": {
+    "user": {
+      "name": "Espectador",
+      "hint": "El espectador en la cola",
+      "desc": "El espectador en la cola."
+    },
+    "pos": {
+      "name": "Posición en la cola",
+      "hint": "Su puesto en la cola",
+      "desc": "Su puesto en la cola."
     },
     "channel": {
       "name": "Canal",

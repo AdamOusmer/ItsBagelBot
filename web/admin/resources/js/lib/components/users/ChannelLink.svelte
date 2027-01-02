@@ -5,9 +5,11 @@
   import Icon from '@bagel/ui/svelte/Icon.svelte';
 
   let {
+    compact = false,
     login,
     label
   }: {
+    compact?: boolean;
     login: string;
     label: string;
   } = $props();
@@ -17,6 +19,7 @@
 
 <ButtonLink
   variant="ghost"
+  size={compact ? 'sm' : 'md'}
   class="bb-btn--icon"
   {href}
   target="_blank"

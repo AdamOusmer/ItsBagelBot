@@ -17,7 +17,6 @@ import (
 func seedGiveawayWinners(t *testing.T) (*repository.GiveawayWinners, *repository.Modules, time.Time) {
 	t.Helper()
 	client, _, modules := setup(t)
-	t.Cleanup(func() { modules.Close(t.Context()) })
 	repo := repository.NewGiveawayWinners(client)
 	cutoff := time.Date(2026, 11, 5, 12, 0, 0, 123000000, time.UTC)
 	rows := []repository.WinnerRow{

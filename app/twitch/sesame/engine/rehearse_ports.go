@@ -69,7 +69,7 @@ func (rehearsalSpeech) Premium(context.Context, uint64) bool          { return t
 func (rehearsalSpeech) Allowed(context.Context, uint64) (bool, error) { return true, nil }
 func (rehearsalSpeech) Publish(context.Context, SpeechRequest) error  { return nil }
 
-func (rehearsalSpeech) Screen(_ context.Context, _ SpeechSubject, in moderation.SpeechInput, _ moderation.SpeechPolicy) (string, bool, error) {
+func (rehearsalSpeech) Screen(_ context.Context, _ SpeechSubject, in moderation.SpeechInput) (string, bool, error) {
 	return in.Message, true, nil
 }
 
@@ -209,12 +209,12 @@ func (l *rehearsalLoyalty) settle(viewerID uint64, points int64) {
 
 func (l *rehearsalLoyalty) Earn(PointEarning) {}
 
-func (l *rehearsalLoyalty) CounterBump(_ context.Context, b CounterBump) (int64, error) {
+func (l *rehearsalLoyalty) CounterBump(_ context.Context, b CounterBump) (int64, bool, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	name := strings.ToLower(b.Name)
 	l.counters[name] += b.Delta
-	return l.counters[name], nil
+	return l.counters[name], true, nil
 }
 
 func (l *rehearsalLoyalty) CounterPeek(_ context.Context, t CounterTarget) (loyaltyrpc.Counter, bool, error) {

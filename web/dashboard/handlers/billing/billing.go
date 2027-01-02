@@ -11,23 +11,28 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
+	"go.uber.org/zap"
 
+	"ItsBagelBot/internal/domain/account"
+	usersrpc "ItsBagelBot/internal/domain/rpc/users"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/platform/gate"
 	"ItsBagelBot/web/dashboard/platform/lazyprop"
-	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 
-const sectionBilling = "billing"
+const sectionBilling = kit.SectionBilling
 
 var (
 	readState    = (*services.Services).BillingState
 	createBasket = (*services.Services).CheckoutBasketCreate
 	billingLinks = (*services.Services).BillingLinks
 	readPrizes   = (*services.Services).GiveawayPrizes
+	readTrial    = (*services.Services).TrialDays
 )
 
-var freeBilling = services.BillingState{Status: "free"}
+var freeBilling = services.BillingState{Status: account.Free}
 
 func Register(r *routing.Router, _ *services.Services) {
 	r.Get("/billing", show)
@@ -40,11 +45,12 @@ func RegisterAPI(r *routing.Router, _ *services.Services) {
 }
 
 type board struct {
-	account       services.BillingState
+	account       *services.BillingState
 	prizes        []services.PrizeAward
-	degraded      bool
 	prizeDegraded bool
 }
+
+func (b board) uncertain() bool { return b.account == nil || b.prizeDegraded }
 
 func loadBoard(ctx context.Context, svc *services.Services, userID string) board {
 	var account services.BillingState
@@ -54,13 +60,32 @@ func loadBoard(ctx context.Context, svc *services.Services, userID string) board
 	wg.Go(func() { account, accountErr = readState(svc, ctx, userID) })
 	wg.Go(func() { prizes, prizeErr = readPrizes(svc, ctx, userID) })
 	wg.Wait()
-	if accountErr != nil {
-		account = freeBilling
-	}
 	if prizeErr != nil || prizes == nil {
 		prizes = []services.PrizeAward{}
 	}
-	return board{account: account, prizes: prizes, degraded: accountErr != nil || prizeErr != nil, prizeDegraded: prizeErr != nil}
+	loaded := board{prizes: prizes, prizeDegraded: prizeErr != nil}
+	if accountErr == nil {
+		loaded.account = &account
+	}
+	return loaded
+}
+
+type page struct {
+	board
+	trialDays int
+}
+
+func loadPage(ctx context.Context, svc *services.Services, userID string) page {
+	var loaded page
+	var trialErr error
+	var wg sync.WaitGroup
+	wg.Go(func() { loaded.board = loadBoard(ctx, svc, userID) })
+	wg.Go(func() { loaded.trialDays, trialErr = readTrial(svc, ctx, userID) })
+	wg.Wait()
+	if trialErr != nil {
+		svc.Log.Warn("trial offer read failed", zap.Error(trialErr))
+	}
+	return loaded
 }
 
 func countUpsellClick(r *web.Request, current *session.Session) {
@@ -80,19 +105,20 @@ func show(r *web.Request) *web.Response {
 		return refused
 	}
 	countUpsellClick(r, current)
-	data := sync.OnceValue(func() board { return loadBoard(r.Context(), svc, current.EffectiveID()) })
+	data := sync.OnceValue(func() page { return loadPage(r.Context(), svc, current.EffectiveID()) })
 	return inertia.Render("Billing", inertia.Props{
-		"account":       lazyprop.Pick(data, func(b board) services.BillingState { return b.account }),
+		"account":       lazyprop.Pick(data, func(p page) *services.BillingState { return p.account }),
 		"links":         billingLinks(svc),
-		"degraded":      lazyprop.Pick(data, func(b board) bool { return b.degraded }),
+		"degraded":      lazyprop.Pick(data, func(p page) bool { return p.account == nil }),
 		"autostart":     r.URL.Query().Get("subscribe") == "1",
-		"prizes":        lazyprop.Pick(data, func(b board) []services.PrizeAward { return b.prizes }),
-		"prizeDegraded": lazyprop.Pick(data, func(b board) bool { return b.prizeDegraded }),
+		"prizes":        lazyprop.Pick(data, func(p page) []services.PrizeAward { return p.prizes }),
+		"prizeDegraded": lazyprop.Pick(data, func(p page) bool { return p.prizeDegraded }),
+		"trialDays":     lazyprop.Pick(data, func(p page) int { return p.trialDays }),
 	})
 }
 
-func connectionBody(sub services.ChannelSubState, reply *services.StateReply) map[string]any {
-	body := map[string]any{"state": sub.State, "error": sub.Error, "checkedAt": sub.CheckedAt}
+func connectionBody(sub services.ChannelSubState, reply *usersrpc.StateGetReply) map[string]any {
+	body := map[string]any{"state": sub.State, "error": sub.Error, "checkedAt": sub.CheckedAt, "chatDrop": sub.ChatDrop}
 	if sub.Verification != nil {
 		body["verification"] = sub.Verification
 	}
@@ -114,7 +140,7 @@ func subState(r *web.Request) *web.Response {
 		return web.JSON(map[string]string{"state": "unknown", "error": ""}).WithStatus(http.StatusUnauthorized)
 	}
 	var sub services.ChannelSubState
-	var reply services.StateReply
+	var reply usersrpc.StateGetReply
 	var replyErr error
 	var wg sync.WaitGroup
 	wg.Go(func() { sub = svc.ChannelSubState(r.Context(), current.UserID, services.SubStateOptions{}) })

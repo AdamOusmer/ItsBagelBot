@@ -17,5 +17,18 @@
   "skipFailed": "Impossible de passer la piste. Réessayez dans un instant.",
   "skipNoDevice": "Aucun appareil Spotify actif. Lancez d'abord une lecture.",
   "skipPremium": "Passer une piste nécessite Spotify Premium.",
-  "skipReauth": "Spotify n'accepte plus cette connexion. Reconnectez-la puis réessayez."
+  "skipReauth": "Spotify n'accepte plus cette connexion. Reconnectez-la puis réessayez.",
+  "select": "Sélectionner {position}. {title}",
+  "removeSelected": "Retirer la sélection ({count})",
+  "clearAll": "Tout effacer",
+  "removeTitle": "Retirer les demandes ({count}) ?",
+  "removeBody": "Les demandes en attente seront annulées. Une demande non confirmée sera retirée de Bagel mais pourra encore jouer sur Spotify.",
+  "remove": "Retirer",
+  "removed": "File Bagel mise à jour.",
+  "removeFailed": "Impossible de retirer les demandes. Réessayez.",
+  "waiting": "En attente dans Bagel",
+  "checking": "Vérification sur Spotify",
+  "review": "À vérifier sur Spotify",
+  "sent": "Envoyé à Spotify",
+  "changed": "La file a changé. Vérifiez les demandes restantes."
 }

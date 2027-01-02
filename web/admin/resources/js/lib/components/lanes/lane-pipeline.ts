@@ -119,7 +119,7 @@ export function matchesPipeline(lane: LaneView, stage: PipelineStageFilter, traf
 
 export type LaneFilters = {
   query: string;
-  categories: ReadonlySet<string>;
+  category: LaneCategory | 'all';
   stage: PipelineStageFilter;
   traffic: PipelineTrafficFilter;
 };
@@ -137,7 +137,7 @@ function countMatches<Value extends string>(counts: Record<Value, number>, match
 }
 
 export function filterLanes(lanes: readonly LaneView[], filters: LaneFilters) {
-  const { categories, stage, traffic } = filters;
+  const { category, stage, traffic } = filters;
   const query = filters.query.trim().toLowerCase();
   const rows: LaneView[] = [];
   const categoryCounts: Record<LaneCategory | 'all', number> = { all: 0, system: 0, projection: 0, ephemeral: 0 };
@@ -150,7 +150,7 @@ export function filterLanes(lanes: readonly LaneView[], filters: LaneFilters) {
     const matchesPath = matchesClassification(pipeline, stage, traffic);
     categoryCounts.all += Number(matchesPath);
     categoryCounts[lane.category] += Number(matchesPath);
-    if (categories.size > 0 && !categories.has(lane.category)) return;
+    if (category !== 'all' && category !== lane.category) return;
     if (matchesPath) rows.push(lane);
     countMatches(stageCounts, (choice) => matchesClassification(pipeline, choice, traffic));
     countMatches(trafficCounts, (choice) => matchesClassification(pipeline, stage, choice));

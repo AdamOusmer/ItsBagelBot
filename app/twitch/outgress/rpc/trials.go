@@ -5,17 +5,16 @@ package rpc
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"io"
-	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
 	"ItsBagelBot/app/twitch/outgress/internal/twitch"
+	"ItsBagelBot/internal/domain/event/eventsub"
+	"ItsBagelBot/internal/domain/trial"
 	"ItsBagelBot/pkg/bus"
-	"ItsBagelBot/pkg/codec"
 	pkg_valkey "ItsBagelBot/pkg/valkey"
 	valkey "github.com/valkey-io/valkey-go"
 )
@@ -86,7 +85,7 @@ func (h *trialSubscriptions) owned(ctx context.Context, req TrialSubscriptionReq
 	if !strings.HasPrefix(owner, fmt.Sprint(req.OwnerEpoch)+":") {
 		return nil, false
 	}
-	fields, err := pkg_valkey.HashAll(ctx, h.store, "trial:channel:"+req.BroadcasterID)
+	fields, err := pkg_valkey.HashAll(ctx, h.store, trial.BroadcasterID(req.BroadcasterID).ChannelKey())
 	if err != nil {
 		return nil, false
 	}
@@ -133,7 +132,7 @@ func (h *trialSubscriptions) create(ctx context.Context, req TrialSubscriptionRe
 		return TrialSubscriptionReply{Error: issue}
 	}
 	if !h.activate(ctx, req, id) {
-		_ = h.deleteTwitch(ctx, id)
+		_ = h.twitch.DeleteSocketEventSub(ctx, id)
 		return TrialSubscriptionReply{Error: "stale_owner_or_valkey_unavailable"}
 	}
 	go func() {
@@ -158,8 +157,8 @@ func (h *trialSubscriptions) mayCreate(ctx context.Context, req TrialSubscriptio
 	if fields["enabled"] == "0" {
 		return nil, false
 	}
-	switch fields["state"] {
-	case "pending", "receiving", "failed":
+	switch trial.State(fields["state"]) {
+	case trial.StatePending, trial.StateReceiving, trial.StateFailed:
 		return fields, true
 	default:
 		return nil, false
@@ -173,57 +172,32 @@ func (h *trialSubscriptions) dropPreviousSubscription(ctx context.Context, req T
 	if previous == "" || fields["session_id"] == req.SessionID {
 		return nil
 	}
-	return h.deleteTwitch(ctx, previous)
+	return h.twitch.DeleteSocketEventSub(ctx, previous)
 }
 
 func (h *trialSubscriptions) createOnTwitch(ctx context.Context, req TrialSubscriptionRequest) (string, string) {
-	body, _ := codec.Marshal(map[string]any{
-		"type": "channel.chat.message", "version": "1",
-		"condition": map[string]string{"broadcaster_user_id": req.BroadcasterID, "user_id": h.botID},
-		"transport": map[string]string{"method": "websocket", "session_id": req.SessionID},
-	})
-	res, err := h.twitch.ExecuteAs(ctx, twitch.IdentityBot, "", twitch.HelixCall{Method: http.MethodPost, Endpoint: "/helix/eventsub/subscriptions", Body: body})
+	created, err := h.twitch.CreateSocketEventSub(ctx, twitch.SubSpec{
+		Type: eventsub.ChatMessage, Version: "1",
+		Condition: map[string]string{"broadcaster_user_id": req.BroadcasterID, "user_id": h.botID},
+	}, req.SessionID)
 	if err != nil {
-		return "", "token_or_twitch_unavailable"
+		return "", createIssue(err)
 	}
-	defer res.Body.Close()
-	raw, _ := io.ReadAll(io.LimitReader(res.Body, 4096))
-	if issue := createStatusIssue(res.StatusCode); issue != "" {
-		return "", issue
-	}
-	var created struct {
-		ID   string `json:"id"`
-		Data []struct {
-			ID string `json:"id"`
-		} `json:"data"`
-	}
-	if codec.Unmarshal(raw, &created) != nil {
-		return "", "invalid_twitch_reply"
-	}
-	if res.StatusCode == http.StatusConflict {
+	if created.Conflict {
 		return h.conflictID(ctx, req, created.ID)
 	}
-	id := created.ID
-	if len(created.Data) != 0 {
-		id = created.Data[0].ID
-	}
-	if id == "" {
-		return "", "invalid_twitch_reply"
-	}
-	return id, ""
+	return created.ID, ""
 }
 
-func createStatusIssue(code int) string {
-	if code == http.StatusConflict {
-		return ""
+func createIssue(err error) string {
+	if errors.Is(err, twitch.ErrInvalidReply) {
+		return "invalid_twitch_reply"
 	}
-	if code < 200 {
-		return fmt.Sprintf("twitch_%d", code)
+	var status *twitch.StatusError
+	if errors.As(err, &status) {
+		return fmt.Sprintf("twitch_%d", status.Status)
 	}
-	if code >= 300 {
-		return fmt.Sprintf("twitch_%d", code)
-	}
-	return ""
+	return "token_or_twitch_unavailable"
 }
 
 func (h *trialSubscriptions) conflictID(ctx context.Context, req TrialSubscriptionRequest, id string) (string, string) {
@@ -237,7 +211,7 @@ func (h *trialSubscriptions) conflictID(ctx context.Context, req TrialSubscripti
 }
 
 func (h *trialSubscriptions) activate(ctx context.Context, req TrialSubscriptionRequest, id string) bool {
-	gate := pkg_valkey.EpochGate{Owner: trialOwnerKey(req.Slot), Session: trialSessionKey(req.Slot), Record: "trial:channel:" + req.BroadcasterID}
+	gate := pkg_valkey.EpochGate{Owner: trialOwnerKey(req.Slot), Session: trialSessionKey(req.Slot), Record: trial.BroadcasterID(req.BroadcasterID).ChannelKey()}
 	activated, err := gate.Activate(ctx, h.store, pkg_valkey.EpochActivation{
 		Epoch: fmt.Sprint(req.OwnerEpoch), Generation: req.TrialGeneration, SubscriptionID: id, SessionID: req.SessionID, Slot: strconv.Itoa(req.Slot),
 	})
@@ -245,74 +219,20 @@ func (h *trialSubscriptions) activate(ctx context.Context, req TrialSubscription
 }
 
 func (h *trialSubscriptions) existingSubscriptionMatches(ctx context.Context, id string, req TrialSubscriptionRequest) bool {
-	res, err := h.twitch.ExecuteAs(ctx, twitch.IdentityBot, "", twitch.HelixCall{Method: http.MethodGet, Endpoint: "/helix/eventsub/subscriptions?subscription_id=" + url.QueryEscape(id)})
-	if err != nil {
+	sub, found, err := h.twitch.SocketEventSub(ctx, id)
+	if err != nil || !found {
 		return false
 	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		return false
-	}
-	var page struct {
-		Data []trialSubscriptionRow `json:"data"`
-	}
-	if codec.NewDecoder(io.LimitReader(res.Body, 8192)).Decode(&page) != nil {
-		return false
-	}
-	if len(page.Data) != 1 {
-		return false
-	}
-	sub := page.Data[0]
-	return sub == trialSubscriptionRow{
-		ID: id, Type: "channel.chat.message",
-		Condition: trialCondition{BroadcasterID: req.BroadcasterID, UserID: h.botID},
-		Transport: trialTransport{Method: "websocket", SessionID: req.SessionID},
-	}
-}
-
-type trialSubscriptionRow struct {
-	ID        string         `json:"id"`
-	Type      string         `json:"type"`
-	Condition trialCondition `json:"condition"`
-	Transport trialTransport `json:"transport"`
-}
-type trialCondition struct {
-	BroadcasterID string `json:"broadcaster_user_id"`
-	UserID        string `json:"user_id"`
-}
-type trialTransport struct {
-	Method    string `json:"method"`
-	SessionID string `json:"session_id"`
+	got := [6]string{sub.ID, sub.Type, sub.Condition.BroadcasterUserID, sub.Condition.UserID, sub.Transport.Method, sub.Transport.SessionID}
+	return got == [6]string{id, eventsub.ChatMessage, req.BroadcasterID, h.botID, "websocket", req.SessionID}
 }
 
 func (h *trialSubscriptions) recordDisplayName(ctx context.Context, req TrialSubscriptionRequest) {
-	res, err := h.twitch.ExecuteAs(ctx, twitch.IdentityBot, "", twitch.HelixCall{Method: http.MethodGet, Endpoint: "/helix/users?id=" + url.QueryEscape(req.BroadcasterID)})
-	if err != nil {
+	name, err := h.twitch.DisplayName(ctx, req.BroadcasterID)
+	if err != nil || name == "" {
 		return
 	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		return
-	}
-	var page struct {
-		Data []struct {
-			ID          string `json:"id"`
-			DisplayName string `json:"display_name"`
-		} `json:"data"`
-	}
-	if codec.NewDecoder(io.LimitReader(res.Body, 8192)).Decode(&page) != nil {
-		return
-	}
-	if len(page.Data) != 1 {
-		return
-	}
-	if page.Data[0].ID != req.BroadcasterID {
-		return
-	}
-	if page.Data[0].DisplayName == "" {
-		return
-	}
-	_, _ = pkg_valkey.GuardedFieldWrite{Key: "trial:channel:" + req.BroadcasterID, GuardField: "generation", Field: "display_name"}.Apply(ctx, h.store, req.TrialGeneration, page.Data[0].DisplayName)
+	_, _ = pkg_valkey.GuardedFieldWrite{Key: trial.BroadcasterID(req.BroadcasterID).ChannelKey(), GuardField: "generation", Field: "display_name"}.Apply(ctx, h.store, req.TrialGeneration, name)
 }
 
 func (h *trialSubscriptions) delete(ctx context.Context, req TrialSubscriptionRequest) TrialSubscriptionReply {
@@ -321,7 +241,7 @@ func (h *trialSubscriptions) delete(ctx context.Context, req TrialSubscriptionRe
 		return TrialSubscriptionReply{Error: "stale_or_invalid_owner"}
 	}
 	if req.SubscriptionID != "" {
-		if err := h.deleteTwitch(ctx, req.SubscriptionID); err != nil {
+		if err := h.twitch.DeleteSocketEventSub(ctx, req.SubscriptionID); err != nil {
 			return TrialSubscriptionReply{Error: "twitch_unavailable"}
 		}
 	}
@@ -332,25 +252,15 @@ func (h *trialSubscriptions) delete(ctx context.Context, req TrialSubscriptionRe
 }
 
 func trialDeletionMatches(fields map[string]string, subscriptionID string) bool {
-	state := fields["state"]
-	return (state == "stopping" || state == "disabled") && subscriptionID == fields["subscription_id"]
+	if subscriptionID != fields["subscription_id"] {
+		return false
+	}
+	state := trial.State(fields["state"])
+	return state == trial.StateStopping || state == trial.StateDisabled
 }
 
 func (h *trialSubscriptions) release(ctx context.Context, req TrialSubscriptionRequest) bool {
-	gate := pkg_valkey.EpochGate{Owner: trialOwnerKey(req.Slot), Record: "trial:channel:" + req.BroadcasterID}
+	gate := pkg_valkey.EpochGate{Owner: trialOwnerKey(req.Slot), Record: trial.BroadcasterID(req.BroadcasterID).ChannelKey()}
 	released, err := gate.Release(ctx, h.store, pkg_valkey.EpochRelease{Epoch: fmt.Sprint(req.OwnerEpoch), Generation: req.TrialGeneration, SubscriptionID: req.SubscriptionID})
 	return err == nil && released
-}
-
-func (h *trialSubscriptions) deleteTwitch(ctx context.Context, id string) error {
-	res, err := h.twitch.ExecuteAs(ctx, twitch.IdentityBot, "", twitch.HelixCall{Method: http.MethodDelete, Endpoint: "/helix/eventsub/subscriptions?id=" + id})
-	if err != nil {
-		return err
-	}
-	defer res.Body.Close()
-	io.Copy(io.Discard, io.LimitReader(res.Body, 4096))
-	if res.StatusCode == http.StatusNoContent || res.StatusCode == http.StatusNotFound {
-		return nil
-	}
-	return fmt.Errorf("twitch status %d", res.StatusCode)
 }

@@ -107,3 +107,18 @@ func TestAppCertificatesSyncThroughFlux(t *testing.T) {
 	assert.Contains(t, readText(t, "../flux/tiers/app/kustomization.yaml"), "- ../../../app/certificates.yaml",
 		"a certificate change, such as the label Reloader selects on, must not wait for a hand apply")
 }
+
+func TestOverlayRolloutWaitsForFeedReadiness(t *testing.T) {
+	for _, dep := range decodeFile[rolloutDeployment](t, "overlays.yaml") {
+		if dep.Kind != "Deployment" || dep.Metadata.Name != "overlays" {
+			continue
+		}
+		update := dep.Spec.Strategy.RollingUpdate
+		require.Equal(t, []any{"RollingUpdate", 1, 0}, []any{dep.Spec.Strategy.Type, update.MaxSurge, update.MaxUnavailable})
+		containers := dep.Spec.Template.Spec.Containers
+		require.NotEmpty(t, containers)
+		require.Equal(t, map[string]any{"path": "/readyz", "scheme": "HTTPS", "port": 8080}, containers[0].ReadinessProbe["httpGet"])
+		return
+	}
+	t.Fatal("overlays deployment missing")
+}

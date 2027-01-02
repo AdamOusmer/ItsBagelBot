@@ -22,6 +22,12 @@ const erasureClockSlack = 5 * time.Second
 
 // Rows written after cutoff belong to a re-registered account and must survive.
 func OnUserDeleted(svc Service, log *zap.Logger, sweep func(ctx context.Context, userID uint64, cutoff time.Time) error) func(*bus.Message) error {
+	return OnAccountDeleted(svc, log, func(ctx context.Context, dto data.UserDeletedDTO, cutoff time.Time) error {
+		return sweep(ctx, dto.UserID, cutoff)
+	})
+}
+
+func OnAccountDeleted(svc Service, log *zap.Logger, sweep func(context.Context, data.UserDeletedDTO, time.Time) error) func(*bus.Message) error {
 	return func(msg *bus.Message) error {
 		log := monitor.TxnLogger(msg.Context(), log)
 
@@ -39,7 +45,7 @@ func OnUserDeleted(svc Service, log *zap.Logger, sweep func(ctx context.Context,
 			log.Warn(string(svc)+": user_deleted without a deletion time", zap.Uint64("user_id", dto.UserID))
 			return nil
 		}
-		if err := sweep(msg.Context(), dto.UserID, deletedAt.Add(erasureClockSlack)); err != nil {
+		if err := sweep(msg.Context(), dto, deletedAt.Add(erasureClockSlack)); err != nil {
 			return err
 		}
 

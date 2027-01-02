@@ -38,6 +38,7 @@ func (w *Worker) recordChatResult(ctx context.Context, payload *outgress.Message
 	if delivery, ok := ctx.Value(chatDeliveryKey{}).(*chatDelivery); ok {
 		delivery.sent = *result.IsSent
 	}
+	w.noteChatDelivery(ctx, payload.BroadcasterID, result)
 	if !*result.IsSent {
 		w.analytics.Count(catalog.OutgressDropped, "chat", "chat_dropped")
 		w.log.Warn("twitch dropped chat message",

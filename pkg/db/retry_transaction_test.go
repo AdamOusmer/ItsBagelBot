@@ -88,3 +88,14 @@ func TestRetryWithTxDiscardsExhaustedResults(t *testing.T) {
 	require.Equal(t, [2]int{}, [2]int{value, starter.committed})
 	require.Equal(t, transactionCounts{starts: db.TxAttempts, rollbacks: db.TxAttempts}, starter.counts)
 }
+
+func TestWithTxRollsBackPanic(t *testing.T) {
+	starter := &transactionStarter{}
+	require.PanicsWithValue(t, "failed mutation", func() {
+		_ = db.WithTx(t.Context(), starter, func(tx *transactionAttempt) error {
+			tx.pending++
+			panic("failed mutation")
+		})
+	})
+	require.Equal(t, transactionCounts{starts: 1, rollbacks: 1}, starter.counts)
+}

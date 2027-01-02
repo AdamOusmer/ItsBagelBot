@@ -70,6 +70,15 @@ func newConsumeLane(app *newrelic.Application, subject string, handle func(*Mess
 	}
 }
 
+var consumeStage = monitor.NewStage("nats.consume")
+
+func (lane consumeLane) invoke(msg *Message) error {
+	start := time.Now()
+	err := lane.handle(msg)
+	consumeStage.Observe(time.Since(start), err != nil)
+	return err
+}
+
 func (lane consumeLane) process(msg *Message) {
 	if msg.Context().Err() != nil {
 		msg.Nack()
@@ -119,7 +128,7 @@ func (lane consumeLane) handleTraced(txn *newrelic.Transaction, msg *Message, wa
 	if msg.hasBrokerTime {
 		processSegment.AddAttribute("broker_ms", brokerMillis(msg.brokerTime))
 	}
-	out := classify(lane.handle(msg), wait)
+	out := classify(lane.invoke(msg), wait)
 	processSegment.AddAttribute(resultAttribute, out.result)
 	processSegment.End()
 
@@ -133,7 +142,7 @@ func (lane consumeLane) handleTraced(txn *newrelic.Transaction, msg *Message, wa
 func (lane consumeLane) processUnsampled(msg *Message, wait time.Duration) {
 	msg.SetContext(msg.Context())
 
-	out := classify(lane.handle(msg), wait)
+	out := classify(lane.invoke(msg), wait)
 
 	log := lane.log
 	if out.loud() {
@@ -159,7 +168,6 @@ func (lane consumeLane) startTransaction(msg *Message, wait time.Duration) *newr
 	acceptMetadataTraceHeaders(txn, msg.Metadata)
 	addMessagingTransactionAttributes(txn, messagingAttributes{operation: "process", destination: lane.subject})
 	txn.AddAttribute(queueMillisAttribute, float64(wait.Microseconds())/1000)
-	txn.AddAttribute(messageIDAttribute, msg.UUID)
 	return txn
 }
 
@@ -172,19 +180,18 @@ func (lane consumeLane) finish(msg *Message, out outcome, log *zap.Logger) {
 	case out.err == nil:
 		msg.finishSuccess()
 		return
+	case out.result == resultMalformed && msg.quarantine(out.err):
+		return
 	case out.result == resultDeferred:
 		log.Debug("event deferred by expected backpressure",
-			zap.String("subject", lane.subject),
-			zap.String("message_id", msg.UUID),
+			zap.String("destination", normalizedDestination(lane.subject)),
+			zap.Duration("queue_wait", out.wait),
 			zap.Error(out.err))
 	default:
 		log.Warn("event handling failed, nacking",
-			zap.String("subject", lane.subject),
-			zap.String("message_id", msg.UUID),
+			zap.String("destination", normalizedDestination(lane.subject)),
+			zap.Duration("queue_wait", out.wait),
 			zap.Error(out.err))
-	}
-	if msg.quarantine(out.err) {
-		return
 	}
 	if msg.completionDeferred() {
 		return
@@ -203,12 +210,21 @@ func classify(err error, wait time.Duration) outcome {
 }
 
 func (o outcome) loud() bool {
-	return o.err != nil && o.result != resultDeferred
+	switch o.result {
+	case resultDeferred, resultMalformed:
+		return false
+	default:
+		return o.err != nil
+	}
 }
 
 func processResult(err error) string {
 	if err == nil {
 		return resultOK
+	}
+	var poison poisonError
+	if errors.As(err, &poison) {
+		return resultMalformed
 	}
 	if isExpectedNack(err) {
 		return resultDeferred

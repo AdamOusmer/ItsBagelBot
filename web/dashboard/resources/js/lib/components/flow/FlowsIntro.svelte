@@ -16,7 +16,6 @@
 
   const { t, locale } = getI18n();
 
-  const GREEN = { head: '#62a593', eye: '#111113' };
 
   const title = $derived(t('flows.introTitle', { name }));
   const titleWords = $derived(title.split(' '));
@@ -74,7 +73,7 @@
       </ol>
 
       <div class="mascot" aria-hidden="true">
-        <Bolota name="oven_fresh" size={260} palette={GREEN} active follow />
+        <Bolota name="oven_fresh" size={260} palette="green" active follow />
       </div>
     </div>
 
@@ -111,8 +110,6 @@
     overflow: hidden;
     padding: calc(var(--intro-top) + clamp(12px, 2vh, 24px)) clamp(16px, 4vw, 48px) clamp(12px, 2vh, 24px);
     background-color: var(--bb-black);
-    background-image: radial-gradient(circle, rgba(var(--bb-white-rgb), 0.12) 1px, transparent 1.5px);
-    background-size: 24px 24px;
   }
   .inner {
     position: relative;

@@ -1,0 +1,42 @@
+{
+  "label": "Passaggi deploy",
+  "stepOf": "Passaggio {n} di {total}",
+  "next": "Avanti",
+  "back": "Indietro",
+  "rail": {
+    "kind": "Tipo",
+    "build": "Compilazione",
+    "rollback": "Release",
+    "prs": "Pull request",
+    "changelog": "Changelog",
+    "review": "Riepilogo"
+  },
+  "title": {
+    "kind": "Cosa stiamo rilasciando?",
+    "build": "Versione e commit",
+    "rollback": "Scegli la release",
+    "prs": "Prima unisci le pull request",
+    "changelog": "Scrivi il changelog",
+    "review": "Controlla e rilascia"
+  },
+  "body": {
+    "kind": "Ogni tipo esegue in ordine un insieme fisso di fasi e si ferma al primo errore.",
+    "build": "Il commit su main da cui compila questa esecuzione. Release e hotfix creano anche il tag di versione.",
+    "rollback": "Il cluster fissa le immagini di quella release e aggiorna ogni servizio il cui riferimento cambia. Nessuna compilazione.",
+    "prs": "Le pull request selezionate vengono unite prima di compilare. Solo le PR con controlli superati o in corso sono selezionabili.",
+    "changelog": "Viene pubblicato con le note di rilascio. L'inglese è obbligatorio. Il francese usa l'inglese se lasciato vuoto.",
+    "review": "Controlla cosa fa questa esecuzione, poi avviala. Nulla torna indietro automaticamente."
+  },
+  "stagesCount": "{n} fasi",
+  "picked": "{n} PR selezionate",
+  "pickedOne": "1 PR selezionata",
+  "pickedNone": "Nessuna PR selezionata. Nulla verrà unito.",
+  "releasesEmpty": "Nessuna release precedente da ripristinare.",
+  "reviewKind": "Tipo",
+  "reviewPrs": "Unisce prima",
+  "reviewPrsNone": "Nulla",
+  "reviewChangelog": "Titolo changelog",
+  "eyebrow": "Nuovo deploy",
+  "close": "Annulla",
+  "pending": "Non ancora raggiunta"
+}

@@ -4,6 +4,7 @@
 package loyalty
 
 import (
+	"cmp"
 	"context"
 	"math"
 	"net/http"
@@ -19,12 +20,13 @@ import (
 	drawrpc "ItsBagelBot/internal/domain/rpc/draw"
 	contract "ItsBagelBot/internal/domain/rpc/projection"
 	"ItsBagelBot/pkg/catalog"
+	"ItsBagelBot/pkg/codec"
 
+	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/rpc"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/handlers/commands"
-	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/platform/gate"
-	"ItsBagelBot/web/dashboard/platform/rpc"
-	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -97,22 +99,23 @@ func ptrIfOK[T any](value T, err error) *T {
 
 func loadPage(r *web.Request, svc *services.Services, uid string) (pageData, error) {
 	ctx := r.Context()
-	view, err := readLoyalty(ctx, svc, uid)
-	if err != nil {
-		return pageData{}, err
-	}
-	page := pageData{view: view, freshed: r.CookieValue(freshGameCookie) != ""}
+	page := pageData{freshed: r.CookieValue(freshGameCookie) != ""}
 	var rows []contract.ModuleView
+	var err error
 	var wg sync.WaitGroup
 	for _, read := range []func(){
 		func() { page.top = ptrIfOK(svc.TopStandings(ctx, uid)) },
 		func() { page.freeze, _ = svc.ReadFreeze(ctx, uid) },
-		func() { rows = gameRows(ctx, svc, uid, page.freshed) },
+		func() { rows, err = loyaltyRows(ctx, svc, uid, page.freshed) },
 		func() { page.raffle = ptrIfOK(svc.RaffleStatus(ctx, uid)) },
 	} {
 		wg.Go(read)
 	}
 	wg.Wait()
+	if err != nil {
+		return pageData{}, err
+	}
+	page.view = loyaltyFromBlob(services.ModuleBlobFromRows(rows, catalog.ModLoyalty))
 	page.games = gameSettings(rows)
 	return page, nil
 }
@@ -154,7 +157,7 @@ func act(op, invalid string, run commands.ModuleMutation) func(*web.Request) *we
 var loyaltyActions = map[string]func(*web.Request) *web.Response{
 	"toggle":       act("toggle", "Invalid settings.", toggle),
 	"save":         act("save", "Invalid settings.", save),
-	"triggers":     act("triggers", "Invalid settings.", triggers),
+	"triggers":     act("triggers", "Invalid settings.", commands.SaveTriggers(catalog.ModLoyalty)),
 	"reset":        act("reset", "Invalid request.", reset),
 	"freeze":       act("freeze", "Invalid request.", freeze),
 	"unfreeze":     act("unfreeze", "", unfreeze),
@@ -171,15 +174,11 @@ func loyaltyAction(r *web.Request) *web.Response {
 
 func toggle(call commands.ModuleCall) (commands.ModuleOutcome, error) {
 	ctx, svc := call.Request.Context(), services.From(call.Request.Context())
-	current, err := readLoyalty(ctx, svc, call.UserID)
-	if err != nil {
+	enabled := call.Form.Checked("is_enabled")
+	if _, err := svc.SetModuleEnabled(ctx, call.UserID, catalog.ModLoyalty, enabled); err != nil {
 		return commands.ModuleOutcome{}, err
 	}
-	current.Enabled = call.Form.Checked("is_enabled")
-	if err := writeLoyalty(ctx, svc, call.UserID, current); err != nil {
-		return commands.ModuleOutcome{}, err
-	}
-	if current.Enabled {
+	if enabled {
 		return commands.ModuleOutcome{Detail: "true"}, nil
 	}
 	return commands.ModuleOutcome{Detail: "false"}, svc.DisableChildren(ctx, call.UserID, catalog.ModLoyalty)
@@ -187,29 +186,23 @@ func toggle(call commands.ModuleCall) (commands.ModuleOutcome, error) {
 
 func save(call commands.ModuleCall) (commands.ModuleOutcome, error) {
 	ctx, svc := call.Request.Context(), services.From(call.Request.Context())
-	config, ok, err := parseConfig(call.Form.Text("config"))
+	partial, ok, err := parseConfig(call.Form.Text("changes"))
 	if err != nil || !ok {
 		return commands.ModuleOutcome{Invalid: true}, err
 	}
-	current, err := readLoyalty(ctx, svc, call.UserID)
-	if err != nil {
-		return commands.ModuleOutcome{}, err
+	before, _, _ := parseConfig(cmp.Or(call.Form.Text("before"), "{}"))
+	err = svc.EditModuleConfig(ctx, call.UserID, catalog.ModLoyalty, func(stored codec.RawMessage) (map[string]any, error) {
+		if changedSince(before, partial, stored) {
+			return nil, rpc.Refusal("loyalty settings changed since they were opened", rpc.CodeConflict)
+		}
+		return partial, nil
+	})
+	if rpc.CodeOf(err) == rpc.CodeConflict {
+		stale := map[string]any{"ok": false, "conflict": true}
+		return commands.ModuleOutcome{Refusal: &commands.ModuleRefusal{Status: http.StatusConflict, Data: stale}}, nil
 	}
-	current.Config = config
-	detail := config.PointsName
-	if detail == "" {
-		detail = "points"
-	}
-	return commands.ModuleOutcome{Detail: detail}, writeLoyalty(ctx, svc, call.UserID, current)
-}
-
-func triggers(call commands.ModuleCall) (commands.ModuleOutcome, error) {
-	ctx, svc := call.Request.Context(), services.From(call.Request.Context())
-	saved, err := writeLoyaltyTriggers(ctx, svc, call.UserID, call.Form.Text(catalog.DisabledTriggersKey))
-	if saved == "" {
-		saved = "all-on"
-	}
-	return commands.ModuleOutcome{Detail: saved}, err
+	name, _ := partial["pointsName"].(string)
+	return commands.ModuleOutcome{Detail: cmp.Or(name, "points")}, err
 }
 
 func reset(call commands.ModuleCall) (commands.ModuleOutcome, error) {

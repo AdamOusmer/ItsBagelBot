@@ -19,7 +19,8 @@ local count = #KEYS
 if count < 1 or count > 2 then
     return redis.error_reply("token bucket requires one or two keys")
 end
-local report_retry = #ARGV == count * 3 + 1 and ARGV[#ARGV] == "retry"
+local report_retry = #ARGV == count * 3 + 1
+local reserve = report_retry and tonumber(ARGV[#ARGV]) or 0
 if #ARGV ~= count * 3 and not report_retry then
     return redis.error_reply("invalid token bucket arguments")
 end
@@ -53,12 +54,12 @@ for i = 1, count do
 
     local elapsed = math.max(0, now_ms - last_ms)
     tokens = math.min(capacity, tokens + (elapsed * refill_per_ms))
-    states[i] = {tokens = tokens, ttl_s = ttl_s}
+    states[i] = {tokens = tokens, ttl_s = ttl_s, needed = math.min(capacity, 1 + reserve)}
 end
 
 local denied = 0
 for i = 1, count do
-    if states[i].tokens < 1 then
+    if states[i].tokens < states[i].needed then
         denied = i
         break
     end
@@ -68,7 +69,7 @@ if denied ~= 0 then
     -- Atomic evaluation: if any bucket denies, do not consume tokens from any bucket.
     if report_retry then
         local refill_per_ms = tonumber(ARGV[(denied - 1) * 3 + 2])
-        return {denied, math.ceil((1 - states[denied].tokens) / refill_per_ms)}
+        return {denied, math.ceil((states[denied].needed - states[denied].tokens) / refill_per_ms)}
     end
     return denied
 end
@@ -180,7 +181,11 @@ func (l *Limiter) AllowOrderedWithRetry(ctx context.Context, first, second Reque
 }
 
 func (l *Limiter) AllowWithRetry(ctx context.Context, req Request) (bool, time.Duration, error) {
-	denied, retry, err := l.allowWithRetry(ctx, bucketCheck{first: req, reportRetry: true})
+	return l.AllowWithReserve(ctx, req, 0)
+}
+
+func (l *Limiter) AllowWithReserve(ctx context.Context, req Request, reserve int) (bool, time.Duration, error) {
+	denied, retry, err := l.allowWithRetry(ctx, bucketCheck{first: req, reportRetry: true, reserve: max(reserve, 0)})
 	return err == nil && denied == 0, retry, err
 }
 
@@ -225,6 +230,7 @@ type bucketCheck struct {
 	first       Request
 	second      *Request
 	reportRetry bool
+	reserve     int
 }
 
 func (c bucketCheck) count() int {
@@ -250,7 +256,7 @@ func (l *Limiter) runCheck(ctx context.Context, check bucketCheck) (valkey.Valke
 	}
 	argv := args[:count*3]
 	if check.reportRetry {
-		argv = append(argv, "retry")
+		argv = append(argv, strconv.Itoa(check.reserve))
 	}
 	return l.script.Exec(ctx, l.client, keys[:count], argv), nil
 }

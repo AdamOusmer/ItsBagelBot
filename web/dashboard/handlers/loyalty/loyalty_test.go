@@ -15,9 +15,9 @@ import (
 	loyaltyrpc "ItsBagelBot/internal/domain/rpc/loyalty"
 	modulesrpc "ItsBagelBot/internal/domain/rpc/modules"
 
-	"ItsBagelBot/web/dashboard/kit"
-	"ItsBagelBot/web/dashboard/platform/forms"
-	"ItsBagelBot/web/dashboard/platform/session"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/tests"
 )
 
@@ -99,7 +99,8 @@ func TestSaveNormalizesTheLoyaltyConfig(t *testing.T) {
 			map[string]any{"pointsName": "bagels", "subPoints": 1e6, "resubPoints": -1.0, "giftSubPoints": 12.0, "modSetPoints": -1.0,
 				"viewerTransfers": 0.0, "watchSubBonus": true, "watchTier1Percent": 100.0, "watchTier2Percent": 1000.0, "watchTier3Percent": 0.0}},
 		{"name cut at 32", `{"pointsName":"` + strings.Repeat("a", 40) + `"}`, map[string]any{"pointsName": strings.Repeat("a", 32)}},
-		{"missing fields read as zero", `[]`, map[string]any{"pointsName": "", "subPoints": 0.0}},
+		{"an unchanged form writes nothing", `[]`, map[string]any{}},
+		{"only known fields are kept", `{"disabledTriggers":"points","modAdjustPoints":-1}`, map[string]any{"modAdjustPoints": -1.0}},
 		{"null is refused", "null", nil},
 	}
 	for _, c := range cases {
@@ -107,14 +108,74 @@ func TestSaveNormalizesTheLoyaltyConfig(t *testing.T) {
 			g := newRig(t)
 			g.modules(`[]`)
 			subject := g.answer(g.Svc.Config.Subjects.Modules+".patch", `{}`)
-			g.Client.PostJSON("/loyalty?/save", map[string]any{"config": c.raw})
-			saved := g.configsOf(subject)
-			if (saved == nil) != (c.want == nil) {
+			g.Client.PostJSON("/loyalty?/save", map[string]any{"changes": c.raw})
+			if saved := g.configsOf(subject); !reflect.DeepEqual(saved, c.want) {
 				t.Fatalf("saved %v, want %v", saved, c.want)
 			}
-			maps.DeleteFunc(saved, func(key string, _ any) bool { _, kept := c.want[key]; return !kept })
-			if c.want != nil && !reflect.DeepEqual(saved, c.want) {
-				t.Fatalf("saved %v, want %v", saved, c.want)
+		})
+	}
+}
+
+func TestLoyaltyWritesKeepFieldsOutsideTheirChange(t *testing.T) {
+	stored := `[{"name":"loyalty","is_enabled":true,"revision":7,"configs":{"pointsName":"old","viewerTransfers":-1,"disabledTriggers":"points"}}]`
+	cases := []struct {
+		name        string
+		action      string
+		fields      map[string]any
+		wantEnabled bool
+		wantRev     *int
+		wantConfigs string
+	}{
+		{"toggle writes only the flag", "toggle", map[string]any{"is_enabled": "false"}, false, nil, `{}`},
+		{"save writes only the changed fields", "save", map[string]any{"changes": `{"pointsName":"new"}`}, true, new(7), `{"pointsName":"new"}`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			g := newRig(t)
+			g.modules(stored)
+			subject := g.answer(g.Svc.Config.Subjects.Modules+".patch", `{}`)
+			g.Client.PostJSON("/loyalty?/"+c.action, c.fields)
+			var sent modulesrpc.DashboardRequest
+			if !g.only(subject, &sent) {
+				t.Fatal("no patch sent")
+			}
+			got := [3]any{sent.IsEnabled, reflect.DeepEqual(sent.ExpectedRev, c.wantRev), string(sent.Configs)}
+			if got != [3]any{c.wantEnabled, true, c.wantConfigs} {
+				t.Fatalf("sent %+v configs %s", sent, sent.Configs)
+			}
+		})
+	}
+}
+
+func TestLoyaltySaveRefusesAStaleRevision(t *testing.T) {
+	g := newRig(t)
+	g.modules(`[{"name":"loyalty","is_enabled":true,"revision":3}]`)
+	g.answer(g.Svc.Config.Subjects.Modules+".patch", `{"conflict":true,"rev":4}`)
+	g.Client.PostJSON("/loyalty?/save", map[string]any{"changes": `{"pointsName":"new"}`}).AssertStatus(409)
+	subjects := g.Svc.Config.Subjects
+	if len(g.Seen(subjects.Modules+".list")) != 1 || len(g.Seen(subjects.Projector+".modules.get")) != 0 {
+		t.Fatal("a config-only write must preserve the primary flag without reading a projection")
+	}
+}
+
+func TestLoyaltySaveKeepsANewerValueOfTheSameField(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		before string
+		status int
+	}{
+		{"the field is as it was opened", `{"subPoints":20}`, 200},
+		{"the field was saved since", `{"subPoints":10}`, 409},
+		{"a field that was never stored", `{"subPoints":20,"resubPoints":0}`, 200},
+		{"a page without the opened values", ``, 200},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			g := newRig(t)
+			g.modules(`[{"name":"loyalty","is_enabled":true,"revision":3,"configs":{"subPoints":"20","pointsName":"newer"}}]`)
+			subject := g.answer(g.Svc.Config.Subjects.Modules+".patch", `{}`)
+			g.Client.PostJSON("/loyalty?/save", map[string]any{"changes": `{"subPoints":70,"resubPoints":5}`, "before": c.before}).AssertStatus(c.status)
+			if sent := len(g.Seen(subject)); sent != map[int]int{200: 1, 409: 0}[c.status] {
+				t.Fatalf("patches sent = %d with status %d", sent, c.status)
 			}
 		})
 	}
@@ -231,6 +292,23 @@ func TestGiveawaysPageReadsStoredToggles(t *testing.T) {
 	maps.DeleteFunc(fields, func(key, _ string) bool { _, kept := want[key]; return !kept })
 	if !reflect.DeepEqual(fields, want) {
 		t.Fatalf("fields %v, want %v", fields, want)
+	}
+}
+
+func TestGiveawaySettingsReloadReadsOnlySettings(t *testing.T) {
+	g := newRig(t)
+	g.modules(`[{"name":"giveaway","is_enabled":true,"revision":5}]`)
+	live := g.answer(drawrpc.GiveawayPrefix+"."+drawrpc.VerbGiveawayLive, `{"rounds":[]}`)
+	recent := g.answer(g.Svc.Config.Subjects.Modules+modulesrpc.GiveawaySuffix+"."+modulesrpc.VerbGiveawayRecent, `{}`)
+	visit := g.Client.WithHeader("X-Inertia", "true")
+	version := visit.Get("/giveaways").Header.Get("X-Inertia-Version")
+	before := len(g.Seen(live)) + len(g.Seen(recent))
+	partial := visit.WithHeader("X-Inertia-Version", version).
+		WithHeader("X-Inertia-Partial-Component", "Giveaways").
+		WithHeader("X-Inertia-Partial-Data", "enabled,revision")
+	body := partial.Get("/giveaways").AssertOK().Body
+	if !strings.Contains(body, `"revision":5`) || len(g.Seen(live))+len(g.Seen(recent)) != before {
+		t.Fatalf("settings reload body %s or read live and history", body)
 	}
 }
 

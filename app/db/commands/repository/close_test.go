@@ -11,46 +11,11 @@ import (
 	"time"
 
 	"ItsBagelBot/app/db/commands/ent"
-	"ItsBagelBot/app/db/commands/repository"
 	"ItsBagelBot/internal/domain/event/data"
-	"ItsBagelBot/pkg/bus/bustest"
 	"ItsBagelBot/pkg/codec"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go.uber.org/zap"
-	"go.uber.org/zap/zaptest/observer"
 )
-
-func TestCommandCloseWaitsForInFlightUseBeforePublications(t *testing.T) {
-	client, _, initial := setup(t)
-	require.NoError(t, initial.Close(t.Context()))
-	core, logs := observer.New(zap.ErrorLevel)
-	pub := bustest.NewPublisher()
-	r := repository.NewCommands(client, pub, nil, zap.New(core))
-	t.Cleanup(func() { require.NoError(t, r.Close(context.Background())) })
-	client.Commands.Create().SetUserID(1001).SetName("hello").SetResponse("hi").SaveX(t.Context())
-	entered, release := make(chan struct{}), make(chan struct{})
-	client.CommandUseBatch.Use(func(next ent.Mutator) ent.Mutator {
-		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-			close(entered)
-			<-release
-			return next.Mutate(ctx, m)
-		})
-	})
-	used := make(chan error, 1)
-	go func() { used <- r.RecordUse(t.Context(), "inflight", data.CommandUsedDTO{UserID: 1001, Name: "hello"}) }()
-	<-entered
-	require.NoError(t, r.Upsert(1001, spec("hello", "saved", false, 0)))
-	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
-	defer cancel()
-	require.ErrorIs(t, r.Close(ctx), context.DeadlineExceeded)
-	assert.Equal(t, "saved", client.Commands.Query().OnlyX(t.Context()).Response)
-	close(release)
-	require.NoError(t, <-used)
-	require.NoError(t, r.Close(t.Context()))
-	assertPublishedUses(t, pub, 1)
-	assert.Zero(t, logs.FilterMessage("dirty keys marked after close").Len())
-}
 
 func TestCommandCloseBudgetsEditsAndPublicationDrain(t *testing.T) {
 	for _, step := range []string{"edits", "publications"} {
@@ -86,7 +51,7 @@ func unavailableCommandEdits(unavailable *atomic.Bool) ent.Hook {
 	}
 }
 
-func TestCommandEditPublishesQueuedStateWhenReloadFails(t *testing.T) {
+func TestCommandInsertPublishesCommittedStateWithoutReload(t *testing.T) {
 	client, pub, r := setup(t)
 	t.Cleanup(func() { require.NoError(t, r.Close(context.Background())) })
 	client.Commands.Intercept(ent.InterceptFunc(func(ent.Querier) ent.Querier {
@@ -101,4 +66,6 @@ func TestCommandEditPublishesQueuedStateWhenReloadFails(t *testing.T) {
 	var dto data.CommandChangedDTO
 	require.NoError(t, codec.Unmarshal(events[0].Payload, &dto))
 	assert.Equal(t, "queued", dto.Response)
+	assert.Positive(t, dto.CommandID)
+	assert.Equal(t, 1, dto.Revision)
 }

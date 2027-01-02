@@ -7,7 +7,7 @@
   import { translate } from '@bagel/kit/i18n';
   import InstallAppPrompt from '#lib/components/InstallAppPrompt.svelte';
   let { children } = $props();
-  const data = $derived(page.data as { locale: string; cursorEnabled: boolean });
+  const data = $derived(page.data as { locale: string });
 
   const DEFAULT_TITLE = $derived(translate(data.locale, 'meta.defaultTitle'));
   const DEFAULT_DESC = $derived(translate(data.locale, 'meta.defaultDescription'));
@@ -23,7 +23,7 @@
 </svelte:head>
 
 {#key data.locale}
-  <RootShell locale={data.locale} cursorEnabled={data.cursorEnabled}>
+  <RootShell locale={data.locale}>
     {@render children()}
     <InstallAppPrompt />
     <ToastHost />

@@ -67,4 +67,32 @@ defmodule Platform.MetricsTest do
   test "counting into a missing table is a no-op" do
     assert :ok = Platform.Metrics.count(:metrics_missing_test, "C", 5)
   end
+
+  test "stage profiles aggregate exclusive latency bands and retry failed exports" do
+    start(:profile_test)
+    for us <- [1, 99, 100, 101], do: Platform.Metrics.observe(:profile_test, :lookup, us)
+    :persistent_term.put(:metrics_test_mode, :fail)
+    Platform.Metrics.flush(:profile_test)
+    :persistent_term.put(:metrics_test_mode, :ok)
+    Platform.Metrics.flush(:profile_test)
+    assert_received {:reported, "Custom/Test/Profile/Lookup/Le100us/Calls", 3}
+    assert_received {:reported, "Custom/Test/Profile/Lookup/Le100us/TimeUs", 200}
+    assert_received {:reported, "Custom/Test/Profile/Lookup/Le1ms/Calls", 1}
+    assert_received {:reported, "Custom/Test/Profile/Lookup/Le1ms/TimeUs", 101}
+    Platform.Metrics.flush(:profile_test)
+    refute_received {:reported, _, _}
+  end
+
+  test "measurement preserves return values and exceptions without exporting their contents" do
+    start(:measure_test)
+    assert :value == Platform.Metrics.measure(:measure_test, :read, fn -> :value end)
+
+    assert_raise RuntimeError, "private", fn ->
+      Platform.Metrics.measure(:measure_test, :read, fn -> raise "private" end)
+    end
+
+    stats = Platform.Metrics.snapshot(:measure_test)
+    assert Enum.sum(for {{:stage, :read, _}, {calls, _}} <- stats, do: calls) == 2
+    refute inspect(stats) =~ "private"
+  end
 end

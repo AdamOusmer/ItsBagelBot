@@ -5,6 +5,7 @@ package bus
 
 import (
 	"errors"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -18,15 +19,18 @@ type pushLane struct {
 	*pullSubscriber
 	fault atomic.Bool
 
-	mu        sync.Mutex
-	ready     *sync.Cond
-	sub       *nats.Subscription
-	done      chan struct{}
-	interrupt chan struct{}
-	shedding  bool
-	queue     []pushQueued
-	head      pushQueued
-	observed  *nats.Msg
+	mu          sync.Mutex
+	ready       *sync.Cond
+	sub         *nats.Subscription
+	done        chan struct{}
+	interrupt   chan struct{}
+	shedding    bool
+	queue       []pushQueued
+	front       int
+	controls    int
+	queuedBytes int
+	head        pushQueued
+	observed    *pushWire
 
 	unbound   int
 	stalled   int
@@ -34,7 +38,8 @@ type pushLane struct {
 }
 
 type pushQueued struct {
-	wire    pushWire
+	wire    *pushWire
+	control bool
 	arrival time.Time
 }
 
@@ -78,7 +83,7 @@ func (p *pushLane) receive(msg *nats.Msg) {
 		p.control(msg, status)
 		return
 	}
-	wire := pushWire{msg: msg, nc: p.nc}
+	wire := &pushWire{msg: msg, nc: p.nc}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if msg.Sub != p.sub || p.shedding {
@@ -86,7 +91,18 @@ func (p *pushLane) receive(msg *nats.Msg) {
 		return
 	}
 	p.trackDelivery(wire)
-	p.queue = append(p.queue, pushQueued{wire: wire, arrival: time.Now()})
+	p.enqueue(pushQueued{wire: wire, arrival: time.Now()})
+}
+
+func (p *pushLane) enqueue(item pushQueued) {
+	if len(p.queue) == cap(p.queue) && p.front > len(p.queue)/2 {
+		p.queue = slices.Delete(p.queue, 0, p.front)
+		p.front = 0
+	}
+	if !item.control {
+		p.queuedBytes += item.wire.msg.Size()
+	}
+	p.queue = append(p.queue, item)
 	p.ready.Signal()
 }
 
@@ -98,8 +114,23 @@ func (p *pushLane) control(msg *nats.Msg, status string) {
 	if response == nil {
 		return
 	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if msg.Sub != p.sub || p.shedding {
+		p.respond(response)
+		return
+	}
+	stalled := msg.Header.Get(consumerStalledHeader) != ""
+	if stalled && p.controls > 0 {
+		return
+	}
+	p.controls++
+	p.enqueue(pushQueued{wire: &pushWire{msg: response, nc: p.nc}, control: true, arrival: time.Now()})
+}
+
+func (p *pushLane) respond(response *nats.Msg) {
 	if err := p.nc.PublishMsg(response); err != nil {
-		p.subscriptionError(p.nc, msg.Sub, err)
+		p.subscriptionError(p.nc, nil, err)
 	}
 }
 
@@ -113,8 +144,12 @@ func (p *pushLane) pump() {
 	defer p.workers.Done()
 	for {
 		delivery, interrupt := p.nextDelivery()
-		if delivery.wire.msg == nil {
+		if delivery.wire == nil {
 			return
+		}
+		if delivery.control {
+			p.respond(delivery.wire.msg)
+			continue
 		}
 		p.deliver(delivery.wire, interrupt)
 	}
@@ -123,6 +158,9 @@ func (p *pushLane) pump() {
 func (p *pushLane) nextDelivery() (pushQueued, <-chan struct{}) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if p.head.wire == p.observed {
+		p.observed = nil
+	}
 	p.head = pushQueued{}
 	for len(p.queue) == 0 && !p.closed.Load() {
 		p.ready.Wait()
@@ -130,9 +168,17 @@ func (p *pushLane) nextDelivery() (pushQueued, <-chan struct{}) {
 	if p.closed.Load() {
 		return p.head, nil
 	}
-	p.head = p.queue[0]
-	p.queue[0] = pushQueued{}
-	p.queue = p.queue[1:]
+	p.head = p.queue[p.front]
+	p.queue[p.front] = pushQueued{}
+	p.front++
+	if p.head.control {
+		p.controls--
+	} else {
+		p.queuedBytes -= p.head.wire.msg.Size()
+	}
+	if p.front == len(p.queue) {
+		p.queue, p.front = p.queue[:0], 0
+	}
 	return p.head, p.interrupt
 }
 
@@ -161,15 +207,49 @@ func (p *pushLane) drain() {
 }
 
 func (p *pushLane) takeQueue() []pushQueued {
-	queued := p.queue
-	p.queue = nil
+	queued := p.queue[p.front:]
+	p.queue, p.front, p.controls, p.queuedBytes = nil, 0, 0, 0
 	return queued
 }
 
 func (p *pushLane) returnQueue(queued []pushQueued) {
 	for _, delivery := range queued {
+		if delivery.control {
+			p.respond(delivery.wire.msg)
+			continue
+		}
 		p.returnDelivery(delivery.wire)
 	}
+}
+
+func (p *pushLane) sampleQueue() pushQueueSample {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	queued := p.queue[p.front:]
+	sample := pushQueueSample{depth: len(queued) - p.controls, bytes: p.queuedBytes}
+	if p.head.wire != nil && !p.head.control {
+		sample.depth++
+		sample.bytes += p.head.wire.msg.Size()
+		sample.oldest = time.Since(p.head.arrival)
+	} else {
+		sample.oldest = oldestQueuedAge(queued)
+	}
+	if depth, size, err := p.sub.Pending(); err == nil {
+		sample.clientDepth, sample.clientBytes = depth, size
+	}
+	if len(queued) < cap(p.queue)/4 {
+		p.queue, p.front = slices.Clone(queued), 0
+	}
+	return sample
+}
+
+func oldestQueuedAge(queued []pushQueued) time.Duration {
+	for _, item := range queued {
+		if !item.control {
+			return time.Since(item.arrival)
+		}
+	}
+	return 0
 }
 
 func (p *pushLane) inspectQueue() error {
@@ -201,7 +281,7 @@ func (p *pushLane) resumeQueue() bool {
 	default:
 		return false
 	}
-	if p.head.wire.msg != nil {
+	if p.head.wire != nil {
 		return false
 	}
 	p.sub, p.observed = nil, nil
@@ -212,13 +292,17 @@ func (p *pushLane) resumeQueue() bool {
 
 func (p *pushLane) queueStalled() bool {
 	oldest := p.head
-	if oldest.wire.msg == nil && len(p.queue) > 0 {
-		oldest = p.queue[0]
+	if oldest.wire == nil && len(p.queue) == 0 {
+		p.queue, p.observed = nil, nil
+		return false
 	}
-	unchanged := oldest.wire.msg == p.observed
-	p.observed = oldest.wire.msg
+	if oldest.wire == nil {
+		oldest = p.queue[p.front]
+	}
+	unchanged := oldest.wire == p.observed
+	p.observed = oldest.wire
 	stalled := unchanged || time.Since(oldest.arrival) > p.desired.AckWait/3
-	return oldest.wire.msg != nil && stalled
+	return stalled
 }
 
 func (p *pushLane) inspect(info *jsapi.ConsumerInfo) error {
@@ -262,5 +346,10 @@ func (p *pushLane) refreshSubscription(info *jsapi.ConsumerInfo) error {
 }
 
 func (p *pushLane) noProgress(info *jsapi.ConsumerInfo) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.head.wire != nil || len(p.queue) != 0 {
+		return false
+	}
 	return info.NumPending > 0 && p.delivered == info.Delivered.Consumer
 }

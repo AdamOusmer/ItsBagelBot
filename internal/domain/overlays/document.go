@@ -20,8 +20,11 @@ const (
 type Template string
 
 const (
+	TemplateMCSR    Template = "mcsr"
+	TemplateChatbox Template = Template(WidgetChatbox)
 	TemplatePowered Template = "powered"
 	TemplateSongs   Template = "songqueue"
+	TemplatePet     Template = "pet"
 )
 
 type WidgetKind string
@@ -42,12 +45,15 @@ const (
 	WidgetCustom    WidgetKind = "custom"
 )
 
-var WidgetKinds = []WidgetKind{
-	WidgetAlertbox, WidgetEventlist, WidgetGoal, WidgetLabel, WidgetChatbox, WidgetEmotewall, WidgetTimer,
-	WidgetCredits, WidgetText, WidgetImage, WidgetVideo, WidgetSlideshow, WidgetCustom,
+func WidgetKinds() []WidgetKind {
+	return []WidgetKind{
+		WidgetAlertbox, WidgetEventlist, WidgetGoal, WidgetLabel, WidgetChatbox, WidgetEmotewall, WidgetTimer,
+		WidgetCredits, WidgetText, WidgetImage, WidgetVideo, WidgetSlideshow, WidgetCustom,
+	}
 }
 
 type Document struct {
+	Widget   *overlaysrpc.WidgetConfig  `json:"widget,omitempty"`
 	Version  int                        `json:"version"`
 	Kind     Kind                       `json:"kind"`
 	ID       string                     `json:"id"`

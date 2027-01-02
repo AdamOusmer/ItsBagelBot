@@ -1,0 +1,14 @@
+{
+  "roleBroadcaster": "Streamer",
+  "roleSignedIn": "Accesso come te",
+  "roleAdminView": "Admin: {admin}",
+  "notifications": "Notifiche",
+  "logout": "Esci",
+  "dashboards": "Dashboard condivise",
+  "support": "Supporto",
+  "supportGithubHint": "sorgente disponibile",
+  "feedback": "Bug o idea",
+  "enterprise": "Enterprise",
+  "reconnecting": "Riconnessione",
+  "supportTitle": "Aiuto e feedback"
+}

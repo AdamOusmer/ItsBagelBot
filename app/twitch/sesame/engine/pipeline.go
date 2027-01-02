@@ -5,20 +5,21 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"time"
 
-	"ItsBagelBot/app/twitch/sesame/automod"
 	"ItsBagelBot/app/twitch/sesame/engine/scope"
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/analytics"
 	"ItsBagelBot/internal/channelruntime"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/idempotency"
 
-	"github.com/newrelic/go-agent/v3/newrelic"
 	"go.uber.org/zap"
 )
 
@@ -28,16 +29,13 @@ type Config struct {
 	OutgressStandard string
 	CountUses        bool
 
-	AutomodEnforce bool
-
 	ShieldEnabled bool
-
-	AdaptiveEnabled bool
 
 	AutoRefundChannel string
 }
 
 type Pipeline struct {
+	failureText  func(string)
 	runtime      *channelruntime.Client
 	trialCounts  CounterBumper
 	log          *zap.Logger
@@ -46,7 +44,7 @@ type Pipeline struct {
 	localeLookup func(context.Context, uint64) (string, error)
 	registry     *Registry
 
-	live          IsLiveChecker
+	live          LiveStore
 	cooldown      CooldownStore
 	uses          *useReporter
 	loyalty       LoyaltyStore
@@ -69,17 +67,10 @@ type Pipeline struct {
 	outgressPremium  string
 	outgressStandard string
 
-	automod        *automod.Gate
-	automodEnforce bool
-	automodBeta    bool
-
 	automationsBeta bool
-	reputation      Reputation
-	campaign        Campaign
 
-	shieldEnabled   bool
-	adaptiveEnabled bool
-	raidGate        *raidCooldown
+	shieldEnabled bool
+	raidGate      *raidCooldown
 
 	nuke *Nuke
 
@@ -90,7 +81,7 @@ type Pipeline struct {
 
 	analytics *analytics.Recorder
 
-	chatLineCounter ChatLineCounter
+	chatLineCounter chatLineCounter
 
 	automations AutomationDeps
 	autoExec    autoExecState
@@ -108,6 +99,7 @@ type Pipeline struct {
 
 func NewPipeline(d Deps, registry *Registry, cfg Config) *Pipeline {
 	p := &Pipeline{
+		failureText:       d.FailureText,
 		runtime:           d.Runtime,
 		trialCounts:       d.Stats,
 		log:               d.Log,
@@ -131,15 +123,9 @@ func NewPipeline(d Deps, registry *Registry, cfg Config) *Pipeline {
 		botUserID:         parseBotUserID(cfg.BotID),
 		outgressPremium:   cfg.OutgressPremium,
 		outgressStandard:  cfg.OutgressStandard,
-		automod:           d.Automod,
-		automodEnforce:    cfg.AutomodEnforce,
-		automodBeta:       moduleBeta(registry, automodModuleName),
-		automationsBeta:   moduleBeta(registry, AutomationsModuleName),
-		reputation:        d.Reputation,
-		campaign:          d.Campaign,
+		automationsBeta:   moduleBeta(registry, catalog.ModAutomations),
 		shieldEnabled:     cfg.ShieldEnabled,
-		adaptiveEnabled:   cfg.AdaptiveEnabled,
-		raidGate:          newRaidCooldown(raidCooldownTTL),
+		raidGate:          newRaidCooldown(time.Minute),
 		emotes:            d.Emotes,
 		roster:            newChatterRoster(),
 		nuke:              d.Nuke,
@@ -154,9 +140,6 @@ func NewPipeline(d Deps, registry *Registry, cfg Config) *Pipeline {
 	}
 	p.localeLookup = p.readLocale
 	p.completionNeeded = needsCompletion(d, cfg)
-	if d.Automod == nil && d.Log != nil {
-		d.Log.Warn("automod gate not wired; chat moderation disabled")
-	}
 	if cfg.CountUses && d.Pub != nil {
 		p.uses = newUseReporter(d.Pub, d.Log)
 	}
@@ -164,7 +147,7 @@ func NewPipeline(d Deps, registry *Registry, cfg Config) *Pipeline {
 		d.Nuke.setShield(p.shieldDecision)
 	}
 	if d.Stats != nil {
-		p.stats = newBotStats(d.Stats, d.Log)
+		p.stats = newBotStats(d.Stats)
 	}
 	p.durable = newDurableRuns(p, p.automations)
 	p.startCountdownWorker()
@@ -192,9 +175,9 @@ func (p *Pipeline) Close() {
 	}
 }
 
-const chatType = "channel.chat.message"
-
 func (p *Pipeline) Process(msg *bus.Message) (err error) {
+	start := time.Now()
+	defer func() { stageTotal.Observe(time.Since(start), err != nil) }()
 	ctx, cancel := messageContext(msg)
 	defer cancel()
 	ctx = withTrace(ctx)
@@ -203,17 +186,17 @@ func (p *Pipeline) Process(msg *bus.Message) (err error) {
 	defer PutEnvelope(env)
 	if err := decodeEnvelope(ctx, msg.Payload, env); err != nil {
 		traceResult(ctx, "invalid")
-		return p.dropPoison(ctx, msg.UUID, err)
+		return bus.Poison(err)
 	}
 	switch env.Type {
-	case "channel.cheer", "channel.subscription.message":
+	case eventsub.ChannelCheer, eventsub.ChannelSubMessage:
 		ctx = bus.WithOriginTrace(ctx, msg.Metadata)
 	}
 	if !p.completionNeeded {
 		return p.processAcknowledged(ctx, env)
 	}
-	ctx, work := p.startCompletion(ctx, msg)
-	defer p.completions.deliveries.FinishOnReturn(work, msg.DeferCompletion(), &err)
+	ctx, work, completion := p.startCompletion(ctx, msg)
+	defer p.completions.deliveries.FinishOnReturn(work, completion, &err)
 	defer finishDeliveryExecution(ctx, work)
 	return p.processAcknowledged(ctx, env)
 }
@@ -228,12 +211,27 @@ func finishDeliveryExecution(ctx context.Context, work *idempotency.Work) {
 func (p *Pipeline) processAcknowledged(ctx context.Context, env *lane.Envelope) error {
 	err := p.processEnvelope(ctx, env)
 	p.recordAcknowledged(ctx, env, err)
+	if err != nil && p.failureText != nil {
+		p.captureFailure(ctx, env, err)
+	}
 	return err
+}
+
+func (p *Pipeline) captureFailure(ctx context.Context, env *lane.Envelope, err error) {
+	if env.Type != eventsub.ChatMessage || env.Text == "" {
+		return
+	}
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
+		return
+	}
+	if ctx.Err() == nil && bus.DeliveryTerminal(ctx) {
+		p.failureText(env.Text)
+	}
 }
 
 func (p *Pipeline) processEnvelope(ctx context.Context, env *lane.Envelope) error {
 	broadcasterID, ok := env.BroadcasterID()
-	p.countDecodedEffect(ctx, env, broadcasterID)
+	p.countDecoded(ctx, env, broadcasterID)
 	traceEnvelope(ctx, env)
 	if !p.eligible(env) {
 		traceResult(ctx, "filtered")
@@ -260,7 +258,7 @@ type decodedMetrics struct {
 
 func decodedMetricsFor(env *lane.Envelope, broadcasterID uint64) decodedMetrics {
 	m := decodedMetrics{target: broadcasterID, change: decodedDelta(env)}
-	if env.Origin == "trial" {
+	if env.Trial() {
 		m.target, m.trialID, m.trial = 0, env.BroadcasterUserID, env.MessageCount()
 	}
 	return m
@@ -277,22 +275,22 @@ func (p *Pipeline) countDecodedMetrics(ctx context.Context, m decodedMetrics) {
 
 func decodedDelta(env *lane.Envelope) delta {
 	n := counterDelta(env.MessageCount())
-	if env.Type == chatType {
+	if env.Type == eventsub.ChatMessage {
 		return chatDelta(n)
 	}
 	return eventDelta(n)
 }
 
 func (p *Pipeline) processByOrigin(ctx context.Context, env *lane.Envelope, broadcasterID uint64) error {
-	if env.Origin == "trial" {
+	if env.Trial() {
 		return p.processTrial(ctx, env, broadcasterID)
 	}
+	sample := startStage(ctx, stageAdmission)
 	admission, allowed, err := p.runtimeAdmission(ctx, broadcasterID)
+	endStageForError(sample, err, "error")
 	if err != nil || !allowed {
 		return err
 	}
-
-	p.feedChatGate(ctx, env, broadcasterID)
 
 	p.roster.ObserveEnvelope(broadcasterID, env)
 
@@ -302,78 +300,72 @@ func (p *Pipeline) processByOrigin(ctx context.Context, env *lane.Envelope, broa
 
 	mctx := p.leaseContext(env, broadcasterID)
 	defer PutContext(mctx)
-	views, err := p.loadMessageProjections(ctx, mctx)
+	mctx.AccountCreatedAt = admission.AccountCreatedAt
+	intent := p.registry.commandIntent(mctx)
+	views, err := p.loadMessageProjections(ctx, mctx, &intent)
+	p.feedChatGate(ctx, mctx, intent.plan)
 	if err != nil {
 		traceResult(ctx, "error")
 		return err
 	}
 
-	emission := emitState{
-		admission: admission,
-		subject:   p.laneSubject(mctx.Regress),
-		env:       env,
-		locale:    mctx.Locale,
-		mctx:      mctx,
-	}
+	emission := emissionPool.Get().(*emitState)
+	defer putEmission(emission)
+	emission.admission = admission
+	emission.intent = intent
+	emission.subject = p.laneSubject(mctx.Regress)
+	emission.env = env
+	emission.locale = mctx.Locale
+	emission.mctx = mctx
 	started := time.Now()
-	p.runTracedStages(ctx, mctx, views, &emission)
-	p.flushLegacyOutput(ctx, &emission)
-	p.recordActivity(ctx, mctx, &emission, started)
+	p.runTracedStages(ctx, mctx, views, emission)
+	p.flushLegacyOutput(ctx, emission)
+	p.recordActivity(ctx, mctx, emission, started)
 
 	p.recordProcessedEffect(ctx, mctx, admission.AccountCreatedAt, emission.accepted)
+	p.recordRedemption(ctx, mctx)
 
-	p.notifyObservers(ObservedEvent{
-		BroadcasterID: broadcasterID,
-		Type:          env.Type,
-		At:            started,
-		Locale:        p.observerLocale(ctx, mctx),
-		Handled:       mctx.CommandAnswered,
-		Command:       mctx.Command,
-		Actor:         env.ChatterUserName,
-		DurationMS:    int(time.Since(started).Milliseconds()),
-	})
+	p.notifyObservers(ctx, emission, started)
 
 	tracePipelineResult(ctx, emission.err)
 	return emission.err
 }
 
-func (p *Pipeline) feedChatGate(ctx context.Context, env *lane.Envelope, broadcasterID uint64) {
-	if p.chatLineCounter != nil && env.Type == chatType {
+func (p *Pipeline) feedChatGate(ctx context.Context, mctx *module.Context, plan *chatPlan) {
+	if p.chatLineCounter == nil || mctx.Env.Type != eventsub.ChatMessage {
+		return
+	}
+	var cfg timerChatConfig
+	if plan != nil {
+		cfg = plan.timers
+	}
+	if !cfg.valid || cfg.flags.active() {
 		ctx, work := idempotency.NewWork(ctx)
-		p.chatLineCounter.CountChatLine(ctx, broadcasterID)
+		p.chatLineCounter.countChatLine(ctx, mctx.BroadcasterID, cfg)
 		work.Seal(nil)
 	}
 }
 
 func decodeEnvelope(ctx context.Context, payload []byte, env *lane.Envelope) error {
-	segment := startStage(ctx, "sesame.decode")
+	segment := startStage(ctx, stageDecode)
 	err := codec.FastUnmarshal(payload, env)
 	endStageForError(segment, err, "invalid")
 	return err
 }
 
-func (p *Pipeline) tracedModuleViews(ctx context.Context, eventType string, broadcasterID uint64) (map[string]projection.ModuleView, error) {
-	segment := startStage(ctx, "sesame.dependency.projection")
-	views, err := p.moduleViews(ctx, eventType, broadcasterID)
-	endStageForError(segment, err, "error")
-	return views, err
-}
-
 func (p *Pipeline) runTracedStages(ctx context.Context, mctx *module.Context, views map[string]projection.ModuleView, emission *emitState) {
-	segment := startStage(ctx, "sesame.engine")
+	segment := startStage(ctx, stageEngine)
 	emit := p.newEmit(ctx, mctx.Env.BroadcasterUserID, emission)
-	consumed := p.runStages(ctx, mctx, views, emit)
+	decision := p.runStages(ctx, emission, views, emit)
 	if emission.err == nil {
 		emission.err = mctx.Failure
 	}
 	endStageForError(segment, emission.err, "error")
-	traceDecision(ctx, decisionOf(mctx, consumed), emission.accepted)
+	traceDecision(ctx, decision, emission.accepted)
 }
 
-func decisionOf(mctx *module.Context, consumed bool) string {
+func decisionOf(mctx *module.Context) string {
 	switch {
-	case consumed:
-		return "moderated"
 	case mctx.Command != "":
 		return "command"
 	case mctx.Emitted > 0:
@@ -388,12 +380,12 @@ func (p *Pipeline) flushLegacyOutput(ctx context.Context, emission *emitState) {
 	if emission.err != nil || !emission.needsFlush {
 		return
 	}
-	segment := startStage(ctx, "sesame.output.flush")
+	segment := startStage(ctx, stageOutputFlush)
 	emission.err = flushWithin(ctx, p.pub)
 	endStageForError(segment, emission.err, "error")
 }
 
-func endStageForError(segment *newrelic.Segment, err error, failure string) {
+func endStageForError(segment stageSample, err error, failure string) {
 	if err != nil {
 		endStage(segment, failure)
 		return
@@ -410,11 +402,11 @@ func tracePipelineResult(ctx context.Context, err error) {
 }
 
 func (p *Pipeline) eligible(env *lane.Envelope) bool {
-	isChat := env.Type == chatType
+	isChat := env.Type == eventsub.ChatMessage
 	if p.isOwnChat(env, isChat) {
 		return false
 	}
-	return isChat || len(p.registry.For(env.Type)) > 0
+	return isChat || p.registry.byEvent[env.Type] != nil
 }
 
 func (p *Pipeline) leaseContext(env *lane.Envelope, broadcasterID uint64) *module.Context {
@@ -427,44 +419,38 @@ func (p *Pipeline) leaseContext(env *lane.Envelope, broadcasterID uint64) *modul
 	return mctx
 }
 
-func (p *Pipeline) runStages(ctx context.Context, mctx *module.Context, views map[string]projection.ModuleView, emit module.Emit) bool {
-	env := &mctx.Env
-	soloChat := env.Type == chatType && len(env.Senders) == 0
-
-	consumed := false
-	if env.Origin != "trial" {
-		consumed = p.moderate(ctx, mctx, views, emit)
+func (p *Pipeline) runStages(ctx context.Context, emission *emitState, views map[string]projection.ModuleView, emit module.Emit) string {
+	mctx := emission.mctx
+	if !mctx.Env.Trial() && p.refundSpecialRedemption(mctx, emit) {
+		return "refunded"
 	}
-	if soloChat && !consumed {
-		stage := startStage(ctx, "sesame.dispatch")
-		p.dispatch(ctx, mctx, views, emit)
-		endStage(stage, "ok")
+	if emission.err != nil {
+		return decisionOf(mctx)
 	}
-	if !consumed && len(p.registry.For(env.Type)) > 0 {
-		stage := startStage(ctx, "sesame.handlers")
-		p.ensureHandlerLocale(ctx, mctx)
-		p.runHandlers(ctx, views, mctx, emit)
-		endStage(stage, "ok")
+	p.dispatchChat(ctx, mctx, emission.intent, emit)
+	if emission.err == nil {
+		p.runHandlers(ctx, views, emission, emit)
 	}
-	stage := startStage(ctx, "sesame.automations")
+	if emission.err != nil || !emission.scanAutomations(views) {
+		return decisionOf(mctx)
+	}
+	stage := startStage(ctx, stageAutomations)
 	mctx.EffectScope, mctx.EffectOrdinal, mctx.EffectContext = "automation", 0, ctx
-	p.runAutomationStage(ctx, mctx, views, consumed, emit)
-	endStage(stage, "ok")
-	return consumed
+	p.runAutomationStage(ctx, mctx, emit)
+	endStageForError(stage, mctx.Failure, "error")
+	return decisionOf(mctx)
 }
 
-func (p *Pipeline) moderate(ctx context.Context, mctx *module.Context, views map[string]projection.ModuleView, emit module.Emit) bool {
-	stage := startStage(ctx, "sesame.moderation")
-	consumed := p.moderateChat(ctx, mctx, views, emit)
-	consumed = p.refundSpecialRedemption(mctx, emit) || consumed
-	endStage(stage, "ok")
-	return consumed
-}
-
-func (p *Pipeline) dropPoison(ctx context.Context, msgID string, err error) error {
-	p.log.Warn("dropping malformed envelope", zap.String("message_id", msgID), zap.Error(err))
-	notice(ctx, err)
-	return bus.Poison(err)
+func (p *Pipeline) dispatchChat(ctx context.Context, mctx *module.Context, intent commandIntent, emit module.Emit) {
+	if mctx.Env.Type != eventsub.ChatMessage || len(mctx.Env.Senders) != 0 {
+		return
+	}
+	if intent.name == "" {
+		return
+	}
+	stage := startStage(ctx, stageDispatch)
+	p.dispatch(ctx, mctx, intent, emit)
+	endStageForError(stage, mctx.Failure, "error")
 }
 
 func (p *Pipeline) isOwnChat(env *lane.Envelope, isChat bool) bool {

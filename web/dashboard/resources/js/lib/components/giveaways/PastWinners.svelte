@@ -5,7 +5,7 @@
   import { enhance, type SubmitFunction } from '$app/forms';
   import { getI18n } from '@bagel/kit';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
+  import DeckList from '@bagel/ui/svelte/DeckList.svelte';
   import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import Table from '@bagel/ui/svelte/Table.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
@@ -26,9 +26,9 @@
   const cols = ['prize', 'winner', 'wonAt'] as const;
 </script>
 
-<Card>
+<DeckList plain>
   <div class="history">
-    <CardHead title={t('giveaways.history')} headingLevel={2} />
+    <CardHead variant="list" title={t('giveaways.history')} headingLevel={2} />
     {#if degraded || !winners.length}
       {#if degraded}
         <PageNotice tone="warning">{t('giveaways.historyUnavailable')}</PageNotice>
@@ -66,7 +66,7 @@
     {/if}
     {@render pager?.()}
   </div>
-</Card>
+</DeckList>
 
 <style>
   .history { display: grid; gap: var(--bb-space-3); min-width: 0; }

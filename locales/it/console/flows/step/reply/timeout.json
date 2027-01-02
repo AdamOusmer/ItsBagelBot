@@ -1,0 +1,11 @@
+{
+  "label": "Timeout",
+  "summary": "Silenzia uno spettatore per un po'",
+  "keywords": "timeout silenzia moderazione mod durata motivo",
+  "line": "Metti in timeout {who} per {seconds}",
+  "field": {
+    "target": { "label": "Login spettatore" },
+    "seconds": { "label": "Durata", "range": "Usa da 1 secondo a {days} giorni." },
+    "reason": { "label": "Motivo (facoltativo)" }
+  }
+}

@@ -34,7 +34,7 @@ defmodule Ingress.HealthTest do
     report = Health.report()
 
     assert report.service == "ingress"
-    assert Enum.map(report.checks, & &1.name) == ["nats_rpc", "nats_bus"]
+    assert Enum.map(report.checks, & &1.name) == ["nats_rpc", "nats_bus", "subscriptions"]
     assert Enum.all?(report.checks, &(&1.latency_ms == 0))
     assert report.status == Health.aggregate(report.checks)
   end

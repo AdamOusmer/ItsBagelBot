@@ -4,11 +4,13 @@
 defmodule ControlsGateway.Application do
   use Application
 
-  alias ControlsGateway.{Caches, Config, Drain, HttpServer, Overlays}
+  alias ControlsGateway.{Caches, Config, Drain, HttpServer, Overlays, Pet}
   alias Platform.Nats.{HubFailback, LeafFailback, Planes}
 
   @impl true
   def start(_type, _args) do
+    :ok = Platform.LogFormatter.install(ControlsGateway)
+
     ControlsGateway.Metrics.attach_pull()
     ControlsGateway.Metrics.attach_cache()
 
@@ -26,6 +28,8 @@ defmodule ControlsGateway.Application do
   defp base_children do
     [
       ControlsGateway.Metrics,
+      {Platform.Nats.SubscriptionRecovery,
+       connections: Enum.map([:rpc, :jetstream], &Planes.connection_name/1)},
       {Registry, keys: :unique, name: ControlsGateway.Connections},
       {Registry, keys: :duplicate, name: ControlsGateway.Streams}
     ]
@@ -42,6 +46,6 @@ defmodule ControlsGateway.Application do
          connections: fn -> [{hub, fn -> Platform.Nats.stop(hub) end}] end,
          probe_settings: HubFailback.local_probe_settings(hd(nats.jetstream))}
       ] ++
-      Overlays.children() ++ [Caches, HttpServer]
+      Pet.children() ++ Overlays.children() ++ [Caches, HttpServer]
   end
 end

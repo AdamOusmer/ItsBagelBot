@@ -1,6 +1,6 @@
 # Documentation site context
 
-Use [shared terminology](../../CONTEXT.md) and the [context map](../../CONTEXT-MAP.md).
+For unfamiliar terms see [shared terminology](../../CONTEXT.md). For ownership see the [context map](../../CONTEXT-MAP.md).
 This is the Astro documentation package, deployed as a static site.
 
 ## Responsibility and boundaries
@@ -36,7 +36,7 @@ An old ADR describes the decision at the time; it may have been superseded by la
 - [src/lib/spaces.ts](src/lib/spaces.ts): which page sits in which space, group and order.
 - [src/lib/pages.ts](src/lib/pages.ts): per-locale page lookup, with English fallback for untranslated pages.
 - [src/i18n/ui.ts](src/i18n/ui.ts): docs catalogs from root `locales/*/docs/`, the marketing footer copy and the language-switch options.
-- [src/layouts/Base.astro](src/layouts/Base.astro): head, shared `Nav` and `Footer`, search, cursor and reading progress.
+- [src/layouts/Base.astro](src/layouts/Base.astro): head, shared `Nav` and `Footer`, search and reading progress.
 - [src/pages/[...slug].astro](src/pages/[...slug].astro): the route for every Markdown page.
 - [src/components/Home.astro](src/components/Home.astro): the home page, rendered for each locale.
 - [src/styles/docs.css](src/styles/docs.css): page grid. [src/styles/prose.css](src/styles/prose.css): rendered Markdown.
@@ -85,7 +85,7 @@ From `web/docs`: `bun run dev`, `bun run check:content`, `bun run check:diagrams
 The diagram check renders every Mermaid block in Chromium; install it with `bunx playwright install chromium`.
 From `web`: `bun test docs` covers Markdown policy, page-to-space mapping and catalog keys; build validates collection/rendering changes.
 From `web/docs`: `bun run adr:new "Decision title"` invokes [bin/adr](bin/adr),
-using Python 3, `.adr/template.md` and `.adr-dir`. Add the French record with the same number and filename.
+using Bun, `.adr/template.md` and `.adr-dir`. Add the French record with the same number and filename.
 When shared UI changed, also use its focused tests/build consumers instead of assuming a docs build
 checks every adapter contract. Verify diagram/navigation layout visually after relevant changes.
 

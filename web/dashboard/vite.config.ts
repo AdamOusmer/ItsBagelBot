@@ -15,6 +15,12 @@ import { localeChunks } from '../kit/scripts/locale-chunks.mjs';
 const shim = (file: string) => fileURLToPath(new URL(`../kit/inertia/${file}`, import.meta.url));
 const ui = (dir: string) => fileURLToPath(new URL(`../../ui/${dir}`, import.meta.url));
 
+const shared = {
+  test: /\/(?:ui\/(?:svelte|lib)|web\/kit|resources\/js\/lib)\//,
+  minShareCount: 3,
+  includeDependenciesRecursively: false
+};
+
 export default defineConfig({
   define: { 'import.meta.env.VITE_BUILD_VERSION': JSON.stringify(process.env.BUILD_VERSION || 'dev') },
   plugins: [
@@ -44,7 +50,17 @@ export default defineConfig({
     sourcemap: false,
     // Inertia treats an unnamed function as no component; inlined layouts lose their names without keep_fnames.
     terserOptions: { ecma: 2020, module: true, toplevel: true, compress: { passes: 2, ecma: 2020, keep_fnames: true } },
-    // Without this group each locales/<code>/console file ships as its own chunk and request.
-    rolldownOptions: { output: { codeSplitting: { groups: [localeChunks] } } }
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            localeChunks,
+            { ...shared, name: 'ui-common', test: /\/ui\/lib\//, tags: ['$initial'] },
+            { ...shared, name: 'console-shell', tags: ['$initial'] },
+            { ...shared, name: 'console-shared' }
+          ]
+        }
+      }
+    }
   }
 });

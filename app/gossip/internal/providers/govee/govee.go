@@ -66,7 +66,7 @@ type Config struct {
 	RateLimit float64
 }
 
-const providerName = "govee"
+const providerName = gossiprpc.ProviderGovee
 
 type api struct {
 	http    *core.HTTPClient
@@ -82,10 +82,10 @@ type api struct {
 func New(cfg Config, d provider.Deps) provider.Provider {
 	b := provider.NewProvider(providerName, d).Trusted()
 	p := newAPI(cfg, d, b)
-	b.Endpoint("devices").Timeout(devicesTimeout).Handle(p.devices)
-	b.Endpoint("scenes").Timeout(scenesTimeout).Handle(p.scenes)
-	b.Endpoint("control").Timeout(controlTimeout).Handle(p.control)
-	b.Endpoint("restore").Timeout(controlTimeout).Handle(p.restore)
+	b.Endpoint(gossiprpc.EndpointDevices).Timeout(devicesTimeout).Handle(p.devices)
+	b.Endpoint(gossiprpc.EndpointScenes).Timeout(scenesTimeout).Handle(p.scenes)
+	b.Endpoint(gossiprpc.EndpointControl).Timeout(controlTimeout).Handle(p.control)
+	b.Endpoint(gossiprpc.EndpointRestore).Timeout(controlTimeout).Handle(p.restore)
 	return b.Build()
 }
 
@@ -149,13 +149,17 @@ func (p *api) devices(ctx context.Context, req gossiprpc.Request) any {
 	if broadcaster == "" {
 		return gossiprpc.GoveeDevicesReply{Error: "missing channel"}
 	}
-	key, err := p.resolveKey(ctx, broadcaster)
+	var err error
+	key := req.GoveeKey
+	if key == "" {
+		key, err = p.resolveKey(ctx, broadcaster)
+	}
 	if err != nil {
 		log.Warn("govee key resolve failed", zap.String("broadcaster", broadcaster), zap.Error(err))
 		return gossiprpc.GoveeDevicesReply{Error: "could not read your Govee key"}
 	}
 	if key == "" {
-		return gossiprpc.GoveeDevicesReply{Error: "no Govee API key on file"}
+		return gossiprpc.GoveeDevicesReply{Error: gossiprpc.RefusalNoGoveeKey}
 	}
 
 	cacheKey := core.Key(providerName, "devices", broadcaster)
@@ -664,7 +668,7 @@ func (p *api) controlKey(ctx context.Context, broadcaster string) (key, msg stri
 		return "", "could not read your Govee key"
 	}
 	if key == "" {
-		return "", "no Govee API key on file"
+		return "", gossiprpc.RefusalNoGoveeKey
 	}
 	return key, ""
 }
@@ -755,7 +759,7 @@ func friendlyControlError(err error) string {
 	}
 	switch ue.Status {
 	case http.StatusTooManyRequests:
-		return "too many light changes, slow down"
+		return gossiprpc.RefusalGoveeBusy
 	case http.StatusBadRequest:
 		return rejectedCommand(ue.Message)
 	}

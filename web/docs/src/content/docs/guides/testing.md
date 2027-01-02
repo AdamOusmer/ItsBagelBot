@@ -22,7 +22,7 @@ The Go CI workflow (`.github/workflows/main.yml`) runs package tests with the ra
 
 ## Run web and ingress checks
 
-For web changes:
+For Kit, Marketing, Docs and AI changes:
 
 ```sh
 cd web
@@ -30,6 +30,18 @@ bun install --frozen-lockfile
 bun run check
 bun run test
 ```
+
+The dashboard and Admin are separate Go modules with npm frontends, so neither the Bun workspace nor the root `go test ./...` covers them. From `web/dashboard/` or `web/admin/`:
+
+```sh
+npm ci
+npm run check
+npm test
+npm run build
+go test ./...
+```
+
+Run `go test ./...` from `web/console/` when changing code shared by both consoles.
 
 For documentation, run `bun run build` from `web/docs/`. For Twitch ingress, run `mix deps.get` and `mix test` from `app/twitch/ingress/`. CI runs ingress tests with `MIX_ENV=test` (`.github/workflows/ingress.yml`). See the relevant workflow for the complete CI environment and additional checks; local unit tests do not replace integration or end-to-end coverage.
 

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode/utf16"
 
+	"ItsBagelBot/internal/domain/perm"
 	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/importer"
 )
@@ -281,9 +282,9 @@ func mostPermissive(perms []catalog.Perm) catalog.Perm {
 	if len(perms) == 0 {
 		return catalog.PermEveryone
 	}
-	best := len(importer.PermTiers) - 1
-	for _, perm := range perms {
-		best = min(best, slices.Index(importer.PermTiers, perm))
+	best := perm.Broadcaster.Rank()
+	for _, level := range perms {
+		best = min(best, level.Rank())
 	}
-	return importer.PermTiers[best]
+	return perm.Levels()[best]
 }

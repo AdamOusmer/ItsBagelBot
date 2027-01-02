@@ -38,7 +38,7 @@ func (r *Users) seedLegacyLifecycles(ctx context.Context) error {
 		return err
 	}
 	for _, row := range rows {
-		_, err = r.Lifecycle(ctx, usersrpc.LifecycleRequest{UserID: row.ID, AccountCreatedAt: row.CreatedAt.UnixMicro(), Action: "seed"})
+		_, err = r.Lifecycle(ctx, usersrpc.LifecycleRequest{UserID: row.ID, AccountCreatedAt: row.CreatedAt.UnixMicro(), Action: usersrpc.LifecycleSeed})
 		if err != nil {
 			return err
 		}
@@ -105,7 +105,7 @@ func (r *Users) expireDueTimeout(ctx context.Context, row *ent.User) (*lifecycle
 	if row.Lifecycle.ChatRestriction != lifecycle.RestrictionTimeout {
 		return row.Lifecycle, nil
 	}
-	result, err := r.Lifecycle(ctx, usersrpc.LifecycleRequest{UserID: row.ID, AccountCreatedAt: row.CreatedAt.UnixMicro(), AdmissionGeneration: row.Lifecycle.AdmissionGeneration, Action: "timeout_expired"})
+	result, err := r.Lifecycle(ctx, usersrpc.LifecycleRequest{UserID: row.ID, AccountCreatedAt: row.CreatedAt.UnixMicro(), AdmissionGeneration: row.Lifecycle.AdmissionGeneration, Action: usersrpc.LifecycleTimeoutExpired})
 	return &result.State, err
 }
 func appendLifecycleWork(reply *usersrpc.LifecycleReply, work usersrpc.LifecycleWork, now time.Time) {

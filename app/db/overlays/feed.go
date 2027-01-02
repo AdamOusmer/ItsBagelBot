@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"time"
 
 	"github.com/nats-io/nats.go"
 
@@ -32,4 +33,13 @@ func newFeed(core svcboot.Core, repo *repository.Overlays, in shared) (*livefeed
 		Client: client, Profiles: livefeed.NewProfiles(in.invalidations), Alerts: alerts, State: coreState{nc: feedConn}, Plans: rpc.VoicePlans{NC: in.rpc}, Alphas: in.alphas,
 		Channels: repo, Allow: ratelimit.New(client).Allow, Log: core.Log,
 	}, feedConn
+}
+
+func deleteAccount(repo *repository.Overlays, live *livefeed.Service) func(context.Context, uint64, time.Time) error {
+	return func(ctx context.Context, userID uint64, cutoff time.Time) error {
+		if err := repo.DeleteAccount(ctx, userID, cutoff); err != nil {
+			return err
+		}
+		return live.Forget(ctx, userID)
+	}
 }

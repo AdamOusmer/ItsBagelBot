@@ -11,6 +11,8 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/channelevents"
+	"ItsBagelBot/internal/domain/event/eventsub"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 )
 
@@ -69,19 +71,19 @@ type feedRaid struct {
 // ChannelFeed normalizes Twitch events onto CHANNEL_EVENTS. It is independent of the alerts module:
 // no chat toggle, no viewer claims and no cooldowns.
 func ChannelFeed(d engine.Deps) module.Module {
-	m := module.FromCatalog("channelfeed")
+	m := module.FromCatalog(catalog.ModChannelfeed)
 	if d.Pub == nil || d.GiftBundles == nil {
 		return m.Build()
 	}
 	return m.
-		On("channel.follow", feedHandler(d, channelevents.Follow, buildFollow)).
-		On("channel.subscribe", onFeedSubscribe(d)).
-		On("channel.subscription.message", feedHandler(d, channelevents.Resub, buildResub)).
-		On("channel.subscription.gift", onFeedGift(d)).
-		On("channel.cheer", feedHandler(d, channelevents.Cheer, buildCheer)).
-		On("channel.raid", feedHandler(d, channelevents.Raid, buildRaid)).
-		On(engine.RedemptionAddType, feedHandler(d, channelevents.Redemption, buildRedemption)).
-		On("channel.chat.notification", onFeedNotice(d)).
+		On(eventsub.ChannelFollow, feedHandler(d, channelevents.Follow, buildFollow)).
+		On(eventsub.ChannelSubscribe, onFeedSubscribe(d)).
+		On(eventsub.ChannelSubMessage, feedHandler(d, channelevents.Resub, buildResub)).
+		On(eventsub.ChannelSubGift, onFeedGift(d)).
+		On(eventsub.ChannelCheer, feedHandler(d, channelevents.Cheer, buildCheer)).
+		On(eventsub.ChannelRaid, feedHandler(d, channelevents.Raid, buildRaid)).
+		On(eventsub.RewardRedemption, feedHandler(d, channelevents.Redemption, buildRedemption)).
+		On(eventsub.ChatNotification, onFeedNotice(d)).
 		Build()
 }
 
@@ -96,7 +98,7 @@ func feedAlpha(ctx context.Context, d engine.Deps, channel uint64) (bool, error)
 // newFeedEvent is false for trial traffic and for events with no Twitch identity to dedupe on.
 func newFeedEvent(c *module.Context, kind channelevents.Kind) (channelevents.Event, bool) {
 	id := engine.EventIdentity(&c.Env)
-	if c.Env.Origin == "trial" || id == "" {
+	if c.Env.Trial() || id == "" {
 		return channelevents.Event{}, false
 	}
 	return channelevents.Event{

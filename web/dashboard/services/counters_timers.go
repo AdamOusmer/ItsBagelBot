@@ -6,13 +6,19 @@ package services
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	domain "ItsBagelBot/internal/domain/automation"
+	contract "ItsBagelBot/internal/domain/rpc/projection"
 	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/importer"
 	"ItsBagelBot/pkg/tmpl"
+
+	"ItsBagelBot/web/console/platform/rpc"
 
 	"github.com/google/uuid"
 )
@@ -71,17 +77,13 @@ func parseEndsAt(raw any) string {
 	return ""
 }
 
-func fetchDefKey(payload string) string {
-	return strings.ToLower(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(payload), "!")))
-}
-
 func urlFetchNames(message string) []string {
 	var names []string
 	for _, token := range tmpl.Lex(message) {
 		if token.Kind != tmpl.KindVar || token.Name != urlFetchTokenName {
 			continue
 		}
-		name := fetchDefKey(token.Payload)
+		name := tmpl.NormalizeName(token.Payload)
 		if name != "" && !slices.Contains(names, name) {
 			names = append(names, name)
 		}
@@ -101,22 +103,29 @@ func ParseTimer(raw string) *TimerDef {
 	if json.Unmarshal([]byte(raw), &obj) != nil || obj == nil {
 		return nil
 	}
-	message := strings.TrimSpace(JSString(obj["message"]))
-	if !validTimerMessage(message) {
+	id, message := JSString(obj["id"]), strings.TrimSpace(JSString(obj["message"]))
+	if strings.HasPrefix(id, domain.TimerIDPrefix) || !validTimerMessage(message) {
 		return nil
 	}
 	offline, _ := obj["allowOffline"].(bool)
 	return &TimerDef{
-		ID:                JSString(obj["id"]),
+		ID:                id,
 		Message:           message,
-		IntervalSeconds:   ClampInt(obj["intervalSeconds"], timerIntervalMin, timerIntervalMax, timerIntervalDefault),
+		IntervalSeconds:   ClampInt(numberOf(obj, "intervalSeconds"), timerIntervalMin, timerIntervalMax, timerIntervalDefault),
 		Enabled:           !isFalse(obj["enabled"]),
-		MinChatLines:      ClampInt(obj["minChatLines"], 0, timerConditionMax, 0),
-		ChatWindowMinutes: ClampInt(obj["chatWindowMinutes"], timerWindowMin, timerWindowMax, timerWindowDefault),
+		MinChatLines:      ClampInt(numberOf(obj, "minChatLines"), 0, timerConditionMax, 0),
+		ChatWindowMinutes: ClampInt(numberOf(obj, "chatWindowMinutes"), timerWindowMin, timerWindowMax, timerWindowDefault),
 		AllowOffline:      offline,
-		MaxFiresPerStream: ClampInt(obj["maxFiresPerStream"], 0, timerConditionMax, 0),
+		MaxFiresPerStream: ClampInt(numberOf(obj, "maxFiresPerStream"), 0, timerConditionMax, 0),
 		EndsAt:            parseEndsAt(obj["endsAt"]),
 	}
+}
+
+func numberOf(obj map[string]any, key string) any {
+	if value, ok := obj[key]; ok {
+		return value
+	}
+	return math.NaN()
 }
 
 func isFalse(raw any) bool {
@@ -124,26 +133,64 @@ func isFalse(raw any) bool {
 	return ok && !v
 }
 
-func (s *Services) ReadTimers(ctx context.Context, userID twitchID) (TimersView, error) {
-	blob, err := s.ReadModuleBlob(ctx, userID, catalog.ModTimers)
-	if err != nil {
-		return TimersView{}, err
-	}
+func timersOf(blob ModuleBlob) TimersView {
 	timers := []json.RawMessage{}
 	raw, _ := json.Marshal(blob.Configs["timers"])
 	if json.Unmarshal(raw, &timers) != nil || timers == nil {
 		timers = []json.RawMessage{}
 	}
-	return TimersView{Enabled: blob.Enabled, Timers: timers}, nil
+	return TimersView{Enabled: blob.Enabled, Timers: timers}
 }
 
-func (s *Services) writeTimers(ctx context.Context, userID string, enabled bool, timers []json.RawMessage) error {
-	var value any
-	if len(timers) > 0 {
-		value = timers
+func (s *Services) ReadTimers(ctx context.Context, userID twitchID) (TimersView, error) {
+	blob, err := s.ReadModuleBlob(ctx, userID, catalog.ModTimers)
+	if err != nil {
+		return TimersView{}, err
 	}
-	_, err := s.PatchModule(ctx, ModulePatch{UserID: userID, Name: catalog.ModTimers, IsEnabled: enabled, Partial: map[string]any{"timers": value}})
-	return err
+	view := timersOf(blob)
+	for i, stored := range view.Timers {
+		view.Timers[i] = completeTimer(stored)
+	}
+	return view, nil
+}
+
+func storedTimer(row json.RawMessage) *TimerDef {
+	def := ParseTimer(string(row))
+	if def == nil {
+		return nil
+	}
+	var running struct {
+		Enabled bool `json:"enabled"`
+	}
+	_ = json.Unmarshal(row, &running)
+	def.Enabled = running.Enabled
+	return def
+}
+
+func completeTimer(stored json.RawMessage) json.RawMessage {
+	def := storedTimer(stored)
+	if def == nil {
+		return stored
+	}
+	row, err := timerRow(*def)
+	if err != nil {
+		return stored
+	}
+	return row
+}
+
+func (s *Services) editTimers(ctx context.Context, userID twitchID, edit func(*TimersView) error) error {
+	return s.editModule(ctx, userID, catalog.ModTimers, func(rows []contract.ModuleView) (ModulePatch, error) {
+		view := timersOf(ModuleBlobFromRows(rows, catalog.ModTimers))
+		if err := edit(&view); err != nil {
+			return ModulePatch{}, err
+		}
+		var value any
+		if len(view.Timers) > 0 {
+			value = view.Timers
+		}
+		return ModulePatch{IsEnabled: view.Enabled, Partial: map[string]any{"timers": value}}, nil
+	})
 }
 
 func timerRow(def TimerDef) (json.RawMessage, error) {
@@ -158,51 +205,74 @@ func timerID(row json.RawMessage) string {
 	return head.ID
 }
 
-func (s *Services) CreateTimer(ctx context.Context, userID string, draft TimerDef) error {
+func (s *Services) CreateTimer(ctx context.Context, userID string, draft TimerDef, restore bool) error {
 	if draft.ID == "" {
 		draft.ID = uuid.NewString()
 	}
-	cur, err := s.ReadTimers(ctx, userID)
-	if err != nil {
-		return err
-	}
 	row, err := timerRow(draft)
 	if err != nil {
 		return err
 	}
-	enabled := len(cur.Timers) == 0 || cur.Enabled
-	return s.writeTimers(ctx, userID, enabled, append(cur.Timers, row))
+	return s.editTimers(ctx, userID, func(view *TimersView) error {
+		if !restore && len(view.Timers) == 0 {
+			view.Enabled = true
+		}
+		view.Timers = append(view.Timers, row)
+		return nil
+	})
 }
 
-func (s *Services) UpdateTimer(ctx context.Context, userID string, draft TimerDef) error {
-	cur, err := s.ReadTimers(ctx, userID)
-	if err != nil {
-		return err
-	}
-	row, err := timerRow(draft)
-	if err != nil {
-		return err
-	}
-	for i, have := range cur.Timers {
-		if timerID(have) == draft.ID {
-			cur.Timers[i] = row
+func (s *Services) editTimer(ctx context.Context, userID twitchID, id string, edit func(json.RawMessage) (json.RawMessage, error)) error {
+	return s.editTimers(ctx, userID, func(view *TimersView) (err error) {
+		at := slices.IndexFunc(view.Timers, func(have json.RawMessage) bool { return timerID(have) == id })
+		if at < 0 {
+			return rpc.Refusal("timer does not exist", rpc.CodeNotFound)
 		}
+		view.Timers[at], err = edit(view.Timers[at])
+		return err
+	})
+}
+
+type TimerEdit struct {
+	Opened string
+	Draft  TimerDef
+}
+
+func (e TimerEdit) onto(stored json.RawMessage) (json.RawMessage, error) {
+	opened, current := ParseTimer(e.Opened), storedTimer(stored)
+	if opened == nil || current == nil {
+		return timerRow(e.Draft)
 	}
-	return s.writeTimers(ctx, userID, cur.Enabled, cur.Timers)
+	if e.Draft.Enabled == opened.Enabled {
+		e.Draft.Enabled = current.Enabled
+	}
+	opened.Enabled = current.Enabled
+	if *opened != *current {
+		return nil, rpc.Refusal("timer changed since it was opened", rpc.CodeConflict)
+	}
+	return timerRow(e.Draft)
+}
+
+func (s *Services) UpdateTimer(ctx context.Context, userID string, edit TimerEdit) error {
+	return s.editTimer(ctx, userID, edit.Draft.ID, edit.onto)
+}
+
+func (s *Services) SetTimerEnabled(ctx context.Context, userID twitchID, id string, enabled bool) error {
+	return s.editTimer(ctx, userID, id, func(stored json.RawMessage) (json.RawMessage, error) {
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal(stored, &fields); err != nil {
+			return nil, err
+		}
+		fields["enabled"] = json.RawMessage(strconv.FormatBool(enabled))
+		return json.Marshal(fields)
+	})
 }
 
 func (s *Services) DeleteTimer(ctx context.Context, userID, id string) error {
-	cur, err := s.ReadTimers(ctx, userID)
-	if err != nil {
-		return err
-	}
-	kept := make([]json.RawMessage, 0, len(cur.Timers))
-	for _, have := range cur.Timers {
-		if timerID(have) != id {
-			kept = append(kept, have)
-		}
-	}
-	return s.writeTimers(ctx, userID, cur.Enabled, kept)
+	return s.editTimers(ctx, userID, func(view *TimersView) error {
+		view.Timers = slices.DeleteFunc(view.Timers, func(have json.RawMessage) bool { return timerID(have) == id })
+		return nil
+	})
 }
 
 func (s *Services) SetTimersEnabled(ctx context.Context, userID string, enabled bool) error {

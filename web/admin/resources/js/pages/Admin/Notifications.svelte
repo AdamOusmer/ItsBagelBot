@@ -1,12 +1,12 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
   import { tick } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { enhance, type SubmitFunction } from '$app/forms';
-  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
+  import { page } from '$app/state';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
-  import Stack from '@bagel/ui/svelte/Stack.svelte';
   import DeckLayout from '@bagel/ui/svelte/DeckLayout.svelte';
   import InspectorSurface from '@bagel/ui/svelte/InspectorSurface.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
@@ -19,7 +19,7 @@
   import { allows, type AdminRole } from '#lib/access';
   import { deferred } from '@bagel/kit/inertia';
   import { applyStreamed } from '#lib/streamed-load';
-  import type { NotificationWire } from '#lib/wire/notifications';
+  import type { NotificationWire } from '@bagel/kit/notifications';
   import FilterTabs from '#lib/components/FilterTabs.svelte';
   import ComposeEditor from '#lib/components/notifications/ComposeEditor.svelte';
   import NotificationDetail from '#lib/components/notifications/NotificationDetail.svelte';
@@ -99,13 +99,28 @@
     if (!selected) selectedId = undefined;
   }
 
-  function openCompose(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
-    if (!canSend || busy || drafting) return;
-    opener = event.currentTarget;
+  function beginCompose(trigger?: HTMLElement) {
+    opener = trigger;
     selectedId = undefined;
     inspector.open(NEW_NOTIFICATION, blankCompose());
     focusInspector();
   }
+
+  function openCompose(event: MouseEvent & { currentTarget: HTMLButtonElement }) {
+    if (!canSend || busy || drafting) return;
+    beginCompose(event.currentTarget);
+  }
+
+  let composeHashHandled = false;
+
+  function openComposeFromHash() {
+    if (composeHashHandled || page.url.hash !== '#compose') return;
+    composeHashHandled = true;
+    if (!canSend || busy || drafting) return;
+    beginCompose();
+  }
+
+  $effect(openComposeFromHash);
 
   function openNotification(notification: NotificationWire) {
     if (busy) return;
@@ -176,68 +191,67 @@
 </script>
 
 <section class="screen active">
-  <PageHead description={t('admin.notifications.description')}>
+  <PageHead compact description={t('admin.notifications.description')}>
     {t('admin.notifications.titlePre')}<em>{t('admin.notifications.titleEm')}</em>
+    {#snippet trailing()}
+      {#if canSend}
+        <Button onclick={openCompose} disabled={busy} aria-expanded={drafting} aria-controls={drafting ? surfaceId : undefined}>
+          <Icon name="plus" size={16} />
+          <bb-fit><span data-fit>{t('admin.notifications.compose')}</span></bb-fit>
+        </Button>
+      {/if}
+    {/snippet}
   </PageHead>
 
-  <Stack gap={3}>
+  <div class="filters" id="notification-filters">
     <FilterTabs
-      id="notification-filters"
       label={t('admin.notifications.filterLabel')}
       options={audienceOptions}
       countWidth="3ch"
       value={audience}
       onValueChange={setAudience}
     />
-    {#if canSend}
-      <Cluster justify="end" gap={2}>
-        <Button style="inline-size: 7.5rem" onclick={openCompose} disabled={busy} aria-expanded={drafting}
-          aria-controls={drafting ? surfaceId : undefined}>
-          <bb-fit>{t('admin.notifications.compose')}</bb-fit>
-        </Button>
-      </Cluster>
-    {/if}
+  </div>
 
-    <DeckLayout inspecting={!!draft || !!selected} width="380px">
-      <NotificationHistory
-        {history}
-        {rows}
-        page={data.page}
-        filtered={audience !== 'all'}
-        selectedId={selected?.id}
-        controls={surfaceId}
-        onSelect={openNotification}
-      />
+  <DeckLayout easeOpen inspecting={!!draft || !!selected} width="380px">
+    <NotificationHistory
+      {history}
+      {rows}
+      page={data.page}
+      filtered={audience !== 'all'}
+      selectedId={selected?.id}
+      controls={surfaceId}
+      onSelect={openNotification}
+    />
 
-      <InspectorSurface
-        open={!!draft || !!selected}
-        title={t(selected ? 'admin.notifications.detailTitle' : 'admin.notifications.composeTitle')}
-        tabindex={-1}
-        controls={surfaceId}
-        closeLabel={t('admin.close')}
-        onClose={close}
-      >
-        {#if selected}
-          <NotificationDetail
-            notification={selected}
-            {canSend}
-            {busy}
-            onRetract={() => (retractTarget = selected ?? null)}
-          />
-        {:else if draft}
-          <ComposeEditor
-            {draft}
-            status={inspector.status}
-            dirty={inspector.dirty}
-            canSave={complete}
-            onChange={inspector.edit}
-            onCancel={close}
-            onSubmit={sendSubmit}
-          />
-        {/if}
-      </InspectorSurface>
-    </DeckLayout>
-  </Stack>
+    <InspectorSurface
+      open={!!draft || !!selected}
+      title={t(selected ? 'admin.notifications.detailTitle' : 'admin.notifications.composeTitle')}
+      tabindex={-1}
+      controls={surfaceId}
+      closeLabel={t('admin.close')}
+      onClose={close}
+    >
+      {#if selected}
+        <NotificationDetail
+          notification={selected}
+          {canSend}
+          {busy}
+          onRetract={() => (retractTarget = selected ?? null)}
+        />
+      {:else if draft}
+        <ComposeEditor
+          {draft}
+          status={inspector.status}
+          dirty={inspector.dirty}
+          canSave={complete}
+          onChange={inspector.edit}
+          onCancel={close}
+          onSubmit={sendSubmit}
+        />
+      {/if}
+    </InspectorSurface>
+  </DeckLayout>
 </section>
 
 <ConfirmDialog
@@ -263,3 +277,7 @@
   onConfirm={discard.confirm}
   onCancel={discard.cancel}
 />
+
+<style>
+  .filters { min-inline-size: 0; margin-block-end: var(--bb-space-5); }
+</style>

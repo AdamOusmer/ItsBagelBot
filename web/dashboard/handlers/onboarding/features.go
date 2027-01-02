@@ -16,8 +16,8 @@ import (
 	"ItsBagelBot/internal/domain/rpc/projection"
 	"ItsBagelBot/pkg/catalog"
 
+	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/dashboard/handlers/modules"
-	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/services"
 )
 

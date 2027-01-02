@@ -1,0 +1,166 @@
+{
+  "chatCommand": {
+    "line": {
+      "start": "Qualcuno scrive {trigger} in chat",
+      "aliasOne": "Qualcuno scrive {trigger} o 1 altro nome in chat",
+      "aliasMany": "Qualcuno scrive {trigger} o {count} altri nomi in chat"
+    },
+    "label": "Comando chat",
+    "summary": "Qualcuno scrive un comando in chat",
+    "field": {
+      "trigger": { "label": "Comando", "placeholder": "!hug" },
+      "aliases": { "label": "Altri nomi", "placeholder": "!abbraccio, !coccola" },
+      "match": {
+        "label": "Corrispondenza",
+        "option": { "start": "Inizia il messaggio", "exact": "Messaggio intero" }
+      },
+      "caseSensitive": { "label": "Distingui maiuscole" },
+      "subMessages": { "label": "Anche nei messaggi di rinnovo" }
+    }
+  },
+  "chatWord": {
+    "line": "Qualcuno dice {word} in chat",
+    "label": "Parola in chat",
+    "summary": "Qualcuno dice una parola in chat",
+    "field": {
+      "word": {
+        "label": "Parola",
+        "placeholder": "bagel",
+        "pattern": { "label": "Pattern", "placeholder": "\\bbagel(s)?\\b" }
+      },
+      "match": {
+        "label": "Corrispondenza",
+        "option": { "word": "Parola intera", "anywhere": "Ovunque", "pattern": "Pattern" }
+      },
+      "caseSensitive": { "label": "Distingui maiuscole" },
+      "subMessages": { "label": "Anche nei messaggi di rinnovo" }
+    }
+  },
+  "follow": {
+    "label": "Nuovo follower",
+    "summary": "Qualcuno segue il canale"
+  },
+  "sub": {
+    "label": "Abbonamento",
+    "summary": "Qualcuno si abbona o rinnova",
+    "line": {
+      "any": "Qualcuno riceve un abbonamento nuovo o regalato",
+      "new": "Qualcuno si abbona per la prima volta",
+      "gifted": "Qualcuno riceve un abbonamento regalato",
+      "resub": "Qualcuno rinnova l'abbonamento",
+      "gift": "Qualcuno regala un abbonamento"
+    },
+    "withTier": "{line} di livello {tier}",
+    "field": {
+      "variant": {
+        "label": "Tipo",
+        "option": { "any": "Nuovo o regalato", "new": "Nuovo, a pagamento", "resub": "Rinnovo", "gifted": "Regalato" }
+      },
+      "tier": {
+        "label": "Livello",
+        "option": { "1000": "Livello 1", "2000": "Livello 2", "3000": "Livello 3", "any": "Qualsiasi livello" }
+      },
+      "minMonths": { "label": "Mesi minimi", "unit": "mesi" },
+      "minStreak": { "label": "Serie minima", "unit": "mesi" }
+    }
+  },
+  "subGift": {
+    "line": "Qualcuno regala {minGifts}+ abbonamenti",
+    "label": "Abbonamenti regalati",
+    "summary": "Qualcuno regala abbonamenti alla community",
+    "field": {
+      "minGifts": { "label": "Regali minimi", "unit": "sub" },
+      "tier": {
+        "label": "Livello",
+        "option": { "1000": "Livello 1", "2000": "Livello 2", "3000": "Livello 3", "any": "Qualsiasi livello" }
+      },
+      "gifter": {
+        "label": "Chi regala",
+        "option": { "anyone": "Chiunque", "named": "Solo con nome", "anonymous": "Solo anonimi" }
+      }
+    }
+  },
+  "cheer": {
+    "line": "Qualcuno fa un cheer di almeno {minBits} bit",
+    "label": "Cheer",
+    "summary": "Vengono inviati dei bit",
+    "field": {
+      "minBits": { "label": "Bit minimi", "unit": "bit" },
+      "cheerer": {
+        "label": "Chi fa cheer",
+        "option": { "anyone": "Chiunque", "named": "Solo con nome", "anonymous": "Solo anonimi" }
+      }
+    }
+  },
+  "raid": {
+    "line": "Raid da {minViewers}+ spettatori",
+    "label": "Raid",
+    "summary": "Un altro canale fa raid sul tuo",
+    "field": {
+      "minViewers": { "label": "Spettatori minimi", "unit": "spettatori" }
+    }
+  },
+  "reward": {
+    "label": "Ricompensa punti canale",
+    "summary": "Una ricompensa viene riscattata",
+    "field": {
+      "reward": { "label": "Ricompensa" }
+    }
+  },
+  "streamOnline": {
+    "label": "La live inizia",
+    "summary": "La tua trasmissione va in diretta"
+  },
+  "countdownFinished": {
+    "label": "Conto alla rovescia terminato",
+    "summary": "Un conto alla rovescia con nome arriva a zero",
+    "line": "Quando {name} arriva a zero",
+    "field": {
+      "name": {
+        "label": "Conto alla rovescia"
+      }
+    }
+  },
+  "adBreak": {
+    "line": {
+      "start": "Inizia una pausa pubblicitaria",
+      "minimum": "Inizia una pausa pubblicitaria di {length}+"
+    },
+    "label": "Inizia pausa pubblicitaria",
+    "summary": "Inizia una pausa pubblicitaria nella tua live",
+    "field": {
+      "startedBy": {
+        "label": "Avviata da",
+        "option": { "any": "Qualsiasi", "automatic": "Automatica", "manual": "Manuale" }
+      },
+      "minLength": { "label": "Durata minima", "range": "Usa da 30 secondi a 3 minuti." }
+    }
+  },
+  "channelUpdate": {
+    "line": "La categoria cambia in {category}",
+    "label": "Titolo o categoria cambiati",
+    "summary": "Il titolo o la categoria della live cambiano",
+    "field": {
+      "category": { "label": "Categoria", "placeholder": "Just Chatting", "hint": "Lascia vuoto per qualsiasi categoria." }
+    }
+  },
+  "timer": {
+    "line": "Ogni {amount}",
+    "label": "Ogni pochi minuti",
+    "summary": "Si esegue con un timer ripetitivo",
+    "field": {
+      "every": { "label": "Ogni", "range": "Usa da 1 minuto a 24 ore." },
+      "jitter": { "label": "Extra casuale", "range": "Usa da 0 secondi a 1 ora." },
+      "chatLines": { "label": "Messaggi in chat dall'ultima esecuzione", "hint": "Usa 0 per eseguire indipendentemente dall'attività in chat." },
+      "offline": { "label": "Anche quando sei offline" }
+    }
+  },
+  "manual": {
+    "label": "Avvio manuale",
+    "summary": "Si avvia dal pulsante Esegui ora o da un altro strumento tramite il nome della ricetta"
+  },
+  "unbanRequest": {
+    "label": "Richiesta di unban",
+    "summary": "Uno spettatore chiede di essere sbannato"
+  }
+}

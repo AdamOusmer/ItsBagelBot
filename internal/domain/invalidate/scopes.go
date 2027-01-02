@@ -3,7 +3,7 @@
 
 package invalidate
 
-type Scope = string
+type Scope string
 
 const LoyaltyFreezeMarker = "freeze"
 
@@ -11,7 +11,6 @@ const (
 	ScopeStatus          Scope = "status"
 	ScopeGrant           Scope = "grant"
 	ScopeLocale          Scope = "locale"
-	ScopeCursor          Scope = "cursor"
 	ScopeUser            Scope = "user"
 	ScopeUserProjection  Scope = "user-projection"
 	ScopeRename          Scope = "rename"

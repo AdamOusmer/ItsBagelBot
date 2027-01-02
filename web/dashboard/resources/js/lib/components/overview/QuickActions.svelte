@@ -2,37 +2,36 @@
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
-  import Heading from '@bagel/ui/svelte/Heading.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
 
   const { t } = getI18n();
 </script>
 
-<section class="ov-quick" aria-labelledby="ov-quick-h">
-  <Heading level={6} as="h2" variant="title" id="ov-quick-h">{t('overview.quickHeading')}</Heading>
+<nav aria-label={t('overview.quickHeading')}>
   <div class="ov-quick__row">
-    <ButtonLink href="/commands" variant="primary">{t('overview.quickNewCommand')}</ButtonLink>
-    <ButtonLink href="/modules" variant="secondary">{t('overview.quickModules')}</ButtonLink>
-    <ButtonLink href="/songqueue" variant="secondary">{t('nav.songqueue')}</ButtonLink>
+    <ButtonLink href="/commands" variant="primary"><bb-fit>{t('overview.quickNewCommand')}</bb-fit></ButtonLink>
+    <ButtonLink href="/modules" variant="secondary"><bb-fit>{t('overview.quickModules')}</bb-fit></ButtonLink>
+    <ButtonLink href="/songqueue" variant="secondary"><bb-fit>{t('nav.songqueue')}</bb-fit></ButtonLink>
   </div>
-</section>
+</nav>
 
 <style>
-  .ov-quick {
-    display: grid;
-    gap: 12px;
-    margin-bottom: var(--row-gap);
-  }
   .ov-quick__row {
     --btn-min-h: 44px;
-    display: flex;
-    align-items: center;
+    --btn-w: 100%;
+    --btn-justify: center;
+    --btn-pad: 0 10px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, .9fr);
+    max-width: 510px;
     gap: 8px;
-    flex-wrap: wrap;
   }
-  @media (max-width: 480px) {
+  @container (max-width: 450px) {
     .ov-quick__row {
-      --btn-w: 100%;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .ov-quick__row > :global(:first-child) {
+      grid-column: 1 / -1;
     }
   }
 </style>

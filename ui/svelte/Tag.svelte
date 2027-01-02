@@ -8,6 +8,7 @@
   import type { TagTone } from '../lib/tone';
 
   type Own = {
+    logo?: { src: string; alt: string };
     tone?: TagTone;
     bare?: boolean;
     literal?: boolean;
@@ -21,6 +22,7 @@
   };
 
   let {
+    logo,
     tone = undefined,
     bare = false,
     literal = false,
@@ -52,5 +54,5 @@
   >{#if mark}<i
       class="bb-mark{mark === 'solid' ? '' : ` bb-mark--${mark}`}"
       aria-hidden="true"
-    ></i>{/if}{@render children()}{#if sweep}<i class="bb-sweep" aria-hidden="true"></i>{/if}</svelte:element
+    ></i>{/if}{#if logo}<img class="bb-tag__logo" src={logo.src} alt={logo.alt} title={logo.alt} width="16" height="16" />{/if}{@render children()}{#if sweep}<i class="bb-sweep" aria-hidden="true"></i>{/if}</svelte:element
 >

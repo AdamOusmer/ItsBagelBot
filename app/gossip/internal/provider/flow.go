@@ -29,7 +29,7 @@ func Account(req gossiprpc.Request) (ID, string) {
 	if a == "" {
 		return ID{}, "missing account"
 	}
-	return ID{Display: a, Key: strings.ToLower(a)}, ""
+	return ID{Display: a, Key: core.CacheID(a)}, ""
 }
 
 func Channel(req gossiprpc.Request) (ID, string) {
@@ -166,11 +166,8 @@ func (r replier) failure(id ID, err error) any {
 		logFriendly(r.log, r.ref, id, friendly)
 		return r.spec.reply(id.Display, msg)
 	}
-	r.log.Warn("gossip fetch failed",
-		zap.String("provider", r.ref.provider),
-		zap.String("endpoint", r.ref.endpoint),
-		zap.String("id", id.Display),
-		zap.Error(err))
+	r.log.With(core.RouteFields(r.ref.provider, r.ref.endpoint)...).
+		Warn("gossip fetch failed", append(core.ErrorFields(err), zap.String("id", id.Display))...)
 	return r.spec.reply(id.Display, r.fallback)
 }
 
@@ -182,9 +179,7 @@ func logFriendly(log *zap.Logger, ref endpointRef, id ID, friendly *core.Upstrea
 	case 400, 404:
 		return
 	}
-	log.Warn("gossip upstream denial",
-		zap.String("provider", ref.provider),
-		zap.String("endpoint", ref.endpoint),
+	log.With(core.RouteFields(ref.provider, ref.endpoint)...).Warn("gossip upstream denial",
 		zap.String("id", id.Display),
 		zap.Int("status", friendly.Status),
 		zap.String("upstream_message", friendly.Message),

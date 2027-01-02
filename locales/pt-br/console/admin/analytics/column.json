@@ -80,5 +80,12 @@
   "month": "Mês",
   "via": "Origem",
   "started": "Logins iniciados",
-  "signup": "Novas contas"
+  "signup": "Novas contas",
+  "overlay": "Overlay",
+  "minutes": "Minutos",
+  "opens": "Aberturas",
+  "shows": "Exibições do selo",
+  "adds": "Adicionados",
+  "removes": "Removidos",
+  "restyles": "Estilo alterado"
 }

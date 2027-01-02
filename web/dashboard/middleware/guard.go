@@ -12,11 +12,11 @@ import (
 	"go.laravel.com/web"
 
 	"ItsBagelBot/pkg/catalog"
-	"ItsBagelBot/web/dashboard/kit"
-	"ItsBagelBot/web/dashboard/platform/forms"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/rpc"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/platform/gate"
-	"ItsBagelBot/web/dashboard/platform/rpc"
-	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -26,10 +26,6 @@ const delegateExit = "/delegate/exit"
 
 func isPublicPath(path string) bool {
 	return slices.ContainsFunc(publicPrefixes, func(prefix string) bool { return path == prefix || strings.HasPrefix(path, prefix+"/") })
-}
-
-func see(location string) *web.Response {
-	return web.Redirect(location).WithStatus(http.StatusSeeOther)
 }
 
 type accountChecks struct {
@@ -77,11 +73,11 @@ func reseal(r *web.Request, s *session.Session, sections []string) {
 
 func guardDelegateBoard(r *web.Request, svc *services.Services, s *session.Session) *web.Response {
 	if svc.IsBanned(r.Context(), s.DelegateOf) {
-		return see(delegateExit)
+		return forms.SeeOther(delegateExit)
 	}
 	grant, err := svc.FindGrant(r.Context(), s.UserID, s.DelegateOf)
 	if err == nil && grant == nil {
-		return see(delegateExit)
+		return forms.SeeOther(delegateExit)
 	}
 	if grant != nil {
 		reseal(r, s, grant.Sections)
@@ -97,15 +93,29 @@ func moduleBlocked(r *web.Request, svc *services.Services, s *session.Session) b
 	return gate.ModuleLocked(r.Context(), svc, s, def)
 }
 
+func boardChanged(r *web.Request, s *session.Session) bool {
+	effective := s.EffectiveID()
+	if board := r.Header.Get("X-Dashboard-Board"); board != "" && board != effective {
+		return true
+	}
+	if r.Method != http.MethodPost || r.URL.Path != "/billing" {
+		return false
+	}
+	board := r.URL.Query().Get("board")
+	return board != "" && board != effective
+}
+
 func guarded(r *web.Request, svc *services.Services, s *session.Session) *web.Response {
+	if boardChanged(r, s) {
+		body := map[string]any{"ok": false, "code": "board_changed", "error": Translate(r, "common.boardChanged")}
+		if !readOnly(r) {
+			return forms.Fail(r, http.StatusConflict, body)
+		}
+		return web.JSON(body).WithStatus(http.StatusConflict)
+	}
 	if slug := checkAccount(r, svc, s).slug(); slug != "" {
 		session.Clear(r)
-		return see("/login?e=" + slug)
-	}
-	if board := r.Header.Get("X-Dashboard-Board"); board != "" && board != s.EffectiveID() {
-		return forms.Fail(r, http.StatusConflict, map[string]any{
-			"ok": false, "code": "board_changed", "error": Translate(r, "common.boardChanged"),
-		})
+		return forms.SeeOther("/login?e=" + slug)
 	}
 	if s.DelegateOf != "" && r.URL.Path != delegateExit {
 		return guardDelegateBoard(r, svc, s)
@@ -135,9 +145,9 @@ func delegateScope(s *session.Session, path string) *web.Response {
 		return nil
 	}
 	if len(allowed) > 0 {
-		return see(allowed[0])
+		return forms.SeeOther(allowed[0])
 	}
-	return see(delegateExit)
+	return forms.SeeOther(delegateExit)
 }
 
 func DelegateScope() web.Middleware {
@@ -150,16 +160,7 @@ func DelegateScope() web.Middleware {
 			return refused
 		}
 		if moduleBlocked(r, services.From(r.Context()), current) {
-			return see("/modules")
-		}
-		return next(r)
-	})
-}
-
-func RequireAlpha() web.Middleware {
-	return web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
-		if !gate.BroadcasterAlpha(r.Context(), services.From(r.Context()), session.Current(r)) {
-			return web.Abort(http.StatusNotFound)
+			return forms.SeeOther("/modules")
 		}
 		return next(r)
 	})

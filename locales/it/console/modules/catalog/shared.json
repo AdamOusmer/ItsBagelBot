@@ -1,0 +1,6 @@
+{
+  "linkedOnly": {
+    "label": "Cerca solo il mio account collegato",
+    "help": "Quando è attivo, gli spettatori non possono indicare altri giocatori: ogni comando mostra il tuo account collegato (o il tuo nome Twitch se nessuno è collegato) e ogni nome scritto viene ignorato senza risposta in chat. Spento di default."
+  }
+}

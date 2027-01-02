@@ -224,20 +224,6 @@ func (_c *UserCreate) SetNillableLocale(v *string) *UserCreate {
 	return _c
 }
 
-// SetCustomCursor sets the "custom_cursor" field.
-func (_c *UserCreate) SetCustomCursor(v bool) *UserCreate {
-	_c.mutation.SetCustomCursor(v)
-	return _c
-}
-
-// SetNillableCustomCursor sets the "custom_cursor" field if the given value is not nil.
-func (_c *UserCreate) SetNillableCustomCursor(v *bool) *UserCreate {
-	if v != nil {
-		_c.SetCustomCursor(*v)
-	}
-	return _c
-}
-
 // SetCommandsPageHidden sets the "commands_page_hidden" field.
 func (_c *UserCreate) SetCommandsPageHidden(v bool) *UserCreate {
 	_c.mutation.SetCommandsPageHidden(v)
@@ -360,6 +346,20 @@ func (_c *UserCreate) SetSubscriptionPaymentFailed(v bool) *UserCreate {
 func (_c *UserCreate) SetNillableSubscriptionPaymentFailed(v *bool) *UserCreate {
 	if v != nil {
 		_c.SetSubscriptionPaymentFailed(*v)
+	}
+	return _c
+}
+
+// SetStaffPaidUntil sets the "staff_paid_until" field.
+func (_c *UserCreate) SetStaffPaidUntil(v time.Time) *UserCreate {
+	_c.mutation.SetStaffPaidUntil(v)
+	return _c
+}
+
+// SetNillableStaffPaidUntil sets the "staff_paid_until" field if the given value is not nil.
+func (_c *UserCreate) SetNillableStaffPaidUntil(v *time.Time) *UserCreate {
+	if v != nil {
+		_c.SetStaffPaidUntil(*v)
 	}
 	return _c
 }
@@ -746,10 +746,6 @@ func (_c *UserCreate) defaults() error {
 		v := user.DefaultLocale
 		_c.mutation.SetLocale(v)
 	}
-	if _, ok := _c.mutation.CustomCursor(); !ok {
-		v := user.DefaultCustomCursor
-		_c.mutation.SetCustomCursor(v)
-	}
 	if _, ok := _c.mutation.CommandsPageHidden(); !ok {
 		v := user.DefaultCommandsPageHidden
 		_c.mutation.SetCommandsPageHidden(v)
@@ -879,9 +875,6 @@ func (_c *UserCreate) check() error {
 		if err := user.LocaleValidator(v); err != nil {
 			return &ValidationError{Name: "locale", err: fmt.Errorf(`ent: validator failed for field "User.locale": %w`, err)}
 		}
-	}
-	if _, ok := _c.mutation.CustomCursor(); !ok {
-		return &ValidationError{Name: "custom_cursor", err: errors.New(`ent: missing required field "User.custom_cursor"`)}
 	}
 	if _, ok := _c.mutation.CommandsPageHidden(); !ok {
 		return &ValidationError{Name: "commands_page_hidden", err: errors.New(`ent: missing required field "User.commands_page_hidden"`)}
@@ -1037,10 +1030,6 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 		_spec.SetField(user.FieldLocale, field.TypeString, value)
 		_node.Locale = value
 	}
-	if value, ok := _c.mutation.CustomCursor(); ok {
-		_spec.SetField(user.FieldCustomCursor, field.TypeBool, value)
-		_node.CustomCursor = value
-	}
 	if value, ok := _c.mutation.CommandsPageHidden(); ok {
 		_spec.SetField(user.FieldCommandsPageHidden, field.TypeBool, value)
 		_node.CommandsPageHidden = value
@@ -1076,6 +1065,10 @@ func (_c *UserCreate) createSpec() (*User, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.SubscriptionPaymentFailed(); ok {
 		_spec.SetField(user.FieldSubscriptionPaymentFailed, field.TypeBool, value)
 		_node.SubscriptionPaymentFailed = value
+	}
+	if value, ok := _c.mutation.StaffPaidUntil(); ok {
+		_spec.SetField(user.FieldStaffPaidUntil, field.TypeTime, value)
+		_node.StaffPaidUntil = &value
 	}
 	if value, ok := _c.mutation.BillingEventAt(); ok {
 		_spec.SetField(user.FieldBillingEventAt, field.TypeTime, value)
@@ -1549,18 +1542,6 @@ func (u *UserUpsert) UpdateLocale() *UserUpsert {
 	return u
 }
 
-// SetCustomCursor sets the "custom_cursor" field.
-func (u *UserUpsert) SetCustomCursor(v bool) *UserUpsert {
-	u.Set(user.FieldCustomCursor, v)
-	return u
-}
-
-// UpdateCustomCursor sets the "custom_cursor" field to the value that was provided on create.
-func (u *UserUpsert) UpdateCustomCursor() *UserUpsert {
-	u.SetExcluded(user.FieldCustomCursor)
-	return u
-}
-
 // SetCommandsPageHidden sets the "commands_page_hidden" field.
 func (u *UserUpsert) SetCommandsPageHidden(v bool) *UserUpsert {
 	u.Set(user.FieldCommandsPageHidden, v)
@@ -1684,6 +1665,24 @@ func (u *UserUpsert) SetSubscriptionPaymentFailed(v bool) *UserUpsert {
 // UpdateSubscriptionPaymentFailed sets the "subscription_payment_failed" field to the value that was provided on create.
 func (u *UserUpsert) UpdateSubscriptionPaymentFailed() *UserUpsert {
 	u.SetExcluded(user.FieldSubscriptionPaymentFailed)
+	return u
+}
+
+// SetStaffPaidUntil sets the "staff_paid_until" field.
+func (u *UserUpsert) SetStaffPaidUntil(v time.Time) *UserUpsert {
+	u.Set(user.FieldStaffPaidUntil, v)
+	return u
+}
+
+// UpdateStaffPaidUntil sets the "staff_paid_until" field to the value that was provided on create.
+func (u *UserUpsert) UpdateStaffPaidUntil() *UserUpsert {
+	u.SetExcluded(user.FieldStaffPaidUntil)
+	return u
+}
+
+// ClearStaffPaidUntil clears the value of the "staff_paid_until" field.
+func (u *UserUpsert) ClearStaffPaidUntil() *UserUpsert {
+	u.SetNull(user.FieldStaffPaidUntil)
 	return u
 }
 
@@ -2175,20 +2174,6 @@ func (u *UserUpsertOne) UpdateLocale() *UserUpsertOne {
 	})
 }
 
-// SetCustomCursor sets the "custom_cursor" field.
-func (u *UserUpsertOne) SetCustomCursor(v bool) *UserUpsertOne {
-	return u.Update(func(s *UserUpsert) {
-		s.SetCustomCursor(v)
-	})
-}
-
-// UpdateCustomCursor sets the "custom_cursor" field to the value that was provided on create.
-func (u *UserUpsertOne) UpdateCustomCursor() *UserUpsertOne {
-	return u.Update(func(s *UserUpsert) {
-		s.UpdateCustomCursor()
-	})
-}
-
 // SetCommandsPageHidden sets the "commands_page_hidden" field.
 func (u *UserUpsertOne) SetCommandsPageHidden(v bool) *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
@@ -2333,6 +2318,27 @@ func (u *UserUpsertOne) SetSubscriptionPaymentFailed(v bool) *UserUpsertOne {
 func (u *UserUpsertOne) UpdateSubscriptionPaymentFailed() *UserUpsertOne {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateSubscriptionPaymentFailed()
+	})
+}
+
+// SetStaffPaidUntil sets the "staff_paid_until" field.
+func (u *UserUpsertOne) SetStaffPaidUntil(v time.Time) *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.SetStaffPaidUntil(v)
+	})
+}
+
+// UpdateStaffPaidUntil sets the "staff_paid_until" field to the value that was provided on create.
+func (u *UserUpsertOne) UpdateStaffPaidUntil() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateStaffPaidUntil()
+	})
+}
+
+// ClearStaffPaidUntil clears the value of the "staff_paid_until" field.
+func (u *UserUpsertOne) ClearStaffPaidUntil() *UserUpsertOne {
+	return u.Update(func(s *UserUpsert) {
+		s.ClearStaffPaidUntil()
 	})
 }
 
@@ -3019,20 +3025,6 @@ func (u *UserUpsertBulk) UpdateLocale() *UserUpsertBulk {
 	})
 }
 
-// SetCustomCursor sets the "custom_cursor" field.
-func (u *UserUpsertBulk) SetCustomCursor(v bool) *UserUpsertBulk {
-	return u.Update(func(s *UserUpsert) {
-		s.SetCustomCursor(v)
-	})
-}
-
-// UpdateCustomCursor sets the "custom_cursor" field to the value that was provided on create.
-func (u *UserUpsertBulk) UpdateCustomCursor() *UserUpsertBulk {
-	return u.Update(func(s *UserUpsert) {
-		s.UpdateCustomCursor()
-	})
-}
-
 // SetCommandsPageHidden sets the "commands_page_hidden" field.
 func (u *UserUpsertBulk) SetCommandsPageHidden(v bool) *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
@@ -3177,6 +3169,27 @@ func (u *UserUpsertBulk) SetSubscriptionPaymentFailed(v bool) *UserUpsertBulk {
 func (u *UserUpsertBulk) UpdateSubscriptionPaymentFailed() *UserUpsertBulk {
 	return u.Update(func(s *UserUpsert) {
 		s.UpdateSubscriptionPaymentFailed()
+	})
+}
+
+// SetStaffPaidUntil sets the "staff_paid_until" field.
+func (u *UserUpsertBulk) SetStaffPaidUntil(v time.Time) *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.SetStaffPaidUntil(v)
+	})
+}
+
+// UpdateStaffPaidUntil sets the "staff_paid_until" field to the value that was provided on create.
+func (u *UserUpsertBulk) UpdateStaffPaidUntil() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.UpdateStaffPaidUntil()
+	})
+}
+
+// ClearStaffPaidUntil clears the value of the "staff_paid_until" field.
+func (u *UserUpsertBulk) ClearStaffPaidUntil() *UserUpsertBulk {
+	return u.Update(func(s *UserUpsert) {
+		s.ClearStaffPaidUntil()
 	})
 }
 

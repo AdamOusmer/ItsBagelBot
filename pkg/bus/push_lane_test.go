@@ -274,3 +274,19 @@ func TestPushConsumerDeletionDoesNotSend409ToDeliverSubject(t *testing.T) {
 		}
 	})
 }
+
+func TestPushReconnectRebuildsBeforePeriodicCheck(t *testing.T) {
+	forPushStreams(t, func(t *testing.T, f pushFixture) {
+		t.Setenv("NATS_PULL_ACK_WAIT", "60s")
+		sub, inbox := f.open(t)
+		nc := f.pushMember(sub).nc
+		f.deleteTestDurable(t, f.pushName())
+		require.NoError(t, nc.ForceReconnect())
+		require.Eventually(t, func() bool {
+			info, err := f.lookup(t, f.pushName())
+			return err == nil && info != nil && nc.IsConnected()
+		}, 3*time.Second, 25*time.Millisecond)
+		f.publishIDs(t, 0, 1)
+		ackIDs(t, inbox, 0, 1)
+	})
+}

@@ -6,10 +6,12 @@ package rpc
 import (
 	"context"
 	"slices"
+	"strconv"
 	"time"
 
 	"ItsBagelBot/app/db/overlays/assets"
 	"ItsBagelBot/app/db/overlays/repository"
+	"ItsBagelBot/internal/domain/overlays"
 	domainrpc "ItsBagelBot/internal/domain/rpc"
 	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
 	"ItsBagelBot/pkg/bus"
@@ -50,9 +52,20 @@ func SubscribeOwner(w Wiring) error {
 
 func (w Wiring) ownerLookup(ctx context.Context, req overlaysrpc.OwnerPoweredByTokenRequest) overlaysrpc.OwnerPoweredReply {
 	if req.TokenHash != "" {
-		return w.ownerUnified(ctx, req.TokenHash)
+		return unifiedOf(w.Repo.OverlayByHash(ctx, req.TokenHash))
+	}
+	if req.Template != "" {
+		return w.ownerTemplate(ctx, req)
 	}
 	return ownerOf(w.Repo.ByToken(ctx, req.Token))
+}
+
+func (w Wiring) ownerTemplate(ctx context.Context, req overlaysrpc.OwnerPoweredByTokenRequest) overlaysrpc.OwnerPoweredReply {
+	userID, err := strconv.ParseUint(req.UserID, 10, 64)
+	if err != nil {
+		return overlaysrpc.OwnerPoweredReply{Refusal: refusal(repository.ErrNotFound)}
+	}
+	return unifiedOf(w.Repo.OverlayByOwner(ctx, userID, overlays.Template(req.Template)))
 }
 
 func viewOf(overlay overlaysrpc.PoweredOverlay, err error) overlaysrpc.PoweredView {

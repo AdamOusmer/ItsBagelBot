@@ -4,6 +4,7 @@
 import { router } from '@inertiajs/svelte';
 import { componentForPath, isPagePath } from './routes';
 import { samePage } from './navigation';
+import { updated } from './state.svelte';
 
 export type ComponentPreloader = (component: string) => Promise<unknown>;
 
@@ -62,12 +63,13 @@ function onClick(event: MouseEvent): void {
   event.preventDefault();
   router.visit(url.href, {
     replace: anchor.hasAttribute('data-sveltekit-replacestate'),
-    preserveScroll: anchor.hasAttribute('data-sveltekit-noscroll'),
+    preserveScroll: anchor.closest('[data-sveltekit-noscroll]') !== null,
     preserveState: samePage
   });
 }
 
 function preload(target: EventTarget | null): void {
+  if (updated.current) return;
   const anchor = anchorOf(target);
   if (!anchor || option(anchor, 'data-sveltekit-preload-data') === 'off') return;
   const url = pageURL(anchor);
@@ -89,9 +91,17 @@ function onPress(event: Event): void {
 
 export function interceptLinks(preloadPage: ComponentPreloader): void {
   preloadComponent = preloadPage;
-  document.addEventListener('click', onClick);
-  document.addEventListener('mouseover', onHover);
-  document.addEventListener('focusin', onHover);
-  document.addEventListener('mousedown', onPress);
-  document.addEventListener('touchstart', onPress, { passive: true });
+  const listeners = new AbortController();
+  const { signal } = listeners;
+  // A failed stylesheet preload stays cached in the document, so the next link must load a fresh one.
+  addEventListener('vite:preloadError', () => {
+    clearTimeout(hoverTimer);
+    listeners.abort();
+  }, { once: true });
+  document.addEventListener('click', onClick, { signal });
+  if (document.body.dataset.sveltekitPreloadData === 'off') return;
+  document.addEventListener('mouseover', onHover, { signal });
+  document.addEventListener('focusin', onHover, { signal });
+  document.addEventListener('mousedown', onPress, { signal });
+  document.addEventListener('touchstart', onPress, { passive: true, signal });
 }

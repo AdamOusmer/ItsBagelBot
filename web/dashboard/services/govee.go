@@ -9,13 +9,15 @@ import (
 	"strings"
 	"time"
 
+	"ItsBagelBot/internal/domain/invalidate"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	goveerpc "ItsBagelBot/internal/domain/rpc/govee"
+	contract "ItsBagelBot/internal/domain/rpc/projection"
 	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 
-	"ItsBagelBot/web/dashboard/platform/fabric"
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/platform/fabric"
+	"ItsBagelBot/web/console/platform/rpc"
 )
 
 const (
@@ -74,6 +76,7 @@ type GoveeGroup struct {
 type GoveeView struct {
 	Enabled    bool           `json:"enabled"`
 	KeyPresent bool           `json:"keyPresent"`
+	KeyUnknown bool           `json:"keyUnknown"`
 	Bindings   []GoveeBinding `json:"bindings"`
 	Groups     []GoveeGroup   `json:"groups"`
 }
@@ -233,9 +236,16 @@ type GoveeStore struct {
 
 func (s *Services) GoveeStore(userID string) *GoveeStore { return &GoveeStore{svc: s, userID: userID} }
 
-func (g *GoveeStore) keyPresent(ctx context.Context) bool {
+func (g *GoveeStore) keyStatus(ctx context.Context) (present, unknown bool) {
 	reply, err := rpc.Request[goveerpc.KeyStatusReply](ctx, g.svc.RPC, rpc.Call{Subject: g.svc.Config.Subjects.GoveeKey + ".status", Body: goveerpc.KeyStatusRequest{UserID: g.userID}, Timeout: goveeKeyTimeout})
-	return err == nil && reply.Present
+	if err != nil {
+		return false, true
+	}
+	return reply.Present, false
+}
+
+func goveeViewOf(blob ModuleBlob) GoveeView {
+	return GoveeView{Enabled: blob.Enabled, Bindings: readBindings(blob.Configs), Groups: readGroups(blob.Configs)}
 }
 
 func (g *GoveeStore) Read(ctx context.Context) (GoveeView, error) {
@@ -243,17 +253,22 @@ func (g *GoveeStore) Read(ctx context.Context) (GoveeView, error) {
 	if err != nil {
 		return GoveeView{}, err
 	}
-	return GoveeView{Enabled: blob.Enabled, KeyPresent: g.keyPresent(ctx), Bindings: readBindings(blob.Configs), Groups: readGroups(blob.Configs)}, nil
+	view := goveeViewOf(blob)
+	view.KeyPresent, view.KeyUnknown = g.keyStatus(ctx)
+	return view, nil
 }
 
-func (g *GoveeStore) writeConfig(ctx context.Context, view GoveeView) error {
-	_, err := g.svc.PatchModule(ctx, ModulePatch{
-		UserID:    g.userID,
-		Name:      catalog.ModGovee,
-		IsEnabled: view.Enabled,
-		Partial:   map[string]any{"bindings": view.Bindings, "groups": view.Groups},
+func (g *GoveeStore) stored(ctx context.Context) (GoveeView, error) {
+	rows, err := g.svc.ListModulesForEditing(ctx, g.userID)
+	return goveeViewOf(ModuleBlobFromRows(rows, catalog.ModGovee)), err
+}
+
+func (g *GoveeStore) editConfig(ctx context.Context, edit func(*GoveeView)) error {
+	return g.svc.editModule(ctx, g.userID, catalog.ModGovee, func(rows []contract.ModuleView) (ModulePatch, error) {
+		view := goveeViewOf(ModuleBlobFromRows(rows, catalog.ModGovee))
+		edit(&view)
+		return ModulePatch{IsEnabled: view.Enabled, Partial: map[string]any{"bindings": view.Bindings, "groups": view.Groups}}, nil
 	})
-	return err
 }
 
 func (g *GoveeStore) mutateKey(ctx context.Context, verb string, body any) (GoveeKeyResult, error) {
@@ -261,12 +276,12 @@ func (g *GoveeStore) mutateKey(ctx context.Context, verb string, body any) (Gove
 	if err != nil || reply.Error != "" {
 		return GoveeKeyResult{Error: reply.Error}, err
 	}
-	g.svc.Fabric.Broadcast(ctx, "modules", g.userID)
+	g.svc.Fabric.Broadcast(ctx, invalidate.ScopeModules, g.userID)
 	return GoveeKeyResult{}, nil
 }
 
-func (g *GoveeStore) keyWorks(ctx context.Context) string {
-	reply, err := rpc.Reply[gossiprpc.GoveeDevicesReply](ctx, g.svc.RPC, rpc.Call{Subject: g.svc.Config.Subjects.Gossip + ".govee.devices", Body: gossiprpc.Request{ChannelID: g.userID, Fresh: true}, Timeout: goveeListTimeout})
+func (g *GoveeStore) keyWorks(ctx context.Context, key string) string {
+	reply, err := rpc.Reply[gossiprpc.GoveeDevicesReply](ctx, g.svc.RPC, rpc.Call{Subject: g.svc.Config.Subjects.Gossip + ".govee.devices", Body: gossiprpc.Request{ChannelID: g.userID, GoveeKey: key, Fresh: true}, Timeout: goveeListTimeout})
 	switch {
 	case err != nil:
 		return Unreachable
@@ -279,15 +294,15 @@ func (g *GoveeStore) keyWorks(ctx context.Context) string {
 }
 
 func (g *GoveeStore) SetKey(ctx context.Context, key string) (GoveeKeyResult, error) {
+	check := g.keyWorks(ctx, key)
+	if check == "rejected" {
+		return GoveeKeyResult{Code: KeyInvalid}, nil
+	}
 	set, err := g.mutateKey(ctx, "set", goveerpc.KeySetRequest{UserID: g.userID, Key: key})
 	if err != nil || !set.OK() {
 		return set, err
 	}
-	switch g.keyWorks(ctx) {
-	case "rejected":
-		_, err := g.ClearKey(ctx)
-		return GoveeKeyResult{Code: KeyInvalid}, err
-	case Unreachable:
+	if check == Unreachable {
 		return GoveeKeyResult{Code: KeyUnchecked}, nil
 	}
 	return GoveeKeyResult{}, nil
@@ -347,7 +362,7 @@ func goveeRefusal(message string, keyRejected bool) *lookupError {
 }
 
 func (g *GoveeStore) ListDevices(ctx context.Context) GoveeDeviceList {
-	devices, err := cachedList(ctx, g.svc, "govee-devices:"+g.userID, func(ctx context.Context) ([]gossiprpc.GoveeDevice, *lookupError, error) {
+	devices, err := cachedList(ctx, g.svc, fabric.FamilyGoveeDevices.Key(g.userID), func(ctx context.Context) ([]gossiprpc.GoveeDevice, *lookupError, error) {
 		reply, err := rpc.Reply[gossiprpc.GoveeDevicesReply](ctx, g.svc.RPC, rpc.Call{Subject: g.svc.Config.Subjects.Gossip + ".govee.devices", Body: gossiprpc.Request{ChannelID: g.userID}, Timeout: goveeListTimeout})
 		return reply.Devices, goveeRefusal(reply.Error, reply.KeyRejected), err
 	})
@@ -362,7 +377,7 @@ func (g *GoveeStore) ListDevices(ctx context.Context) GoveeDeviceList {
 }
 
 func (g *GoveeStore) ListScenes(ctx context.Context, target GoveeTarget) GoveeScenesResult {
-	key := "govee-scenes:" + g.userID + ":" + target.SKU + "|" + target.Device
+	key := fabric.FamilyGoveeScenes.Key(g.userID) + ":" + target.SKU + "|" + target.Device
 	scenes, err := cachedList(ctx, g.svc, key, func(ctx context.Context) ([]gossiprpc.GoveeScene, *lookupError, error) {
 		request := gossiprpc.Request{ChannelID: g.userID, Device: target.Device, SKU: target.SKU}
 		reply, err := rpc.Reply[gossiprpc.GoveeScenesReply](ctx, g.svc.RPC, rpc.Call{Subject: g.svc.Config.Subjects.Gossip + ".govee.scenes", Body: request, Timeout: goveeListTimeout})

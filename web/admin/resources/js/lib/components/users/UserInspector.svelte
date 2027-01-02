@@ -25,12 +25,14 @@
   import UserInspectorActions from './UserInspectorActions.svelte';
   import UserSupport from './UserSupport.svelte';
   import UserTier from './UserTier.svelte';
+  import { auditActionLabel } from '../audit/audit-kinds';
   import { actionsFor, type UserActionDef } from './user-actions';
-  import { userDates } from './user-dates';
+  import { localDates } from '#lib/local-dates';
   import { stateOf, USER_BADGE_LABEL } from './user-state';
 
   let {
     user,
+    isBot,
     tokenStatus,
     subState,
     viewAsUrl,
@@ -47,6 +49,7 @@
     creatorSubmit
   }: {
     user: AdminUserWire;
+    isBot: boolean;
     tokenStatus: TokenStatus;
     subState: ChannelSubState | null;
     viewAsUrl: string;
@@ -64,16 +67,17 @@
   } = $props();
 
   const { locale, t } = getI18n();
-  const { ago, date } = userDates(locale);
+  const { ago, date } = localDates(locale);
   const state = $derived(stateOf(user));
-  const serviceActions = $derived(actionsFor('service', user, can));
-  const supportActions = $derived(actionsFor('support', user, can));
-  const dangerActions = $derived(actionsFor('danger', user, can));
-  const voiceActions = $derived(actionsFor('voice', user, can));
+  const subject = $derived({ user, isBot, can });
+  const serviceActions = $derived(actionsFor('service', subject));
+  const supportActions = $derived(actionsFor('support', subject));
+  const dangerActions = $derived(actionsFor('danger', subject));
+  const voiceActions = $derived(actionsFor('voice', subject));
   const canMessage = $derived(can('notifications.send'));
   const auditRows = $derived(history?.map((entry) => ({
     id: entry.id,
-    label: `${entry.action} · @${entry.actor_login}`,
+    label: `${auditActionLabel(entry.action, t)} · @${entry.actor_login}`,
     when: ago(entry.created_at),
     outcome: t(entry.ok ? 'admin.audit.outcomeOk' : 'admin.audit.outcomeFailed'),
     tone: statusTone(entry.ok ? 'online' : 'degraded')
@@ -86,29 +90,31 @@
   })) ?? null);
 </script>
 
-<Scroller fill padding="18px" smooth>
+<Scroller fill padding="var(--bb-space-4)" smooth>
   <Stack gap={5} style="max-inline-size: 37rem; margin-inline: auto">
-    <div class="identity">
-      <Bolota name={user.username} size={44} active gate />
-      <div class="identity-name">
-        <Heading level={2} variant="title" title={user.username}>
-          <bb-fit><span data-fit>{user.username}</span></bb-fit>
-        </Heading>
-      </div>
-      <div class="state">
-        <StatePill tone={state}>
-          <span class="state-label"><bb-fit><span data-fit>{t(USER_BADGE_LABEL[state])}</span></bb-fit></span>
-        </StatePill>
-      </div>
-      <ChannelLink login={user.username} label={t('admin.users.channelLink', { login: user.username })} />
-      <div class="identity-meta">
-        <Text size="xs" tone="muted">
-          <bb-fit><span data-fit>{t('admin.users.identityMeta', {
-            id: String(user.id),
-            joined: date(user.created_at),
-            updated: ago(user.updated_at)
-          })}</span></bb-fit>
-        </Text>
+    <div style="container-type: inline-size">
+      <div class="identity">
+        <Bolota name={user.username} size={44} active gate />
+        <div class="identity-name">
+          <Heading level={2} variant="title" title={user.username}>
+            <bb-fit><span data-fit>{user.username}</span></bb-fit>
+          </Heading>
+        </div>
+        <div class="state">
+          <StatePill tone={state}>
+            <span class="state-label"><bb-fit><span data-fit>{t(USER_BADGE_LABEL[state])}</span></bb-fit></span>
+          </StatePill>
+        </div>
+        <ChannelLink login={user.username} label={t('admin.users.channelLink', { login: user.username })} />
+        <div class="identity-meta">
+          <Text size="xs" tone="muted">
+            <bb-fit><span data-fit>{t('admin.users.identityMeta', {
+              id: String(user.id),
+              joined: date(user.created_at),
+              updated: ago(user.updated_at)
+            })}</span></bb-fit>
+          </Text>
+        </div>
       </div>
     </div>
 
@@ -140,10 +146,10 @@
 
     {#if supportActions.length || canMessage}
       {#key user.id}
-        <UserSupport {viewAsUrl} showLink={can('users.impersonate')}>
+        <UserSupport {viewAsUrl} showLink={supportActions.length > 0}>
           <UserInspectorActions actions={supportActions} {user} {busy} {onAction}>
             {#if canMessage}
-              <Button variant="ghost" disabled={busy !== null} onclick={onMessage}>
+              <Button variant="secondary" disabled={busy !== null} onclick={onMessage}>
                 <bb-fit><span data-fit>{t('admin.users.messageCta')}</span></bb-fit>
               </Button>
             {/if}
@@ -175,7 +181,7 @@
 
     {#if dangerActions.length}
       <Stack as="section" gap={2}>
-        <Heading level={3} variant="label">{t('admin.users.dangerTitle')}</Heading>
+        <Heading level={6} as="h3" variant="title">{t('admin.users.dangerTitle')}</Heading>
         <UserInspectorActions actions={dangerActions} {user} {busy} {onAction} />
       </Stack>
     {/if}
@@ -210,7 +216,7 @@
     text-align: center;
   }
 
-  @media (max-width: 380px) {
+  @container (max-width: 20rem) {
     .identity {
       grid-template-columns: auto minmax(0, 1fr) auto;
     }

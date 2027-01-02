@@ -21,22 +21,24 @@ const earnedFenceUser = 17
 
 func TestEarnedMySQLConcurrentDeliveriesShareFence(t *testing.T) {
 	repo, raw, ctx, tx := earnedMySQLFenceFixture(t)
-	require.NoError(t, repo.ApplyEarned(ctx, earnedFenceDelivery("seed", 1)))
+	require.NoError(t, postEarnings(ctx, repo, 1, earnedFenceDelivery("seed", 1)))
 	_, err := tx.Balance.Query().Where(balance.UserID(earnedFenceUser), balance.ViewerID(1)).ForUpdate().Only(ctx)
 	require.NoError(t, err)
 
-	first := submitEarnedFenceDelivery(ctx, repo, earnedFenceDelivery("first", 1))
+	first := submitEarnedFenceDelivery(ctx, repo, 2, earnedFenceDelivery("first", 1))
 	assertPending(t, first)
 	second := earnedFenceDelivery("second", 2)
-	require.NoError(t, repo.ApplyEarned(ctx, second))
+	later := submitEarnedFenceDelivery(ctx, repo, 3, second)
+	assertPending(t, later)
 	require.NoError(t, tx.Commit())
+	require.NoError(t, <-later)
 	require.NoError(t, <-first)
-	assertEarnedFenceTotals(t, raw, earnedFenceTotals{receipts: 3, balances: 2, points: 30})
+	assertEarnedFenceTotals(t, raw, earnedFenceTotals{receipts: 0, balances: 2, points: 30})
 
-	require.NoError(t, repo.ApplyEarned(ctx, second))
+	require.NoError(t, postEarnings(ctx, repo, 3, second))
 	second.Entries[0].Points++
-	require.ErrorIs(t, repo.ApplyEarned(ctx, second), loyaltyrepo.ErrInvalidInput)
-	assertEarnedFenceTotals(t, raw, earnedFenceTotals{receipts: 3, balances: 2, points: 30})
+	require.NoError(t, postEarnings(ctx, repo, 3, second))
+	assertEarnedFenceTotals(t, raw, earnedFenceTotals{receipts: 0, balances: 2, points: 30})
 }
 
 func TestEarnedMySQLDeliveriesWaitForRetirement(t *testing.T) {
@@ -45,29 +47,30 @@ func TestEarnedMySQLDeliveriesWaitForRetirement(t *testing.T) {
 	err := tx.AccountFence.UpdateOneID(earnedFenceUser).SetDeleted(1).Exec(ctx)
 	require.NoError(t, err)
 
-	first := submitEarnedFenceDelivery(ctx, repo, earnedFenceDelivery("first", 1))
-	second := submitEarnedFenceDelivery(ctx, repo, earnedFenceDelivery("second", 2))
+	first := submitEarnedFenceDelivery(ctx, repo, 2, earnedFenceDelivery("first", 1))
+	second := submitEarnedFenceDelivery(ctx, repo, 3, earnedFenceDelivery("second", 2))
 	assertPending(t, first)
 	assertPending(t, second)
 	require.NoError(t, tx.Commit())
 	require.NoError(t, <-first)
 	require.NoError(t, <-second)
-	assertEarnedFenceTotals(t, raw, earnedFenceTotals{receipts: 2})
+	assertEarnedFenceTotals(t, raw, earnedFenceTotals{receipts: 0})
 }
 
-func TestEarnedMySQLConcurrentBalanceOverflowRollsBackReceipt(t *testing.T) {
+func TestEarnedMySQLConcurrentBalanceOverflowRetiresInvalidSequence(t *testing.T) {
 	repo, raw, ctx, tx := earnedMySQLFenceFixture(t)
-	require.NoError(t, repo.ApplyEarned(ctx, earnedFenceDelivery("seed", 1)))
+	require.NoError(t, postEarnings(ctx, repo, 1, earnedFenceDelivery("seed", 1)))
 	err := tx.Balance.Update().Where(balance.UserID(earnedFenceUser), balance.ViewerID(1)).SetWatchSeconds(math.MaxUint64).Exec(ctx)
 	require.NoError(t, err)
 
 	delivery := earnedFenceDelivery("overflow", 1)
 	delivery.Entries[0].WatchSeconds = 1
-	result := submitEarnedFenceDelivery(ctx, repo, delivery)
+	result := submitEarnedFenceDelivery(ctx, repo, 2, delivery)
 	assertPending(t, result)
 	require.NoError(t, tx.Commit())
-	require.ErrorIs(t, <-result, loyaltyrepo.ErrInvalidInput)
-	assertEarnedFenceTotals(t, raw, earnedFenceTotals{receipts: 1, balances: 1, points: 10})
+	require.NoError(t, <-result)
+	require.EqualValues(t, 2, raw.CounterOffset.GetX(t.Context(), data.EarnedSubject(earnedFenceUser)).LastSeq)
+	assertEarnedFenceTotals(t, raw, earnedFenceTotals{receipts: 0, balances: 1, points: 10})
 }
 
 func earnedFenceDelivery(batchID string, viewer uint64) data.LoyaltyEarnedDTO {
@@ -89,9 +92,9 @@ func earnedMySQLFenceFixture(t *testing.T) (*loyaltyrepo.Loyalty, *loyaltyStore,
 	return repo, raw, ctx, tx
 }
 
-func submitEarnedFenceDelivery(ctx context.Context, repo *loyaltyrepo.Loyalty, dto data.LoyaltyEarnedDTO) <-chan error {
+func submitEarnedFenceDelivery(ctx context.Context, repo *loyaltyrepo.Loyalty, seq uint64, dto data.LoyaltyEarnedDTO) <-chan error {
 	done := make(chan error, 1)
-	go func() { done <- repo.ApplyEarned(ctx, dto) }()
+	go func() { done <- postEarnings(ctx, repo, seq, dto) }()
 	return done
 }
 

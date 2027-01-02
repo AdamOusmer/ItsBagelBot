@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/pkg/bus"
@@ -44,7 +45,7 @@ type chatLineInput struct {
 func processChat(t *testing.T, p *Pipeline, in chatLineInput) {
 	t.Helper()
 	body := map[string]any{
-		"type":                chatType,
+		"type":                eventsub.ChatMessage,
 		"lane":                "standard",
 		"broadcaster_user_id": "123",
 		"chatter_user_id":     in.chatter,
@@ -84,11 +85,11 @@ func moderatorNuke(t *testing.T, p *Pipeline, args string) {
 }
 
 func soloChatEnv(chatter, text string) *lane.Envelope {
-	return &lane.Envelope{Type: chatType, BroadcasterUserID: "123", ChatterUserID: chatter, Text: text}
+	return &lane.Envelope{Type: eventsub.ChatMessage, BroadcasterUserID: "123", ChatterUserID: chatter, Text: text}
 }
 
 func cohortChatEnv(chatters []string, text string) *lane.Envelope {
-	env := &lane.Envelope{Type: chatType, BroadcasterUserID: "123", Text: text}
+	env := &lane.Envelope{Type: eventsub.ChatMessage, BroadcasterUserID: "123", Text: text}
 	for _, c := range chatters {
 		env.Senders = append(env.Senders, lane.Sender{ChatterUserID: c})
 	}
@@ -330,4 +331,15 @@ func TestNukeClampsTheRequestedDuration(t *testing.T) {
 			assert.Equal(t, []nukeTimeout{{"111", tc.want, "nuke"}}, nukeTimeouts(t, pub))
 		})
 	}
+}
+
+func TestRecentLogRecordsAfterWrappedEntriesExpire(t *testing.T) {
+	log := NewRecentLog()
+	for _, rec := range fillerRecords(recentRingCap + 8) {
+		log.Record(123, rec.env, rec.at)
+	}
+	now := nukeClockBase.Add(recentTTL + time.Minute)
+	log.Record(123, soloChatEnv("987", "fresh phrase"), now)
+	require.Equal(t, []RecentHit{{UserID: 987}}, log.Sweep(t.Context(), 123, "fresh phrase", now))
+	require.Empty(t, log.Sweep(t.Context(), 123, "filler", now))
 }

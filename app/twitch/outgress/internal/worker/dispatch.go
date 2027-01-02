@@ -5,11 +5,12 @@ package worker
 
 import (
 	"context"
-	"strings"
+
 	"time"
 
 	catalog "ItsBagelBot/internal/domain/analytics"
 	"ItsBagelBot/internal/domain/outgress"
+	"ItsBagelBot/internal/domain/trial"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/monitor"
@@ -19,17 +20,17 @@ import (
 	"go.uber.org/zap"
 )
 
-func (w *Worker) Process(msg *bus.Message) error {
+func (w *Worker) Process(msg *bus.Message) (result error) {
 	ctx := msg.Context()
 	processStarted := time.Now()
-	defer recordStageDuration(ctx, "outgress.total_ms", processStarted)
+	defer func() { recordStageDuration(ctx, stageTotal, processStarted, result != nil) }()
 
 	var payload outgress.Message
 	if !w.decodePayload(ctx, msg.Payload, &payload) {
 		return nil
 	}
 	w.setEventTime(&payload, msg)
-	annotateTxn(ctx, &payload)
+	w.annotateTxn(ctx, &payload)
 	err := w.processDecoded(ctx, &payload, msg.UUID)
 	if err != nil && msg.FinalDelivery() {
 		w.recordExhaustedRewards(ctx, &payload)
@@ -61,9 +62,6 @@ func (w *Worker) processDecoded(ctx context.Context, payload *outgress.Message, 
 	if allowed, err := w.admit(ctx, payload); err != nil || !allowed {
 		return err
 	}
-	if w.rejectTrialOutput(ctx, payload) {
-		return nil
-	}
 
 	if err := w.checkPaused(ctx); err != nil {
 		return err
@@ -71,7 +69,12 @@ func (w *Worker) processDecoded(ctx context.Context, payload *outgress.Message, 
 	if payload.Type == outgress.TypeBatch {
 		return w.processBatchMessage(ctx, payload, uuid)
 	}
-	return w.processPayload(ctx, payload)
+	if w.dropStale(ctx, payload) {
+		return nil
+	}
+	ctx, cancel := w.actionContext(ctx, payload)
+	defer cancel()
+	return w.runAdmitted(ctx, payload)
 }
 
 func (w *Worker) processPayload(ctx context.Context, payload *outgress.Message) error {
@@ -83,9 +86,10 @@ func (w *Worker) processPayload(ctx context.Context, payload *outgress.Message) 
 	if allowed, err := w.admit(ctx, payload); err != nil || !allowed {
 		return err
 	}
-	if w.rejectTrialOutput(ctx, payload) {
-		return nil
-	}
+	return w.runAdmitted(ctx, payload)
+}
+
+func (w *Worker) runAdmitted(ctx context.Context, payload *outgress.Message) error {
 	act, ok := w.actions.Lookup(payload.Type)
 	if !ok {
 		w.log.Error("dropping message with unknown type", zap.String("type", payload.Type))
@@ -104,7 +108,7 @@ func (w *Worker) processPayload(ctx context.Context, payload *outgress.Message) 
 
 // Origin tag only: a trial-membership lookup here would stall every send on a Valkey error.
 func (w *Worker) rejectTrialOutput(ctx context.Context, payload *outgress.Message) bool {
-	if payload.Origin != "trial" {
+	if payload.Origin != trial.Origin {
 		return false
 	}
 	w.logTrialBlocked(payload)
@@ -114,10 +118,14 @@ func (w *Worker) rejectTrialOutput(ctx context.Context, payload *outgress.Messag
 
 func (w *Worker) admit(ctx context.Context, payload *outgress.Message) (bool, error) {
 	allowed, err := w.admitPayload(ctx, payload)
-	if err == nil && !allowed {
-		markDropped(ctx, "admission")
+	if err != nil {
+		return false, err
 	}
-	return allowed, err
+	if !allowed {
+		markDropped(ctx, "admission")
+		return false, nil
+	}
+	return !w.rejectTrialOutput(ctx, payload), nil
 }
 
 const droppedAttribute = "outgress.dropped"
@@ -139,16 +147,24 @@ func (w *Worker) logTrialBlocked(payload *outgress.Message) {
 	w.blocked.Record(payload)
 }
 
+// A reply carries the fence of the job it answers: without one, a channel that ever reconnected gets no reply.
 func (w *Worker) sendBotLine(ctx context.Context, broadcasterID, text string) error {
+	fence := jobFence(ctx)
 	sc, ok := outgress.CutSlash(text)
 	if !ok {
-		return w.sendBotChat(ctx, broadcasterID, text, admissionFence{})
+		return w.sendBotChat(ctx, broadcasterID, text, fence)
 	}
 	msg, err := slashMessage(broadcasterID, sc)
 	if err != nil || msg == nil {
 		return err
 	}
+	msg.AccountCreatedAt, msg.AdmissionGeneration = fence.incarnation, fence.generation
 	return w.processPayload(ctx, msg)
+}
+
+func jobFence(ctx context.Context) admissionFence {
+	fence, _ := ctx.Value(admissionFenceKey{}).(admissionFence)
+	return fence
 }
 
 func slashMessage(broadcasterID string, sc outgress.SlashCommand) (*outgress.Message, error) {
@@ -219,7 +235,7 @@ func (w *Worker) sendBotChat(ctx context.Context, broadcasterID, text string, fe
 func (w *Worker) decodePayload(ctx context.Context, data []byte, payload *outgress.Message) bool {
 	decodeStarted := time.Now()
 	err := decodeMessage(data, payload)
-	recordStageDuration(ctx, "outgress.decode_ms", decodeStarted)
+	recordStageDuration(ctx, stageDecode, decodeStarted, err != nil)
 	if err != nil {
 		w.log.Error("dropping malformed outgress message", zap.Error(err))
 		noticeError(ctx, err)
@@ -228,24 +244,21 @@ func (w *Worker) decodePayload(ctx context.Context, data []byte, payload *outgre
 	return true
 }
 
-func annotateTxn(ctx context.Context, payload *outgress.Message) {
+func (w *Worker) annotateTxn(ctx context.Context, payload *outgress.Message) {
 	txn := newrelic.FromContext(ctx)
 	if txn == nil {
 		return
 	}
-	txn.AddAttribute("node.region", nodeRegion)
-	txn.AddAttribute("node.name", nodeName)
+	txn.AddAttribute("node.region", w.region)
+	txn.AddAttribute("node.name", w.host)
 	txn.AddAttribute("event.type", payload.Type)
-	if payload.Endpoint != "" {
-		endpointPath, _, _ := strings.Cut(payload.Endpoint, "?")
-		txn.AddAttribute("event.endpoint", endpointPath)
-	}
+
 }
 
 func (w *Worker) checkPaused(ctx context.Context) error {
 	pauseStarted := time.Now()
 	paused, err := w.registry.Paused(ctx)
-	recordStageDuration(ctx, "outgress.pause_ms", pauseStarted)
+	recordStageDuration(ctx, stagePause, pauseStarted, err != nil || paused)
 	if err != nil {
 		return err
 	}

@@ -19,6 +19,7 @@ import (
 	"ItsBagelBot/internal/domain/voiceplan"
 	"ItsBagelBot/internal/testdb"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/env/conf"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -68,7 +69,7 @@ func serveVoiceAudit(t *testing.T, h harness) *adminent.Client {
 	open := func(dialect, dsn string) *adminent.Client { return enttest.Open(t, dialect, dsn) }
 	audit := testdb.Open(t, testdb.Name(t.Name()+"_audit"), open)
 	wiring := adminrpc.Wiring{RPCWiring: bus.RPCWiring{NC: h.nc, Log: zap.NewNop()}}
-	require.NoError(t, adminrpc.SubscribeAuditDelivery(wiring, audit, adminauth.AuditDeliverySubject))
+	require.NoError(t, adminrpc.SubscribeAuditDelivery(wiring, audit, conf.AdminAuditAppendSubject.Default()))
 	return audit
 }
 

@@ -51,8 +51,6 @@ type User struct {
 	Status user.Status `json:"status,omitempty"`
 	// Locale holds the value of the "locale" field.
 	Locale string `json:"locale,omitempty"`
-	// CustomCursor holds the value of the "custom_cursor" field.
-	CustomCursor bool `json:"custom_cursor,omitempty"`
 	// CommandsPageHidden holds the value of the "commands_page_hidden" field.
 	CommandsPageHidden bool `json:"commands_page_hidden,omitempty"`
 	// LeaderboardPageHidden holds the value of the "leaderboard_page_hidden" field.
@@ -71,6 +69,8 @@ type User struct {
 	SubscriptionCancelPending bool `json:"subscription_cancel_pending,omitempty"`
 	// SubscriptionPaymentFailed holds the value of the "subscription_payment_failed" field.
 	SubscriptionPaymentFailed bool `json:"subscription_payment_failed,omitempty"`
+	// StaffPaidUntil holds the value of the "staff_paid_until" field.
+	StaffPaidUntil *time.Time `json:"staff_paid_until,omitempty"`
 	// BillingEventAt holds the value of the "billing_event_at" field.
 	BillingEventAt *time.Time `json:"billing_event_at,omitempty"`
 	// BillingEventID holds the value of the "billing_event_id" field.
@@ -214,13 +214,13 @@ func (*User) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case user.FieldEmailEnc, user.FieldLifecycle:
 			values[i] = new([]byte)
-		case user.FieldIsActive, user.FieldLifecycleProjectionPending, user.FieldLifecycleMigrationPending, user.FieldBanned, user.FieldCustomCursor, user.FieldCommandsPageHidden, user.FieldLeaderboardPageHidden, user.FieldSongqueuePageHidden, user.FieldSubscriptionCancelPending, user.FieldSubscriptionPaymentFailed, user.FieldOnboarded, user.FieldSessionReplay, user.FieldTestAccount, user.FieldAlpha:
+		case user.FieldIsActive, user.FieldLifecycleProjectionPending, user.FieldLifecycleMigrationPending, user.FieldBanned, user.FieldCommandsPageHidden, user.FieldLeaderboardPageHidden, user.FieldSongqueuePageHidden, user.FieldSubscriptionCancelPending, user.FieldSubscriptionPaymentFailed, user.FieldOnboarded, user.FieldSessionReplay, user.FieldTestAccount, user.FieldAlpha:
 			values[i] = new(sql.NullBool)
 		case user.FieldID, user.FieldStateRevision, user.FieldGiftsSent:
 			values[i] = new(sql.NullInt64)
 		case user.FieldUsername, user.FieldDisplayName, user.FieldEmail, user.FieldLifecycleState, user.FieldStatus, user.FieldLocale, user.FieldCreatorCode, user.FieldSubscriptionSource, user.FieldSubscriptionRef, user.FieldBillingEventID, user.FieldTermsVersion, user.FieldMarketingStatus:
 			values[i] = new(sql.NullString)
-		case user.FieldDormantAfter, user.FieldLifecycleDueAt, user.FieldNoticeDueAt, user.FieldSubscriptionExpiresAt, user.FieldBillingEventAt, user.FieldMarketingStatusAt, user.FieldCreatedAt, user.FieldUpdatedAt:
+		case user.FieldDormantAfter, user.FieldLifecycleDueAt, user.FieldNoticeDueAt, user.FieldSubscriptionExpiresAt, user.FieldStaffPaidUntil, user.FieldBillingEventAt, user.FieldMarketingStatusAt, user.FieldCreatedAt, user.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -344,12 +344,6 @@ func (_m *User) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Locale = value.String
 			}
-		case user.FieldCustomCursor:
-			if value, ok := values[i].(*sql.NullBool); !ok {
-				return fmt.Errorf("unexpected type %T for field custom_cursor", values[i])
-			} else if value.Valid {
-				_m.CustomCursor = value.Bool
-			}
 		case user.FieldCommandsPageHidden:
 			if value, ok := values[i].(*sql.NullBool); !ok {
 				return fmt.Errorf("unexpected type %T for field commands_page_hidden", values[i])
@@ -406,6 +400,13 @@ func (_m *User) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field subscription_payment_failed", values[i])
 			} else if value.Valid {
 				_m.SubscriptionPaymentFailed = value.Bool
+			}
+		case user.FieldStaffPaidUntil:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field staff_paid_until", values[i])
+			} else if value.Valid {
+				_m.StaffPaidUntil = new(time.Time)
+				*_m.StaffPaidUntil = value.Time
 			}
 		case user.FieldBillingEventAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -616,9 +617,6 @@ func (_m *User) String() string {
 	builder.WriteString("locale=")
 	builder.WriteString(_m.Locale)
 	builder.WriteString(", ")
-	builder.WriteString("custom_cursor=")
-	builder.WriteString(fmt.Sprintf("%v", _m.CustomCursor))
-	builder.WriteString(", ")
 	builder.WriteString("commands_page_hidden=")
 	builder.WriteString(fmt.Sprintf("%v", _m.CommandsPageHidden))
 	builder.WriteString(", ")
@@ -651,6 +649,11 @@ func (_m *User) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("subscription_payment_failed=")
 	builder.WriteString(fmt.Sprintf("%v", _m.SubscriptionPaymentFailed))
+	builder.WriteString(", ")
+	if v := _m.StaffPaidUntil; v != nil {
+		builder.WriteString("staff_paid_until=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
 	builder.WriteString(", ")
 	if v := _m.BillingEventAt; v != nil {
 		builder.WriteString("billing_event_at=")

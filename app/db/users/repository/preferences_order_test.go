@@ -59,7 +59,7 @@ func preferenceLockOrder(t *testing.T, client *ent.Client) {
 	client.User.Use(preferenceOrderHook(&order, entered, release))
 	var writes sync.WaitGroup
 	writes.Go(func() { assert.NoError(t, repo.SetLocale(t.Context(), 7103, "fr")) })
-	writes.Go(func() { assert.NoError(t, repo.SetCustomCursor(t.Context(), 7103, false)) })
+	writes.Go(func() { assert.NoError(t, repo.SetCreatorCode(t.Context(), 7103, "alpha")) })
 	<-entered
 	<-queued
 	<-queued

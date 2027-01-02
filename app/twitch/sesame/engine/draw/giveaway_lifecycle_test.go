@@ -10,13 +10,13 @@ import (
 	"testing"
 	"time"
 
-	"ItsBagelBot/app/twitch/sesame/automod"
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/engine/draw"
 	"ItsBagelBot/app/twitch/sesame/engine/eligibility"
 	"ItsBagelBot/internal/domain/i18n"
 	loyaltyrpc "ItsBagelBot/internal/domain/rpc/loyalty"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/valkey"
 
@@ -30,7 +30,7 @@ type giveawayLifecycleProjection struct {
 
 func (giveawayLifecycleProjection) Module(context.Context, uint64, string) (projection.ModuleView, bool, error) {
 	raw := codec.RawMessage(`{"defaultPrize":"Game","windowSeconds":600,"defaultPreset":"all","presets":[{"name":"all","freezeWhileOpen":false,"rules":{"min_points":100}}]}`)
-	return projection.ModuleView{Name: engine.GiveawayModuleName, IsEnabled: true, Configs: raw}, true, nil
+	return projection.ModuleView{Name: catalog.ModGiveaway, IsEnabled: true, Configs: raw}, true, nil
 }
 
 type giveawayLifecycleClock struct{ engine.LoyaltyTicker }
@@ -92,7 +92,7 @@ func (tc giveawayLifecycleCase) run(t *testing.T) {
 
 func (f fixture) giveawayDeps(snapshots engine.StandingsSnapshots) engine.Deps {
 	return engine.Deps{Draw: f.Store, StandingsSnapshots: snapshots, Proj: giveawayLifecycleProjection{},
-		LoyaltyTick: giveawayLifecycleClock{}, Automod: automod.New()}
+		LoyaltyTick: giveawayLifecycleClock{}}
 }
 
 func (f fixture) startSnapshotGiveaway(snapshots engine.StandingsSnapshots, window time.Duration) engine.GiveawayStartOutcome {

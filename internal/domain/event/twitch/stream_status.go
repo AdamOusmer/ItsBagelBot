@@ -6,6 +6,7 @@ package twitch
 import (
 	"strconv"
 
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/pkg/codec"
 )
@@ -41,7 +42,7 @@ func DecodeStreamStatus(raw []byte) (StreamStatus, bool) {
 	}
 
 	et := env.effectiveType()
-	if et != "stream.online" && et != "stream.offline" {
+	if et != eventsub.StreamOnline && et != eventsub.StreamOffline {
 		return StreamStatus{}, false
 	}
 
@@ -52,7 +53,7 @@ func DecodeStreamStatus(raw []byte) (StreamStatus, bool) {
 
 	return StreamStatus{
 		BroadcasterID: id,
-		Live:          et == "stream.online",
+		Live:          et == eventsub.StreamOnline,
 		Version:       lane.Envelope{ReceivedAt: env.ReceivedAt}.EventVersion(),
 	}, true
 }

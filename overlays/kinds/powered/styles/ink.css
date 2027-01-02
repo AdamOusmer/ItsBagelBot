@@ -1,0 +1,5 @@
+.slot[data-style="ink"] { --slot-width: 350px; --slot-height: 176px; }
+.slot[data-style="ink"] .signature-ink { display: flex; flex-direction: column; rotate: -4deg; text-shadow: 0 2px 5px #081532; }
+.slot[data-style="ink"] .signature-ink small { align-self: flex-start; width: 180px; margin-left: 18px; }
+.slot[data-style="ink"] .signature-ink b { font-size: 66px; }
+.slot[data-style="ink"] .signature-ink svg { display: block; width: 100%; margin-top: 6px; filter: drop-shadow(0 2px 2px #07172c); }

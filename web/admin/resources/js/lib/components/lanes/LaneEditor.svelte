@@ -14,7 +14,7 @@
   import Text from '@bagel/ui/svelte/Text.svelte';
   import type { InspectorStatus } from '@bagel/ui/lib/inspector-machine';
   import { getI18n } from '@bagel/kit/i18n/context';
-  import '@bagel/ui/styles/elements/collapse.css';
+  import Collapse from '@bagel/ui/svelte/Collapse.svelte';
   import type { LaneView } from '#lib/wire/lanes';
   import { ALIAS_MAX, type LaneDraft } from './lane-view';
 
@@ -179,7 +179,7 @@
 
         {#if canMutate}
           <div class="action-panels">
-            <div class="bb-collapse" class:is-open={!lane.orphan} inert={lane.orphan} aria-hidden={lane.orphan}>
+            <Collapse open={!lane.orphan}>
               <div>
                 {@render operation({
                   key: 'durable-hint',
@@ -190,8 +190,8 @@
                   onclick: onDurable
                 })}
               </div>
-            </div>
-            <div class="bb-collapse" class:is-open={lane.orphan} inert={!lane.orphan} aria-hidden={!lane.orphan}>
+            </Collapse>
+            <Collapse open={lane.orphan}>
               <div>
                 {@render operation({
                   key: 'delete-hint',
@@ -203,7 +203,7 @@
                   onclick: onDelete
                 })}
               </div>
-            </div>
+            </Collapse>
           </div>
         {/if}
       </Stack>

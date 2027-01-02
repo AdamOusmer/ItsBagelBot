@@ -155,7 +155,9 @@
     display: grid;
     gap: var(--bb-space-2);
     min-inline-size: 0;
-    padding-block-start: var(--bb-space-2);
+    margin-block-start: var(--bb-space-2);
+    padding-block-start: var(--bb-space-3);
+    border-block-start: 1px solid var(--bb-border);
   }
 
   .feedback {

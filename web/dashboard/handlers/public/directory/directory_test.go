@@ -5,11 +5,14 @@ package directory_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"slices"
+	"sync"
 	"testing"
 
 	"ItsBagelBot/internal/domain/rpc/projection"
+	"ItsBagelBot/pkg/catalog"
 
 	"ItsBagelBot/web/dashboard/handlers/public/directory"
 )
@@ -37,6 +40,47 @@ func commandsOf(rows []projection.ModuleView, id string) []shown {
 		return out
 	}
 	return nil
+}
+
+type listing struct {
+	Commands []directory.Command
+	Modules  []directory.Module
+}
+
+func numberedCommands(count int) []projection.CommandView {
+	rows := make([]projection.CommandView, count)
+	for i := range rows {
+		rows[i] = projection.CommandView{Name: fmt.Sprintf("shout%03d", i), Response: "Hi", IsActive: true}
+	}
+	return rows
+}
+
+func enabledModules() []projection.ModuleView {
+	rows := []projection.ModuleView{}
+	for _, def := range catalog.Modules() {
+		rows = append(rows, module(def.ID, `{}`))
+	}
+	return rows
+}
+
+func TestSimultaneousVisitorsSeeTheSameOrder(t *testing.T) {
+	ordered, modules := numberedCommands(400), enabledModules()
+	reversed := slices.Clone(ordered)
+	slices.Reverse(reversed)
+	want := listing{directory.Commands(ordered, english), directory.Modules(modules, english)}
+	seen := make([]listing, 16)
+	var visits sync.WaitGroup
+	for i := range seen {
+		visits.Go(func() {
+			seen[i] = listing{directory.Commands(reversed, english), directory.Modules(modules, english)}
+		})
+	}
+	visits.Wait()
+	for i, got := range seen {
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("visitor %d saw a different order", i)
+		}
+	}
 }
 
 func TestCommandsKeepMaxInt64UsesAndSkipBuiltins(t *testing.T) {

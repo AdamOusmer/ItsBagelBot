@@ -25,7 +25,7 @@ var bootConstructors = map[string]map[string]string{
 	},
 	"os/signal":              {"NotifyContext": "svcboot.NewCore, whose Ctx main blocks on via Await"},
 	"ItsBagelBot/pkg/valkey": {"NewClient": "svcboot.MustValkey"},
-	"ItsBagelBot/pkg/db":     {"NewDriver": "svcboot/databoot.MustEntDriver"},
+	"ItsBagelBot/pkg/db":     {"NewDriver": "svcboot/databoot.MustOpen"},
 	"ItsBagelBot/pkg/bus":    {"Connect": "svcboot.MustRPCConn or svcboot.MustNATS"},
 }
 

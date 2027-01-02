@@ -26,7 +26,7 @@ defmodule Ingress.Nats.PublisherAtMostOnceTest do
 
     refute Map.has_key?(headers_map(opts), "nats-msg-id")
 
-    assert [{_id, :single, _subject, _json, 1, _ts}] = :ets.tab2list(ctx.table)
+    assert [{id, {id, :single, 1, _ts}, {_subject, _json}}] = :ets.tab2list(ctx.table)
   end
 
   test "an ambiguous ack timeout drops instead of retrying", %{publisher: publisher, ctx: ctx} do
@@ -81,12 +81,10 @@ defmodule Ingress.Nats.PublisherAtMostOnceTest do
     publisher: publisher,
     ctx: ctx
   } do
-    for n <- 1..3 do
-      assert Publisher.enqueue("twitch.ingress.event.standard", ~s({"n":#{n}})) == :ok
-    end
+    enqueue_burst()
 
     for _ <- 1..3, do: assert_receive({:pub, _, _, _}, 500)
-    assert [{_id, :batch, _entries, _ts}] = :ets.tab2list(ctx.table)
+    assert [{id, {id, :batch, 3, _ts}, _entries}] = :ets.tab2list(ctx.table)
 
     age_pending_rows(ctx)
     send(publisher, :sweep)
@@ -96,15 +94,13 @@ defmodule Ingress.Nats.PublisherAtMostOnceTest do
     assert :atomics.get(ctx.counter, @idx_pending) == 0
     assert :atomics.get(ctx.counter, @idx_failed) == 3
 
-    assert [{_id, :batch_hold, _ts}] = :ets.tab2list(ctx.table)
+    assert [{id, {id, :batch_hold, 3, _ts}, nil}] = :ets.tab2list(ctx.table)
     assert :atomics.get(ctx.counter, @idx_batch_inflight) == 1
 
     age_pending_rows(ctx)
     send(publisher, :sweep)
-    _state = :sys.get_state(publisher)
-
+    assert eventually(fn -> :atomics.get(ctx.counter, @idx_batch_inflight) == 0 end)
     assert :ets.info(ctx.table, :size) == 0
-    assert :atomics.get(ctx.counter, @idx_batch_inflight) == 0
   end
 
   @tag overrides: [publish_wire: :atomic, publish_batch_size: 3]
@@ -112,9 +108,7 @@ defmodule Ingress.Nats.PublisherAtMostOnceTest do
     publisher: publisher,
     ctx: ctx
   } do
-    for n <- 1..3 do
-      assert Publisher.enqueue("twitch.ingress.event.standard", ~s({"n":#{n}})) == :ok
-    end
+    enqueue_burst()
 
     publishes =
       for _ <- 1..3 do

@@ -19,7 +19,9 @@ import (
 	"ItsBagelBot/app/db/transactions/ent/giveawayaward"
 	"ItsBagelBot/app/db/transactions/repository"
 	"ItsBagelBot/app/db/transactions/tebex"
+	"ItsBagelBot/internal/domain/account"
 	domainrpc "ItsBagelBot/internal/domain/rpc"
+	giveaways "ItsBagelBot/internal/domain/rpc/giveaways"
 	transactionsrpc "ItsBagelBot/internal/domain/rpc/transactions"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"ItsBagelBot/internal/domain/validate"
@@ -34,32 +36,39 @@ type checkoutRPC struct {
 	userGetSubject string
 	log            *zap.Logger
 	guard          *CheckoutGuard
+	history        BillingHistory
 }
 
 type CheckoutConfig struct {
 	Prefix         string
 	UserGetSubject string
 	Guard          *CheckoutGuard
+	History        BillingHistory
+}
+
+type BillingHistory interface {
+	HasBillingHistory(context.Context, uint64) (bool, error)
 }
 
 type CoverageReader interface {
 	Coverage(context.Context, uint64) (usersrpc.PremiumCoverage, error)
 }
 type AwardReader interface {
-	HasPendingOrActiveAward(context.Context, uint64) (bool, error)
+	HasUndeliveredAward(context.Context, uint64) (bool, error)
 }
 type CheckoutLease interface {
 	AcquireUserLease(context.Context, uint64) (func(), error)
 }
 
 type CheckoutGuard struct {
-	Coverage CoverageReader
-	Awards   AwardReader
-	Lease    CheckoutLease
+	Coverage   CoverageReader
+	Awards     AwardReader
+	Lease      CheckoutLease
+	Agreements tebex.RecurringProvider
 }
 
-func NewCheckoutGuard(db *ent.Client, coverage CoverageReader) *CheckoutGuard {
-	return &CheckoutGuard{Coverage: coverage, Awards: entAwardReader{db: db}, Lease: entCheckoutLease{db: db}}
+func NewCheckoutGuard(db *ent.Client, coverage CoverageReader, agreements tebex.RecurringProvider) *CheckoutGuard {
+	return &CheckoutGuard{Coverage: coverage, Awards: entAwardReader{db: db}, Lease: entCheckoutLease{db: db}, Agreements: agreements}
 }
 
 func (g *CheckoutGuard) Allow(ctx context.Context, userID uint64) error {
@@ -79,6 +88,9 @@ func (g *CheckoutGuard) Begin(ctx context.Context, userID uint64) (func(), error
 	if g.Lease != nil {
 		var err error
 		release, err = g.Lease.AcquireUserLease(ctx, userID)
+		if errors.Is(err, errCheckoutInProgress) {
+			return nil, errCheckoutInProgress
+		}
 		if err != nil {
 			return nil, errors.New("could not serialize premium coverage check")
 		}
@@ -104,11 +116,28 @@ func (g *CheckoutGuard) check(ctx context.Context, userID uint64) error {
 	if hasFutureCoverage(coverage, time.Now().UTC()) {
 		return errAlreadyPremium
 	}
+	return g.checkAgreement(ctx, coverage.RecurringReference)
+}
+
+func (g *CheckoutGuard) checkAgreement(ctx context.Context, reference *string) error {
+	if reference == nil || g.Agreements == nil {
+		return nil
+	}
+	agreement, err := g.Agreements.GetRecurring(ctx, *reference)
+	if errors.Is(err, tebex.ErrAgreementNotFound) {
+		return nil
+	}
+	if err != nil {
+		return errors.New("could not verify premium coverage")
+	}
+	if agreement.Renews() {
+		return errAlreadyPremium
+	}
 	return nil
 }
 
 func blockedAccount(coverage usersrpc.PremiumCoverage) bool {
-	return coverage.Banned || strings.EqualFold(coverage.Status, "vip")
+	return coverage.Banned || strings.EqualFold(coverage.Status, string(account.VIP))
 }
 
 func (g *CheckoutGuard) ready() bool {
@@ -116,11 +145,11 @@ func (g *CheckoutGuard) ready() bool {
 }
 
 func (g *CheckoutGuard) checkAward(ctx context.Context, userID uint64) error {
-	covered, err := g.Awards.HasPendingOrActiveAward(ctx, userID)
+	owed, err := g.Awards.HasUndeliveredAward(ctx, userID)
 	if err != nil {
 		return errors.New("could not verify premium coverage")
 	}
-	if covered {
+	if owed {
 		return errAlreadyPremium
 	}
 	return nil
@@ -152,38 +181,79 @@ func (r entCheckoutLease) AcquireUserLease(ctx context.Context, userID uint64) (
 	return lease.Acquire(ctx, r.db, userID)
 }
 
-func (r entAwardReader) HasPendingOrActiveAward(ctx context.Context, userID uint64) (bool, error) {
-	return r.db.GiveawayAward.Query().Where(giveawayaward.UserIDEQ(userID), giveawayaward.StateIn("selected", "preparing", "needs_review", "scheduled", "active")).Exist(ctx)
+func (r entAwardReader) HasUndeliveredAward(ctx context.Context, userID uint64) (bool, error) {
+	return r.db.GiveawayAward.Query().Where(giveawayaward.UserIDEQ(userID), giveawayaward.StateIn(giveaways.UndeliveredAwardStates()...)).Exist(ctx)
 }
 
 const basketBudget = 15 * time.Second
 
 func SubscribeCheckout(w bus.RPCWiring, client *tebex.Client, cfg CheckoutConfig) error {
-	c := &checkoutRPC{tebex: client, nc: w.NC, userGetSubject: cfg.UserGetSubject, log: w.Log, guard: cfg.Guard}
+	c := &checkoutRPC{tebex: client, nc: w.NC, userGetSubject: cfg.UserGetSubject, log: w.Log, guard: cfg.Guard, history: cfg.History}
 
+	if err := bus.Serve(w, cfg.Prefix+"."+transactionsrpc.VerbTrialOffer, c.trialOffer); err != nil {
+		return err
+	}
 	return bus.Serve(w.Within(basketBudget), cfg.Prefix+".basket_create", c.basketCreate)
 }
 
-type buyer struct {
-	id    uint64
-	login string
+func (c *checkoutRPC) trialOffer(ctx context.Context, req transactionsrpc.TrialOfferRequest) transactionsrpc.TrialOfferReply {
+	userID, err := bus.NonZeroUserID(req.UserID)
+	if err != nil {
+		return transactionsrpc.TrialOfferReply{Refusal: domainrpc.Refused(domainrpc.CodeInvalid, bus.ErrInvalidUserID.Error())}
+	}
+	eligible, err := c.trialEligible(ctx, userID)
+	if err != nil {
+		monitor.TxnLogger(ctx, c.log).Warn("trial eligibility lookup failed", zap.Uint64("user_id", userID), zap.Error(err))
+		return transactionsrpc.TrialOfferReply{Refusal: domainrpc.Refused(domainrpc.CodeUnavailable, "trial eligibility is unavailable right now")}
+	}
+	if !eligible {
+		return transactionsrpc.TrialOfferReply{}
+	}
+	return transactionsrpc.TrialOfferReply{TrialDays: transactionsrpc.TrialDays}
+}
+
+func (c *checkoutRPC) trialEligible(ctx context.Context, userID uint64) (bool, error) {
+	if !c.tebex.OffersTrial() {
+		return false, nil
+	}
+	billed, err := c.history.HasBillingHistory(ctx, userID)
+	return err == nil && !billed, err
+}
+
+func (c *checkoutRPC) createBasket(ctx context.Context, spec tebex.BasketSpec) (tebex.Basket, error) {
+	if spec.PackageType == "subscription" {
+		eligible, err := c.trialEligible(ctx, spec.UserID)
+		if err != nil {
+			return tebex.Basket{}, err
+		}
+		spec.Trial = eligible
+	}
+	return c.tebex.CreateBasket(ctx, spec)
+}
+
+func checkoutRefusal(err error, code domainrpc.Code) transactionsrpc.BasketCreateReply {
+	switch {
+	case errors.Is(err, errRecipientLookup):
+		code = domainrpc.CodeUnavailable
+	case errors.Is(err, errAlreadyPremium), errors.Is(err, errRecipientAlreadyPremium), errors.Is(err, errCheckoutInProgress):
+		code = domainrpc.CodeConflict
+	}
+	return transactionsrpc.BasketCreateReply{Refusal: domainrpc.Refused(code, err.Error())}
 }
 
 func (c *checkoutRPC) basketCreate(ctx context.Context, req transactionsrpc.BasketCreateRequest) transactionsrpc.BasketCreateReply {
 	log := monitor.TxnLogger(ctx, c.log)
-	b, packageType, err := parseBuyer(req)
+	spec, recipientLogin, err := c.buildBasket(ctx, req)
 	if err != nil {
-		return transactionsrpc.BasketCreateReply{Refusal: domainrpc.Refused(domainrpc.CodeInvalid, err.Error())}
+		return checkoutRefusal(err, domainrpc.CodeInvalid)
 	}
-	spec, recipientLogin, release, refusal := c.buildBasket(ctx, req, b, packageType)
-	if refusal != nil {
-		return transactionsrpc.BasketCreateReply{Refusal: domainrpc.Refused(refusal.code, refusal.message)}
+	release, err := c.guard.Begin(ctx, spec.UserID)
+	if err != nil {
+		return checkoutRefusal(err, domainrpc.CodeUnavailable)
 	}
-	if release != nil {
-		defer release()
-	}
+	defer release()
 
-	basket, err := c.tebex.CreateBasket(ctx, spec)
+	basket, err := c.createBasket(ctx, spec)
 	if err != nil {
 		log.Warn("tebex basket create failed",
 			zap.Uint64("user_id", spec.UserID), zap.Uint64("gifted_by", spec.GiftedByID), zap.Error(err))
@@ -197,86 +267,43 @@ func (c *checkoutRPC) basketCreate(ctx context.Context, req transactionsrpc.Bask
 	}
 }
 
-type basketRefusal struct {
-	code    domainrpc.Code
-	message string
-}
-
-func parseBuyer(req transactionsrpc.BasketCreateRequest) (buyer, string, error) {
-	buyerID, err := bus.UserID(req.UserID)
-	if err != nil || buyerID == 0 {
-		return buyer{}, "", bus.ErrInvalidUserID
+func (c *checkoutRPC) buildBasket(ctx context.Context, req transactionsrpc.BasketCreateRequest) (tebex.BasketSpec, string, error) {
+	buyerID, err := bus.NonZeroUserID(req.UserID)
+	if err != nil {
+		return tebex.BasketSpec{}, "", bus.ErrInvalidUserID
 	}
-	packageType, ok := normalizePackageType(req.PackageType)
-	if !ok {
-		return buyer{}, "", errors.New("package_type must be single or subscription")
-	}
-	return buyer{id: buyerID, login: clampLogin(req.Username)}, packageType, nil
-}
-
-func (c *checkoutRPC) buildBasket(ctx context.Context, req transactionsrpc.BasketCreateRequest, b buyer, packageType string) (tebex.BasketSpec, string, func(), *basketRefusal) {
-	if recipient := normalizeLogin(req.RecipientUsername); !recipient.empty() {
-		return c.buildGiftBasket(ctx, req, b)
-	}
-	if c.guard != nil {
-		release, err := c.guard.Begin(ctx, b.id)
-		if err != nil {
-			return tebex.BasketSpec{}, "", nil, &basketRefusal{code: domainrpc.CodeConflict, message: err.Error()}
-		}
-		return tebex.BasketSpec{UserID: b.id, Username: b.login, IPAddress: validIPv4(req.IPAddress), PackageType: packageType}, "", release, nil
-	}
-	return tebex.BasketSpec{UserID: b.id, Username: b.login, IPAddress: validIPv4(req.IPAddress), PackageType: packageType}, "", nil, nil
-}
-
-func (c *checkoutRPC) buildGiftBasket(ctx context.Context, req transactionsrpc.BasketCreateRequest, b buyer) (tebex.BasketSpec, string, func(), *basketRefusal) {
-	spec, recipient, errReply := c.buildGiftSpec(ctx, req, b)
-	if errReply != "" {
-		return tebex.BasketSpec{}, "", nil, &basketRefusal{code: domainrpc.CodeInvalid, message: errReply}
-	}
-	if c.guard != nil {
-		release, err := c.guard.Begin(ctx, spec.UserID)
-		if err != nil {
-			return tebex.BasketSpec{}, "", nil, &basketRefusal{code: domainrpc.CodeConflict, message: err.Error()}
-		}
-		return spec, recipient, release, nil
-	}
-	return spec, recipient, nil, nil
-}
-
-func normalizePackageType(raw string) (string, bool) {
-	switch raw {
+	switch req.PackageType {
 	case "", "single", "subscription":
-		return raw, true
 	default:
-		return "", false
+		return tebex.BasketSpec{}, "", errors.New("package_type must be single or subscription")
 	}
+	spec := tebex.BasketSpec{UserID: buyerID, IPAddress: validIPv4(req.IPAddress), PackageType: req.PackageType}
+	if req.RecipientUsername == "" {
+		return spec, "", nil
+	}
+	return c.buildGiftSpec(ctx, req, spec)
 }
 
-func (c *checkoutRPC) buildGiftSpec(ctx context.Context, req transactionsrpc.BasketCreateRequest, b buyer) (spec tebex.BasketSpec, recipientLogin, errReply string) {
+func (c *checkoutRPC) buildGiftSpec(ctx context.Context, req transactionsrpc.BasketCreateRequest, spec tebex.BasketSpec) (tebex.BasketSpec, string, error) {
 	recipient := normalizeLogin(req.RecipientUsername)
-	if utf8.RuneCountInString(string(recipient)) > twitchLoginMaxLen {
-		return tebex.BasketSpec{}, "", errRecipientNotRegistered.Error()
+	if recipient.empty() || utf8.RuneCountInString(string(recipient)) > twitchLoginMaxLen {
+		return tebex.BasketSpec{}, "", errRecipientNotRegistered
 	}
 	view, err := c.resolveRecipient(ctx, recipient)
 	if err != nil {
-		return tebex.BasketSpec{}, "", err.Error()
+		return tebex.BasketSpec{}, "", err
 	}
-	if view.ID == b.id {
-		return tebex.BasketSpec{}, "", "that is your own account — use Subscribe instead"
+	if view.ID == spec.UserID {
+		return tebex.BasketSpec{}, "", errors.New("that is your own account — use Subscribe instead")
 	}
-	giftMessage := sanitizeGiftMessage(req.GiftMessage)
-	if noteHasLink(giftMessage) {
-		return tebex.BasketSpec{}, "", errGiftMessageLink.Error()
+	spec.GiftMessage = sanitizeGiftMessage(req.GiftMessage)
+	if noteHasLink(spec.GiftMessage) {
+		return tebex.BasketSpec{}, "", errGiftMessageLink
 	}
-	return tebex.BasketSpec{
-		UserID:        view.ID,
-		Username:      view.Username,
-		IPAddress:     validIPv4(req.IPAddress),
-		GiftedByID:    b.id,
-		GiftedByLogin: b.login,
-		PackageType:   "single",
-		GiftMessage:   giftMessage,
-	}, view.Username, ""
+	spec.GiftedByID = spec.UserID
+	spec.UserID = view.ID
+	spec.PackageType = "single"
+	return spec, view.Username, nil
 }
 
 func validIPv4(raw string) string {
@@ -296,14 +323,14 @@ func (c *checkoutRPC) resolveRecipient(ctx context.Context, l login) (*usersrpc.
 	if err != nil {
 		return nil, err
 	}
-	return c.validateRecipient(ctx, view)
+	return validateRecipient(view)
 }
 
 func (c *checkoutRPC) lookupRecipient(ctx context.Context, l login) (*usersrpc.AdminUserView, error) {
 	reply, err := bus.RequestJSONTimeout[usersrpc.AdminReply](ctx, c.nc, c.userGetSubject,
 		usersrpc.AdminRequest{Username: string(l)}, 3*time.Second)
 	if err != nil {
-		if _, isReply := err.(bus.RPCReplyError); isReply {
+		if bus.NotFoundReply(err) {
 			return nil, errRecipientNotRegistered
 		}
 		c.log.Warn("gift recipient lookup failed", zap.String("login", string(l)), zap.Error(err))
@@ -315,12 +342,11 @@ func (c *checkoutRPC) lookupRecipient(ctx context.Context, l login) (*usersrpc.A
 	return reply.User, nil
 }
 
-func (c *checkoutRPC) validateRecipient(ctx context.Context, view *usersrpc.AdminUserView) (*usersrpc.AdminUserView, error) {
-	if view.Banned {
+func validateRecipient(view *usersrpc.AdminUserView) (*usersrpc.AdminUserView, error) {
+	if view.ID == 0 || view.Banned {
 		return nil, errRecipientNotEligible
 	}
-	switch strings.ToLower(view.Status) {
-	case "paid", "vip":
+	if account.Status(strings.ToLower(view.Status)).Premium() {
 		return nil, errRecipientAlreadyPremium
 	}
 	return view, nil
@@ -343,10 +369,6 @@ const twitchLoginMaxLen = 25
 
 func normalizeLogin(input string) login {
 	return login(validate.NormalizeLogin(input))
-}
-
-func clampLogin(input string) string {
-	return utils.TruncateRunes(strings.TrimSpace(input), twitchLoginMaxLen)
 }
 
 const giftMessageMaxRunes = 280

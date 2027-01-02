@@ -1,0 +1,42 @@
+{
+  "player": {
+    "name": "Giocatore",
+    "hint": "Il giocatore risolto",
+    "desc": "Il giocatore risolto."
+  },
+  "opponent": {
+    "name": "Avversario",
+    "hint": "L'altro giocatore in quella partita",
+    "desc": "L'altro giocatore in quella partita."
+  },
+  "result": {
+    "name": "Risultato",
+    "hint": "Vittoria",
+    "desc": "Vittoria, sconfitta o pareggio. Anche rese e decadimenti sono indicati."
+  },
+  "time": {
+    "name": "Tempo",
+    "hint": "Il tempo di completamento della partita",
+    "desc": "Il tempo di completamento della partita, se raggiunto."
+  },
+  "seed": {
+    "name": "Seed",
+    "hint": "Il tipo di seed per quella partita",
+    "desc": "Il tipo di seed per quella partita."
+  },
+  "structure": {
+    "name": "Struttura",
+    "hint": "Il tipo di struttura bastione per quella partita",
+    "desc": "Il tipo di struttura bastione per quella partita."
+  },
+  "elochange": {
+    "name": "Variazione elo",
+    "hint": "Variazione elo di quella partita",
+    "desc": "Variazione elo di quella partita."
+  },
+  "ago": {
+    "name": "Fa",
+    "hint": "Quanto tempo fa è finita quella partita",
+    "desc": "Quanto tempo fa è finita quella partita."
+  }
+}

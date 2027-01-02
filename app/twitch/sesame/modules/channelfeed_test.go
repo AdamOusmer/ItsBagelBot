@@ -12,6 +12,7 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/channelevents"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus/bustest"
@@ -141,7 +142,7 @@ func TestChannelFeedNormalizesEventSubPayloads(t *testing.T) {
 			channelevents.Event{Kind: channelevents.Cheer, Amount: 50, Anonymous: true}},
 		{"raid", "channel.raid", `{"from_broadcaster_user_id":"9","from_broadcaster_user_login":"raider","from_broadcaster_user_name":"Raider","viewers":42}`,
 			channelevents.Event{Kind: channelevents.Raid, Amount: 42, User: &channelevents.User{ID: "9", Login: "raider", Name: "Raider"}}},
-		{"redemption", engine.RedemptionAddType, `{"id":"r1","user_id":"7","user_login":"fan","user_name":"Fan","user_input":"hydrate","reward":{"id":"rw","title":"Water","cost":500}}`,
+		{"redemption", eventsub.RewardRedemption, `{"id":"r1","user_id":"7","user_login":"fan","user_name":"Fan","user_input":"hydrate","reward":{"id":"rw","title":"Water","cost":500}}`,
 			channelevents.Event{Kind: channelevents.Redemption, User: &channelevents.User{ID: "7", Login: "fan", Name: "Fan"},
 				Reward: &channelevents.Reward{ID: "rw", Title: "Water", Cost: 500, Input: "hydrate"}}},
 	}

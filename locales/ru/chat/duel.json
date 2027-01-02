@@ -15,6 +15,7 @@
   "challenge.short": "@{duel:user} у @{duel:target} сейчас недостаточно баллов для ставки {duel:stake} {duel:points}. Попробуйте ставку поменьше.",
   "challenge.sent": "@{duel:user} вызывает @{duel:target} на дуэль со ставкой {duel:stake} {duel:points}! @{duel:target}, введите !duel accept в течение {duel:secs} сек. Победитель заберёт {duel:pot}!",
   "decline.ok": "@{duel:user}: вызов отклонён. Возвращено @{duel:opener}: {duel:refund} {duel:points}.",
+  "err": "@{duel:user} что-то пошло не так, попробуйте ещё раз.",
   "join.already": "@{duel:user} вы уже участвуете (участников: {duel:count}, в банке: {duel:pot} {duel:points}).",
   "join.short": "@{duel:user} у вас недостаточно баллов ({duel:points}) для такой ставки.",
   "join.unknown": "@{duel:user} я ещё не видел вас на этом канале. Останьтесь, чтобы сначала заработать {duel:points}!",

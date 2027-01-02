@@ -36,7 +36,6 @@ export function applyImportCaps(
 ): { manifest: ImportManifest; diagnostics: ImportDiagnostic[] } {
   const diagnostics: ImportDiagnostic[] = [];
   const out: ImportManifest = {};
-  if (manifest.automod) out.automod = manifest.automod;
   for (const kind of KINDS) {
     const capped = capRows(
       manifest[kind],

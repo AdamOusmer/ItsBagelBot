@@ -36,6 +36,9 @@ type FreezeBalance func(*sql.Selector)
 // Snapshot is the predicate function for snapshot builders.
 type Snapshot func(*sql.Selector)
 
+// StreamSession is the predicate function for streamsession builders.
+type StreamSession func(*sql.Selector)
+
 // WatchOperation is the predicate function for watchoperation builders.
 type WatchOperation func(*sql.Selector)
 

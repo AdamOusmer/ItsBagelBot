@@ -1,0 +1,12 @@
+{
+  "board": {
+    "name": "Classifica",
+    "hint": "Quale classifica ha risposto",
+    "desc": "Quale classifica ha risposto."
+  },
+  "list": {
+    "name": "Top 5",
+    "hint": "Le prime 5 righe",
+    "desc": "Le prime 5 righe, preformattate in un'unica linea."
+  }
+}

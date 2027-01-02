@@ -24,11 +24,15 @@ func (rt *runtime) integrationRoutes() map[string]route {
 		spotify + ".status": func(object) any {
 			return object{"present": rt.keys["spotify"], "scopes": rt.cfg.SpotifyScopes, "needs_reconnect": false}
 		},
-		spotify + ".clear":                 rt.setKey("spotify", false),
-		spotify + ".app.status":            rt.spotifyAppStatus,
-		spotify + ".app.set":               rt.spotifyAppSet,
-		spotify + ".app.clear":             rt.setKey("spotifyApp", false),
-		gossip + ".spotify.playerqueue":    func(object) any { return object{"error": "unavailable"} },
+		spotify + ".clear":              rt.setKey("spotify", false),
+		spotify + ".app.status":         rt.spotifyAppStatus,
+		spotify + ".app.set":            rt.spotifyAppSet,
+		spotify + ".app.clear":          rt.setKey("spotifyApp", false),
+		gossip + ".spotify.playerqueue": func(object) any { return object{"error": "unavailable"} },
+		gossip + ".spotify.search":      func(object) any { return object{"tracks": demoTracks()} },
+		gossip + ".spotify.artist": func(body object) any {
+			return object{"artist": object{"id": text(body, "artist_id"), "name": "The Proofers"}}
+		},
 		outgress + ".channelpoints.create": rt.rewardReply,
 		outgress + ".channelpoints.update": rt.rewardReply,
 		outgress + ".channelpoints.list":   rt.listRewards,
@@ -46,8 +50,8 @@ func (rt *runtime) setKey(name string, present bool) route {
 	}
 }
 
-func (rt *runtime) goveeDevices(object) any {
-	if !rt.keys["govee"] {
+func (rt *runtime) goveeDevices(body object) any {
+	if text(body, "govee_key") == "" && !rt.keys["govee"] {
 		return object{"key_rejected": true}
 	}
 	return object{"devices": goveeDevices()}
@@ -66,7 +70,11 @@ func (rt *runtime) goveeScenes(body object) any {
 }
 
 func (rt *runtime) listRewards(object) any {
-	return object{"rewards": []object{{"id": "hydrate", "title": "Hydrate", "cost": 100, "is_enabled": true}, {"id": "song", "title": "Song request", "cost": 500, "is_enabled": true}}}
+	return object{"rewards": []object{
+		{"id": "hydrate", "title": "Hydrate", "cost": 100, "is_enabled": true},
+		{"id": "song", "title": "Song request", "cost": 500, "is_enabled": true},
+		{"id": "queue-front", "title": "Move up the queue", "cost": 1500, "is_enabled": true},
+	}}
 }
 
 func (rt *runtime) spotifyAppStatus(object) any {

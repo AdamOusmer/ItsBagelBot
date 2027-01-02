@@ -7,39 +7,27 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"sync"
 	"testing"
-	"time"
 
 	"ItsBagelBot/app/db/commands/ent"
 	"ItsBagelBot/app/db/commands/ent/commands"
-	"ItsBagelBot/app/db/commands/ent/enttest"
 	"ItsBagelBot/app/db/commands/repository"
 	"ItsBagelBot/internal/domain/event/data"
-	"ItsBagelBot/internal/testdb"
 	"ItsBagelBot/pkg/bus/bustest"
 
-	entsql "entgo.io/ent/dialect/sql"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 )
 
 func TestCommandUseGroupsSQLite(t *testing.T) {
-	client := testdb.Open(t, "command_use_groups", func(d, dsn string) *ent.Client {
-		driver, err := entsql.Open(d, dsn)
-		require.NoError(t, err)
-		driver.DB().SetMaxOpenConns(1)
-		return enttest.NewClient(t, enttest.WithOptions(ent.Driver(driver)))
-	})
-	testCommandUseGroups(t, client, 1)
+	testCommandUseGroups(t, sqliteCommands(t, 1), 1)
 }
 
 type useRequest struct {
 	id    string
 	name  string
 	count int64
-	fail  bool
 }
 
 type useGroupFixture struct {
@@ -62,19 +50,17 @@ func newUseGroupFixture(t *testing.T, client *ent.Client, replicas int) useGroup
 
 func (f useGroupFixture) submit(t *testing.T, requests []useRequest) {
 	t.Helper()
-	start := make(chan struct{})
-	errs := make([]error, len(requests))
-	var wg sync.WaitGroup
+	batch := make([]repository.UseDelivery, len(requests))
 	for i, request := range requests {
-		wg.Go(func() {
-			<-start
-			errs[i] = f.repos[i%len(f.repos)].RecordUse(t.Context(), request.id, data.CommandUsedDTO{UserID: 1001, Name: request.name, Count: request.count})
-		})
+		batch[i] = legacyDelivery(uint64(i+2), request.id, request.name, request.count)
 	}
-	close(start)
-	wg.Wait()
-	for i, request := range requests {
-		assert.Equal(t, request.fail, errs[i] != nil, "%s: %v", request.id, errs[i])
+	applyAcrossWriters(t, f.repos, batch)
+}
+
+func applyAcrossWriters(t *testing.T, repos []*repository.Commands, batch []repository.UseDelivery) {
+	t.Helper()
+	for _, repo := range repos {
+		require.NoError(t, repo.ApplyUses(t.Context(), data.SubjectCommandUsed, batch))
 	}
 }
 
@@ -90,18 +76,9 @@ func testCommandUseGroups(t *testing.T, client *ent.Client, replicas int) {
 		requests[i] = useRequest{id: fmt.Sprint("use-", i), name: "hello", count: 3}
 	}
 	f.submit(t, requests)
-	require.Eventually(t, func() bool { return len(f.pub.On(data.SubjectCommandChanged)) > 0 }, time.Second, time.Millisecond)
-	published := len(f.pub.On(data.SubjectCommandChanged))
 	f.submit(t, requests)
-	require.Eventually(t, func() bool { return len(f.pub.On(data.SubjectCommandChanged)) > published }, time.Second, time.Millisecond)
 	assert.Equal(t, int64(768), f.total(t, "hello"))
-
-	duplicates := make([]useRequest, 32)
-	for i := range duplicates {
-		duplicates[i] = useRequest{id: "shared-id", name: "hello", count: 7}
-	}
-	f.submit(t, duplicates)
-	assert.Equal(t, int64(775), f.total(t, "hello"))
+	assert.Zero(t, client.CommandUseBatch.Query().CountX(ctx))
 	f.checkPoison(t)
 	f.checkDistinctKeys(t)
 }
@@ -118,7 +95,11 @@ func (f useGroupFixture) checkDistinctKeys(t *testing.T) {
 		want[name] = int64(i + 1)
 	}
 	require.NoError(t, f.client.Commands.CreateBulk(builders...).Exec(t.Context()))
-	f.submit(t, requests)
+	batch := make([]repository.UseDelivery, len(requests))
+	for i, r := range requests {
+		batch[i] = legacyDelivery(uint64(500+i), r.id, r.name, r.count)
+	}
+	applyAcrossWriters(t, f.repos, batch)
 	got := make(map[string]int64, len(builders))
 	for _, row := range f.client.Commands.Query().Where(commands.NameHasPrefix("key")).AllX(t.Context()) {
 		got[row.Name] = row.Uses
@@ -133,27 +114,26 @@ func (f useGroupFixture) total(t *testing.T, name string) int64 {
 
 func (f useGroupFixture) checkPoison(t *testing.T) {
 	t.Helper()
-	requests := []useRequest{
-		{id: "overflow", name: "full", count: 2, fail: true},
-		{id: "shared-id", name: "hello", count: 9, fail: true},
-		{id: "missing", name: "deleted", count: 4},
-		{id: "boundary", name: "almost", count: 1},
+	batch := []repository.UseDelivery{
+		legacyDelivery(300, "overflow", "full", 2),
+		legacyDelivery(301, "bad", "hello", -1),
+		legacyDelivery(302, "missing", "deleted", 4),
+		legacyDelivery(303, "boundary", "almost", 1),
 	}
 	for i := range 32 {
-		requests = append(requests, useRequest{id: fmt.Sprint("healthy-", i), name: "hello", count: 1})
+		batch = append(batch, legacyDelivery(uint64(304+i), fmt.Sprint("healthy-", i), "hello", 1))
 	}
-	f.submit(t, requests)
+	applyAcrossWriters(t, f.repos, batch)
 	for _, tc := range []struct {
 		name string
 		want int64
-	}{{"hello", 807}, {"full", math.MaxInt64 - 1}, {"almost", math.MaxInt64}} {
+	}{{"hello", 800}, {"full", math.MaxInt64 - 1}, {"almost", math.MaxInt64}} {
 		assert.Equal(t, tc.want, f.total(t, tc.name))
 	}
-	_, err := f.client.CommandUseBatch.Get(t.Context(), "overflow")
-	assert.True(t, ent.IsNotFound(err))
-	assert.Equal(t, 291, f.client.CommandUseBatch.Query().CountX(t.Context()))
 	f.client.Commands.Create().SetUserID(1001).SetName("deleted").SetResponse("new").SaveX(t.Context())
-	f.submit(t, []useRequest{{id: "missing", name: "deleted", count: 4}})
+	applyAcrossWriters(t, f.repos, batch)
 	assert.Zero(t, f.total(t, "deleted"))
-	require.NoError(t, f.repos[0].RecordUse(t.Context(), "last-unit", data.CommandUsedDTO{UserID: 1001, Name: "full", Count: 1}))
+	applyAcrossWriters(t, f.repos, []repository.UseDelivery{legacyDelivery(400, "last-unit", "full", 1)})
+	require.EqualValues(t, math.MaxInt64, f.total(t, "full"))
+	require.Zero(t, f.client.CommandUseBatch.Query().CountX(t.Context()))
 }

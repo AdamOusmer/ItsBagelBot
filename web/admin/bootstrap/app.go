@@ -6,7 +6,6 @@ package bootstrap
 import (
 	"context"
 	"net/http"
-	"time"
 
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
@@ -16,12 +15,12 @@ import (
 
 	valkey_go "github.com/valkey-io/valkey-go"
 
-	"ItsBagelBot/web/dashboard/kit"
-	"ItsBagelBot/web/dashboard/platform/errorpage"
-	"ItsBagelBot/web/dashboard/platform/servetls"
-	"ItsBagelBot/web/dashboard/platform/session"
-	"ItsBagelBot/web/dashboard/platform/spans"
-	"ItsBagelBot/web/dashboard/platform/store"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/errorpage"
+	"ItsBagelBot/web/console/platform/servetls"
+	"ItsBagelBot/web/console/platform/session"
+	"ItsBagelBot/web/console/platform/spans"
+	"ItsBagelBot/web/console/platform/store"
 
 	appmiddleware "ItsBagelBot/web/admin/middleware"
 	"ItsBagelBot/web/admin/resources"
@@ -34,7 +33,7 @@ const storePrefix = "laravel:admin:"
 
 func valkeyOf(ctx context.Context) valkey_go.Client { return services.From(ctx).Valkey }
 
-func Options() laravel.Options { return OptionsWith(services.New) }
+func Options() laravel.Options { return spans.Protect(OptionsWith(services.New)) }
 
 func OptionsWith(build func(*config.Env, *laravel.App) *services.Services) laravel.Options {
 	svc := &services.Services{}
@@ -50,7 +49,7 @@ func OptionsWith(build func(*config.Env, *laravel.App) *services.Services) larav
 			m.Proxies = []string{"*"}
 			m.Global.Prepend(appmiddleware.Harden())
 			m.Remove(middleware.TrustHosts{}, middleware.TrimStrings{}, middleware.ConvertEmptyStrings{})
-			m.Replace(middleware.EncryptCookies{Except: []string{kit.LocaleCookie, session.CursorCookie}})
+			m.Replace(middleware.EncryptCookies{Except: []string{kit.LocaleCookie}})
 			m.Replace(middleware.ValidateCSRFToken{Except: appmiddleware.CSRFExcept})
 			m.Web.Prepend(middleware.TrustHosts{}, session.CaptureLegacyCookie(), store.RememberSessionReads())
 			m.Web.Append(
@@ -60,7 +59,8 @@ func OptionsWith(build func(*config.Env, *laravel.App) *services.Services) larav
 				spans.Middleware(),
 				appmiddleware.Locale(),
 				appmiddleware.StaffGate(),
-				inertia.Middleware{Share: appmiddleware.RootProps, ErrorPage: "Error"},
+				inertia.Middleware{Share: appmiddleware.RootProps, ErrorPage: "Error", EncryptHistory: true},
+				appmiddleware.RootLang(),
 			)
 		},
 		Errors:    web.Errors{Respond: errorpage.Respond},
@@ -69,9 +69,7 @@ func OptionsWith(build func(*config.Env, *laravel.App) *services.Services) larav
 		Commands:  []laravel.Command{&servetls.Command{Handler: func() http.Handler { return appRef }}},
 
 		Register: func(app *laravel.Registrar) error {
-			lifetime := time.Duration(app.Env().Int("SESSION_LIFETIME", int(session.TTL/time.Minute))) * time.Minute
-			app.SessionStore(store.Driver, store.NewSessionStore(lifetime, backend))
-			app.CacheStore(store.Driver, store.NewCacheStore(backend))
+			store.Register(app, backend)
 			return nil
 		},
 

@@ -1,0 +1,7 @@
+{
+  "release": "Crea il tag {version} su {sha}, compila, fissa e aggiorna {services}.",
+  "hotfix": "Sposta {version} su {sha}, ricompila, rifissa e aggiorna {services}.",
+  "bump": "Fissa le immagini compilate su {sha} e aggiorna {services}.",
+  "rollback": "Fissa le immagini di {version} e aggiorna ogni servizio il cui riferimento cambia.",
+  "reapply": "Distribuisci i riferimenti presenti su main su {services}."
+}

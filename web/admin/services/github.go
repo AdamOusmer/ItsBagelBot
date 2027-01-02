@@ -15,7 +15,9 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -161,7 +163,27 @@ type githubCall struct {
 	Body   any
 }
 
+var releaseRepoName = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+
+func (app ReleaseApp) workflows() ReleaseApp {
+	if app.WorkflowRepo == "" {
+		return app
+	}
+	app.Repo = app.WorkflowRepo
+	if owner, name, ok := strings.Cut(app.WorkflowRepo, "/"); ok && strings.EqualFold(owner, app.Owner) {
+		app.Repo = name
+	}
+	return app
+}
+
+func (app ReleaseApp) separateWorkflows() bool {
+	return !strings.EqualFold(app.workflows().Repo, app.Repo)
+}
+
 func githubSend(ctx context.Context, app ReleaseApp, call githubCall) (*httpclient.Response, error) {
+	if !releaseRepoName.MatchString(app.Repo) || strings.Trim(app.Repo, ".") == "" {
+		return nil, statusErrorf(503, "release repository must be a repository under the configured owner")
+	}
 	token, err := githubToken(ctx, app)
 	if err != nil {
 		return nil, err

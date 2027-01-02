@@ -13,83 +13,47 @@ import (
 	"time"
 
 	"ItsBagelBot/app/db/loyalty/ent"
+	"ItsBagelBot/app/db/loyalty/ent/earnedreceipt"
 	"ItsBagelBot/internal/domain/event/data"
-	"ItsBagelBot/pkg/codec"
-	"ItsBagelBot/pkg/db"
 )
 
-type earnedOperation struct {
-	event    data.LoyaltyEarnedDTO
-	identity string
-	digest   string
+func unseenEarnings(ctx context.Context, tx *ent.Tx, subject string, events []data.LoyaltyEarnedDTO) ([]data.LoyaltyEarnedDTO, error) {
+	if subject != data.SubjectLoyaltyEarned {
+		return events, nil
+	}
+	ids, err := legacyEarnIDs(events)
+	if err != nil {
+		return nil, err
+	}
+	prior, err := tx.EarnedReceipt.Query().Where(earnedreceipt.IDIn(ids...)).IDs(ctx)
+	if err != nil {
+		return nil, err
+	}
+	seen := make(map[string]struct{}, len(ids))
+	for _, id := range prior {
+		seen[id] = struct{}{}
+	}
+	unseen := events[:0]
+	for i, id := range ids {
+		if _, exists := seen[id]; exists {
+			continue
+		}
+		seen[id] = struct{}{}
+		unseen = append(unseen, events[i])
+	}
+	return unseen, nil
 }
 
-func (r *Loyalty) ApplyEarned(ctx context.Context, dto data.LoyaltyEarnedDTO) error {
-	if dto.BatchID == "" || dto.UserID == 0 {
-		return fmt.Errorf("%w: earned identity", ErrInvalidInput)
+func legacyEarnIDs(events []data.LoyaltyEarnedDTO) ([]string, error) {
+	ids := make([]string, len(events))
+	for i, event := range events {
+		if event.BatchID == "" {
+			return nil, fmt.Errorf("%w: missing legacy batch ID", ErrInvalidInput)
+		}
+		digest := sha256.Sum256([]byte(event.BatchID))
+		ids[i] = hex.EncodeToString(digest[:])
 	}
-	ctx, cancel := context.WithTimeout(ctx, flushTimeout)
-	defer cancel()
-	body, err := codec.Marshal(dto)
-	if err != nil {
-		return err
-	}
-	identity := sha256.Sum256([]byte(dto.BatchID))
-	digest := sha256.Sum256(body)
-	operation := earnedOperation{event: dto, identity: hex.EncodeToString(identity[:]), digest: hex.EncodeToString(digest[:])}
-	err = r.persistEarned(ctx, operation)
-	if err == nil {
-		r.publishEarned(dto.UserID, dto.Entries)
-	}
-	return err
-}
-
-func (r *Loyalty) persistEarned(ctx context.Context, operation earnedOperation) error {
-	return db.WithExec(ctx, func(ctx context.Context) error {
-		return retryTx(ctx, func(ctx context.Context) error { return r.commitEarned(ctx, operation) })
-	})
-}
-
-func (r *Loyalty) commitEarned(ctx context.Context, operation earnedOperation) error {
-	tx, err := r.client.Tx(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err := r.applyEarnedDelivery(ctx, tx, operation); err != nil {
-		return err
-	}
-	return tx.Commit()
-}
-
-func (r *Loyalty) applyEarnedDelivery(ctx context.Context, tx *ent.Tx, operation earnedOperation) error {
-	retired, err := lockCounterFences(ctx, tx, []uint64{operation.event.UserID})
-	if err != nil {
-		return err
-	}
-	added, err := r.recordEarnedReceipt(ctx, tx, operation)
-	if err != nil {
-		return err
-	}
-	if retired[operation.event.UserID] || !added {
-		return nil
-	}
-	return r.writeEarnedTransaction(ctx, tx, operation.event)
-}
-
-func (r *Loyalty) recordEarnedReceipt(ctx context.Context, tx *ent.Tx, operation earnedOperation) (bool, error) {
-	err := tx.EarnedReceipt.Create().SetID(operation.identity).SetPayloadHash(operation.digest).Exec(ctx)
-	if !ent.IsConstraintError(err) {
-		return err == nil, err
-	}
-	previous, err := tx.EarnedReceipt.Get(ctx, operation.identity)
-	if err != nil {
-		return false, err
-	}
-	if previous.PayloadHash != operation.digest {
-		return false, fmt.Errorf("%w: earned batch payload mismatch", ErrInvalidInput)
-	}
-	return false, nil
+	return ids, nil
 }
 
 type earnedWindow struct {

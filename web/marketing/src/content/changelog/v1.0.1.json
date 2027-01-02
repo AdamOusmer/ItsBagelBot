@@ -1,0 +1,24 @@
+{
+  "tag": "release",
+  "version": "v1.0.1",
+  "date": "2026-12-13",
+  "title": {
+    "en": "Spotify overlays for every scene",
+    "fr": "Des overlays Spotify pour chaque scène"
+  },
+  "highlights": {
+    "en": [
+      "Preview ten Spotify styles in the Overlay Library and add one to your dashboard in a click.",
+      "Give each overlay its own background, gradient and progress bar color. Switch styles without changing the OBS link.",
+      "Copy the browser source link and use the recommended dimensions shown beside the preview for sharper text in OBS.",
+      "Show the current track on stream even when song requests are off."
+    ],
+    "fr": [
+      "Prévisualisez dix styles Spotify dans la bibliothèque d’overlays et ajoutez-en un au tableau de bord en un clic.",
+      "Personnalisez le fond, le dégradé et la couleur de la barre de progression de chaque overlay. Changez de style sans modifier le lien OBS.",
+      "Copiez le lien de la source navigateur et utilisez les dimensions indiquées à côté de l’aperçu pour un texte plus net dans OBS.",
+      "Affichez le morceau en cours sur votre stream même quand les demandes de chansons sont désactivées."
+    ]
+  },
+  "github": "https://github.com/AdamOusmer/ItsBagelBot/releases/tag/v1.0.1"
+}

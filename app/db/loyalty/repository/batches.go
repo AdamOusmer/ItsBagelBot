@@ -27,19 +27,35 @@ func channelDelta(bumps map[bumpKey]*bumpSum, userID uint64, name string) int64 
 	return max(sum.delta, 0)
 }
 
-func (r *Loyalty) collectBatchBump(userID uint64, bump data.CounterBumpEntry) error {
+type counterSums map[bumpKey]*bumpSum
+
+func (sums counterSums) foldBump(key bumpKey, scope string, b data.CounterBumpEntry) {
+	sum := sums[key]
+	if sum == nil {
+		sum = &bumpSum{scope: scope}
+		sums[key] = sum
+	}
+	sum.delta += b.Delta
+	if key.viewerID == 0 {
+		return
+	}
+	sum.login = displayUpdate(sum.login, b.ViewerLogin)
+	sum.name = displayUpdate(sum.name, b.ViewerName)
+}
+
+func (sums counterSums) collectBatchBump(userID uint64, bump data.CounterBumpEntry) error {
 	key, scope, ok := bumpTarget(userID, bump)
 	if !ok {
 		return nil
 	}
 	previous := int64(0)
-	if sum := r.bumpPend[key]; sum != nil {
+	if sum := sums[key]; sum != nil {
 		previous = sum.delta
 	}
 	if err := validateBatchDelta(previous, bump.Delta); err != nil {
 		return err
 	}
-	r.foldBump(key, scope, bump)
+	sums.foldBump(key, scope, bump)
 	return nil
 }
 

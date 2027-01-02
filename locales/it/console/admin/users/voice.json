@@ -1,0 +1,14 @@
+{
+  "title": "Voce Premium",
+  "usage": "{used} di {limit} minuti usati questo mese",
+  "resets": "Si azzera il {date} (UTC)",
+  "reset": "Azzera utilizzo",
+  "set": "Imposta utilizzo",
+  "resetConfirm": "Azzerare l'utilizzo della voce Premium per @{login} per il mese UTC corrente?",
+  "setConfirm": "Imposta la quota della soglia mensile di voce Premium (UTC) già usata da @{login}.",
+  "percent": "Quota usata (%)",
+  "resetDone": "Utilizzo voce Premium azzerato.",
+  "setDone": "Utilizzo voce Premium aggiornato.",
+  "invalidChange": "Scegli di azzerare oppure inserisci una percentuale intera da 0 a 100.",
+  "noAllowance": "Questo utente non ha una quota voce Premium."
+}

@@ -139,7 +139,8 @@ func (s *pullSubscriber) releaseDelivery(reply string) bool {
 	return true
 }
 
-func (s *pullSubscriber) heartbeat() {
+func (s *pullSubscriber) heartbeat(connected chan nats.Status) {
+	defer s.nc.RemoveStatusListener(connected)
 	defer close(s.heartbeatDone)
 	ticker := time.NewTicker(s.heartbeatInterval())
 	defer ticker.Stop()
@@ -147,6 +148,8 @@ func (s *pullSubscriber) heartbeat() {
 		select {
 		case <-ticker.C:
 			s.refreshPending()
+			s.refreshHorizon()
+		case <-connected:
 			s.refreshHorizon()
 		case <-s.heartbeatStop:
 			return
@@ -174,6 +177,9 @@ func (s *pullSubscriber) refreshStream() *nats.StreamInfo {
 }
 
 func (s *pullSubscriber) refreshPending() {
+	if s.push != nil {
+		consumeTelemetry.register(nil, s.subject, consumeNRSampleRate).recordPush(s.push.sampleQueue())
+	}
 	oldest := time.Now()
 	for i := range s.pending {
 		oldest = minTime(oldest, s.refreshShard(&s.pending[i]))

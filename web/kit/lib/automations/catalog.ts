@@ -19,7 +19,8 @@ import {
 } from './limits';
 import { CHAT_MODE_NAMES } from './stream-types';
 import { LIGHTS_MODES, TARGET_MODES, TEXT_OPS } from './types';
-import { CMP_OPS, PERM_LEVELS, VAR_OPS } from './values';
+import { CMP_OPS, VAR_OPS } from './values';
+import { PERMS } from '../types';
 export type FieldKind = 'text' | 'template' | 'login' | 'int' | 'number' | 'bool' | 'enum' | 'list' | 'actions' | 'condition' | 'branches' | 'map';
 
 export interface FieldDef {
@@ -108,7 +109,7 @@ export const TRIGGER_TYPES: TypeDef[] = [
 ];
 
 export const CONDITION_TYPES: TypeDef[] = [
-  condition('perm', [f('level', 'enum', { required: true, values: PERM_LEVELS })]),
+  condition('perm', [f('level', 'enum', { required: true, values: PERMS })]),
   condition('users', [listLogin('allow'), listLogin('deny'), listUserId('allow_ids'), listUserId('deny_ids')]),
   condition('live', [f('state', 'enum', { required: true, values: ['live', 'offline'] })]),
   condition('cooldown', [

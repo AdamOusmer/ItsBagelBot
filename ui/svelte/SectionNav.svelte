@@ -9,10 +9,11 @@
 
   type Own = {
     label: string;
-    items: { href: string; label: string; count?: number; current?: boolean; attrs?: Record<string, string> }[];
+    items: { href: string; label: string; count?: number; current?: boolean; pending?: boolean; attrs?: Record<string, string> }[];
     orientation?: 'auto' | 'horizontal' | 'vertical';
     variant?: 'tabs' | 'toc';
     index?: boolean;
+    plain?: boolean;
     class?: string;
   };
 
@@ -22,6 +23,7 @@
     orientation = 'auto',
     variant = 'tabs',
     index = false,
+    plain = false,
     class: className = '',
     ...rest
   }: Own & Omit<SvelteHTMLElements['nav'], keyof Own> = $props();
@@ -33,7 +35,7 @@
   } as const;
 
   const classes = $derived(
-    ['bb-tabs', variant === 'toc' ? 'bb-tabs--toc' : MODIFIER[orientation], className || null]
+    ['bb-tabs', variant === 'toc' ? 'bb-tabs--toc' : MODIFIER[orientation], plain && 'bb-tabs--plain', className || null]
       .filter(Boolean)
       .join(' '),
   );
@@ -48,7 +50,7 @@
 
   $effect(() => {
     if (!navEl) return;
-    return mountGlide(navEl, { observe: navEl, selector: ':scope > .bb-tab.is-active', watch: true });
+    return mountGlide(navEl, { observe: navEl, selector: ':scope > .bb-tab.is-pending, :scope:not(:has(> .is-pending)) > .bb-tab.is-active', watch: true });
   });
 </script>
 
@@ -56,6 +58,7 @@
   ><nav bind:this={navEl} class={classes} aria-label={label} data-lenis-prevent="" {...rest}
     ><Glide />{#each items as item, position (item.href)}<a
         class={item.current ? 'bb-tab is-active' : 'bb-tab'}
+        class:is-pending={item.pending}
         href={item.href}
         aria-current={item.current ? 'page' : undefined}
         {...item.attrs}

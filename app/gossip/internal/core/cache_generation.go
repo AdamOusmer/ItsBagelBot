@@ -17,6 +17,7 @@ type cacheGenerationKey struct{}
 type cacheStripe struct {
 	sync.Mutex
 	generation atomic.Uint64
+	writes     atomic.Uint64
 }
 
 func (c *Cache) stripe(key string) *cacheStripe {
@@ -26,21 +27,19 @@ func (c *Cache) stripe(key string) *cacheStripe {
 }
 
 type cacheGeneration struct {
-	cache *Cache
-	key   string
-	value uint64
+	cache  *Cache
+	key    string
+	value  uint64
+	writes uint64
 }
 
-func (c *Cache) guardFill(ctx context.Context, key string) context.Context {
-	return c.fillContext(ctx, key)
-}
-
-func (c *Cache) fillContext(ctx context.Context, key string) context.Context {
+func (c *Cache) snapshot(ctx context.Context, key string) cacheGeneration {
 	fill, _ := ctx.Value(cacheGenerationKey{}).(cacheGeneration)
 	if fill.matches(c, key) {
-		return ctx
+		return fill
 	}
-	return context.WithValue(ctx, cacheGenerationKey{}, cacheGeneration{cache: c, key: key, value: c.stripe(key).generation.Load()})
+	stripe := c.stripe(key)
+	return cacheGeneration{cache: c, key: key, value: stripe.generation.Load(), writes: stripe.writes.Load()}
 }
 
 func detachedFill(parent context.Context) context.Context {
@@ -60,7 +59,11 @@ func (c *Cache) set(ctx context.Context, key string, value []byte, ttl time.Dura
 	if fill.matches(c, key) && fill.value != stripe.generation.Load() {
 		return nil
 	}
-	return c.store.Set(ctx, key, value, ttl)
+	err := c.store.Set(ctx, key, value, ttl)
+	if err == nil {
+		stripe.writes.Add(1)
+	}
+	return err
 }
 
 func (g cacheGeneration) matches(c *Cache, key string) bool {

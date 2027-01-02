@@ -30,7 +30,7 @@ defmodule Ingress.Bootstrapper do
   defp ensure_singleton(module, label, misses) do
     case Ingress.HordeSupervisor.start_child(Ingress.ShardSupervisor, module) do
       {:ok, _pid} ->
-        Logger.info("#{label} started on #{node()}")
+        Logger.info("#{label} started")
         Map.delete(misses, module)
 
       {:error, {:already_started, pid}} ->
@@ -40,7 +40,7 @@ defmodule Ingress.Bootstrapper do
         misses
 
       {:error, reason} ->
-        Logger.debug("#{label} not started: #{inspect(reason)}")
+        Logger.debug("#{label} not started: #{Platform.LogFormatter.reason(reason)}")
         misses
     end
   end
@@ -78,8 +78,11 @@ defmodule Ingress.Bootstrapper do
 
   defp replace_singleton(label, pid) do
     case Ingress.HordeSupervisor.terminate_child(Ingress.ShardSupervisor, pid) do
-      :ok -> :ok
-      {:error, reason} -> Logger.warning("#{label} terminate failed: #{inspect(reason)}")
+      :ok ->
+        :ok
+
+      {:error, reason} ->
+        Logger.warning("#{label} terminate failed: #{Platform.LogFormatter.reason(reason)}")
     end
   end
 end

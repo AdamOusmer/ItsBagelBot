@@ -89,7 +89,7 @@ func TestParseAcceptsExportShapes(t *testing.T) {
 	}{
 		{"accepts a saved /1/commands response", bytesOf(t, doc{"_total": 1, "commands": []any{cmdRow(nil)}}), true},
 		{"accepts a bare array of command rows", bytesOf(t, []any{cmdRow(nil)}), true},
-		{"accepts a spam-protection save-out on its own", bytesOf(t, doc{"spam_protection": []any{doc{"type": "blacklist", "blacklist": []string{"badword"}}}}), true},
+		{"rejects a spam-protection save-out on its own", bytesOf(t, doc{"spam_protection": []any{doc{"type": "blacklist", "blacklist": []string{"badword"}}}}), false},
 		{"rejects text that is not JSON", []byte("not json"), false},
 		{"rejects an object with nothing recognizable", bytesOf(t, doc{"hello": "world"}), false},
 	}
@@ -374,32 +374,6 @@ func TestTimers(t *testing.T) {
 	}
 }
 
-func TestSpamProtection(t *testing.T) {
-	cases := []struct {
-		name string
-		spam []any
-	}{
-		{"live-API filter shape: newline-delimited blacklist string under _type", []any{
-			doc{"_type": "links", "enabled": true},
-			doc{"_type": "blacklist", "enabled": true, "blacklist": "badword\nBadWord\n~/spam.*/\n  "},
-		}},
-		{"blacklist terms become automod block terms, regex entries skipped", []any{
-			doc{"type": "links", "enabled": true},
-			doc{"type": "blacklist", "blacklist": []string{"badword", "BadWord", "~/spam.*/", "  "}},
-		}},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			res := mustParse(t, doc{"spam_protection": tc.spam})
-			want := &importer.AutomodTerms{Block: []string{"badword"}}
-			if !reflect.DeepEqual(res.Manifest.Automod, want) {
-				t.Errorf("automod = %+v, want %+v", res.Manifest.Automod, want)
-			}
-			wantCodes(t, res.Diagnostics, []string{codeAutomodRegexSkipped})
-		})
-	}
-}
-
 type recorded struct {
 	path          string
 	authorization string
@@ -456,21 +430,8 @@ func nightbotAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, doc{"_total": 1, "status": 200, "commands": []any{cmdRow(nil)}})
 	case "/1/timers":
 		writeJSON(w, doc{"_total": 1, "status": 200, "timers": []any{doc{"_id": "t1", "name": "plug", "message": "follow me", "interval": "*/15 * * * *", "enabled": true}}})
-	case "/1/spam_protection":
-		writeJSON(w, doc{"status": 200, "filters": []any{doc{"_type": "blacklist", "enabled": true, "blacklist": "badword\nother"}}})
 	default:
 		http.NotFound(w, r)
-	}
-}
-
-func spamProtectionFails(w http.ResponseWriter, r *http.Request) {
-	switch r.URL.Path {
-	case "/1/spam_protection":
-		http.Error(w, "boom", http.StatusInternalServerError)
-	case "/1/commands":
-		writeJSON(w, doc{"_total": 1, "status": 200, "commands": []any{cmdRow(nil)}})
-	default:
-		writeJSON(w, doc{"_total": 0, "status": 200, "timers": []any{}})
 	}
 }
 
@@ -490,13 +451,13 @@ func isNightbotRequest(r recorded) bool {
 	return strings.Contains(r.accept, "application/json")
 }
 
-func TestFetchStaplesThreeBearerCalls(t *testing.T) {
+func TestFetchStaplesTwoBearerCalls(t *testing.T) {
 	rec := serve(t, nightbotAPI)
 	data, err := Fetch(context.Background(), testToken)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := rec.paths(); !slices.Equal(got, []string{"/1/commands", "/1/timers", "/1/spam_protection"}) {
+	if got := rec.paths(); !slices.Equal(got, []string{"/1/commands", "/1/timers"}) {
 		t.Errorf("paths = %v", got)
 	}
 	for _, r := range rec.all() {
@@ -515,9 +476,6 @@ func checkStapledManifest(t *testing.T, data []byte) {
 	}
 	if len(res.Manifest.Commands) != 1 || len(res.Manifest.Timers) != 1 {
 		t.Errorf("commands=%d timers=%d", len(res.Manifest.Commands), len(res.Manifest.Timers))
-	}
-	if want := (&importer.AutomodTerms{Block: []string{"badword", "other"}}); !reflect.DeepEqual(res.Manifest.Automod, want) {
-		t.Errorf("automod = %+v", res.Manifest.Automod)
 	}
 }
 
@@ -556,30 +514,6 @@ func TestFetchFailureMessages(t *testing.T) {
 			_, err := Fetch(context.Background(), testToken)
 			requireErrorContains(t, err, tc.want...)
 		})
-	}
-}
-
-func hasEmptySpamArray(data []byte) bool {
-	var env struct {
-		SpamProtection []any `json:"spam_protection"`
-	}
-	if codec.Unmarshal(data, &env) != nil {
-		return false
-	}
-	return env.SpamProtection != nil && len(env.SpamProtection) == 0
-}
-
-func TestFetchSpamProtectionFailureDegradesToNoBlacklist(t *testing.T) {
-	serve(t, spamProtectionFails)
-	data, err := Fetch(context.Background(), testToken)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !hasEmptySpamArray(data) {
-		t.Errorf("spam_protection is not an empty array in %s", data)
-	}
-	if res, err := Parse(data); err != nil || len(res.Manifest.Commands) != 1 {
-		t.Errorf("parse err = %v", err)
 	}
 }
 

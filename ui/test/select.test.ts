@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 import { expect, test } from 'bun:test';
-import { createTypeahead, filterSelectOptions, nextEnabledOption, typeaheadIndex, TYPEAHEAD_RESET_MS, type SelectOption } from '../lib/select';
+import { createTypeahead, filterSelectOptions, nextEnabledOption, SELECT_NAVIGATION_KEYS, typeaheadIndex, TYPEAHEAD_RESET_MS, type SelectOption } from '../lib/select';
 
 const options: SelectOption[] = [
   { value: 'America/Montreal', label: 'Montréal', group: 'America', searchText: 'Québec Canada' },
@@ -42,8 +42,31 @@ test('keyboard navigation wraps in either direction and skips disabled options',
   expect(nextEnabledOption(choices, 1, -1)).toBe(3);
 });
 
+const pageable: SelectOption[] = Array.from({ length: 25 }, (_, index) => ({
+  value: String(index),
+  label: `Option ${index}`,
+  disabled: index === 20 || index === 5,
+}));
+
+test.each([
+  ['page down jumps ten options', 0, 10, 10],
+  ['page up jumps ten options', 18, -10, 8],
+  ['page down clamps at the last option', 22, 10, 24],
+  ['page up clamps at the first option', 3, -10, 0],
+  ['page down lands before a disabled target', 10, 10, 19],
+  ['page up lands after a disabled target', 15, -10, 6],
+  ['page down from no selection starts at the top', -1, 10, 9],
+  ['page up on the first option stays', 0, -10, 0],
+] as const)('%s', (_name, active, direction, expected) => {
+  expect(nextEnabledOption(pageable, active, direction)).toBe(expected);
+});
+
+test('page keys are listed with the other navigation keys', () => {
+  expect([SELECT_NAVIGATION_KEYS.PageDown, SELECT_NAVIGATION_KEYS.PageUp]).toEqual([10, -10]);
+});
+
 test('empty and fully disabled lists have no keyboard target', () => {
-  for (const direction of [1, -1, 'first', 'last'] as const) {
+  for (const direction of [1, -1, 10, -10, 'first', 'last'] as const) {
     expect(nextEnabledOption([], -1, direction)).toBe(-1);
     expect(nextEnabledOption([{ value: 'a', label: 'A', disabled: true }], 0, direction)).toBe(-1);
   }

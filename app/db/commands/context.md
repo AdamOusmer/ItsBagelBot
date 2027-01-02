@@ -1,7 +1,6 @@
 # Commands data service
 
-Agent guide for `app/db/commands`. Read the [shared vocabulary](../../../CONTEXT.md)
-and [app map](../../../CONTEXT-MAP.md) for terms and neighboring owners.
+Agent guide for `app/db/commands`. For unfamiliar terms see [shared vocabulary](../../../CONTEXT.md). For ownership see [app map](../../../CONTEXT-MAP.md).
 
 ## Responsibility and boundaries
 

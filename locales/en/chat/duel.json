@@ -15,6 +15,7 @@
   "challenge.short": "@{duel:user} @{duel:target} can't cover {duel:stake} {duel:points} right now. Try a smaller stake.",
   "challenge.sent": "@{duel:user} challenges @{duel:target} for {duel:stake} {duel:points}! @{duel:target}, type !duel accept within {duel:secs}s. Winner takes {duel:pot}!",
   "decline.ok": "@{duel:user} declined the challenge. @{duel:opener}'s {duel:refund} {duel:points} are back.",
+  "err": "@{duel:user} something went wrong, try again.",
   "join.already": "@{duel:user} you're already in this duel ({duel:count} entered, {duel:pot} {duel:points} in the pot).",
   "join.short": "@{duel:user} you don't have enough {duel:points} to stake that.",
   "join.unknown": "@{duel:user} I haven't seen you in this channel yet. Stick around to earn some {duel:points} first!",

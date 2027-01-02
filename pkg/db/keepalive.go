@@ -43,11 +43,11 @@ type keepAlive struct {
 	last atomic.Pointer[pingResult]
 }
 
-func startKeepAlive(pool *sql.DB) {
+func startKeepAlive(ctx context.Context, pool *sql.DB) {
 	if !env.GetBool("DB_KEEPALIVE_ENABLED", true) {
 		return
 	}
-	startKeepAliveLoop(context.Background(), pool)
+	startKeepAliveLoop(ctx, pool)
 }
 
 func startKeepAliveLoop(ctx context.Context, pool *sql.DB) *keepAlive {
@@ -112,14 +112,21 @@ func (b *pingBackoff) next(err error) time.Duration {
 }
 
 func (k *keepAlive) tick(ctx context.Context) error {
-	errs := make(chan error, keepAliveWarmFloor)
+	stats := k.pool.Stats()
+	target := keepAliveWarmFloor
+	if stats.MaxOpenConnections > 0 {
+		target = min(target, stats.MaxOpenConnections)
+	}
+	probes := max(1, target-stats.InUse)
+	if probes == 1 {
+		return pingOnce(ctx, k.pool)
+	}
+	errs := make(chan error, probes)
 	var wg sync.WaitGroup
-	for i := 0; i < keepAliveWarmFloor; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for range probes {
+		wg.Go(func() {
 			errs <- pingOnce(ctx, k.pool)
-		}()
+		})
 	}
 	wg.Wait()
 	close(errs)

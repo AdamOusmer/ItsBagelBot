@@ -5,19 +5,19 @@ package spotify
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 
 	"ItsBagelBot/app/gossip/internal/core"
 	"ItsBagelBot/app/gossip/internal/provider"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
-	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/ratelimit"
+	"ItsBagelBot/pkg/songqueue"
 
 	"go.uber.org/zap"
 )
@@ -28,12 +28,15 @@ const (
 	nowplayingTTL = 15 * time.Second
 	negativeTTL   = 15 * time.Second
 
+	// Bump when SpotifyTrack gains a field sesame enforces on, or stale cached replies skip the channel's song rules.
+	trackShape = "rules1"
+
 	httpTimeout       = 6 * time.Second
 	lookupTimeout     = 8 * time.Second
 	nowplayingTimeout = 8 * time.Second
 
 	rateWindowSeconds = 60.0
-	defaultRateLimit  = 30.0
+	defaultRateLimit  = 60.0
 
 	tokenPath      = "/api/token"
 	searchPath     = "/v1/search"
@@ -42,6 +45,7 @@ const (
 	albumPath      = "/v1/albums/"
 	mePath         = "/v1/me"
 	nowPlayingPath = "/v1/me/player/currently-playing"
+	playerPath     = "/v1/me/player"
 	queuePath      = "/v1/me/player/queue"
 	nextPath       = "/v1/me/player/next"
 
@@ -60,16 +64,18 @@ const (
 // their own and every credential, app included, is resolved per caller
 // just-in-time.
 type Config struct {
+	Bridge       bool
 	BaseURL      string
 	AccountsURL  string
 	EmbedBaseURL string
 	RateLimit    float64
 }
 
-const providerName = "spotify"
+const providerName = gossiprpc.ProviderSpotify
 
 type api struct {
-	http *core.HTTPClient
+	songs *songqueue.SpotifyQueueObserver
+	http  *core.HTTPClient
 	// embeds resolves short shares without sending a broadcaster credential.
 	embeds  *core.HTTPClient
 	auth    *core.HTTPClient
@@ -84,14 +90,22 @@ type api struct {
 func New(cfg Config, d provider.Deps) provider.Provider {
 	b := provider.NewProvider(providerName, d).Trusted()
 	p := newAPI(cfg, d, b)
-	b.Endpoint("search").Timeout(lookupTimeout).Handle(p.search)
-	b.Endpoint("track").Timeout(lookupTimeout).Handle(p.track)
-	b.Endpoint("artist").Timeout(lookupTimeout).Handle(p.artist)
-	b.Endpoint("nowplaying").Timeout(nowplayingTimeout).Handle(p.nowPlaying)
-	b.Endpoint("playerqueue").Timeout(nowplayingTimeout).Handle(p.playerQueue)
-	b.Endpoint("exchange").Timeout(lookupTimeout).Handle(p.exchange)
-	b.Endpoint("queue").Timeout(nowplayingTimeout).Handle(p.queueTrack)
-	b.Endpoint("next").Timeout(nowplayingTimeout).Handle(p.next)
+	p.songs = d.Songs
+	if p.songs != nil {
+		p.songs.Gossip = p
+		p.songs.Share = p.sharedPlayback
+	}
+	b.Endpoint(gossiprpc.EndpointSearch).Timeout(lookupTimeout).Handle(p.search)
+	b.Endpoint(gossiprpc.EndpointTrack).Timeout(lookupTimeout).Handle(p.track)
+	b.Endpoint(gossiprpc.EndpointArtist).Timeout(lookupTimeout).Handle(p.artist)
+	b.Endpoint(gossiprpc.EndpointNowPlaying).Timeout(nowplayingTimeout).Handle(p.nowPlaying)
+	b.Endpoint(gossiprpc.EndpointPlayerQueue).Timeout(nowplayingTimeout).Handle(p.observedQueue)
+	b.Endpoint(gossiprpc.EndpointExchange).Timeout(lookupTimeout).Handle(p.exchange)
+
+	if cfg.Bridge && p.songs != nil {
+		b.Endpoint(gossiprpc.EndpointQueue).Timeout(nowplayingTimeout).Handle(p.legacyQueue)
+	}
+	b.Endpoint(gossiprpc.EndpointNext).Timeout(gossiprpc.SkipHandlerTimeout).Handle(p.skip)
 	return b.Build()
 }
 
@@ -136,7 +150,9 @@ type accessToken struct {
 }
 
 func (p *api) accessToken(ctx context.Context, broadcaster string, creds core.SpotifyCredentials) (accessToken, error) {
-	cacheKey := core.Key(providerName, "token", broadcaster)
+	// Every credential must feed the key: it is the only thing that retires a cached token.
+	fingerprint := sha256.Sum256([]byte(creds.ClientID + "\x00" + creds.ClientSecret + "\x00" + creds.RefreshToken))
+	cacheKey := core.Key(providerName, "token", fmt.Sprintf("%s:%x", broadcaster, fingerprint[:16]))
 	b, err := core.CachedBytes(ctx, p.cache, cacheKey, nil, func(ctx context.Context) ([]byte, time.Duration, error) {
 		tok, err := p.mintToken(ctx, broadcaster, creds)
 		if err != nil {
@@ -196,14 +212,23 @@ func (p *api) postToken(ctx context.Context, req core.Request) (tokenResponse, e
 	return tok, nil
 }
 
-func (p *api) accessTokenFor(ctx context.Context, broadcaster string) (tok accessToken, msg string) {
+func (p *api) connection(ctx context.Context, broadcaster string) (core.SpotifyCredentials, string) {
 	creds, msg := p.credentials(ctx, broadcaster)
+	if msg == "" && creds.RefreshToken == "" {
+		msg = gossiprpc.RefusalSpotifyNotConnected
+	}
+	return creds, msg
+}
+
+func (p *api) accessTokenFor(ctx context.Context, broadcaster string) (accessToken, string) {
+	creds, msg := p.connection(ctx, broadcaster)
 	if msg != "" {
 		return accessToken{}, msg
 	}
-	if creds.RefreshToken == "" {
-		return accessToken{}, "no Spotify connection on file"
-	}
+	return p.connectedToken(ctx, broadcaster, creds)
+}
+
+func (p *api) connectedToken(ctx context.Context, broadcaster string, creds core.SpotifyCredentials) (accessToken, string) {
 	tok, err := p.accessToken(ctx, broadcaster, creds)
 	if err != nil {
 		p.log.Warn("spotify token mint failed", zap.String("broadcaster", broadcaster), zap.Error(err))
@@ -216,10 +241,10 @@ func (p *api) credentials(ctx context.Context, broadcaster string) (core.Spotify
 	creds, err := p.keys.Credentials(ctx, broadcaster)
 	if err != nil {
 		p.log.Warn("spotify credential resolve failed", zap.String("broadcaster", broadcaster), zap.Error(err))
-		return core.SpotifyCredentials{}, "could not read your Spotify connection"
+		return core.SpotifyCredentials{}, gossiprpc.RefusalSpotifyUnreadable
 	}
 	if creds.ClientID == "" || creds.ClientSecret == "" {
-		return core.SpotifyCredentials{}, "no Spotify app set up for this channel"
+		return core.SpotifyCredentials{}, gossiprpc.RefusalSpotifyNoApp
 	}
 	return creds, ""
 }
@@ -235,9 +260,9 @@ func deadCredential(status int) bool {
 func friendlyAuthError(err error) string {
 	var ue *core.UpstreamError
 	if errors.As(err, &ue) && deadCredential(ue.Status) {
-		return "your Spotify connection needs to be set up again"
+		return gossiprpc.RefusalSpotifyReconnect
 	}
-	return "could not reach Spotify"
+	return gossiprpc.RefusalSpotifyUnreachable
 }
 
 func bearerHeader(token accessToken) map[string]string {
@@ -251,24 +276,24 @@ func spotifyFriendlyError(err error) (string, core.Pin) {
 	}
 	switch ue.Status {
 	case http.StatusBadRequest:
-		return "invalid request", core.PinNegative
+		return gossiprpc.RefusalSpotifyInvalidRequest, core.PinNegative
 	case http.StatusNotFound:
-		return "not found on Spotify", core.PinNegative
+		return gossiprpc.RefusalSpotifyNotFound, core.PinNegative
 	case http.StatusForbidden:
-		return "Spotify playback not permitted right now", core.PinNone
+		return gossiprpc.RefusalSpotifyNotPermitted, core.PinNone
 	case http.StatusTooManyRequests:
 		return spotifyThrottled(ue)
 	case http.StatusServiceUnavailable:
-		return "Spotify is unavailable right now, try again in a moment", core.PinThrottle
+		return gossiprpc.RefusalSpotifyUnavailable, core.PinThrottle
 	}
 	return "", core.PinNone
 }
 
 func spotifyThrottled(ue *core.UpstreamError) (string, core.Pin) {
 	if ue.LocalDeny {
-		return "Spotify is busy right now, try again in a few seconds", core.PinNone
+		return gossiprpc.RefusalSpotifyBusy, core.PinNone
 	}
-	return "Spotify is rate limiting requests right now, try again in a moment", core.PinThrottle
+	return gossiprpc.RefusalSpotifyRateLimited, core.PinThrottle
 }
 
 func (p *api) fetchFailed(what, fallback string, err error) string {
@@ -279,19 +304,25 @@ func (p *api) fetchFailed(what, fallback string, err error) string {
 	return fallback
 }
 
+type albumItem struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Type   string `json:"album_type"`
+	Images []struct {
+		URL string `json:"url"`
+	} `json:"images"`
+}
+
 type trackItem struct {
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	Artists []struct {
+	Playable *bool  `json:"is_playable"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Explicit bool   `json:"explicit"`
+	Artists  []struct {
+		ID   string `json:"id"`
 		Name string `json:"name"`
 	} `json:"artists"`
-	Album struct {
-		Name   string `json:"name"`
-		Type   string `json:"album_type"`
-		Images []struct {
-			URL string `json:"url"`
-		} `json:"images"`
-	} `json:"album"`
+	Album       albumItem `json:"album"`
 	ExternalIDs struct {
 		ISRC string `json:"isrc"`
 	} `json:"external_ids"`
@@ -307,11 +338,16 @@ func shapeTrack(it trackItem) *gossiprpc.SpotifyTrack {
 		Name:       it.Name,
 		Artists:    make([]string, 0, len(it.Artists)),
 		Album:      it.Album.Name,
+		AlbumID:    it.Album.ID,
+		Explicit:   it.Explicit,
 		DurationMS: it.DurationMS,
 		URL:        it.ExternalURLs.Spotify,
 	}
 	for _, a := range it.Artists {
 		out.Artists = append(out.Artists, a.Name)
+		if a.ID != "" {
+			out.ArtistIDs = append(out.ArtistIDs, a.ID)
+		}
 	}
 	if len(it.Album.Images) > 0 {
 		out.ImageURL = it.Album.Images[0].URL
@@ -361,30 +397,9 @@ func validCatalogID(id string) bool {
 	return true
 }
 
-type searchResponse struct {
-	Tracks struct {
-		Items []trackItem `json:"items"`
-	} `json:"tracks"`
-}
-
 type albumResponse struct {
-	Name   string `json:"name"`
-	Images []struct {
-		URL string `json:"url"`
-	} `json:"images"`
-	Tracks struct {
-		Items []struct {
-			ID      string `json:"id"`
-			Name    string `json:"name"`
-			Artists []struct {
-				Name string `json:"name"`
-			} `json:"artists"`
-			DurationMS   int64 `json:"duration_ms"`
-			ExternalURLs struct {
-				Spotify string `json:"spotify"`
-			} `json:"external_urls"`
-		} `json:"items"`
-	} `json:"tracks"`
+	albumItem
+	Tracks searchItems `json:"tracks"`
 }
 
 func (p *api) search(ctx context.Context, req gossiprpc.Request) any {
@@ -394,44 +409,42 @@ func (p *api) search(ctx context.Context, req gossiprpc.Request) any {
 	broadcaster := strings.TrimSpace(req.ChannelID)
 
 	target := classify(req.Query)
-	if target.oversized() {
+	if target.unsearchable() {
 		return gossiprpc.SpotifySearchReply{ResolvedAs: viaText}
 	}
 
 	if target.kind == resolveUnsupportedLink {
-		return gossiprpc.SpotifySearchReply{Error: "that Spotify link type isn't supported; share a track or album"}
+		return gossiprpc.SpotifySearchReply{Error: gossiprpc.RefusalSpotifyLinkType}
 	}
 	if target.kind == resolveInvalidLink {
-		return gossiprpc.SpotifySearchReply{Error: "invalid request"}
+		return gossiprpc.SpotifySearchReply{Error: gossiprpc.RefusalSpotifyInvalidRequest}
 	}
 
-	tok, msg := p.accessTokenFor(ctx, broadcaster)
-	if msg != "" {
-		return gossiprpc.SpotifySearchReply{Error: msg}
+	limit := clampSearchLimit(req.Limit)
+	ttl := trackTTL
+	if target.kind == resolveText {
+		ttl = searchTTL
 	}
-
-	scope := searchScope{
-		broadcaster: broadcaster,
-		limit:       clampSearchLimit(req.Limit),
-		canonical:   target.cacheKey(),
-		ttl:         searchTTL,
-	}
-	return p.searchTarget(ctx, tok, target, scope)
+	return p.cachedRead(ctx, broadcaster, readPlan{
+		key: core.Key(providerName, "search", fmt.Sprintf("%s|%s|%d|%s", trackShape, broadcaster, limit, target.cacheKey())),
+		ttl: ttl, log: "spotify search fetch failed", fallback: "track search failed",
+		failure: func(msg string) any { return gossiprpc.SpotifySearchReply{Error: msg} },
+		fetch: func(ctx context.Context, tok accessToken) (any, error) {
+			return p.searchTarget(ctx, tok, target, limit)
+		},
+	})
 }
 
-func (p *api) searchTarget(ctx context.Context, tok accessToken, target resolvedInput, scope searchScope) any {
+func (p *api) searchTarget(ctx context.Context, tok accessToken, target resolvedInput, limit int) (gossiprpc.SpotifySearchReply, error) {
 	switch target.kind {
 	case resolveTrackID:
-		scope.ttl = trackTTL
-		return p.searchCached(ctx, scope, p.trackByIDFetch(tok, target.id))
+		return p.trackSearch(ctx, tok, target.id)
 	case resolveAlbumID:
-		scope.ttl = trackTTL
-		return p.searchCached(ctx, scope, p.albumTracksFetch(tok, target.id, scope.limit))
+		return p.albumTracks(ctx, tok, target.id, limit)
 	case resolveShareLink:
-		scope.ttl = trackTTL
-		return p.searchCached(ctx, scope, p.shareLinkFetch(tok, target.text, scope.limit))
+		return p.shareLinkFetch(ctx, tok, target.text, limit)
 	default:
-		return p.searchCached(ctx, scope, p.textFetch(tok, target.raw, scope.limit))
+		return p.searchText(ctx, tok, target, limit)
 	}
 }
 
@@ -455,78 +468,20 @@ func clampSearchLimit(limit int) int {
 	return limit
 }
 
-type searchScope struct {
-	broadcaster string
-	limit       int
-	canonical   string
-	ttl         time.Duration
-}
-
-type searchFetch func(context.Context) (gossiprpc.SpotifySearchReply, error)
-
-func (p *api) searchCached(ctx context.Context, scope searchScope, fetch searchFetch) any {
-	cacheKey := core.Key(providerName, "search",
-		fmt.Sprintf("%s|%d|%s", scope.broadcaster, scope.limit, scope.canonical))
-	b, err := core.CachedBytes(ctx, p.cache, cacheKey, nil, func(ctx context.Context) ([]byte, time.Duration, error) {
-		b, ttl, _, err := core.BuildReplyWithMapper(ctx, scope.ttl, negativeTTL,
-			func(ctx context.Context) (any, error) { return fetch(ctx) },
-			func(msg string) any { return gossiprpc.SpotifySearchReply{Error: msg} },
-			spotifyFriendlyError,
-		)
-		return b, ttl, err
-	})
-	if err != nil {
-		return gossiprpc.SpotifySearchReply{Error: p.fetchFailed("spotify search fetch failed", "track search failed", err)}
-	}
-	return codec.RawMessage(b)
-}
-
-func (p *api) trackByIDFetch(tok accessToken, id string) searchFetch {
-	return func(ctx context.Context) (gossiprpc.SpotifySearchReply, error) {
-		var it trackItem
-		if err := p.do(ctx, tok, core.Request{Method: http.MethodGet, Path: trackPath + id}, &it); err != nil {
-			return gossiprpc.SpotifySearchReply{}, err
-		}
-		return gossiprpc.SpotifySearchReply{
-			ResolvedAs: viaTrackLink,
-			Tracks:     []gossiprpc.SpotifyTrack{*shapeTrack(it)},
-		}, nil
-	}
-}
-
-func (p *api) albumTracksFetch(tok accessToken, id string, limit int) searchFetch {
-	return func(ctx context.Context) (gossiprpc.SpotifySearchReply, error) {
-		return p.albumTracks(ctx, tok, id, limit)
-	}
-}
-
-func (p *api) textFetch(tok accessToken, raw matchText, limit int) searchFetch {
-	return func(ctx context.Context) (gossiprpc.SpotifySearchReply, error) {
-		return p.searchText(ctx, tok, textSearchRequest{raw: raw, limit: limit})
-	}
-}
-
-func (p *api) runSearch(ctx context.Context, tok accessToken, c searchCandidate) ([]catalogTrack, error) {
-	q := url.Values{"q": {c.q}, "type": {"track"}, "limit": {strconv.Itoa(maxSearchLimit)}}
-	if c.offset > 0 {
-		q.Set("offset", strconv.Itoa(c.offset))
-	}
-	var resp searchResponse
-	if err := p.do(ctx, tok, core.Request{Method: http.MethodGet, Path: searchPath, Query: q}, &resp); err != nil {
+func (p *api) fetchTrack(ctx context.Context, tok accessToken, id string) (*gossiprpc.SpotifyTrack, error) {
+	var it trackItem
+	if err := p.do(ctx, tok, core.Request{Method: http.MethodGet, Path: trackPath + id}, &it); err != nil {
 		return nil, err
 	}
-	tracks := make([]gossiprpc.SpotifyTrack, 0, len(resp.Tracks.Items))
-	for _, it := range resp.Tracks.Items {
-		tracks = append(tracks, *shapeTrack(it))
+	return shapeTrack(it), nil
+}
+
+func (p *api) trackSearch(ctx context.Context, tok accessToken, id string) (gossiprpc.SpotifySearchReply, error) {
+	track, err := p.fetchTrack(ctx, tok, id)
+	if err != nil {
+		return gossiprpc.SpotifySearchReply{}, err
 	}
-	window := catalogWindow(tracks)
-	for i, it := range resp.Tracks.Items {
-		window[i].isrc = it.ExternalIDs.ISRC
-		if it.Album.Type == "compilation" {
-			window[i].compilation = 1
-		}
-	}
-	return window, nil
+	return gossiprpc.SpotifySearchReply{ResolvedAs: viaTrackLink, Tracks: []gossiprpc.SpotifyTrack{*track}}, nil
 }
 
 func (p *api) albumTracks(ctx context.Context, tok accessToken, id string, limit int) (gossiprpc.SpotifySearchReply, error) {
@@ -538,24 +493,9 @@ func (p *api) albumTracks(ctx context.Context, tok accessToken, id string, limit
 		ResolvedAs: viaAlbum,
 		Tracks:     make([]gossiprpc.SpotifyTrack, 0, len(resp.Tracks.Items)),
 	}
-	image := ""
-	if len(resp.Images) > 0 {
-		image = resp.Images[0].URL
-	}
 	for _, it := range resp.Tracks.Items {
-		track := gossiprpc.SpotifyTrack{
-			ID:         it.ID,
-			Name:       it.Name,
-			Artists:    make([]string, 0, len(it.Artists)),
-			Album:      resp.Name,
-			DurationMS: it.DurationMS,
-			URL:        it.ExternalURLs.Spotify,
-			ImageURL:   image,
-		}
-		for _, a := range it.Artists {
-			track.Artists = append(track.Artists, a.Name)
-		}
-		reply.Tracks = append(reply.Tracks, track)
+		it.Album = resp.albumItem
+		reply.Tracks = append(reply.Tracks, *shapeTrack(it))
 	}
 	return truncateTracks(reply, limit), nil
 }
@@ -577,30 +517,15 @@ func (p *api) track(ctx context.Context, req gossiprpc.Request) any {
 		return gossiprpc.SpotifyTrackReply{Error: "missing channel"}
 	}
 
-	tok, msg := p.accessTokenFor(ctx, broadcaster)
-	if msg != "" {
-		return gossiprpc.SpotifyTrackReply{Error: msg}
-	}
-
-	cacheKey := core.Key(providerName, "track", broadcaster+"|"+id)
-	b, err := core.CachedBytes(ctx, p.cache, cacheKey, nil, func(ctx context.Context) ([]byte, time.Duration, error) {
-		b, ttl, _, err := core.BuildReplyWithMapper(ctx, trackTTL, negativeTTL,
-			func(ctx context.Context) (any, error) {
-				var it trackItem
-				if err := p.do(ctx, tok, core.Request{Method: http.MethodGet, Path: trackPath + id}, &it); err != nil {
-					return nil, err
-				}
-				return gossiprpc.SpotifyTrackReply{Track: shapeTrack(it)}, nil
-			},
-			func(msg string) any { return gossiprpc.SpotifyTrackReply{Error: msg} },
-			spotifyFriendlyError,
-		)
-		return b, ttl, err
+	return p.cachedRead(ctx, broadcaster, readPlan{
+		key: core.Key(providerName, "track", broadcaster+"|"+id),
+		ttl: trackTTL, log: "spotify track fetch failed", fallback: "track lookup failed",
+		failure: func(msg string) any { return gossiprpc.SpotifyTrackReply{Error: msg} },
+		fetch: func(ctx context.Context, tok accessToken) (any, error) {
+			track, err := p.fetchTrack(ctx, tok, id)
+			return gossiprpc.SpotifyTrackReply{Track: track}, err
+		},
 	})
-	if err != nil {
-		return gossiprpc.SpotifyTrackReply{Error: p.fetchFailed("spotify track fetch failed", "track lookup failed", err)}
-	}
-	return codec.RawMessage(b)
 }
 
 type artistResponse struct {
@@ -618,30 +543,18 @@ func (p *api) artist(ctx context.Context, req gossiprpc.Request) any {
 		return gossiprpc.SpotifyArtistReply{Error: "missing channel"}
 	}
 
-	tok, msg := p.accessTokenFor(ctx, broadcaster)
-	if msg != "" {
-		return gossiprpc.SpotifyArtistReply{Error: msg}
-	}
-
-	cacheKey := core.Key(providerName, "artist", broadcaster+"|"+id)
-	b, err := core.CachedBytes(ctx, p.cache, cacheKey, nil, func(ctx context.Context) ([]byte, time.Duration, error) {
-		b, ttl, _, err := core.BuildReplyWithMapper(ctx, trackTTL, negativeTTL,
-			func(ctx context.Context) (any, error) {
-				var resp artistResponse
-				if err := p.do(ctx, tok, core.Request{Method: http.MethodGet, Path: artistPath + id}, &resp); err != nil {
-					return nil, err
-				}
-				return gossiprpc.SpotifyArtistReply{Artist: shapeArtist(resp.ID, resp.artistItem)}, nil
-			},
-			func(msg string) any { return gossiprpc.SpotifyArtistReply{Error: msg} },
-			spotifyFriendlyError,
-		)
-		return b, ttl, err
+	return p.cachedRead(ctx, broadcaster, readPlan{
+		key: core.Key(providerName, "artist", broadcaster+"|"+id),
+		ttl: trackTTL, log: "spotify artist fetch failed", fallback: "artist lookup failed",
+		failure: func(msg string) any { return gossiprpc.SpotifyArtistReply{Error: msg} },
+		fetch: func(ctx context.Context, tok accessToken) (any, error) {
+			var resp artistResponse
+			if err := p.do(ctx, tok, core.Request{Method: http.MethodGet, Path: artistPath + id}, &resp); err != nil {
+				return nil, err
+			}
+			return gossiprpc.SpotifyArtistReply{Artist: shapeArtist(resp.ID, resp.artistItem)}, nil
+		},
 	})
-	if err != nil {
-		return gossiprpc.SpotifyArtistReply{Error: p.fetchFailed("spotify artist fetch failed", "artist lookup failed", err)}
-	}
-	return codec.RawMessage(b)
 }
 
 type nowPlayingResponse struct {
@@ -650,46 +563,55 @@ type nowPlayingResponse struct {
 	Item       trackItem `json:"item"`
 }
 
+type playerResponse struct {
+	nowPlayingResponse
+	Shuffle bool `json:"shuffle_state"`
+	Device  struct {
+		ID   string `json:"id"`
+		Type string `json:"type"`
+	} `json:"device"`
+	Context struct {
+		URI string `json:"uri"`
+	} `json:"context"`
+}
+
+func (r playerResponse) source() *gossiprpc.SpotifyPlayerSource {
+	return &gossiprpc.SpotifyPlayerSource{
+		Device: r.Device.Type + " " + r.Device.ID[:min(len(r.Device.ID), 8)], Context: r.Context.URI, Shuffle: r.Shuffle,
+	}
+}
+
 func (p *api) nowPlaying(ctx context.Context, req gossiprpc.Request) any {
 	broadcaster := strings.TrimSpace(req.ChannelID)
 	if broadcaster == "" {
 		return gossiprpc.SpotifyNowPlayingReply{Error: "missing channel"}
 	}
 
-	tok, msg := p.accessTokenFor(ctx, broadcaster)
-	if msg != "" {
-		return gossiprpc.SpotifyNowPlayingReply{Error: msg}
-	}
-
-	b, err := core.CachedBytes(ctx, p.cache, core.Key(providerName, "nowplaying", broadcaster), nil,
-		func(ctx context.Context) ([]byte, time.Duration, error) {
-			b, ttl, _, err := core.BuildReplyWithMapper(ctx, nowplayingTTL, negativeTTL,
-				func(ctx context.Context) (any, error) {
-					resp, err := p.readNowPlaying(ctx, tok)
-					if err != nil {
-						return nil, err
-					}
-					reply := gossiprpc.SpotifyNowPlayingReply{IsPlaying: resp.IsPlaying, ProgressMS: resp.ProgressMS}
-					if resp.IsPlaying && resp.Item.ID != "" {
-						reply.Track = shapeTrack(resp.Item)
-					}
-					return reply, nil
-				},
-				func(msg string) any { return gossiprpc.SpotifyNowPlayingReply{Error: msg} },
-				spotifyFriendlyError,
-			)
-			return b, ttl, err
-		})
-	if err != nil {
-		return gossiprpc.SpotifyNowPlayingReply{Error: p.fetchFailed("spotify now-playing fetch failed", "could not reach Spotify", err)}
-	}
-	return codec.RawMessage(b)
+	return p.cachedRead(ctx, broadcaster, readPlan{
+		key: core.Key(providerName, "nowplaying", broadcaster),
+		ttl: nowplayingTTL, log: "spotify now-playing fetch failed", fallback: gossiprpc.RefusalSpotifyUnreachable,
+		failure: func(msg string) any { return gossiprpc.SpotifyNowPlayingReply{Error: msg} },
+		fetch: func(ctx context.Context, tok accessToken) (any, error) {
+			resp, err := p.readNowPlaying(ctx, tok)
+			if err != nil {
+				return nil, err
+			}
+			reply := gossiprpc.SpotifyNowPlayingReply{IsPlaying: resp.IsPlaying, ProgressMS: resp.ProgressMS}
+			if resp.IsPlaying && resp.Item.ID != "" {
+				reply.Track = shapeTrack(resp.Item)
+				if p.songs != nil {
+					p.syncPlaying(ctx, broadcaster, resp.Item.ID)
+				}
+			}
+			return reply, nil
+		},
+	})
 }
 
 // playerQueue deliberately bypasses the now-playing cache. A 15-second-old
 // snapshot can still contain a track that was just skipped, which would make
 // the request list advance to the wrong song.
-func (p *api) playerQueue(ctx context.Context, req gossiprpc.Request) any {
+func (p *api) playerQueue(ctx context.Context, req gossiprpc.Request) gossiprpc.SpotifyQueueReply {
 	broadcaster := strings.TrimSpace(req.ChannelID)
 	if broadcaster == "" {
 		return gossiprpc.SpotifyQueueReply{Error: "missing channel"}
@@ -700,7 +622,7 @@ func (p *api) playerQueue(ctx context.Context, req gossiprpc.Request) any {
 	}
 	known := strings.TrimSpace(req.TrackID)
 	if known == "" {
-		return p.readQueue(ctx, tok, req.Progress)
+		return p.readQueue(ctx, tok, req)
 	}
 	now, err := p.readNowPlaying(ctx, tok)
 	if err != nil {
@@ -709,27 +631,34 @@ func (p *api) playerQueue(ctx context.Context, req gossiprpc.Request) any {
 	if now.Item.ID == known {
 		return now.unchanged()
 	}
-	reply := p.readQueue(ctx, tok, false)
+	reply := p.readQueue(followupRead(ctx), tok, gossiprpc.Request{})
 	now.applyTo(&reply)
 	return reply
 }
 
-func (p *api) readQueue(ctx context.Context, tok accessToken, progress bool) gossiprpc.SpotifyQueueReply {
+func (p *api) readQueue(ctx context.Context, tok accessToken, req gossiprpc.Request) gossiprpc.SpotifyQueueReply {
 	var resp queueResponse
 	if err := p.do(ctx, tok, core.Request{Method: http.MethodGet, Path: queuePath}, &resp); err != nil {
 		return p.queueFailed("spotify queue read failed", err)
 	}
 	reply := resp.reply()
-	if progress && reply.Current != nil {
-		p.attachProgress(ctx, tok, &reply)
+	if wantsProgress(req, reply) {
+		p.attachProgress(followupRead(ctx), tok, &reply)
 	}
 	return reply
 }
 
+func wantsProgress(req gossiprpc.Request, reply gossiprpc.SpotifyQueueReply) bool {
+	if !req.Progress || reply.Current == nil {
+		return false
+	}
+	return req.Pending == "" || !reply.StillNext(req.Pending)
+}
+
 func (p *api) queueFailed(what string, err error) gossiprpc.SpotifyQueueReply {
-	reply := gossiprpc.SpotifyQueueReply{Error: p.fetchFailed(what, "could not reach Spotify", err)}
+	reply := gossiprpc.SpotifyQueueReply{Error: p.fetchFailed(what, gossiprpc.RefusalSpotifyUnreachable, err)}
 	var ue *core.UpstreamError
-	if errors.As(err, &ue) && ue.Status == http.StatusTooManyRequests {
+	if errors.As(err, &ue) {
 		reply.RetryAfterMS = ue.RetryAfter.Milliseconds()
 	}
 	return reply
@@ -753,6 +682,9 @@ func (n nowPlayingResponse) applyTo(reply *gossiprpc.SpotifyQueueReply) {
 	}
 	reply.ProgressMS = n.ProgressMS
 	reply.DurationMS = reply.Current.DurationMS
+	if reply.DurationMS == 0 {
+		reply.DurationMS = n.Item.DurationMS
+	}
 	reply.Playing = n.IsPlaying
 }
 
@@ -776,8 +708,16 @@ func (q queueResponse) reply() gossiprpc.SpotifyQueueReply {
 
 // Progress is decoration: a failed read leaves the queue reply intact.
 func (p *api) attachProgress(ctx context.Context, tok accessToken, reply *gossiprpc.SpotifyQueueReply) {
-	if now, err := p.readNowPlaying(ctx, tok); err == nil {
+	var now playerResponse
+	err := p.do(ctx, tok, core.Request{Method: http.MethodGet, Path: playerPath}, &now)
+	if err == nil {
 		now.applyTo(reply)
+		reply.Source = now.source()
+		return
+	}
+	var ue *core.UpstreamError
+	if errors.As(err, &ue) {
+		reply.RetryAfterMS = ue.RetryAfter.Milliseconds()
 	}
 }
 
@@ -820,33 +760,47 @@ func (p *api) exchange(ctx context.Context, req gossiprpc.Request) any {
 		return gossiprpc.SpotifyExchangeReply{Error: exchangeError(err)}
 	}
 
-	warning := p.accountWarning(ctx, accessToken{bearer: tok.AccessToken, broadcaster: broadcaster})
-
-	return gossiprpc.SpotifyExchangeReply{RefreshToken: tok.RefreshToken, Scopes: splitScopes(tok.Scope), Warning: warning}
+	p.clearDenials(ctx, denialKey(broadcaster), strikesKey(broadcaster, false), strikesKey(broadcaster, true))
+	if refusal := p.accountRefusal(ctx, accessToken{bearer: tok.AccessToken, broadcaster: broadcaster}); refusal != "" {
+		return gossiprpc.SpotifyExchangeReply{Error: refusal}
+	}
+	return gossiprpc.SpotifyExchangeReply{RefreshToken: tok.RefreshToken, Scopes: splitScopes(tok.Scope)}
 }
 
-func (p *api) accountWarning(ctx context.Context, tok accessToken) string {
+type meResponse struct {
+	Product string `json:"product"`
+}
+
+func (p *api) accountRefusal(ctx context.Context, tok accessToken) string {
 	checkCtx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
 	defer cancel()
-	w := connectWarning(p.do(checkCtx, tok, core.Request{Method: http.MethodGet, Path: mePath}, nil))
-	if w != "" {
-		p.log.Info("spotify connect warning", zap.String("broadcaster", tok.broadcaster), zap.String("warning", w))
+	var me meResponse
+	refusal := connectRefusal(me.Product, p.do(checkCtx, tok, core.Request{Method: http.MethodGet, Path: mePath}, &me))
+	if refusal != "" {
+		p.log.Info("spotify connect refused", zap.String("broadcaster", tok.broadcaster), zap.String("refusal", refusal))
 	}
-	return w
+	return refusal
 }
 
-func connectWarning(err error) string {
+func connectRefusal(product string, err error) string {
 	var ue *core.UpstreamError
-	if !errors.As(err, &ue) || ue.Status != http.StatusForbidden {
-		return ""
+	switch {
+	case errors.As(err, &ue) && ue.Status == http.StatusForbidden:
+		return forbiddenRefusal(ue.Message)
+	case err == nil && freePlan(product):
+		return gossiprpc.SpotifyCodePremium
 	}
-	if ue.Message == "" {
-		return ""
+	return ""
+}
+
+func freePlan(product string) bool { return product != "" && product != "premium" }
+
+// Spotify answers an account missing from a development-mode app's users with a plain-text 403, which parses to an empty message.
+func forbiddenRefusal(message string) string {
+	if message == "" || strings.Contains(strings.ToLower(message), "registered") {
+		return gossiprpc.SpotifyCodeNotRegistered
 	}
-	if strings.Contains(strings.ToLower(ue.Message), "registered") {
-		return "not_registered"
-	}
-	return "owner_premium"
+	return gossiprpc.SpotifyCodeOwnerPremium
 }
 
 func splitScopes(raw string) []string {
@@ -857,14 +811,17 @@ func splitScopes(raw string) []string {
 	return fields
 }
 
-func (p *api) playerWrite(ctx context.Context, req gossiprpc.Request, write core.Request) any {
+func (p *api) playerWrite(ctx context.Context, req gossiprpc.Request, write core.Request) gossiprpc.SpotifyPlayerReply {
 	broadcaster := strings.TrimSpace(req.ChannelID)
 	if broadcaster == "" {
 		return gossiprpc.SpotifyPlayerReply{Error: "missing channel"}
 	}
 	tok, msg := p.accessTokenFor(ctx, broadcaster)
 	if msg != "" {
-		return gossiprpc.SpotifyPlayerReply{Error: msg}
+		if msg == gossiprpc.RefusalSpotifyUnreachable {
+			return gossiprpc.SpotifyPlayerReply{Error: msg, Code: gossiprpc.SpotifyCodeNotSent}
+		}
+		return gossiprpc.SpotifyPlayerReply{Error: msg, Code: gossiprpc.SpotifyCodeWriteRefused}
 	}
 	if err := p.do(ctx, tok, write, nil); err != nil {
 		return p.playerFailed(err)
@@ -873,39 +830,58 @@ func (p *api) playerWrite(ctx context.Context, req gossiprpc.Request, write core
 }
 
 func (p *api) playerFailed(err error) gossiprpc.SpotifyPlayerReply {
+	var unsent unsentWrite
+	if errors.As(err, &unsent) {
+		return unsentReply(unsent.cause)
+	}
 	var ue *core.UpstreamError
 	if errors.As(err, &ue) {
 		if reply, ok := playerRefusal(ue); ok {
 			return reply
 		}
 	}
-	return gossiprpc.SpotifyPlayerReply{Error: p.fetchFailed("spotify player write failed", "could not reach Spotify", err)}
+	return gossiprpc.SpotifyPlayerReply{Error: p.fetchFailed("spotify player write failed", gossiprpc.RefusalSpotifyUnreachable, err)}
+}
+
+func unsentReply(err error) gossiprpc.SpotifyPlayerReply {
+	var ue *core.UpstreamError
+	if errors.As(err, &ue) && ue.RetryAfter > 0 {
+		msg, _ := spotifyThrottled(ue)
+		return gossiprpc.SpotifyPlayerReply{Error: msg, Code: gossiprpc.SpotifyCodeThrottled, RetryAfterMS: ue.RetryAfter.Milliseconds()}
+	}
+	return gossiprpc.SpotifyPlayerReply{Error: gossiprpc.RefusalSpotifyUnreachable, Code: gossiprpc.SpotifyCodeNotSent}
 }
 
 func playerRefusal(ue *core.UpstreamError) (gossiprpc.SpotifyPlayerReply, bool) {
 	switch ue.Status {
+	case http.StatusBadRequest, http.StatusUnprocessableEntity:
+		return gossiprpc.SpotifyPlayerReply{Error: "Spotify refused the playback request", Code: gossiprpc.SpotifyCodeWriteRefused}, true
+	case http.StatusTooManyRequests:
+		msg, _ := spotifyThrottled(ue)
+		return gossiprpc.SpotifyPlayerReply{Error: msg, Code: gossiprpc.SpotifyCodeThrottled, RetryAfterMS: ue.RetryAfter.Milliseconds()}, true
 	case http.StatusNotFound:
-		return gossiprpc.SpotifyPlayerReply{Error: "no active Spotify device, start playing something first", Code: gossiprpc.SpotifyCodeNoDevice}, true
+		return gossiprpc.SpotifyPlayerReply{Error: gossiprpc.RefusalSpotifyNoDevice, Code: gossiprpc.SpotifyCodeNoDevice}, true
 	case http.StatusForbidden:
-		return playerForbidden(ue.Message)
+		return playerForbidden(ue), true
 	case http.StatusUnauthorized:
-		return gossiprpc.SpotifyPlayerReply{Error: "your Spotify connection needs to be set up again", Code: gossiprpc.SpotifyCodeReauth}, true
+		return gossiprpc.SpotifyPlayerReply{Error: gossiprpc.RefusalSpotifyReconnect, Code: gossiprpc.SpotifyCodeReauth}, true
 	}
 	return gossiprpc.SpotifyPlayerReply{}, false
 }
 
-func playerForbidden(message string) (gossiprpc.SpotifyPlayerReply, bool) {
-	msg := strings.ToUpper(message)
+func playerForbidden(ue *core.UpstreamError) gossiprpc.SpotifyPlayerReply {
+	msg := strings.ToUpper(ue.Message)
 	switch {
 	case strings.Contains(msg, "PREMIUM"):
-		return gossiprpc.SpotifyPlayerReply{Error: "Spotify Premium is required for queue control", Code: gossiprpc.SpotifyCodePremium}, true
+		return gossiprpc.SpotifyPlayerReply{Error: gossiprpc.RefusalSpotifyPremium, Code: gossiprpc.SpotifyCodePremium}
 	case strings.Contains(msg, "SCOPE"):
-		return gossiprpc.SpotifyPlayerReply{Error: "the Spotify connection is missing playback control, reconnect it on the dashboard", Code: gossiprpc.SpotifyCodeScope}, true
+		return gossiprpc.SpotifyPlayerReply{Error: gossiprpc.RefusalSpotifyMissingScope, Code: gossiprpc.SpotifyCodeScope}
 	}
-	return gossiprpc.SpotifyPlayerReply{}, false
+	reason, _ := spotifyFriendlyError(ue)
+	return gossiprpc.SpotifyPlayerReply{Error: reason, Code: gossiprpc.SpotifyCodeWriteRefused}
 }
 
-func (p *api) queueTrack(ctx context.Context, req gossiprpc.Request) any {
+func (p *api) queueTrack(ctx context.Context, req gossiprpc.Request) gossiprpc.SpotifyPlayerReply {
 	id := strings.TrimSpace(req.TrackID)
 	if id == "" {
 		return gossiprpc.SpotifyPlayerReply{Error: "missing track"}
@@ -914,6 +890,6 @@ func (p *api) queueTrack(ctx context.Context, req gossiprpc.Request) any {
 	return p.playerWrite(ctx, req, core.Request{Method: http.MethodPost, Path: queuePath, Query: q})
 }
 
-func (p *api) next(ctx context.Context, req gossiprpc.Request) any {
+func (p *api) next(ctx context.Context, req gossiprpc.Request) gossiprpc.SpotifyPlayerReply {
 	return p.playerWrite(ctx, req, core.Request{Method: http.MethodPost, Path: nextPath})
 }

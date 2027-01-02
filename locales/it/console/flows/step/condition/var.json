@@ -1,0 +1,38 @@
+{
+  "label": "Controlla una variabile",
+  "summary": "Passa quando un valore salvato corrisponde",
+  "field": {
+    "scope": {
+      "label": "Salvata per",
+      "option": {
+        "channel": "Il canale",
+        "viewer": "Questo spettatore"
+      }
+    },
+    "name": {
+      "label": "Nome",
+      "placeholder": "morti"
+    },
+    "op": {
+      "label": "È",
+      "option": {
+        "eq": "uguale a",
+        "ne": "diversa da",
+        "gt": "maggiore di",
+        "gte": "almeno",
+        "lt": "minore di",
+        "lte": "al massimo",
+        "contains": "contiene",
+        "exists": "impostata su qualsiasi valore"
+      }
+    },
+    "value": {
+      "label": "Valore",
+      "placeholder": "10"
+    }
+  },
+  "out": {
+    "yes": "Sì",
+    "no": "No"
+  }
+}

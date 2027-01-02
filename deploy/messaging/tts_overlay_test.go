@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
 	"ItsBagelBot/internal/natsacl"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/codec"
@@ -92,8 +93,8 @@ func assertTTSGrant(t *testing.T, catalog rpcCatalog, grant ttsGrant) {
 func TestTTSOverlayReaderPermissionsAreExact(t *testing.T) {
 	account := committedACL(t).Accounts[controlsGatewayAccount]
 	assert.NotNil(t, account.JetStream)
-	assert.Empty(t, account.Exports)
-	require.Len(t, account.Imports, 12)
+	assert.Equal(t, []natsacl.ExportSpec{{Stream: "chat.presence.*", Accounts: []string{"BUS"}}}, account.Exports)
+	require.Len(t, account.Imports, 19)
 	assert.Contains(t, account.Imports, natsacl.ImportSpec{Stream: "cache.invalidate.overlays", From: "PROJECTOR_RPC"})
 
 	role := account.Roles["controls_gateway_rpc"]
@@ -124,8 +125,18 @@ func TestTTSOverlayReaderPermissionsAreExact(t *testing.T) {
 			"overlays.session.>",
 			"$JS.API.STREAM.MSG.GET.OBJ_OVERLAYS_MEDIA",
 			"overlays.presence.*",
+			overlaysrpc.UsageSubject,
+			"_INBOX.overlaydev.*.>",
+			"chat.presence.*",
+			"overlays.state.*",
+			"overlays.premium.pet.*",
+			"overlays.standard.pet.*",
+			"rpc.outgress.extension.viewer",
+			"rpc.outgress.extension.viewer.node.*",
+			"rpc.outgress.extension.receipt",
+			"rpc.outgress.extension.receipt.node.*",
 		}},
-		Subscribe: &natsacl.PermissionSpec{Allow: []string{"controls.tts.revoked.*", "cache.invalidate.overlays", "overlays.session.>", "overlays.state.*", "_INBOX.>"}},
+		Subscribe: &natsacl.PermissionSpec{Allow: []string{"dev.overlay.source.*.*", "controls.tts.revoked.*", "cache.invalidate.overlays", "overlays.session.>", "overlays.state.*", "overlays.presence.*", "chat.premium.*", "chat.standard.*", "chat.moderation.*", "_INBOX.>"}},
 	}, role)
 }
 
@@ -174,9 +185,8 @@ func TestTTSWriterPermissionsAreExact(t *testing.T) {
 			"$JS.API.CONSUMER.INFO.GOSSIP_JOBS.gossip-jobs",
 			"$JS.API.CONSUMER.CREATE.GOSSIP_JOBS.gossip-jobs",
 			"$JS.API.CONSUMER.DURABLE.CREATE.GOSSIP_JOBS.gossip-jobs",
-			"overlays.state.*",
 		}},
-		Subscribe: &natsacl.PermissionSpec{Allow: []string{"_INBOX.>", "overlays.session.presence.reply.*", "overlays.presence.*"}},
+		Subscribe: &natsacl.PermissionSpec{Allow: []string{"_INBOX.>", "overlays.session.presence.reply.*"}},
 	}, role)
 	for name, block := range busUserBlocks(t) {
 		assert.Equal(t, name == "worker_bus", block.grants("tts.jobs.*"))
@@ -187,7 +197,7 @@ func TestOverlayFeedPermissionsAreExact(t *testing.T) {
 	role := committedACL(t).Accounts[controlsGatewayAccount].Roles["overlays_feed_bus"]
 	assert.Equal(t, natsacl.RoleSpec{
 		Publish:   &natsacl.PermissionSpec{Allow: []string{"overlays.premium.custom.*", "overlays.standard.custom.*", "overlays.state.*"}},
-		Subscribe: &natsacl.PermissionSpec{Allow: []string{"_INBOX.>"}},
+		Subscribe: &natsacl.PermissionSpec{Allow: []string{"_INBOX.>", overlaysrpc.UsageSubject}},
 	}, role)
 }
 
@@ -208,8 +218,9 @@ func TestGossipJobsPermissionsAreExact(t *testing.T) {
 			"$JS.API.STREAM.INFO.OBJ_OVERLAYS_MEDIA",
 			"$JS.API.STREAM.MSG.GET.OBJ_OVERLAYS_MEDIA",
 			"$JS.API.DIRECT.GET.OBJ_OVERLAYS_MEDIA.$O.OVERLAYS_MEDIA.M.*",
+			"overlays.state.*",
 		}},
-		Subscribe: &natsacl.PermissionSpec{Allow: []string{"_INBOX.>"}},
+		Subscribe: &natsacl.PermissionSpec{Allow: []string{"_INBOX.>", "overlays.presence.*"}},
 	}, role)
 }
 
@@ -373,4 +384,57 @@ func isOverlayResourceName(value string) bool {
 		return false
 	}
 	return strings.HasPrefix(value, "OVERLAY") || strings.HasPrefix(value, "TTS_")
+}
+
+func TestGatewayDeliversUsageToOverlayFeed(t *testing.T) {
+	s := startLiveACLServer(t, committedACL(t), true)
+	connect := func(string) (*nats.Conn, error) {
+		return s.connectRole(t, roleEndpoint{controlsGatewayAccount, "overlays_feed_bus"}, nats.PermissionErrOnSubscribe(true)), nil
+	}
+	gateway := s.connectRole(t, roleEndpoint{controlsGatewayAccount, "controls_gateway_rpc"})
+	received := make(chan overlaysrpc.UsageNotice, 1)
+	queue := bus.CoreQueue{Connect: connect, Subject: overlaysrpc.UsageSubject, Queue: overlaysrpc.UsageQueue}
+	sub, err := bus.QueueSubscribeCore(t.Context(), queue, func(_ string, notice overlaysrpc.UsageNotice) { received <- notice })
+	require.NoError(t, err)
+	defer sub.Close()
+	require.Eventually(t, sub.Ready, 5*time.Second, 10*time.Millisecond)
+	notice := overlaysrpc.UsageNotice{UserID: 42, Event: overlaysrpc.UsageActive, Seconds: 15}
+	payload, err := codec.Marshal(notice)
+	require.NoError(t, err)
+	require.NoError(t, bus.PublishCore(t.Context(), gateway, queue.Subject, payload))
+	select {
+	case got := <-received:
+		require.Equal(t, notice, got)
+	case <-time.After(5 * time.Second):
+		t.Fatal("overlay feed did not receive gateway usage")
+	}
+}
+
+func TestGossipOverlayPresenceAndState(t *testing.T) {
+	s := startLiveACLServer(t, committedACL(t), true)
+	token, seed := newRoleUser(t, s.ring, controlsGatewayAccount, "gossip_jobs_bus")
+	t.Setenv("GOSSIP_JOBS_BUS_JWT", token)
+	t.Setenv("GOSSIP_JOBS_BUS_NKEY_SEED", seed)
+	t.Setenv("NATS_HUB_URL", s.url)
+	gateway := s.connectRole(t, roleEndpoint{controlsGatewayAccount, "controls_gateway_rpc"})
+	frames, err := gateway.SubscribeSync(overlaysrpc.StateSubject("77"))
+	require.NoError(t, err)
+	require.NoError(t, gateway.Flush())
+	publisher, err := bus.ConnectGossipJobs(s.url)
+	require.NoError(t, err)
+	defer publisher.Close()
+	queue := bus.CoreQueue{Connect: bus.ConnectGossipJobs, URL: s.url, Subject: overlaysrpc.PresenceSubjects, Queue: "gossip-mcsr"}
+	sub, err := bus.QueueSubscribeCore(t.Context(), queue, func(subject string, notice overlaysrpc.Presence) {
+		id, _ := overlaysrpc.PresenceUserID(subject)
+		if notice.Template == "mcsr" {
+			_ = bus.PublishCore(t.Context(), publisher, overlaysrpc.StateSubject(id), []byte(`{"type":"mcsr","data":{"active":false}}`))
+		}
+	})
+	require.NoError(t, err)
+	defer sub.Close()
+	require.Eventually(t, sub.Ready, 4*time.Second, 10*time.Millisecond)
+	require.NoError(t, gateway.Publish("overlays.presence.77", []byte(`{"template":"mcsr","session":"test","state":"open"}`)))
+	msg, err := frames.NextMsg(2 * time.Second)
+	require.NoError(t, err)
+	assert.Contains(t, string(msg.Data), `"type":"mcsr"`)
 }

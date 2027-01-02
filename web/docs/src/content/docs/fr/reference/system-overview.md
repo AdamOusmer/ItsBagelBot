@@ -18,7 +18,9 @@ Le dépôt sépare les entrées et sorties des plateformes, les décisions du bo
 | Services de données | `app/db/` | Posséder les données et exposer les opérations |
 | Projecteur | `app/projector/`, `internal/projection/` | Maintenir et servir l'état dérivé |
 | API externes | `app/gossip/` | Intégrations des fournisseurs |
-| Web | `web/dashboard/`, `web/admin/`, `web/marketing/`, `web/docs/` | Tableau de bord, administration, marketing et documentation |
+| Livraison des overlays | `app/controls/gateway/` | Servir les pages OBS de voix et d'overlays visuels |
+| Consoles web | `web/dashboard/`, `web/admin/`, `web/console/` | Serveurs Go du tableau de bord et de l'administration, avec leur code serveur partagé |
+| Sites web | `web/marketing/`, `web/docs/`, `web/ai/` | Marketing, documentation et documentation lisible par machine |
 
 ## Parcours courant d’un événement
 

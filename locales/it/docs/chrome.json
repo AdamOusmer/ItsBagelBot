@@ -1,0 +1,16 @@
+{
+  "skip": "Vai al contenuto",
+  "search": "Cerca nella documentazione",
+  "searchPlaceholder": "Cerca servizi, contratti, decisioni",
+  "searchEmpty": "Nessun risultato per questa ricerca.",
+  "onThisPage": "In questa pagina",
+  "pagination": "Altre pagine in questa sezione",
+  "previous": "Precedente",
+  "next": "Successiva",
+  "copy": "Copia codice",
+  "notTranslated": "Questa pagina non è ancora stata tradotta, quindi stai leggendo la versione inglese.",
+  "notFoundEyebrow": "Pagina non trovata",
+  "notFoundTitle": "Questa pagina non è nella documentazione",
+  "notFoundDesc": "Potrebbe essere stata spostata durante la riorganizzazione della documentazione. Le pagine sono raggruppate per sezione dalla pagina principale.",
+  "notFoundHome": "Home documentazione"
+}

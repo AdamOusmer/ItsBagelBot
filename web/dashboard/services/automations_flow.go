@@ -13,6 +13,8 @@ import (
 	"strings"
 
 	domain "ItsBagelBot/internal/domain/automation"
+	domainrpc "ItsBagelBot/internal/domain/rpc"
+	commandsrpc "ItsBagelBot/internal/domain/rpc/commands"
 	"ItsBagelBot/internal/domain/rpc/projection"
 	flow "ItsBagelBot/pkg/automation"
 	"ItsBagelBot/pkg/catalog"
@@ -21,8 +23,8 @@ import (
 )
 
 const (
-	flowAlertsModule    = "alerts"
-	flowAutomationsMod  = "automations"
+	flowAlertsModule    = catalog.ModAlerts
+	flowAutomationsMod  = catalog.ModAutomations
 	flowSubRepeatGuardH = 0.25
 )
 
@@ -54,6 +56,7 @@ type SaveFlowInput struct {
 	ExpectedRev    string
 	HasExpectedRev bool
 	ConfirmUpgrade bool
+	Imported       bool
 }
 
 type FlowCommandUpgrade struct {
@@ -119,7 +122,7 @@ func flowToken(parts []any) string {
 
 func flowPermOf(row projection.CommandView) string {
 	if row.Perm == "" {
-		return "everyone"
+		return string(catalog.PermEveryone)
 	}
 	return row.Perm
 }
@@ -129,7 +132,7 @@ func flowCommandToken(row projection.CommandView) string {
 	if aliases == nil {
 		aliases = []string{}
 	}
-	return flowToken([]any{row.Name, aliases, row.Response, row.IsActive, row.StreamOnlineOnly, flowPermOf(row), row.Cooldown, row.UserCooldown, row.AllowedUserID, row.BumpCounter})
+	return flowToken([]any{row.CommandID, row.Revision, row.Name, aliases, row.Response, row.IsActive, row.StreamOnlineOnly, flowPermOf(row), row.Cooldown, row.UserCooldown, row.AllowedUserID, row.BumpCounter})
 }
 
 func flowSimpleCommand(row projection.CommandView) flow.SimpleCommand {
@@ -180,7 +183,7 @@ func (f *FlowStore) List(ctx context.Context, userID string) ([]StoredFlow, erro
 			out = append(out, flowCommandFlow(row))
 		}
 	}
-	for _, alert := range flow.AlertKeys {
+	for _, alert := range flow.AlertKeys() {
 		out = append(out, flowAlertFlow(alert, alerts))
 	}
 	return out, nil
@@ -209,7 +212,8 @@ func (f *FlowStore) commandNamed(ctx context.Context, userID, name string) (*pro
 func flowCommandIn(rows []projection.CommandView, name string) *projection.CommandView {
 	for i := range rows {
 		if rows[i].Name == name {
-			return &rows[i]
+			row := rows[i]
+			return &row
 		}
 	}
 	return nil
@@ -256,6 +260,7 @@ func flowUsesTokenRefusal(definition domain.Definition) *FlowResult {
 func flowCommandInputOf(command flow.SimpleCommand, enabled bool, current *projection.CommandView) CommandInput {
 	in := CommandInput{Name: command.Name, Aliases: command.Aliases, Response: command.Response, IsActive: enabled, Perm: command.Perm, Cooldown: uint(command.Cooldown), UserCooldown: uint(command.UserCooldown)}
 	if current != nil {
+		in.ExpectedID, in.ExpectedRev = current.CommandID, current.Revision
 		in.StreamOnlineOnly, in.AllowedUserID, in.BumpCounter = current.StreamOnlineOnly, current.AllowedUserID, current.BumpCounter
 	}
 	return in
@@ -331,9 +336,11 @@ func (f *FlowStore) timeLeftTaken(ctx context.Context, userID string, command fl
 }
 
 type flowSave struct {
-	userID string
-	input  SaveFlowInput
-	target flow.FlowLayer
+	move    *commandsrpc.MoveRequest
+	upgrade *AlertUpgradeInput
+	userID  string
+	input   SaveFlowInput
+	target  flow.FlowLayer
 }
 
 func flowCommandRefusal(rows []projection.CommandView, req flowSave, previousName string) (*projection.CommandView, *FlowResult) {
@@ -367,10 +374,14 @@ func (f *FlowStore) writeCommand(ctx context.Context, req flowSave, previousName
 		return flowCommandExists, err
 	}
 	saved := flowCommandInputOf(command, input.Enabled, current)
-	if err := f.p.FlowCommandUpsert(ctx, userID, saved, previousName); err != nil {
+	if req.move != nil {
+		req.move.Command = upsertRequest(userID, saved, "")
+		return f.convertCommand(ctx, req, nil)
+	}
+	view, err := f.p.FlowCommandUpsert(ctx, userID, saved, previousName)
+	if err != nil {
 		return FlowResult{}, err
 	}
-	view := projection.CommandView{Name: saved.Name, Aliases: saved.Aliases, Response: saved.Response, IsActive: saved.IsActive, StreamOnlineOnly: saved.StreamOnlineOnly, Perm: saved.Perm, Cooldown: saved.Cooldown, UserCooldown: saved.UserCooldown, AllowedUserID: saved.AllowedUserID, BumpCounter: saved.BumpCounter}
 	warnings, err := f.sweepMisplaced(ctx, userID, flowSameCommand(command.Name))
 	return flowOK(flowCommandFlow(view), warnings), err
 }
@@ -389,8 +400,8 @@ func flowConflictOr(conflict bool) FlowResult {
 	return FlowResult{}
 }
 
-func flowFailureText(text, code, fallback string) string {
-	return cmp.Or(text, code, fallback)
+func flowFailureText(text string, code domainrpc.Code, fallback string) string {
+	return cmp.Or(text, string(code), fallback)
 }
 
 func flowUpsertFailure(w AutomationWrite) FlowResult {
@@ -460,23 +471,57 @@ func (f *FlowStore) leftCommandRefusal(ctx context.Context, userID string, defin
 
 type flowRowRef struct{ id, dropping string }
 
+func (f *FlowStore) channelIssues(ctx context.Context, userID string, draft domain.Automation) ([]domain.Issue, error) {
+	if issues := domain.ValidateName(draft.Name); len(issues) > 0 {
+		return issues, nil
+	}
+	stored, err := f.s.loadAutomations(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	return domain.ChannelIssues(draft, stored), nil
+}
+
+func (f *FlowStore) rewardRecipeRefusal(ctx context.Context, req flowSave, id string) (*FlowResult, error) {
+	draft := domain.Automation{ID: id, Name: req.input.Name, Definition: req.input.Definition}
+	if _, managed := ManagedRewardOf(draft.Definition); !managed {
+		return nil, nil
+	}
+	issues, err := f.channelIssues(ctx, req.userID, draft)
+	if err != nil || len(issues) == 0 {
+		return nil, err
+	}
+	refused := flowUpsertFailure(AutomationWrite{Conflict: domain.IsNamingConflict(issues), Issues: issues})
+	return &refused, nil
+}
+
+func (f *FlowStore) recipeRefusal(ctx context.Context, req flowSave, row flowRowRef) (*FlowResult, error) {
+	if refusal := flowUsesTokenRefusal(req.input.Definition); refusal != nil {
+		return refusal, nil
+	}
+	refusal, err := f.leftCommandRefusal(ctx, req.userID, req.input.Definition, row.dropping)
+	if refusal != nil || err != nil {
+		return refusal, err
+	}
+	return f.rewardRecipeRefusal(ctx, req, row.id)
+}
+
 func (f *FlowStore) writeAutomation(ctx context.Context, req flowSave, row flowRowRef) (FlowResult, error) {
-	userID, input, dropping := req.userID, req.input, row.dropping
-	refusal := flowUsesTokenRefusal(input.Definition)
-	if refusal == nil {
-		var err error
-		if refusal, err = f.leftCommandRefusal(ctx, userID, input.Definition, dropping); err != nil {
-			return FlowResult{}, err
-		}
+	userID, input := req.userID, req.input
+	refusal, err := f.recipeRefusal(ctx, req, row)
+	if refusal != nil || err != nil {
+		return derefFlow(refusal), err
 	}
-	if refusal != nil {
-		return *refusal, nil
+	synced, err := f.s.SyncReward(ctx, RewardOwner{UserID: userID, RecipeID: row.id}, input.Definition, input.Enabled)
+	if input.Imported && synced.titleInUse {
+		return f.upsertAutomation(ctx, req, row, input.Definition)
 	}
-	synced, err := f.s.SyncReward(ctx, userID, input.Definition, input.Enabled)
 	if err != nil || synced.Failure != "" {
 		return FlowResult{Reason: "failed", Error: synced.Failure}, err
 	}
-	return f.upsertAutomation(ctx, req, row, synced.Definition)
+	result, err := f.upsertAutomation(ctx, req, row, synced.Definition)
+	result.Warnings = append(result.Warnings, synced.Warnings...)
+	return result, err
 }
 
 func flowAutomationRevision(input SaveFlowInput, id string) *int64 {
@@ -486,9 +531,20 @@ func flowAutomationRevision(input SaveFlowInput, id string) *int64 {
 	return flowRevisionOf(input)
 }
 
+func (f *FlowStore) storeAutomation(ctx context.Context, req flowSave, input AutomationInput) (AutomationWrite, error) {
+	if req.upgrade == nil {
+		return f.s.AutomationUpsert(ctx, req.userID, input)
+	}
+	req.upgrade.Definition = input.Definition
+	return f.s.AutomationUpgradeAlert(ctx, req.userID, *req.upgrade)
+}
+
 func (f *FlowStore) upsertAutomation(ctx context.Context, req flowSave, row flowRowRef, definition domain.Definition) (FlowResult, error) {
 	userID, input, dropping := req.userID, req.input, row.dropping
-	written, err := f.s.AutomationUpsert(ctx, userID, AutomationInput{ID: row.id, Name: input.Name, Enabled: input.Enabled, Definition: definition, Preview: input.Preview, ExpectedRevision: flowAutomationRevision(input, row.id)})
+	if req.move != nil {
+		return f.moveToRecipe(ctx, req, definition)
+	}
+	written, err := f.storeAutomation(ctx, req, AutomationInput{ID: row.id, Name: input.Name, Enabled: input.Enabled, Definition: definition, Preview: input.Preview, ExpectedRevision: flowAutomationRevision(input, row.id)})
 	if err != nil {
 		return FlowResult{}, err
 	}

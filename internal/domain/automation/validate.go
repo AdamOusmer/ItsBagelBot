@@ -31,7 +31,7 @@ func Validate(def Definition) []Issue {
 	if def.Version != Version {
 		c.add("version", CodeUnsupportedVer)
 	}
-	c.sub("trigger").typed(triggerRegistry, typedParams(def.Trigger))
+	c.sub("trigger").typed(triggerRegistry, typedParams{Type: string(def.Trigger.Type), Params: def.Trigger.Params})
 	c.conditions(def.Conditions)
 	c.sub("actions").actions(def.Actions)
 	c.budgets(def)

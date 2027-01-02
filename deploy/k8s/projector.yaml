@@ -30,7 +30,6 @@ spec:
   strategy:
     type: RollingUpdate
     rollingUpdate:
-      # replicas + maxSurge must stay <= 3 eligible nodes, or required anti-affinity strands the surge pod and the roll stalls.
       maxSurge: 1
       maxUnavailable: 0
   selector:
@@ -61,6 +60,7 @@ spec:
         podAntiAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
             - topologyKey: kubernetes.io/hostname
+              matchLabelKeys: [pod-template-hash]
               labelSelector:
                 matchLabels:
                   app: projector
@@ -92,7 +92,7 @@ spec:
       priorityClassName: bagel-service
       containers:
         - name: projector
-          image: ghcr.io/adamousmer/itsbagelbot/projector:main-1796273941-a3f11485230e@sha256:cb8bb4ae0a8eaa7cf24e1047e486f1d1513a445eb151479c234335f596535e79
+          image: ghcr.io/adamousmer/itsbagelbot/projector:main-1798901829-3459d4b5a6a4@sha256:2a2f701d30aa1aa88c7743cc3e8f7062345864ecbeee2f9edb23efd2ef81c246
           imagePullPolicy: IfNotPresent
           env:
             # Must match sesame's partition flag, or the projector reconciles the legacy stream and is refused.

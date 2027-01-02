@@ -17,7 +17,6 @@ import (
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/internal/domain/rpc/manage"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
-	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/cache"
 	"ItsBagelBot/pkg/monitor"
@@ -29,16 +28,6 @@ import (
 
 	"go.uber.org/zap"
 )
-
-var (
-	nodeRegion string
-	nodeName   string
-)
-
-func SetNodeIdentity(region, host string) {
-	nodeRegion = region
-	nodeName = host
-}
 
 type Lane int
 
@@ -81,6 +70,8 @@ type Worker struct {
 	actions     action.Registry
 	userIDs     *cache.Cache[string]
 	staleDrops  atomic.Uint64
+	region      string
+	host        string
 
 	modVerifier *ModVerifier
 	reauth      *ReauthNotifier
@@ -88,12 +79,12 @@ type Worker struct {
 
 	loadBroadcasterToken func(context.Context, string) (twitch.StoredToken, error)
 
-	live       *LiveWriter
-	streamInfo *projection.Store
+	live *LiveWriter
 
 	rewardSnapshots *RewardSnapshots
 
-	grants grantRegistry
+	grants     grantRegistry
+	chatHealth chatHealthStore
 
 	clipVerify  chan struct{}
 	tokenWarm   chan struct{}
@@ -114,10 +105,13 @@ type Config struct {
 	Lane        Lane
 	Batch       BatchStore
 	UserIDs     *cache.Cache[string]
+	Region      string
+	Host        string
 
 	LoadBroadcasterToken func(context.Context, string) (twitch.StoredToken, error)
 
 	RewardSnapshots *RewardSnapshots
+	ChatHealth      chatHealthStore
 }
 
 func New(cfg Config) *Worker {
@@ -133,6 +127,7 @@ func New(cfg Config) *Worker {
 	w := &Worker{
 		runtime: cfg.Runtime, lifecycleNC: cfg.LifecycleNC,
 		grants:     grants,
+		chatHealth: cfg.ChatHealth,
 		log:        cfg.Log,
 		blocked:    cfg.Blocked,
 		limiter:    cfg.Limiter,
@@ -144,6 +139,8 @@ func New(cfg Config) *Worker {
 		lane:       cfg.Lane,
 		batch:      cfg.Batch,
 		userIDs:    userIDs,
+		region:     cfg.Region,
+		host:       cfg.Host,
 		clipVerify: make(chan struct{}, clipVerifySlots),
 		tokenWarm:  make(chan struct{}, tokenWarmSlots),
 
@@ -157,8 +154,6 @@ func New(cfg Config) *Worker {
 }
 
 func (w *Worker) SetLiveWriter(lw *LiveWriter) { w.live = lw }
-
-func (w *Worker) SetStreamInfoStore(s *projection.Store) { w.streamInfo = s }
 
 func (w *Worker) SetModVerifier(v *ModVerifier) { w.modVerifier = v }
 
@@ -181,9 +176,20 @@ func NewUserIDCache(feeds ...cache.Feed) *cache.Cache[string] {
 	return c
 }
 
-func recordStageDuration(ctx context.Context, attribute string, started time.Time) {
+var (
+	stageRegistry = monitor.NewStage("outgress.registry_ms")
+	stageTwitch   = monitor.NewStage("outgress.twitch_ms")
+	stageTotal    = monitor.NewStage("outgress.total_ms")
+	stageDecode   = monitor.NewStage("outgress.decode_ms")
+	stagePause    = monitor.NewStage("outgress.pause_ms")
+	stageLimiter  = monitor.NewStage("outgress.limiter_ms")
+)
+
+func recordStageDuration(ctx context.Context, stage *monitor.Stage, started time.Time, exceptional bool) {
+	elapsed := time.Since(started)
+	stage.Observe(elapsed, exceptional)
 	if txn := newrelic.FromContext(ctx); txn != nil {
-		txn.AddAttribute(attribute, float64(time.Since(started).Microseconds())/1000)
+		txn.AddAttribute(stage.Name(), float64(elapsed.Microseconds())/1000)
 	}
 }
 
@@ -214,10 +220,11 @@ func (w *Worker) modStatus(ctx context.Context, payload *outgress.Message, ch ma
 }
 
 func (w *Worker) scheduleModStatus(ctx context.Context, broadcasterID, senderID string) {
-	if !w.backgroundAllowed(context.Background(), broadcasterID) {
+	if w.modVerifier == nil {
 		return
 	}
-	if w.modVerifier != nil {
-		w.modVerifier.Schedule(ctx, broadcasterID, senderID)
+	if w.modVerifier.Admit == nil && !w.backgroundAllowed(ctx, broadcasterID) {
+		return
 	}
+	w.modVerifier.Schedule(ctx, broadcasterID, senderID)
 }

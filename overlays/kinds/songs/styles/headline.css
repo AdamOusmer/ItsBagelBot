@@ -1,0 +1,13 @@
+#songs[data-style="headline"] .n-widget { --n-w: 920px; --n-card-h: 208px; --n-queue-h: 36px; --n-h: 248px; --n-gap: 4px; --n-row-h: 36px; --n-out: -28px; --n-in: 28px; }
+#songs[data-style="headline"] .n-card { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 20px 76px 40px 28px; padding: 20px 28px 24px; grid-template-areas: "eb foot" "title title" "artist by" "prog prog"; }
+#songs[data-style="headline"]:not(.has-background) :is(.n-card, .n-queue)::before { display: none; }
+#songs[data-style="headline"]:not(.light-background) { --bb-muted: #dedee4; --bb-muted-soft: #eeeef2; text-shadow: 0 2px 14px rgba(0, 0, 0, 0.7), 0 1px 2px rgba(0, 0, 0, 0.8); }
+#songs[data-style="headline"] .n-title { font-size: 68px; line-height: 76px; font-weight: 700; letter-spacing: -0.03em; }
+#songs[data-style="headline"] .n-artist { font-size: 30px; line-height: 40px; font-weight: 500; }
+#songs[data-style="headline"] .n-by { align-self: center; font-size: 15px; }
+#songs[data-style="headline"] .n-progress { align-self: end; }
+#songs[data-style="headline"] .n-track { height: 3px; }
+#songs[data-style="headline"] .n-queue { display: flex; align-items: center; gap: var(--bb-space-3); padding: 0 28px; }
+#songs[data-style="headline"] .n-row { font-size: 17px; }
+#songs[data-style="headline"] .n-rt { color: var(--bb-muted-soft); font-weight: 500; }
+#songs[data-style="headline"] .n-rows { flex: 1; min-width: 0; }

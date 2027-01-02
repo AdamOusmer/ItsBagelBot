@@ -526,36 +526,32 @@ func init() {
 	user.DefaultLocale = userDescLocale.Default.(string)
 	// user.LocaleValidator is a validator for the "locale" field. It is called by the builders before save.
 	user.LocaleValidator = userDescLocale.Validators[0].(func(string) error)
-	// userDescCustomCursor is the schema descriptor for custom_cursor field.
-	userDescCustomCursor := userFields[17].Descriptor()
-	// user.DefaultCustomCursor holds the default value on creation for the custom_cursor field.
-	user.DefaultCustomCursor = userDescCustomCursor.Default.(bool)
 	// userDescCommandsPageHidden is the schema descriptor for commands_page_hidden field.
-	userDescCommandsPageHidden := userFields[18].Descriptor()
+	userDescCommandsPageHidden := userFields[17].Descriptor()
 	// user.DefaultCommandsPageHidden holds the default value on creation for the commands_page_hidden field.
 	user.DefaultCommandsPageHidden = userDescCommandsPageHidden.Default.(bool)
 	// userDescLeaderboardPageHidden is the schema descriptor for leaderboard_page_hidden field.
-	userDescLeaderboardPageHidden := userFields[19].Descriptor()
+	userDescLeaderboardPageHidden := userFields[18].Descriptor()
 	// user.DefaultLeaderboardPageHidden holds the default value on creation for the leaderboard_page_hidden field.
 	user.DefaultLeaderboardPageHidden = userDescLeaderboardPageHidden.Default.(bool)
 	// userDescSongqueuePageHidden is the schema descriptor for songqueue_page_hidden field.
-	userDescSongqueuePageHidden := userFields[20].Descriptor()
+	userDescSongqueuePageHidden := userFields[19].Descriptor()
 	// user.DefaultSongqueuePageHidden holds the default value on creation for the songqueue_page_hidden field.
 	user.DefaultSongqueuePageHidden = userDescSongqueuePageHidden.Default.(bool)
 	// userDescCreatorCode is the schema descriptor for creator_code field.
-	userDescCreatorCode := userFields[21].Descriptor()
+	userDescCreatorCode := userFields[20].Descriptor()
 	// user.CreatorCodeValidator is a validator for the "creator_code" field. It is called by the builders before save.
 	user.CreatorCodeValidator = userDescCreatorCode.Validators[0].(func(string) error)
 	// userDescSubscriptionSource is the schema descriptor for subscription_source field.
-	userDescSubscriptionSource := userFields[22].Descriptor()
+	userDescSubscriptionSource := userFields[21].Descriptor()
 	// user.DefaultSubscriptionSource holds the default value on creation for the subscription_source field.
 	user.DefaultSubscriptionSource = userDescSubscriptionSource.Default.(string)
 	// userDescSubscriptionCancelPending is the schema descriptor for subscription_cancel_pending field.
-	userDescSubscriptionCancelPending := userFields[25].Descriptor()
+	userDescSubscriptionCancelPending := userFields[24].Descriptor()
 	// user.DefaultSubscriptionCancelPending holds the default value on creation for the subscription_cancel_pending field.
 	user.DefaultSubscriptionCancelPending = userDescSubscriptionCancelPending.Default.(bool)
 	// userDescSubscriptionPaymentFailed is the schema descriptor for subscription_payment_failed field.
-	userDescSubscriptionPaymentFailed := userFields[26].Descriptor()
+	userDescSubscriptionPaymentFailed := userFields[25].Descriptor()
 	// user.DefaultSubscriptionPaymentFailed holds the default value on creation for the subscription_payment_failed field.
 	user.DefaultSubscriptionPaymentFailed = userDescSubscriptionPaymentFailed.Default.(bool)
 	// userDescGiftsSent is the schema descriptor for gifts_sent field.

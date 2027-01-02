@@ -45,7 +45,7 @@ func TestAsyncPublishTimeoutExpiresOnlyTheLostFuture(t *testing.T) {
 
 	third := startTimeoutPublish(t, worker, "review.timeout.third")
 
-	assert.NoError(t, worker.awaitAsync(third), "a publish after a lost PubAck")
+	assert.NoError(t, awaitSingleAck(worker, third[0]), "a publish after a lost PubAck")
 }
 
 type asyncResult struct {
@@ -70,10 +70,17 @@ func startSecondTimeoutPublish(worker *publishBatchWorker) <-chan asyncResult {
 	return result
 }
 
+func awaitSingleAck(worker *publishBatchWorker, future nats.PubAckFuture) error {
+	timer := worker.ackTimer(publishAckWait())
+	defer worker.putAckTimer(timer)
+	window := ackWindow{timer: timer}
+	return window.await(future)
+}
+
 func awaitLostTimeout(t *testing.T, worker *publishBatchWorker, futures []nats.PubAckFuture) {
 	t.Helper()
 	started := time.Now()
-	err := worker.awaitAsync(futures)
+	err := awaitSingleAck(worker, futures[0])
 	elapsed := time.Since(started)
 	require.Error(t, err)
 	assert.True(t, errors.Is(err, nats.ErrAsyncPublishTimeout) || strings.Contains(err.Error(), "PubAck timeout"),

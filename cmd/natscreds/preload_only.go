@@ -29,7 +29,7 @@ func runPreloadOnly(cfg Config, acl *natsacl.ACL, store Doppler, stdout io.Write
 	if _, err := natsacl.Compile(acl, keys); err != nil {
 		return err
 	}
-	signer, err := existingPreloadSigner(store)
+	signer, err := existingSigner(store, operatorSigningRef, "operator")
 	if err != nil {
 		return err
 	}
@@ -44,17 +44,17 @@ func runPreloadOnly(cfg Config, acl *natsacl.ACL, store Doppler, stdout io.Write
 	return writePreload(cfg.PreloadPath, acl, keys, signer)
 }
 
-func existingPreloadSigner(store Doppler) (nkeys.KeyPair, error) {
-	seed, exists, err := store.Get(operatorSigningRef)
+func existingSigner(store Doppler, ref secretRef, label string) (nkeys.KeyPair, error) {
+	seed, exists, err := store.Get(ref)
 	if err != nil {
 		return nil, err
 	}
 	if !exists {
-		return nil, fmt.Errorf("natscreds: existing operator signing key is required")
+		return nil, fmt.Errorf("natscreds: existing %s signing key is required", label)
 	}
 	key, err := nkeys.FromSeed([]byte(seed))
 	if err != nil {
-		return nil, fmt.Errorf("natscreds: invalid operator signing key: %w", err)
+		return nil, fmt.Errorf("natscreds: invalid %s signing key: %w", label, err)
 	}
 	return key, nil
 }

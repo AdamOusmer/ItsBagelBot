@@ -13,6 +13,13 @@ func SanitizeVar(s string) string {
 	return TrimLeadingSlashSpace(stripControls(s))
 }
 
+func CleanValue(tok Var, val string) string {
+	if tok.Name == choiceTokenName {
+		return val
+	}
+	return SanitizeVar(val)
+}
+
 func stripControls(s string) string {
 	i := strings.IndexFunc(s, isControl)
 	if i < 0 {

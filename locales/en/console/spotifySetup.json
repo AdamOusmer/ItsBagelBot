@@ -27,6 +27,7 @@
   "connect": "Connect",
   "signInTitle": "Sign in to Spotify",
   "signInBody": "Log in, then press Agree.",
+  "signInHelp": "If Spotify shows an error, paste this Redirect URI into your app's Settings, save, then sign in again.",
   "signInCta": "Sign in to Spotify",
   "handoffTitle": "Send the streamer this link",
   "handoffLabel": "Link",

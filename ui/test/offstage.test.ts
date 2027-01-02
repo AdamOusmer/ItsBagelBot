@@ -3,7 +3,7 @@
 
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { snapshotGlobals } from './dom-fakes';
-import { watchOffstage } from '../lib/offstage';
+import { watchOffstage, watchOnstage } from '../lib/offstage';
 
 const restoreGlobals = snapshotGlobals(['IntersectionObserver']);
 
@@ -20,6 +20,7 @@ globalThis.IntersectionObserver = class {
     callback = cb;
   }
   observe() {}
+  unobserve() {}
   disconnect() {
     disconnected = true;
   }
@@ -134,5 +135,33 @@ describe('watchOffstage', () => {
   test('does nothing without getAnimations', () => {
     const dispose = watch([{ ownerDocument: { timeline: documentTimeline } }]);
     expect(() => dispose()).not.toThrow();
+  });
+});
+
+describe('watchOnstage', () => {
+  function stagedDocument() {
+    const doc = { hidden: false, onVisibility: () => {} };
+    const fake = Object.assign(doc, {
+      addEventListener: (_type: string, listener: () => void) => { doc.onVisibility = listener; },
+    });
+    return fake;
+  }
+
+  test('reports a target shown only while it is in view and the tab is visible', () => {
+    const doc = stagedDocument();
+    const target = { ownerDocument: doc };
+    const seen: boolean[] = [];
+    const dispose = watchOnstage(target as unknown as Element, (shown) => seen.push(shown));
+
+    emit(target, true);
+    doc.hidden = true;
+    doc.onVisibility();
+    doc.hidden = false;
+    doc.onVisibility();
+    emit(target, false);
+    dispose();
+    doc.onVisibility();
+
+    expect(seen).toEqual([true, false, true, false]);
   });
 });

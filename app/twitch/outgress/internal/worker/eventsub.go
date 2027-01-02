@@ -12,8 +12,10 @@ import (
 	"time"
 
 	"ItsBagelBot/app/twitch/outgress/internal/twitch"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/internal/domain/rpc/manage"
+	"ItsBagelBot/internal/utils"
 	"ItsBagelBot/pkg/codec"
 
 	"go.uber.org/zap"
@@ -27,15 +29,6 @@ const (
 	enrollLockPollInterval = 100 * time.Millisecond
 )
 
-// Persisted as sub_state; the console matches these exact strings.
-const (
-	subStateOK      = "ok"
-	subStatePending = "pending"
-	subStateFailing = "failing"
-	subStateRevoked = "revoked"
-	subStateBanned  = "chat_banned"
-)
-
 type enrollment struct {
 	incarnation   int64
 	generation    int64
@@ -43,7 +36,7 @@ type enrollment struct {
 	broadcasterID string
 	conduitID     string
 	// priorState must be read before this attempt's "pending" write clobbers it.
-	priorState string
+	priorState manage.SubState
 	live       map[string]bool
 }
 
@@ -172,7 +165,7 @@ func (w *Worker) skipRevokedEnroll(ctx context.Context, e enrollment, op string)
 	if err != nil || !found {
 		return false
 	}
-	if ch.SubState != subStateRevoked {
+	if ch.SubState != manage.SubRevoked {
 		return false
 	}
 	w.log.Info(op+" skipped: authorization revoked, waiting for the broadcaster to reconnect",
@@ -195,11 +188,11 @@ func (w *Worker) skipFreshEnroll(ctx context.Context, e enrollment, op string) b
 }
 
 func redundantEnroll(ch manage.Channel, found bool) bool {
-	return found && ch.SubState == subStateOK
+	return found && ch.SubState == manage.SubOK
 }
 
 func (w *Worker) recordEnrollSuccess(ctx context.Context, e enrollment) {
-	_ = w.registry.SetSubState(ctx, e.broadcasterID, subStateOK, "")
+	_ = w.registry.SetSubState(ctx, e.broadcasterID, manage.SubOK, "")
 	_ = w.registry.ArmEnrollCooldown(ctx, e.broadcasterID, enrollCooldownTTL)
 }
 
@@ -212,16 +205,21 @@ func retryTransient(ctx context.Context, fn func() error) error {
 	var lastErr error
 	for attempt := 1; attempt <= transientRetryAttempts; attempt++ {
 		lastErr = fn()
-		if lastErr == nil || isPermanent(lastErr) {
+		if retrySettled(attempt, lastErr) {
 			return lastErr
 		}
-		select {
-		case <-ctx.Done():
+		if utils.Sleep(ctx, time.Duration(attempt)*transientRetryStep) != nil {
 			return lastErr
-		case <-time.After(time.Duration(attempt) * transientRetryStep):
 		}
 	}
 	return lastErr
+}
+
+func retrySettled(attempt int, err error) bool {
+	if attempt == transientRetryAttempts {
+		return true
+	}
+	return err == nil || isPermanent(err)
 }
 
 func (w *Worker) enableEventSubs(ctx context.Context, e enrollment) error {
@@ -234,7 +232,7 @@ func (w *Worker) enableEventSubs(ctx context.Context, e enrollment) error {
 			return err
 		}
 		e.priorState = prior
-		_ = w.registry.SetSubState(ctx, e.broadcasterID, subStatePending, "")
+		_ = w.registry.SetSubState(ctx, e.broadcasterID, manage.SubPending, "")
 
 		err = retryTransient(ctx, func() error {
 			return w.createMissingEventSubs(ctx, e)
@@ -255,7 +253,7 @@ func (w *Worker) enableEventSubs(ctx context.Context, e enrollment) error {
 	})
 }
 
-func (w *Worker) priorSubState(ctx context.Context, broadcasterID string) (string, error) {
+func (w *Worker) priorSubState(ctx context.Context, broadcasterID string) (manage.SubState, error) {
 	ch, _, err := w.registry.Get(ctx, broadcasterID)
 	return ch.SubState, err
 }
@@ -275,7 +273,7 @@ func (w *Worker) recordEnrollFailure(ctx context.Context, e enrollment, op strin
 		_ = w.blockChannelFrom(ctx, e.broadcasterID, blockRevoked.because(op+": "+err.Error()), e.priorState)
 	case w.handleChatAuthFailure(ctx, e, err):
 	default:
-		_ = w.registry.SetSubState(ctx, e.broadcasterID, subStateFailing, err.Error())
+		_ = w.registry.SetSubState(ctx, e.broadcasterID, manage.SubFailing, err.Error())
 		w.log.Error(op+": eventsubs not fully accepted, marked failing",
 			zap.String("broadcaster_id", e.broadcasterID),
 			zap.Error(err))
@@ -295,7 +293,7 @@ func (w *Worker) disableChannel(ctx context.Context, e enrollment) error {
 		if errors.Is(err, errLifecycleStopped) {
 			return nil
 		}
-		_ = w.registry.SetSubState(ctx, e.broadcasterID, subStateFailing, err.Error())
+		_ = w.registry.SetSubState(ctx, e.broadcasterID, manage.SubFailing, err.Error())
 		w.log.Error("disable: eventsubs not fully removed, marked failing",
 			zap.String("broadcaster_id", e.broadcasterID),
 			zap.Error(err))
@@ -313,7 +311,7 @@ func (w *Worker) reconnectEventSubs(ctx context.Context, e enrollment) error {
 			return err
 		}
 		e.priorState = prior
-		_ = w.registry.SetSubState(ctx, e.broadcasterID, subStatePending, "")
+		_ = w.registry.SetSubState(ctx, e.broadcasterID, manage.SubPending, "")
 
 		if derr := w.disableEventSubs(ctx, e); derr != nil {
 			if errors.Is(derr, errLifecycleStopped) {
@@ -341,7 +339,7 @@ func (w *Worker) reconnectEventSubs(ctx context.Context, e enrollment) error {
 			return nil
 		}
 
-		_ = w.registry.SetSubState(ctx, e.broadcasterID, subStateFailing, err.Error())
+		_ = w.registry.SetSubState(ctx, e.broadcasterID, manage.SubFailing, err.Error())
 		w.log.Error("reconnect: eventsubs not fully accepted, retrying",
 			zap.String("broadcaster_id", e.broadcasterID),
 			zap.Error(err))
@@ -414,7 +412,7 @@ func ownedSub(sub twitch.EventSubEntry, e enrollment) bool {
 	if sub.Transport.ConduitID != e.conduitID {
 		return false
 	}
-	if sub.Type == twitch.UserUpdateType {
+	if sub.Type == eventsub.UserUpdate {
 		return sub.Condition.UserID == e.broadcasterID
 	}
 	return sub.Condition.BroadcasterUserID == e.broadcasterID || sub.Condition.ToBroadcasterUserID == e.broadcasterID
@@ -517,15 +515,7 @@ func (w *Worker) eventSubFailure(ctx context.Context, err error, op, broadcaster
 	return err
 }
 
-func isPermanent(err error) bool {
-	var se *twitch.StatusError
-	if errors.As(err, &se) {
-		return se.Status >= 400 && se.Status < 500 &&
-			se.Status != http.StatusTooManyRequests &&
-			se.Status != http.StatusUnauthorized
-	}
-	return false
-}
+func isPermanent(err error) bool { return twitch.Classify(err) == twitch.Rejected }
 
 func isAuthRevoked(err error) bool {
 	var se *twitch.StatusError

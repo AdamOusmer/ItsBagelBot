@@ -232,7 +232,7 @@ defmodule ControlsGateway.TtsTest do
   end
 
   @tag overlay_check: %{error: "unavailable"}
-  test "unavailable checks are logged with the user id on status and stream open", %{
+  test "unavailable checks are logged without the user id on status and stream open", %{
     http_port: port
   } do
     headers = [cookie(port)]
@@ -245,12 +245,13 @@ defmodule ControlsGateway.TtsTest do
       end)
 
     expected = [
-      "TTS check unavailable user_id=#{@user_id}",
-      "TTS events status unavailable user_id=#{@user_id}",
-      "TTS events unavailable user_id=#{@user_id}"
+      "TTS check unavailable",
+      "TTS events status unavailable",
+      "TTS events unavailable"
     ]
 
     for line <- expected, do: assert(log =~ line)
+    refute log =~ "user_id="
   end
 
   test "a published clip reaches an open stream with a handle until it is acked", %{
@@ -424,6 +425,19 @@ defmodule ControlsGateway.TtsTest do
     end)
   end
 
+  test "a TTS stream reports its usage as tts with no variant", %{http_port: port} do
+    {:ok, _} = Gnat.sub(:gnat_jetstream, self(), "overlays.usage")
+    live = events(port, [cookie(port)])
+    tts = %{"user_id" => @user_id, "section" => "tts", "kind" => "tts", "variant" => "-"}
+
+    assert_receive {:msg, %{topic: "overlays.usage", body: body}}, 5_000
+    assert Map.merge(tts, %{"event" => "opened", "seconds" => 0}) == Jason.decode!(body)
+
+    HttpClient.close(live)
+    assert_receive {:msg, %{topic: "overlays.usage", body: body}}, 5_000
+    assert Map.merge(tts, %{"event" => "closed", "seconds" => 0}) == Jason.decode!(body)
+  end
+
   test "revocation closes an open event stream", %{http_port: port} do
     live = events(port, [cookie(port)])
 
@@ -433,7 +447,8 @@ defmodule ControlsGateway.TtsTest do
         assert HttpClient.await(live, & &1.done).done
       end)
 
-    assert log =~ "TTS events stream closed user_id=#{@user_id} reason=revoked"
+    assert log =~ "TTS events stream closed reason=revoked"
+    refute log =~ "user_id="
     HttpClient.close(live)
   end
 

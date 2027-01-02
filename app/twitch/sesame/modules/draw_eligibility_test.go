@@ -17,6 +17,7 @@ import (
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/internal/valkeytest"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 
 	"github.com/stretchr/testify/require"
@@ -28,11 +29,22 @@ type drawJoinPorts struct{ draw.Payer }
 func (drawJoinPorts) Announce(context.Context, draw.Notice) error { return nil }
 
 type drawEligibilityData struct {
+	engine.GiveawayWinnersStore
 	standingsFailures int
 	standingsErr      error
 	followCalls       int
 	followErr         error
 	snapshotID        string
+	otherSlot         draw.SlotState
+}
+
+func (d *drawEligibilityData) Live(context.Context, draw.ChannelID) ([]draw.RoundView, error) {
+	other := draw.Round{ID: "other", Phase: draw.PhaseSettling, Terms: draw.Terms{Kind: draw.KindGiveaway}}
+	return []draw.RoundView{{Round: other, Slots: []draw.Slot{{Viewer: "7", State: d.otherSlot}}}}, nil
+}
+
+func (*drawEligibilityData) WonWithin(context.Context, uint64, []uint64, time.Time) ([]uint64, error) {
+	return nil, nil
 }
 
 func (d *drawEligibilityData) Snapshot(_ context.Context, req eligibility.StandingLookup) (loyaltyrpc.BalanceSnapshot, error) {
@@ -111,6 +123,12 @@ func TestDrawEligibilityProcess(t *testing.T) {
 		{name: "check reports missing followers scope", rules: eligibility.Rules{FollowersOnly: true},
 			data: drawEligibilityData{followErr: eligibility.ErrFollowScope}, calls: []drawChatCall{check},
 			results: drawEligibilityResult{follows: 1, replies: []string{joinPassed + "@viewer the bot needs permission to read this channel's followers."}}},
+		{name: "check reports a win waiting for its claim in another giveaway", rules: eligibility.Rules{SkipWinnersDays: 7},
+			data: drawEligibilityData{otherSlot: draw.SlotWon}, calls: []drawChatCall{check},
+			results: drawEligibilityResult{replies: []string{joinPassed + "@viewer winners from the past 7 days cannot win this draw."}}},
+		{name: "check ignores a timed out slot of another giveaway", rules: eligibility.Rules{SkipWinnersDays: 7},
+			data: drawEligibilityData{otherSlot: draw.SlotNoShow}, calls: []drawChatCall{check},
+			results: drawEligibilityResult{replies: []string{joinPassed + "You also meet the draw requirements right now."}}},
 		{name: "check confirms eligibility without entering", calls: []drawChatCall{check},
 			results: drawEligibilityResult{replies: []string{"@viewer you meet the entry requirements."}}},
 	}
@@ -139,7 +157,8 @@ func TestDrawEligibilityProcess(t *testing.T) {
 func (tc drawEligibilityCase) run(t *testing.T) {
 	vc := valkeytest.Real(t)
 	data := &tc.data
-	checker := eligibility.NewChecker(eligibility.Ports{Standings: data, Follows: data, Now: func() time.Time {
+	winners := engine.RecentWinners{Live: data, Stored: data}
+	checker := eligibility.NewChecker(eligibility.Ports{Standings: data, Follows: data, Winners: winners, Now: func() time.Time {
 		return time.Date(2026, 11, 19, 20, 14, 0, 0, time.UTC)
 	}})
 	t.Cleanup(checker.Close)
@@ -150,7 +169,7 @@ func (tc drawEligibilityCase) run(t *testing.T) {
 	})}
 	pub := &variablePublisher{}
 	deps := engine.Deps{Draw: store, Eligibility: checker, Pub: pub,
-		Proj: &fakeProj{modules: []projection.ModuleView{{Name: engine.GiveawayModuleName, Configs: tc.config}}},
+		Proj: &fakeProj{modules: []projection.ModuleView{{Name: catalog.ModGiveaway, Configs: tc.config}}},
 		Live: &fakeLive{live: true}, Greet: &fakeGreet{}, Cooldown: engine.NewValkeyCooldown(vc),
 		Special: engine.NewSpecialSet(""), Log: zap.NewNop()}
 	p := engine.NewPipeline(deps, engine.NewRegistry(deps.Log, Draw(deps)), engine.Config{OutgressStandard: "outgress.standard", BotID: "99"})

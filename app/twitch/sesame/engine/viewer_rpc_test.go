@@ -23,7 +23,7 @@ func newTestViewerRPC(f *fakeValkey, request func(context.Context, manage.Chatte
 		store:        NewValkeyChatters(f.client, zap.NewNop()),
 		request:      request,
 		log:          zap.NewNop(),
-		missingScope: make(map[uint64]bool),
+		missingScope: make(map[uint64]time.Time),
 		down:         make(map[uint64]bool),
 	}
 }
@@ -111,6 +111,33 @@ func TestViewerRPCMissingScopeLatchIsClearedByAWarmSnapshot(t *testing.T) {
 	f.advance(chattersSnapshotTTL + time.Second)
 	_, state = r.Snapshot(context.Background(), 123)
 	assert.Equal(t, viewerSnapshotCold, state, "a snapshot hit must clear the latch")
+}
+
+func TestViewerRPCAsksForARefusedListAgainAfterThePark(t *testing.T) {
+	f := newFakeValkey(t)
+	var calls atomic.Int32
+	r := newTestViewerRPC(f, func(context.Context, manage.ChattersRequest) (manage.ChattersReply, error) {
+		if calls.Add(1) == 1 {
+			return manage.ChattersReply{MissingScope: true}, nil
+		}
+		return manage.ChattersReply{Chatters: []manage.Chatter{{ID: "42", Login: "sam"}}}, nil
+	})
+	reaches := func(want viewerSnapshotState) func() bool {
+		return func() bool {
+			_, state := r.Snapshot(context.Background(), 123)
+			return state == want
+		}
+	}
+
+	waitFor(t, reaches(viewerSnapshotMissingScope))
+
+	r.mu.Lock()
+	r.missingScope[123] = r.missingScope[123].Add(-loyaltyUnauthorizedPark)
+	r.mu.Unlock()
+
+	waitFor(t, reaches(viewerSnapshotOK))
+	entries, _ := r.Snapshot(context.Background(), 123)
+	assert.Equal(t, []chattersSnapshotEntry{{ID: 42, Login: "sam", Name: "sam"}}, entries)
 }
 
 func TestViewerRPCReleasesTheFetchLockOnRPCFailure(t *testing.T) {

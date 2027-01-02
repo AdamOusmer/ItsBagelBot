@@ -10,21 +10,29 @@ on:
     branches: [ "main" ]
     paths:
       - 'app/controls/gateway/**'
+      - 'pkg/elixir/chat_contract/**'
       - 'pkg/elixir/cache/**'
       - 'pkg/elixir/cowboy/**'
       - 'pkg/elixir/nats/**'
       - 'pkg/elixir/new_relic/**'
+      - 'pkg/elixir/policy/**'
       - 'pkg/elixir/startup/**'
+      - 'overlays/**'
+      - 'web/twitch-extension/**'
       - '.github/workflows/controls-gateway.yml'
   push:
     branches: [ "main" ]
     paths:
       - 'app/controls/gateway/**'
+      - 'pkg/elixir/chat_contract/**'
       - 'pkg/elixir/cache/**'
       - 'pkg/elixir/cowboy/**'
       - 'pkg/elixir/nats/**'
       - 'pkg/elixir/new_relic/**'
+      - 'pkg/elixir/policy/**'
       - 'pkg/elixir/startup/**'
+      - 'overlays/**'
+      - 'web/twitch-extension/**'
       - '.github/workflows/controls-gateway.yml'
 
 # Superseded PR runs are cancelled; main runs are grouped by commit and never are.
@@ -34,10 +42,14 @@ concurrency:
 
 jobs:
   test:
-    name: Controls Gateway Unit Tests
+    name: Controls Gateway Unit Tests (${{ matrix.partition }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        partition: [ 1, 2, 3 ]
 
     defaults:
       run:
@@ -72,10 +84,11 @@ jobs:
         run: git diff --exit-code mix.lock
 
       - name: Check formatting
+        if: matrix.partition == 1
         run: mix format --check-formatted
 
       - name: Compile
-        run: MIX_ENV=test mix compile --warnings-as-errors
+        run: MIX_ENV="test" mix compile --warnings-as-errors
 
       # Integration tests open real sockets against a real local nats-server.
       - name: Install nats-server
@@ -84,13 +97,19 @@ jobs:
           sudo mv nats-server /usr/local/bin/nats-server
 
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: matrix.partition == 1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
 
-      - name: Run overlay page client tests
+      - name: Run overlay page client and Twitch extension tests
+        if: matrix.partition == 1
         working-directory: .
-        run: node --test app/controls/gateway/test/js/client.test.js
+        run: node --test app/controls/gateway/test/js/client.test.js web/twitch-extension/pack.test.mjs
 
+      # The suite is almost entirely synchronous socket tests, so it is split by
+      # file across runners rather than run wider on one.
       - name: Run Tests
-        run: MIX_ENV=test mix test
+        env:
+          MIX_TEST_PARTITION: ${{ matrix.partition }}
+        run: MIX_ENV="test" mix test --partitions ${{ strategy.job-total }}

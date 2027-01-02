@@ -49,11 +49,6 @@ type Config struct {
 	FortniteStatsRateLimit float64
 	FortniteSeasonStart    int64
 
-	CODMBaseURL   string
-	CODMCountry   string
-	CODMEnabled   bool
-	CODMRateLimit float64
-
 	ValorantBaseURL          string
 	ValorantContentBaseURL   string
 	ValorantAPIKey           string
@@ -67,6 +62,7 @@ type Config struct {
 	SpotifyBaseURL          string
 	SpotifyAccountsURL      string
 	SpotifyRateLimit        float64
+	SongQueueBridge         bool
 	SpotifyKeySubjectPrefix string
 
 	ClashRoyaleBaseURL   string
@@ -126,7 +122,7 @@ func Load() (*Config, error) {
 		McsrBaseURL:   env.Get("MCSR_BASE_URL", "https://api.mcsrranked.com"),
 		McsrAPIKey:    env.Get("MCSR_API_KEY", ""),
 		McsrEnabled:   env.GetBool("MCSR_ENABLED", true),
-		McsrRateLimit: env.GetFloat("MCSR_RATE_LIMIT", 500.0),
+		McsrRateLimit: env.GetFloat("MCSR_RATE_LIMIT", 0),
 
 		PacemanBaseURL:     env.Get("PACEMAN_BASE_URL", "https://paceman.gg/stats/api"),
 		PacemanUserBaseURL: env.Get("PACEMAN_USER_BASE_URL", "https://paceman.gg/api/us"),
@@ -141,11 +137,6 @@ func Load() (*Config, error) {
 		FortniteStatsRateLimit: env.GetFloat("FORTNITE_STATS_RATE_LIMIT", 9000.0),
 		FortniteSeasonStart:    int64(env.GetInt("FORTNITE_SEASON_START_UNIX", 0)),
 
-		CODMBaseURL:   env.Get("CODM_BASE_URL", "https://order-sg.codashop.com"),
-		CODMCountry:   env.Get("CODM_COUNTRY", "IN"),
-		CODMEnabled:   env.GetBool("CODM_ENABLED", true),
-		CODMRateLimit: env.GetFloat("CODM_RATE_LIMIT", 60.0),
-
 		ValorantBaseURL:          env.Get("VALORANT_BASE_URL", "https://api.henrikdev.xyz"),
 		ValorantContentBaseURL:   env.Get("VALORANT_CONTENT_BASE_URL", "https://valorant-api.com"),
 		ValorantAPIKey:           env.Get("VALORANT_API_KEY", ""),
@@ -158,7 +149,8 @@ func Load() (*Config, error) {
 
 		SpotifyBaseURL:          env.Get("SPOTIFY_BASE_URL", "https://api.spotify.com"),
 		SpotifyAccountsURL:      env.Get("SPOTIFY_ACCOUNTS_URL", "https://accounts.spotify.com"),
-		SpotifyRateLimit:        env.GetFloat("SPOTIFY_RATE_LIMIT", 30.0),
+		SongQueueBridge:         env.GetBool("SONG_QUEUE_BRIDGE", true),
+		SpotifyRateLimit:        env.GetFloat("SPOTIFY_RATE_LIMIT", 60.0),
 		SpotifyKeySubjectPrefix: conf.SpotifyKeyPrefix.Get(),
 
 		ClashRoyaleBaseURL:   env.Get("CLASHROYALE_BASE_URL", "https://proxy.royaleapi.dev/v1"),
@@ -177,7 +169,7 @@ func Load() (*Config, error) {
 		SpeechLimits:         limits,
 
 		FetchKeySubjectPrefix:  conf.FetchKeyPrefix.Get(),
-		FetchProjectionSubject: env.Get("PROJECTION_FETCHES_SUBJECT", "rpc.internal.projection.commands.fetches.get"),
+		FetchProjectionSubject: conf.ProjectionFetchesSubject.Get(),
 
 		CustomChannelRateLimit: env.GetFloat("CUSTOM_FETCH_CHANNEL_RATE_LIMIT", 6.0),
 		CustomDefRateLimit:     env.GetFloat("CUSTOM_FETCH_DEF_RATE_LIMIT", 30.0),

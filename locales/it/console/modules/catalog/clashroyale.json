@@ -1,0 +1,40 @@
+{
+  "label": "Statistiche Clash Royale",
+  "tagline": "Profili Clash Royale, mazzi e classifica Path of Legends in chat.",
+  "description": "Un comando, quattro viste: !cr mostra il profilo totale di un giocatore (livello, bilancio vittorie/sconfitte, percentuale di vittorie, vittorie da tre corone, clan); !cr decks elenca il mazzo attuale con il costo medio di elisir; !cr ranked mostra la posizione in Path of Legends (usando le stagioni di lega classiche per gli account più vecchi); !cr road mostra il record sul Sentiero dei trofei e l'arena. Funzionano anche le forme unite !crstats, !crdecks, !crranked e !crroad. Collega il tuo tag giocatore qui sotto. Clash Royale non ha ricerca per nome, quindi serve un tag come #P2LQ0GR. Gli spettatori possono anche indicare qualsiasi tag, es. \"!cr #P2LQ0GR\".",
+  "settings": {
+    "account": {
+      "label": "Tag giocatore collegato",
+      "help": "Giocatore predefinito per ogni comando. Clash Royale non ha ricerca per nome, quindi deve essere un tag giocatore; lascia vuoto solo se ne scrivi sempre uno.",
+      "placeholder": "#P2LQ0GR"
+    }
+  },
+  "replies": {
+    "stats": {
+      "tagline": "Profilo totale: !cr, !cr stats o !crstats.",
+      "defaultMessage": "{player} · livello {level} · {wins}V/{losses}S · {winrate}% WR · {crowns} tre corone · {clan}"
+    },
+    "decks": {
+      "tagline": "Il mazzo attuale con elisir medio (anche !crdecks).",
+      "event": "!cr decks",
+      "defaultMessage": "Mazzo di {player} ({count}/8): {cards} · elisir medio {elixir}"
+    },
+    "ranked": {
+      "tagline": "Posizione Path of Legends (anche !crranked); le stagioni di lega classiche coprono i record più vecchi.",
+      "event": "!cr ranked",
+      "defaultMessage": "{player} Path of Legends: lega {league} · {trophies} trofei · grado #{rank} · record {besttrophies}"
+    },
+    "road": {
+      "tagline": "Record sul Sentiero dei trofei e arena (anche !crroad).",
+      "event": "!cr road",
+      "defaultMessage": "{player}: {trophies} trofei · record {besttrophies} · {arena}"
+    }
+  },
+  "commands": {
+    "cr": "Cerca un profilo Clash Royale o un sottocomando.",
+    "crstats": "Cerca il profilo totale di Clash Royale.",
+    "crdecks": "Mostra il mazzo Clash Royale attuale.",
+    "crranked": "Mostra la posizione in Path of Legends.",
+    "crroad": "Mostra il record sul Sentiero dei trofei e l'arena."
+  }
+}

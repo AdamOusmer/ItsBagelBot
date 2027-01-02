@@ -12,11 +12,11 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"ItsBagelBot/web/console/kit"
 	"ItsBagelBot/web/dashboard/handlers/auth"
 	"ItsBagelBot/web/dashboard/handlers/consent"
 	"ItsBagelBot/web/dashboard/handlers/delegate"
 	"ItsBagelBot/web/dashboard/handlers/system"
-	"ItsBagelBot/web/dashboard/kit"
 	"ItsBagelBot/web/dashboard/middleware"
 	"ItsBagelBot/web/dashboard/services"
 )
@@ -39,14 +39,13 @@ func Web(s *services.Services) func(*routing.Router, *config.Config) {
 		route.Post("/consent", consent.Submit)
 		sameOrigin := route.Middleware(middleware.RequireSameOrigin())
 		sameOrigin.Post("/lang", system.Lang)
-		sameOrigin.Post("/cursor", system.Cursor)
 		route.Get("/error", system.ErrorPage)
 		route.Get("/not-found", system.NotFound)
 		register(route, s, PublicFeatures)
 		route.Middleware(middleware.DelegateScope()).Group(func(scoped *routing.Router) {
 			register(scoped, s, APIFeatures)
 			scoped.Middleware(middleware.AppLayout()).Group(func(app *routing.Router) {
-				register(app, s, AppFeatures)
+				register(app, s, appFeatures)
 			})
 		})
 		route.Fallback(func(r *web.Request) *web.Response {

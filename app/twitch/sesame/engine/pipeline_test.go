@@ -9,15 +9,18 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/internal/moderation"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 
 	"github.com/stretchr/testify/assert"
@@ -27,7 +30,7 @@ import (
 
 func envelopeMsg(t *testing.T, id string, fields map[string]any) *bus.Message {
 	t.Helper()
-	body := map[string]any{"type": chatType, "lane": "standard", "broadcaster_user_id": "123"}
+	body := map[string]any{"type": eventsub.ChatMessage, "lane": "standard", "broadcaster_user_id": "123"}
 	maps.Copy(body, fields)
 	encoded, err := codec.Marshal(body)
 	require.NoError(t, err)
@@ -62,7 +65,7 @@ func cohortMsg(t *testing.T, size int, text string, extra map[string]any) *bus.M
 
 func chatEnv(text, badgeRole string) lane.Envelope {
 	env := lane.Envelope{
-		Type:              chatType,
+		Type:              eventsub.ChatMessage,
 		Lane:              "standard",
 		Text:              text,
 		BroadcasterUserID: "123",
@@ -139,7 +142,7 @@ func emitLocaleModule(eventType string) module.Module {
 
 func errCore() module.Module {
 	b := module.NewModule("", module.KindCore)
-	b.On(chatType, func(context.Context, *module.Context, module.Emit) error {
+	b.On(eventsub.ChatMessage, func(context.Context, *module.Context, module.Emit) error {
 		return errors.New("boom")
 	})
 	return b.Build()
@@ -147,8 +150,18 @@ func errCore() module.Module {
 
 func configEcho(prefix, name string, kind module.Kind) module.Module {
 	b := module.NewModule(name, kind)
-	b.On(chatType, func(_ context.Context, c *module.Context, emit module.Emit) error {
+	b.On(eventsub.ChatMessage, func(_ context.Context, c *module.Context, emit module.Emit) error {
 		emit(&module.Output{Type: outgress.TypeChat, BroadcasterID: c.Env.BroadcasterUserID, Text: prefix + ":" + string(c.Config)})
+		return nil
+	})
+	return b.Build()
+}
+
+func outputModule(o module.Output) module.Module {
+	b := module.NewModule("", module.KindCore)
+	b.On(eventsub.ChatMessage, func(_ context.Context, c *module.Context, emit module.Emit) error {
+		o.BroadcasterID = c.Env.BroadcasterUserID
+		emit(&o)
 		return nil
 	})
 	return b.Build()
@@ -254,9 +267,84 @@ func processEmissionCases() []processCase {
 			modules: []module.Module{emitModule("", module.KindCore, "so true "+slur+" moment")},
 		},
 		{
+			name: "an emission carrying floor content beside punctuation is suppressed", lane: "standard", text: "hello",
+			modules: []module.Module{emitModule("", module.KindCore, "alice hugs "+slur+"!")},
+		},
+		{
+			name: "an announcement whose cut text carries floor content is suppressed", lane: "standard", text: "hello",
+			modules: []module.Module{emitModule("", module.KindCore, "/announce "+strings.Repeat("a", 499-len(slur))+" "+slur+"x")},
+		},
+		{
 			name: "milder language still goes out", lane: "standard", text: "hello",
 			modules: []module.Module{emitModule("", module.KindCore, "hell of a play, that was bullshit ref")},
 			want:    []published{{standardSubj, outgress.TypeChat, "", "hell of a play, that was bullshit ref"}},
+		},
+	}
+}
+
+func processConfirmedActionCases() []processCase {
+	slur := moderation.EmbeddedLexicon().Terms(moderation.CatHate)[0]
+	floorLine := "so true " + slur + " moment"
+
+	return []processCase{
+		{
+			name: "a clip whose title carries floor content is suppressed", lane: "standard", text: "hello",
+			modules: []module.Module{outputModule(module.Output{Type: outgress.TypeClip, To: "alice", Text: floorLine})},
+		},
+		{
+			name: "a clip title is checked without its leading slashes", lane: "standard", text: "hello",
+			modules: []module.Module{outputModule(module.Output{Type: outgress.TypeClip, To: "alice", Text: "/" + slur})},
+		},
+		{
+			name: "a clip whose reply template carries floor content is suppressed", lane: "standard", text: "hello",
+			modules: []module.Module{outputModule(module.Output{Type: outgress.TypeClip, To: "alice", Template: floorLine + " {clip:url}"})},
+		},
+		{
+			name: "every choice of a clip reply is checked", lane: "standard", text: "hello",
+			modules: []module.Module{outputModule(module.Output{Type: outgress.TypeClip, To: "alice", Text: "Sick play", Template: "{choice:" + slur + ",nice} {clip:url}"})},
+		},
+		{
+			name: "the fallback for an empty clip title is checked", lane: "standard", text: "hello",
+			modules: []module.Module{outputModule(module.Output{Type: outgress.TypeClip, To: "alice", Template: "{clip:title|" + slur + "} {clip:url}"})},
+		},
+		{
+			name: "every choice inside a clip title is checked", lane: "standard", text: "hello",
+			modules: []module.Module{outputModule(module.Output{Type: outgress.TypeClip, To: "alice", Text: "nice,/" + slur, Template: "{choice:{clip:title}} {clip:url}"})},
+		},
+		{
+			name: "a clip title is checked as a nested token prints it", lane: "standard", text: "hello",
+			modules: []module.Module{outputModule(module.Output{Type: outgress.TypeClip, To: "alice", Text: slur[:1] + "}" + slur[1:2] + "|" + slur[2:], Template: "{choice:{user} got {clip:title},Nice {clip:title}} {clip:url}"})},
+		},
+		{
+			name: "a clip whose clipper name carries floor content is suppressed", lane: "standard", text: "hello",
+			modules: []module.Module{outputModule(module.Output{Type: outgress.TypeClip, To: slur, Text: "Sick play"})},
+		},
+		{
+			name: "a stream title carrying floor content is suppressed", lane: "standard", text: "hello",
+			modules: []module.Module{outputModule(module.Output{Type: outgress.TypeChannelUpdate, Reason: "title", Text: floorLine})},
+		},
+		{
+			name: "a stream tag carrying floor content is suppressed", lane: "standard", text: "hello",
+			modules: []module.Module{outputModule(module.Output{Type: outgress.TypeChannelUpdate, Reason: "tags", Text: "english," + slur + ",cozy"})},
+		},
+		{
+			name: "a whisper carrying floor content is suppressed", lane: "standard", text: "hello",
+			modules: []module.Module{outputModule(module.Output{Type: outgress.TypeWhisper, To: "alice", Action: outgress.Whisper{Message: floorLine}})},
+		},
+		{
+			name: "an ordinary whisper still goes out", lane: "standard", text: "hello",
+			modules: []module.Module{outputModule(module.Output{Type: outgress.TypeWhisper, To: "alice", Action: outgress.Whisper{Message: "you won the raffle"}})},
+			want:    []published{{standardSubj, outgress.TypeWhisper, "", "you won the raffle"}},
+		},
+		{
+			name: "an ordinary clip still goes out", lane: "standard", text: "hello",
+			modules: []module.Module{outputModule(module.Output{Type: outgress.TypeClip, To: "alice", Text: "Sick play", Template: "{user} clipped {clip:title}: {clip:url}"})},
+			want:    []published{{standardSubj, outgress.TypeClip, "", ""}},
+		},
+		{
+			name: "ordinary stream tags still go out", lane: "standard", text: "hello",
+			modules: []module.Module{outputModule(module.Output{Type: outgress.TypeChannelUpdate, Reason: "tags", Text: "english,cozy"})},
+			want:    []published{{standardSubj, outgress.TypeChannelUpdate, "", ""}},
 		},
 	}
 }
@@ -319,7 +407,7 @@ func processModuleCases() []processCase {
 }
 
 func TestProcessEmitsAtTheBroker(t *testing.T) {
-	for _, tc := range slices.Concat(processRoutingCases(), processEmissionCases(), processCommandCases(), processModuleCases()) {
+	for _, tc := range slices.Concat(processRoutingCases(), processEmissionCases(), processConfirmedActionCases(), processCommandCases(), processModuleCases()) {
 		t.Run(tc.name, func(t *testing.T) {
 			pub := &fakePublisher{failErr: tc.pubErr}
 
@@ -344,7 +432,7 @@ type countingChatLines struct {
 	calls []uint64
 }
 
-func (c *countingChatLines) CountChatLine(_ context.Context, broadcasterID uint64) {
+func (c *countingChatLines) countChatLine(_ context.Context, broadcasterID uint64, _ timerChatConfig) {
 	c.calls = append(c.calls, broadcasterID)
 }
 
@@ -440,6 +528,92 @@ func TestProcessOutputKeepsOriginalEventTime(t *testing.T) {
 				want = original.UnixMilli()
 			}
 			assert.Equal(t, want, got[0].msg.EventAt)
+		})
+	}
+}
+
+func TestPipelineFiltersNestedBatchesBeforePublishing(t *testing.T) {
+	blocked := "so true " + moderation.EmbeddedLexicon().Terms(moderation.CatHate)[0] + " moment"
+	b := module.NewModule("batch", module.KindCore)
+	b.On(eventsub.ChatMessage, func(_ context.Context, c *module.Context, emit module.Emit) error {
+		id := c.Env.BroadcasterUserID
+		bad := module.Output{Type: outgress.TypeChat, BroadcasterID: id, Text: blocked}
+		empty := module.Output{Type: outgress.TypeBatch, BroadcasterID: id, Items: []module.Output{bad}}
+		emit(&module.Output{Type: outgress.TypeBatch, BroadcasterID: id, Items: []module.Output{empty}})
+		nested := module.Output{Type: outgress.TypeBatch, BroadcasterID: id, Items: []module.Output{
+			{Type: outgress.TypePin, BroadcasterID: id, Text: blocked},
+			{Type: outgress.TypeChat, BroadcasterID: id, Text: "kept"},
+		}}
+		emit(&module.Output{Type: outgress.TypeBatch, BroadcasterID: id, Items: []module.Output{
+			bad, nested, {Type: outgress.TypeAnnounce, BroadcasterID: id, Text: blocked},
+		}})
+		assert.Equal(t, 1, c.Emitted)
+		return nil
+	})
+	pub := &fakePublisher{}
+	p := newPipelineWith(pub, fakeReader{}, b.Build())
+	require.NoError(t, p.Process(chatMsg(t, "standard", "hello")))
+	got := pub.snapshot()
+	require.Len(t, got, 1)
+	expected := module.Output{Type: outgress.TypeBatch, Items: []module.Output{
+		{Type: outgress.TypeBatch, Items: []module.Output{{Type: outgress.TypeChat, Text: "kept"}}},
+	}}
+	require.Equal(t, expected, outputOf(got[0].msg))
+}
+
+func TestFailedPublishLeavesFollowingProtectedHandlerForRetry(t *testing.T) {
+	pub := &fakePublisher{failErr: errors.New("publish failed")}
+	first := emitModule("first", module.KindCore, "first")
+	second := emitModule("second", module.KindCore, "second")
+	first.ProtectReplay, second.ProtectReplay = true, true
+	d := Deps{Proj: fakeReader{}, Live: liveAlways{}, Cooldown: NoopCooldown{}, Pub: pub, Log: zap.NewNop(), Dedup: NewEventDedup(newRecordingStore(), "", time.Hour, nil)}
+	p := NewPipeline(d, NewRegistry(zap.NewNop(), first, second), Config{OutgressStandard: standardSubj})
+	t.Cleanup(p.Close)
+	msg := func() *bus.Message {
+		return envelopeMsg(t, "delivery", map[string]any{"event_id": "event", "text": "hello", "chatter_user_id": "999"})
+	}
+	firstTry := msg()
+	require.Error(t, p.Process(firstTry))
+	awaitCompletion(t, firstTry, false)
+	pub.failErr = nil
+	retry := msg()
+	require.NoError(t, p.Process(retry))
+	awaitCompletion(t, retry, true)
+	require.Equal(t, []string{"second"}, pub.chatTexts(t))
+}
+
+func TestProcessSkipsInactiveTimerWork(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		enabled    bool
+		config     string
+		automation bool
+		want       int
+	}{
+		{"absent", false, "", false, 0},
+		{"module off", false, `{"timers":[{"enabled":true,"minChatLines":1}]}`, false, 0},
+		{"empty", true, "", false, 0},
+		{"disabled timer", true, `{"timers":[{"enabled":false,"minChatLines":1,"allowOffline":true}]}`, false, 0},
+		{"scheduled only", true, `{"timers":[{"enabled":true}]}`, false, 0},
+		{"gated", true, `{"timers":[{"enabled":true,"minChatLines":1}]}`, false, 1},
+		{"offline", true, `{"timers":[{"enabled":true,"allowOffline":true}]}`, false, 1},
+		{"automation only", false, "", true, 1},
+		{"invalid config", true, "{", false, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			views := map[string]projection.ModuleView{}
+			if tc.enabled || tc.config != "" {
+				views[catalog.ModTimers] = projection.ModuleView{Name: catalog.ModTimers, IsEnabled: tc.enabled, Configs: []byte(tc.config)}
+			}
+			if tc.automation {
+				views[catalog.ModAutomations] = projection.ModuleView{Name: catalog.ModAutomations, IsEnabled: true}
+			}
+			counter := &countingChatLines{}
+			d := Deps{Proj: fakeReader{modules: views}, Live: liveAlways{}, Cooldown: NoopCooldown{}, Pub: &fakePublisher{}, Log: zap.NewNop(), ChatLines: counter}
+			p := NewPipeline(d, NewRegistry(d.Log, gatedSilent()), Config{OutgressPremium: premiumSubj, OutgressStandard: standardSubj})
+			t.Cleanup(p.Close)
+			require.NoError(t, p.Process(chatMsg(t, "standard", "hi")))
+			require.Len(t, counter.calls, tc.want)
 		})
 	}
 }

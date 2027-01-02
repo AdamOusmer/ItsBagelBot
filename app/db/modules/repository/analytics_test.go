@@ -28,7 +28,7 @@ func TestAnalyticsSeedTalliesStoredRows(t *testing.T) {
 	client.Modules.CreateBulk(
 		row(1, "quotes", true), row(1, "loyalty", true), row(1, "bogus", true),
 		row(2, "accountage", true), row(2, "alerts", true), row(2, "automod", true),
-		row(2, "clip", true), row(2, "codm", true), row(2, "counters", true),
+		row(2, "clip", true), row(2, "counters", true),
 		row(3, "quotes", false),
 	).ExecX(ctx)
 	client.SpotifyCredential.Create().SetUserID(1).SetTokenEnc([]byte("token")).ExecX(ctx)
@@ -44,13 +44,11 @@ func TestAnalyticsSeedTalliesStoredRows(t *testing.T) {
 		"modules.rows|loyalty|on":        1,
 		"modules.rows|accountage|on":     1,
 		"modules.rows|alerts|on":         1,
-		"modules.rows|automod|on":        1,
 		"modules.rows|clip|on":           1,
-		"modules.rows|codm|on":           1,
 		"modules.rows|counters|on":       1,
 		"modules.rows|quotes|off":        1,
 		"modules.breadth|2":              1,
-		"modules.breadth|6":              1,
+		"modules.breadth|4":              1,
 		"modules.breadth|0":              1,
 		"integrations.connected|spotify": 1,
 		"integrations.connected|govee":   2,

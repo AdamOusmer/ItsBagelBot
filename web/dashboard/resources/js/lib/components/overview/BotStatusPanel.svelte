@@ -6,13 +6,11 @@
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
   import RetryButton from './RetryButton.svelte';
   import Card from '@bagel/ui/svelte/Card.svelte';
-  import Chip from '@bagel/ui/svelte/Chip.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
-  import Label from '@bagel/ui/svelte/Label.svelte';
-  import Mark from '@bagel/ui/svelte/Mark.svelte';
+  import StatusDot from '@bagel/ui/svelte/StatusDot.svelte';
   import MarkBadge from '@bagel/ui/svelte/MarkBadge.svelte';
-  import Skeleton from '@bagel/ui/svelte/Skeleton.svelte';
+  import StatusStrip from '@bagel/ui/svelte/StatusStrip.svelte';
   import Tag from '@bagel/ui/svelte/Tag.svelte';
   import VisuallyHidden from '@bagel/ui/svelte/VisuallyHidden.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
@@ -49,7 +47,6 @@
 
   const kind = $derived(ui?.kind ?? 'online');
   const tone = $derived(statusTone(kind));
-  const live = $derived(kind === 'online');
 
   const strip = $derived(kind === 'online');
 
@@ -93,49 +90,21 @@
 
 <VisuallyHidden role="status" aria-live="polite">{loading ? '' : title}</VisuallyHidden>
 
-{#if loading}
-  <div class="ov-status-wrap">
-    <Card as="section" sheen aria-busy="true" aria-label={t('overview.statusHeading')}>
-      <div class="ov-strip">
-        <VisuallyHidden>{checkingText}</VisuallyHidden>
-        <span aria-hidden="true"><Skeleton variant="text" width="18ch" /></span>
-        <div class="ov-strip__spacer"></div>
-        <span class="ov-strip__ghost" aria-hidden="true">
-          <Chip as="span">
-            <Icon name="bolt" />
-            {t('overview.restart')}
-          </Chip>
-          <Chip as="span">
-            <Icon name="power" />
-            {t('overview.disconnect')}
-          </Chip>
-        </span>
-      </div>
-    </Card>
-  </div>
-{:else if strip}
-  <div class="ov-status-wrap">
-    <Card as="section" sheen aria-label={t('overview.statusHeading')}>
-      <div class="ov-strip">
-        <span class="strip-dot"><Mark variant={live ? 'solid' : 'hollow'} size="7px" /></span>
-        <Heading level={6} as="span" variant="title">{title}</Heading>
-        {#if planLabel}<Label mono as="span">{planLabel}</Label>{/if}
-        <div class="ov-strip__spacer"></div>
-        {#if isDelegate}
-          <p class="ov-status__note">{t('overview.statusDelegateDetail')}</p>
-        {:else if ui?.canManage}
-          <Chip disabled={busy} onclick={() => onRestart?.()}>
-            <Icon name="bolt" />
-            {t('overview.restart')}
-          </Chip>
-          <Chip class="ov-strip__off" disabled={busy} onclick={() => onDisconnect?.()}>
-            <Icon name="power" />
-            {t('overview.disconnect')}
-          </Chip>
-        {/if}
-      </div>
-    </Card>
-  </div>
+{#if loading || strip}
+  <StatusStrip label={t('overview.statusHeading')} title={loading ? undefined : title} loadingText={checkingText} {tone}>
+    {#if isDelegate}
+      <p class="ov-status__note">{t('overview.statusDelegateDetail')}</p>
+    {:else if loading || ui?.canManage}
+      <Button variant="secondary" disabled={busy} onclick={() => onRestart?.()}>
+        <Icon name="bolt" size={14} />
+        {t('overview.restart')}
+      </Button>
+      <Button variant="secondary" class="bb-btn--danger-hover" disabled={busy} onclick={() => onDisconnect?.()}>
+        <Icon name="power" size={14} />
+        {t('overview.disconnect')}
+      </Button>
+    {/if}
+  </StatusStrip>
 {:else}
   <div class="ov-status-wrap">
     <Card as="section" sheen tone={isPremium ? 'accent' : undefined} aria-labelledby="ov-status-h">
@@ -148,7 +117,7 @@
           </div>
 
           <p class="ov-status__state tone-{tone}">
-            <span class="dot"><Mark variant={live ? 'solid' : 'hollow'} size="8px" /></span>
+            <StatusDot {tone} flat />
             <span class="state-text">{title}</span>
           </p>
           {#if detail}<p class="ov-status__detail">{detail}</p>{/if}
@@ -173,12 +142,12 @@
                 disabled={busy}
                 onclick={() => onRestart?.()}
               >{kind === 'degraded' ? t('common.reconnect') : t('overview.restart')}</Button>
-              <Button variant="secondary" type="button" disabled={busy} onclick={() => onDisconnect?.()}>{t('overview.disconnect')}</Button>
+              <Button variant="secondary" type="button" class="bb-btn--danger-hover" disabled={busy} onclick={() => onDisconnect?.()}>{t('overview.disconnect')}</Button>
             {:else if ui.verifyRepair}
               <form method="POST" action="?/retry" use:enhance={enableSubmit}>
                 <Button variant="primary" type="submit" busy={busy}>{kind === 'bot_banned' ? t('overview.lifecycle.verifyUnban') : t('overview.lifecycle.retryConnection')}</Button>
               </form>
-              <Button variant="secondary" type="button" disabled={busy} onclick={() => onDisconnect?.()}>{t('overview.disconnect')}</Button>
+              <Button variant="secondary" type="button" class="bb-btn--danger-hover" disabled={busy} onclick={() => onDisconnect?.()}>{t('overview.disconnect')}</Button>
             {:else if ui.showEnable}
               <form method="POST" action={ui.retainedBan ? "?/enableAndVerify" : "?/enable"} use:enhance={enableSubmit}>
                 <Button variant="primary" type="submit" busy={busy}>{ui.retainedBan ? t('overview.lifecycle.enableAndVerify') : t('overview.enable')}</Button>
@@ -207,29 +176,6 @@
     align-items: center;
   }
 
-  .ov-strip {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px;
-  }
-  .strip-dot {
-    display: contents;
-    color: var(--bb-status-success);
-  }
-  .ov-strip__ghost {
-    display: contents;
-    visibility: hidden;
-  }
-  .ov-strip__spacer {
-    flex: 1 1 auto;
-    min-width: 8px;
-  }
-  .ov-strip :global(.ov-strip__off:hover:not(:disabled)) {
-    color: var(--bb-status-danger-fg);
-    background: rgba(var(--bb-status-danger-rgb), 0.12);
-  }
-
   .ov-status__body {
     min-width: 0;
   }
@@ -248,23 +194,7 @@
     line-height: 1.1;
     color: var(--bb-white);
   }
-  .dot {
-    display: contents;
-    color: var(--bb-muted);
-  }
-  .tone-success .dot {
-    color: var(--bb-status-success);
-  }
-  .tone-error .dot {
-    color: var(--bb-status-danger);
-  }
-  .tone-warning .dot {
-    color: var(--bb-status-warning);
-  }
-  .tone-success .state-text {
-    color: var(--bb-white);
-  }
-  .tone-error .state-text {
+  .tone-danger .state-text {
     color: var(--bb-status-danger-fg);
   }
   .tone-warning .state-text {

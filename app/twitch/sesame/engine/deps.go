@@ -7,7 +7,6 @@ import (
 	"context"
 	"time"
 
-	"ItsBagelBot/app/twitch/sesame/automod"
 	"ItsBagelBot/app/twitch/sesame/engine/draw"
 	"ItsBagelBot/app/twitch/sesame/engine/eligibility"
 	"ItsBagelBot/app/twitch/sesame/engine/scope"
@@ -26,8 +25,9 @@ import (
 )
 
 type CommandManager interface {
-	Upsert(ctx context.Context, userID string, cmd projection.Command) error
-	Delete(ctx context.Context, userID string, name string) error
+	Create(ctx context.Context, userID string, cmd projection.Command) (created bool, err error)
+	Upsert(ctx context.Context, userID string, cmd projection.Command) (saved bool, err error)
+	Delete(ctx context.Context, userID string, cmd projection.Command) (deleted bool, err error)
 }
 
 type QuotesStore interface {
@@ -46,6 +46,8 @@ type AlertVoicePublisher interface {
 }
 
 type Deps struct {
+	FailureText    func(string)
+	GambleRoll     func() (int64, error)
 	AlertVoice     AlertVoicePublisher
 	GiftBundles    GiftBundleStore
 	Eligibility    *eligibility.Checker
@@ -70,13 +72,11 @@ type Deps struct {
 	Viewers        ViewerLookup
 	Log            *zap.Logger
 	Timers         TimersStore
-	ChatLines      ChatLineCounter
-	Automod        *automod.Gate
-	Reputation     Reputation
-	Campaign       Campaign
+	ChatLines      chatLineCounter
 	Queue          QueueStore
 	SongQueue      SongQueueStore
 	SongWatch      SongWatcher
+	SongOffers     SongOffers
 	Draw           DrawStore
 	Duel           DuelStore
 	Quotes         QuotesStore
@@ -96,6 +96,7 @@ type Deps struct {
 	Analytics      *analytics.Recorder
 
 	StandingsSnapshots StandingsSnapshots
+	StreamHistory      StreamHistory
 	LeaderboardBaseURL string
 	QueueBaseURL       string
 
@@ -148,6 +149,8 @@ type IsLiveChecker interface {
 
 type LiveStore interface {
 	IsLiveChecker
+	// IsLiveAdmitted skips the ban and lifecycle read, for a message whose admission was just checked.
+	IsLiveAdmitted(ctx context.Context, broadcasterID uint64) (bool, error)
 	SetLive(ctx context.Context, broadcasterID uint64, version int64) (applied bool, err error)
 	ClearLive(ctx context.Context, broadcasterID uint64, version int64) (applied bool, err error)
 }
@@ -197,13 +200,14 @@ type BalanceAdjustment struct {
 }
 
 type PointEarning struct {
-	Context       context.Context
-	BroadcasterID uint64
-	ViewerID      uint64
-	Login         string
-	Name          string
-	Points        int64
-	WatchSeconds  uint64
+	AccountCreatedAt int64
+	Context          context.Context
+	BroadcasterID    uint64
+	ViewerID         uint64
+	Login            string
+	Name             string
+	Points           int64
+	WatchSeconds     uint64
 }
 
 type PointTransfer struct {
@@ -264,7 +268,7 @@ type StandingsSnapshots interface {
 
 type LoyaltyStore interface {
 	Earn(earning PointEarning)
-	CounterBump(ctx context.Context, b CounterBump) (int64, error)
+	CounterBump(ctx context.Context, b CounterBump) (value int64, known bool, err error)
 	CounterPeek(ctx context.Context, target CounterTarget) (loyaltyrpc.Counter, bool, error)
 	BalanceWager(ctx context.Context, wager PointWager) (WagerOutcome, error)
 	BalanceGet(ctx context.Context, broadcasterID, viewerID uint64) (loyaltyrpc.Balance, error)
@@ -303,8 +307,8 @@ type TimersStore interface {
 	DisarmAll(ctx context.Context, broadcasterID uint64)
 }
 
-type ChatLineCounter interface {
-	CountChatLine(ctx context.Context, broadcasterID uint64)
+type chatLineCounter interface {
+	countChatLine(ctx context.Context, broadcasterID uint64, cfg timerChatConfig)
 }
 
 type NoopCooldown struct{}

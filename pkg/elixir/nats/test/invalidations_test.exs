@@ -131,6 +131,20 @@ defmodule Platform.InvalidationsTest do
     refute_receive {:gap, :first}, 200
   end
 
+  test "a feed without an explicit prefix follows NATS_CACHE_INVALIDATION_PREFIX" do
+    System.put_env("NATS_CACHE_INVALIDATION_PREFIX", "moved.invalidate")
+    on_exit(fn -> System.delete_env("NATS_CACHE_INVALIDATION_PREFIX") end)
+
+    start_supervised!({Invalidations, name: :env_feed, plane: :rpc, retry_ms: 50})
+    test_pid = self()
+    scope = Invalidations.scope(:status)
+    :ok = Invalidations.watch(:env_feed, scope, &send(test_pid, {:moved, &1}))
+    await_subscribed("moved.invalidate.status")
+    publish_raw("moved.invalidate.status", ~s({"broadcaster_id":"9"}), [])
+
+    assert_receive {:moved, %{id: 9}}, 1_000
+  end
+
   test "feed restart keeps cache invalidation working" do
     children = [
       {Invalidations, name: :restart_feed, plane: :rpc, prefix: "cache.invalidate", retry_ms: 50},

@@ -87,7 +87,7 @@ func TestBalanceDebitRPC(t *testing.T) {
 	ctx := t.Context()
 	require.NoError(t, h.repo.RestoreUser(ctx, 2, 11))
 	h.repo.SetInvalidations(bus.NewInvalidations(h.nc, invalidationPrefix, nil))
-	sub, err := h.nc.SubscribeSync(invalidationPrefix + "." + loyaltyrpc.InvalidateScope)
+	sub, err := h.nc.SubscribeSync(invalidationPrefix + "." + string(loyaltyrpc.InvalidateScope))
 	require.NoError(t, err)
 	require.NoError(t, h.nc.Flush())
 
@@ -130,7 +130,7 @@ func TestBalanceDebitRPC(t *testing.T) {
 func TestBalanceCreditRPCPublishesOnReplay(t *testing.T) {
 	h := newHarness(t)
 	h.repo.SetInvalidations(bus.NewInvalidations(h.nc, invalidationPrefix, nil))
-	sub, err := h.nc.SubscribeSync(invalidationPrefix + "." + loyaltyrpc.InvalidateScope)
+	sub, err := h.nc.SubscribeSync(invalidationPrefix + "." + string(loyaltyrpc.InvalidateScope))
 	require.NoError(t, err)
 	request := loyaltyrpc.Request{UserID: "2", ViewerID: "9", Value: 8, Key: "raffle:r:1", AccountCreatedAt: new(int64)}
 	for _, replay := range []bool{false, true} {

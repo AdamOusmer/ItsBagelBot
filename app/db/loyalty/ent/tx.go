@@ -32,6 +32,8 @@ type Tx struct {
 	FreezeBalance *FreezeBalanceClient
 	// Snapshot is the client for interacting with the Snapshot builders.
 	Snapshot *SnapshotClient
+	// StreamSession is the client for interacting with the StreamSession builders.
+	StreamSession *StreamSessionClient
 	// WatchOperation is the client for interacting with the WatchOperation builders.
 	WatchOperation *WatchOperationClient
 	// WatchRetention is the client for interacting with the WatchRetention builders.
@@ -179,6 +181,7 @@ func (tx *Tx) init() {
 	tx.Freeze = NewFreezeClient(tx.config)
 	tx.FreezeBalance = NewFreezeBalanceClient(tx.config)
 	tx.Snapshot = NewSnapshotClient(tx.config)
+	tx.StreamSession = NewStreamSessionClient(tx.config)
 	tx.WatchOperation = NewWatchOperationClient(tx.config)
 	tx.WatchRetention = NewWatchRetentionClient(tx.config)
 	tx.WatchViewer = NewWatchViewerClient(tx.config)

@@ -12,15 +12,17 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	domainrpc "ItsBagelBot/internal/domain/rpc"
+	"ItsBagelBot/pkg/catalog"
+	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/handlers/commands"
-	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/platform/gate"
-	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 
 const (
-	module        = services.ChannelPointsModule
+	module        = catalog.ModChannelpoints
 	invalidReward = "Invalid reward."
 )
 
@@ -32,11 +34,14 @@ type mutation struct {
 }
 
 var mutations = map[string]mutation{
-	"create": {saveMutation((*services.Services).CreateReward, false), invalidReward},
-	"update": {saveMutation((*services.Services).UpdateReward, true), invalidReward},
-	"delete": {deleteMutation, "Missing reward id."},
-	"toggle": {toggleMutation, invalidReward},
+	"create":     {saveMutation((*services.Services).CreateReward, false), invalidReward},
+	"update":     {saveMutation((*services.Services).UpdateReward, true), invalidReward},
+	"delete":     {deleteMutation, "Missing reward id."},
+	"toggle":     {toggleMutation, invalidReward},
+	"visibility": {visibilityMutation, invalidReward},
 }
+
+var visibilityValues = map[string]bool{"true": true, "false": false}
 
 var actions = func() map[string]func(*web.Request) *web.Response {
 	built := make(map[string]func(*web.Request) *web.Response, len(mutations))
@@ -59,7 +64,7 @@ func Show(r *web.Request) *web.Response {
 	if cur == nil {
 		return web.Redirect("/login")
 	}
-	view, err := services.From(r.Context()).ReadRewards(r.Context(), cur.EffectiveID())
+	view, err := services.From(r.Context()).ReadLiveRewards(r.Context(), cur.EffectiveID())
 	if err != nil {
 		return inertia.Render("Channelpoints", inertia.Props{"enabled": false, "rewards": []services.Reward{}, "degraded": true})
 	}
@@ -125,6 +130,38 @@ func deleteMutation(call commands.ModuleCall) (commands.ModuleOutcome, error) {
 		return commands.ModuleOutcome{}, err
 	}
 	return done(result, id), nil
+}
+
+func parseVisibility(form forms.Form) (services.RewardID, bool, bool) {
+	id := form.Text("id")
+	visible, known := visibilityValues[form.Text("is_enabled")]
+	targeted := known && id != ""
+	return services.RewardID(id), visible, targeted && form.Text("reward") == ""
+}
+
+func visibilityMutation(call commands.ModuleCall) (commands.ModuleOutcome, error) {
+	id, visible, ok := parseVisibility(call.Form)
+	if !ok {
+		return commands.ModuleOutcome{Invalid: true}, nil
+	}
+	ctx := call.Request.Context()
+	svc := services.From(ctx)
+	view, err := svc.RewardsForEditing(ctx, call.UserID)
+	if err != nil {
+		return commands.ModuleOutcome{}, err
+	}
+	target, found := view.FindReward(id)
+	if !found {
+		return done(services.RewardResult{Failure: &services.RewardFailure{Code: domainrpc.CodeNotFound}}, string(id)), nil
+	}
+	target.IsEnabled = visible
+	if visible {
+		if refused := speechRefusal(ctx, svc, call.UserID, target); refused != nil {
+			return *refused, nil
+		}
+	}
+	result, err := svc.SetRewardVisibility(ctx, call.UserID, view, target)
+	return done(result, string(id)), err
 }
 
 func toggleMutation(call commands.ModuleCall) (commands.ModuleOutcome, error) {

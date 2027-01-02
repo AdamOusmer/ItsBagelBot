@@ -1,0 +1,12 @@
+{
+  "title": "Preferenze email",
+  "email": "Email di prodotto per {address}",
+  "granted": "Sei iscritto alle email di prodotto.",
+  "withdrawn": "Hai annullato l'iscrizione. Non ti invieremo email di prodotto. Per iscriverti di nuovo, accedi e attiva le email di prodotto in Impostazioni.",
+  "none": "Non sei iscritto alle email di prodotto.",
+  "unsubscribe": "Annulla iscrizione",
+  "invalid": "Questo link non funziona più. Gestisci le preferenze email nelle impostazioni della dashboard.",
+  "unavailable": "Le preferenze email non sono disponibili al momento. Riprova tra poco.",
+  "saveError": "Impossibile salvare la tua scelta. Riprova.",
+  "settings": "Apri impostazioni"
+}

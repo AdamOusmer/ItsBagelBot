@@ -125,11 +125,6 @@ func Locale(v string) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldLocale, v))
 }
 
-// CustomCursor applies equality check predicate on the "custom_cursor" field. It's identical to CustomCursorEQ.
-func CustomCursor(v bool) predicate.User {
-	return predicate.User(sql.FieldEQ(FieldCustomCursor, v))
-}
-
 // CommandsPageHidden applies equality check predicate on the "commands_page_hidden" field. It's identical to CommandsPageHiddenEQ.
 func CommandsPageHidden(v bool) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldCommandsPageHidden, v))
@@ -173,6 +168,11 @@ func SubscriptionCancelPending(v bool) predicate.User {
 // SubscriptionPaymentFailed applies equality check predicate on the "subscription_payment_failed" field. It's identical to SubscriptionPaymentFailedEQ.
 func SubscriptionPaymentFailed(v bool) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldSubscriptionPaymentFailed, v))
+}
+
+// StaffPaidUntil applies equality check predicate on the "staff_paid_until" field. It's identical to StaffPaidUntilEQ.
+func StaffPaidUntil(v time.Time) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldStaffPaidUntil, v))
 }
 
 // BillingEventAt applies equality check predicate on the "billing_event_at" field. It's identical to BillingEventAtEQ.
@@ -865,16 +865,6 @@ func LocaleContainsFold(v string) predicate.User {
 	return predicate.User(sql.FieldContainsFold(FieldLocale, v))
 }
 
-// CustomCursorEQ applies the EQ predicate on the "custom_cursor" field.
-func CustomCursorEQ(v bool) predicate.User {
-	return predicate.User(sql.FieldEQ(FieldCustomCursor, v))
-}
-
-// CustomCursorNEQ applies the NEQ predicate on the "custom_cursor" field.
-func CustomCursorNEQ(v bool) predicate.User {
-	return predicate.User(sql.FieldNEQ(FieldCustomCursor, v))
-}
-
 // CommandsPageHiddenEQ applies the EQ predicate on the "commands_page_hidden" field.
 func CommandsPageHiddenEQ(v bool) predicate.User {
 	return predicate.User(sql.FieldEQ(FieldCommandsPageHidden, v))
@@ -1188,6 +1178,56 @@ func SubscriptionPaymentFailedEQ(v bool) predicate.User {
 // SubscriptionPaymentFailedNEQ applies the NEQ predicate on the "subscription_payment_failed" field.
 func SubscriptionPaymentFailedNEQ(v bool) predicate.User {
 	return predicate.User(sql.FieldNEQ(FieldSubscriptionPaymentFailed, v))
+}
+
+// StaffPaidUntilEQ applies the EQ predicate on the "staff_paid_until" field.
+func StaffPaidUntilEQ(v time.Time) predicate.User {
+	return predicate.User(sql.FieldEQ(FieldStaffPaidUntil, v))
+}
+
+// StaffPaidUntilNEQ applies the NEQ predicate on the "staff_paid_until" field.
+func StaffPaidUntilNEQ(v time.Time) predicate.User {
+	return predicate.User(sql.FieldNEQ(FieldStaffPaidUntil, v))
+}
+
+// StaffPaidUntilIn applies the In predicate on the "staff_paid_until" field.
+func StaffPaidUntilIn(vs ...time.Time) predicate.User {
+	return predicate.User(sql.FieldIn(FieldStaffPaidUntil, vs...))
+}
+
+// StaffPaidUntilNotIn applies the NotIn predicate on the "staff_paid_until" field.
+func StaffPaidUntilNotIn(vs ...time.Time) predicate.User {
+	return predicate.User(sql.FieldNotIn(FieldStaffPaidUntil, vs...))
+}
+
+// StaffPaidUntilGT applies the GT predicate on the "staff_paid_until" field.
+func StaffPaidUntilGT(v time.Time) predicate.User {
+	return predicate.User(sql.FieldGT(FieldStaffPaidUntil, v))
+}
+
+// StaffPaidUntilGTE applies the GTE predicate on the "staff_paid_until" field.
+func StaffPaidUntilGTE(v time.Time) predicate.User {
+	return predicate.User(sql.FieldGTE(FieldStaffPaidUntil, v))
+}
+
+// StaffPaidUntilLT applies the LT predicate on the "staff_paid_until" field.
+func StaffPaidUntilLT(v time.Time) predicate.User {
+	return predicate.User(sql.FieldLT(FieldStaffPaidUntil, v))
+}
+
+// StaffPaidUntilLTE applies the LTE predicate on the "staff_paid_until" field.
+func StaffPaidUntilLTE(v time.Time) predicate.User {
+	return predicate.User(sql.FieldLTE(FieldStaffPaidUntil, v))
+}
+
+// StaffPaidUntilIsNil applies the IsNil predicate on the "staff_paid_until" field.
+func StaffPaidUntilIsNil() predicate.User {
+	return predicate.User(sql.FieldIsNull(FieldStaffPaidUntil))
+}
+
+// StaffPaidUntilNotNil applies the NotNil predicate on the "staff_paid_until" field.
+func StaffPaidUntilNotNil() predicate.User {
+	return predicate.User(sql.FieldNotNull(FieldStaffPaidUntil))
 }
 
 // BillingEventAtEQ applies the EQ predicate on the "billing_event_at" field.

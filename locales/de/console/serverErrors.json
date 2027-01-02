@@ -20,6 +20,7 @@
   "unknownBuiltin": "Unbekannter integrierter Befehl.",
   "subscriptionsUnavailable": "Die Bezahlseite konnte gerade nicht geöffnet werden. Es wurde nichts abgebucht. Warte eine Minute und versuche es dann erneut.",
   "subscriptionManagementUnavailable": "Die Abonnementverwaltung konnte gerade nicht geöffnet werden. Dein Tarif hat sich nicht geändert. Versuche es später erneut.",
+  "subscriptionStillRunning": "Das Tebex-Abo dieses Kontos könnte noch Geld kosten. Prüfe oder kündige es über „Abonnement verwalten“.",
   "billingOwnerOnly": "Du hast keinen Zugriff auf die Abrechnungsverwaltung.",
   "giftUsername": "Gib den Twitch-Benutzernamen für das Geschenk ein.",
   "giftUsernameShape": "Das sieht nicht nach einem Twitch-Benutzernamen aus.",

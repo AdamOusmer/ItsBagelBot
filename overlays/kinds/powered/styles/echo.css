@@ -1,0 +1,49 @@
+.slot[data-style="echo"] {
+  --slot-width: 264px;
+  --slot-height: 126px;
+}
+
+.slot[data-style="echo"] .echo {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  grid-template-rows: 38px 62px;
+  align-content: center;
+  column-gap: 6px;
+  height: 100%;
+  color: white;
+  text-shadow: 0 1px 3px #041510cc, 0 3px 10px #04151099;
+}
+
+.echo small {
+  align-self: end;
+  font: 500 23px/1.1 'DM Sans', sans-serif;
+  letter-spacing: -.035em;
+}
+
+.echo b {
+  font: 60px/1 'Anna Luz Cut', sans-serif;
+  letter-spacing: -.035em;
+}
+
+.echo-mark {
+  grid-row: 1 / -1;
+  align-self: center;
+  height: 126px;
+  position: relative;
+  isolation: isolate;
+}
+
+.echo span {
+  position: absolute;
+  top: var(--trail, 0px);
+  width: 100%;
+  aspect-ratio: 1;
+  background: url('/powered/assets/standard.svg') center / contain no-repeat;
+}
+
+.echo.premium span {
+  background-image: url('/powered/assets/premium.svg');
+}
+
+.echo span:nth-child(2) { --trail: 7px; opacity: .55; z-index: -1; }
+.echo span:nth-child(3) { --trail: 14px; opacity: .3; z-index: -2; }

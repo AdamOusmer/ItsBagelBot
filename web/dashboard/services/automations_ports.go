@@ -16,13 +16,12 @@ func (b flowBackend) FlowCommands(ctx context.Context, userID twitchID) ([]proje
 	return b.s.ListCommands(ctx, userID)
 }
 
-func (b flowBackend) FlowCommandUpsert(ctx context.Context, userID twitchID, in CommandInput, originalName string) error {
-	_, err := b.s.UpsertCommand(ctx, userID, in, originalName)
-	return err
+func (b flowBackend) FlowCommandUpsert(ctx context.Context, userID twitchID, in CommandInput, originalName string) (projection.CommandView, error) {
+	return b.s.UpsertCommand(ctx, userID, in, originalName)
 }
 
-func (b flowBackend) FlowCommandDelete(ctx context.Context, userID, name string) error {
-	return b.s.DeleteCommand(ctx, userID, name)
+func (b flowBackend) FlowCommandDelete(ctx context.Context, userID twitchID, row projection.CommandView) error {
+	return b.s.DeleteCommand(ctx, userID, row)
 }
 
 func (b flowBackend) FlowModulesForEditing(ctx context.Context, userID string) ([]projection.ModuleView, error) {

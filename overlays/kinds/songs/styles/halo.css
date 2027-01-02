@@ -1,0 +1,13 @@
+#songs[data-style="halo"] { --player-width: 464px; --player-height: 140px; --player-gap: 16px; --player-art: 108px; --halo-light: #91ffeb; }
+#songs[data-style="halo"].light-background { --halo-light: #005657; }
+#songs[data-style="halo"] .g-foot { left: 140px; }
+#songs[data-style="halo"] .g-meta { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 30px 22px; padding-top: 30px; }
+#songs[data-style="halo"] .g-title { grid-area: 1 / 1 / 2 / 3; margin: 0; font-size: 25px; line-height: 30px; }
+#songs[data-style="halo"] .g-artist { grid-area: 2 / 1; font-size: 16px; line-height: 22px; }
+#songs[data-style="halo"] .g-head { grid-area: 2 / 2; padding-left: 12px; height: 22px; gap: 0; }
+#songs[data-style="halo"] .g-widget.is-paused .g-chip, #songs[data-style="halo"] .g-chip.is-none { display: none; }
+#songs[data-style="halo"] .g-widget:not(.is-paused) .g-eyebrow { display: none; }
+#songs[data-style="halo"] .g-chip { color: var(--halo-light); max-width: 130px; }
+#songs[data-style="halo"] .g-fill-green { background: var(--halo-light); }
+#songs[data-style="halo"] .g-fill-green { box-shadow: 0 0 18px #61fce5; }
+#songs.has-progress-color[data-style="halo"] .g-fill-green { box-shadow: none; }

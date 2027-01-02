@@ -5,11 +5,13 @@ package projection
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"strings"
 	"time"
 
 	"ItsBagelBot/internal/domain/lifecycle"
+	livekey "ItsBagelBot/internal/domain/live"
 	"ItsBagelBot/internal/utils"
 	"ItsBagelBot/internal/watchtime"
 	"ItsBagelBot/pkg/cache"
@@ -21,7 +23,7 @@ import (
 	"github.com/valkey-io/valkey-go"
 )
 
-const settingsKeyPrefix = "settings:"
+const settingsKeyPrefix = livekey.SettingsKeyPrefix
 
 const DefaultTTL = 24 * time.Hour
 
@@ -58,6 +60,23 @@ func (v *Store) SetUser(ctx context.Context, userID uint64, u UserProjection) er
 }
 
 func (v *Store) SetUserWithTTL(ctx context.Context, userID uint64, u UserProjection, ttl time.Duration) error {
+	_, err := v.WriteUserProjection(ctx, userID, u, ttl)
+	return err
+}
+
+type UserWriteResult struct {
+	Applied        bool
+	PendingOverlay int64
+	NeedsHydration bool
+}
+
+func userGate(id uint64, args []string) ([]string, []string) {
+	slot := livekey.Slot(strconv.FormatUint(id, 10))
+	keys := []string{slot.ActiveHash, watchtime.AdmissionKey(id), slot.Key, slot.VerKey}
+	return keys, append(args, livekey.Value(livekey.VersionNow()), strconv.FormatInt(int64(livekey.VerTTL/time.Second), 10))
+}
+
+func (v *Store) WriteUserProjection(ctx context.Context, userID uint64, u UserProjection, ttl time.Duration) (UserWriteResult, error) {
 
 	defer segment(ctx, "HSET")()
 	// Hydration and status write-back share this path with ordinary events.
@@ -66,23 +85,45 @@ func (v *Store) SetUserWithTTL(ctx context.Context, userID uint64, u UserProject
 	if u.AccountCreatedAt > 0 {
 		restored, err := v.RestoreAccount(ctx, userID, u.AccountCreatedAt)
 		if err != nil || !restored {
-			return err
+			return UserWriteResult{}, err
 		}
 	}
 
-	key := cache.UserKey(settingsKeyPrefix, userID)
+	args, err := u.writeArgs(ttl)
+	if err != nil {
+		return UserWriteResult{}, err
+	}
+	keys, args := userGate(userID, args)
+	result, err := pkg_valkey.RunHashRevisionGateUser(ctx, v.primary, keys, args).AsIntSlice()
+	if err != nil || len(result) == 0 {
+		return UserWriteResult{}, err
+	}
+	if len(result) != 2 {
+		return UserWriteResult{}, errors.New("malformed user projection write result")
+	}
+	return UserWriteResult{Applied: true, PendingOverlay: result[0], NeedsHydration: result[1] == 1}, nil
+}
 
+func (u UserProjection) writeArgs(ttl time.Duration) ([]string, error) {
 	runtime, err := codec.Marshal(u.Lifecycle)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	args := []string{utils.BoolField(u.IsActive), utils.BoolField(u.Banned), u.Status, utils.BoolField(u.CommandsPageHidden), u.Locale, strconv.FormatInt(max(1, int64(ttl/time.Second)), 10), strconv.FormatInt(u.AccountCreatedAt, 10), strconv.FormatInt(u.StateRevision, 10), string(runtime)}
 	background := u.IsActive && !u.Banned
 	if u.Lifecycle != nil {
 		background = background && u.Lifecycle.AllowsBackground()
 	}
-	args = append(args, utils.BoolField(background), utils.BoolField(u.LeaderboardPageHidden), u.CreatorCode, utils.BoolField(u.SongQueuePageHidden), u.VoicePlan, utils.BoolField(u.Alpha))
-	return pkg_valkey.RunHashRevisionGateUser(ctx, v.primary, []string{key, watchtime.AdmissionKey(userID)}, args).Error()
+	return []string{
+		utils.BoolField(u.IsActive), utils.BoolField(u.Banned), u.Status, utils.BoolField(u.CommandsPageHidden), u.Locale,
+		strconv.FormatInt(max(1, int64(ttl/time.Second)), 10), strconv.FormatInt(u.AccountCreatedAt, 10), strconv.FormatInt(u.StateRevision, 10), string(runtime),
+		utils.BoolField(background), utils.BoolField(u.LeaderboardPageHidden), u.CreatorCode, utils.BoolField(u.SongQueuePageHidden),
+		u.VoicePlan, utils.BoolField(u.Alpha), modulesMarkerField, commandsMarkerField,
+	}, nil
+}
+
+func (v *Store) AcknowledgeOverlayInvalidation(ctx context.Context, id uint64, account, pending int64) error {
+	key := cache.UserKey(settingsKeyPrefix, id)
+	return pkg_valkey.AckOverlayInvalidation.Exec(ctx, v.primary, []string{key}, []string{strconv.FormatInt(account, 10), strconv.FormatInt(pending, 10)}).Error()
 }
 
 // GetUser retrieves the tier status, active flag, ban flag, UI locale and
@@ -146,39 +187,41 @@ func decodeJSONField[T any](res valkey.ValkeyResult) (T, bool, error) {
 		}
 		return zero, false, err
 	}
+	view, found := decodeRow[T](body)
+	return view, found, nil
+}
+
+func decodeRow[T any](body string) (T, bool) {
+	var zero T
+	if body == "" {
+		return zero, false
+	}
 	var view T
 	if codec.Unmarshal([]byte(body), &view) != nil {
-		return zero, false, nil
+		return zero, false
 	}
-	return view, true, nil
+	return view, true
 }
 
-type sectionRead struct {
-	prefix string
-	marker string
-}
-
-func getSection[T any](ctx context.Context, v *Store, userID uint64, sec sectionRead) ([]T, bool, error) {
+func getSection[T any](ctx context.Context, client valkey.Client, userID uint64, sec pkg_valkey.HashProjection) ([]T, bool, error) {
 	defer segment(ctx, "HGETALL")()
 
 	key := cache.UserKey(settingsKeyPrefix, userID)
-	fields, err := pkg_valkey.HashAll(ctx, v.client, key)
+	fields, err := pkg_valkey.HashAll(ctx, client, key)
 	if err != nil {
 		return nil, false, err
 	}
 
-	projected := fields[sec.marker] == "1"
+	projected := fields[sec.Marker] == "1"
 	out := make([]T, 0)
 	for field, value := range fields {
-		name, ok := strings.CutPrefix(field, sec.prefix)
+		name, ok := strings.CutPrefix(field, sec.RowPrefix)
 		if !ok || name == "" {
 			continue
 		}
-		var row T
-		if codec.Unmarshal([]byte(value), &row) != nil {
-			continue
+		if row, found := decodeRow[T](value); found {
+			out = append(out, row)
 		}
-		out = append(out, row)
 	}
 	return out, projected, nil
 }

@@ -13,8 +13,12 @@
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
+  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
+  import DeckList from '@bagel/ui/svelte/DeckList.svelte';
+  import ListToolbar from '@bagel/ui/svelte/ListToolbar.svelte';
+  import Text from '@bagel/ui/svelte/Text.svelte';
   import SearchInput from '@bagel/ui/svelte/SearchInput.svelte';
+  import Select from '@bagel/ui/svelte/Select.svelte';
   import SegmentedControl from '@bagel/ui/svelte/SegmentedControl.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
@@ -22,6 +26,7 @@
     getI18n,
     filterModuleIndex,
     groupModulesByCategory,
+    parseStatusFilter,
     readModuleIndexQuery,
     writeModuleIndexQuery,
     MODULE_CATEGORY_I18N,
@@ -34,6 +39,7 @@
     type ModuleState
   } from '@bagel/kit';
   import type { SaveState } from '@bagel/ui/svelte/SaveStatus.svelte';
+  import CategoryArt from '@bagel/ui/drawings/CategoryArt.svelte';
   import ModuleIndexRow from '#lib/components/modules/ModuleIndexRow.svelte';
   import type { ModulesPageData } from '#lib/wire/modules';
 
@@ -54,18 +60,23 @@
     [...new Set(items.map((m) => m.def.category))]
   );
 
+  let category = $state(initial.category);
+  const categories = $derived([
+    { value: '', label: t('modules.allModules'), triggerLabel: t('modules.categories') },
+    ...groupModulesByCategory(items).map(group => ({ value: group.name, label: catLabel(group.name) }))
+  ]);
   let searchQuery = $state(initial.q);
-  let statusFilter = $state<'all' | 'on'>(initial.status === 'on' ? 'on' : 'all');
+  let statusFilter = $state(initial.status);
   const statusOptions = $derived([
     { value: 'all', label: t('modules.filterAll') },
-    { value: 'on', label: t('modules.filterOn') }
+    { value: 'on', label: t('modules.stateEnabled') },
+    { value: 'off', label: t('modules.stateDisabled') }
   ]);
-  const seededOn = $derived(new Set((data.modules ?? []).filter((m) => m.enabled).map((m) => m.id)));
 
   const filtered = $derived(
-    filterModuleIndex(items, { q: searchQuery, category: '', status: 'all' }, (def) =>
+    filterModuleIndex(items, { q: searchQuery, category, status: statusFilter }, (def) =>
       [tModuleLabel(t, def), tModuleTagline(t, def), tModuleDescription(t, def)].join('\n')
-    ).filter((m) => statusFilter === 'all' || seededOn.has(m.def.id))
+    )
   );
   const groups = $derived(groupModulesByCategory(filtered));
 
@@ -74,9 +85,8 @@
     return keys ? t(keys.label) : name;
   }
 
-  const groupActive = (modules: ModuleState[]): number => modules.filter((m) => m.enabled).length;
-
   function clearSearch() {
+    category = '';
     searchQuery = '';
     statusFilter = 'all';
   }
@@ -88,7 +98,7 @@
   $effect(() => {
     if (!urlReady) return;
     const url = new URL(page.url.href);
-    writeModuleIndexQuery(url, { q: searchQuery, category: '', status: statusFilter });
+    writeModuleIndexQuery(url, { q: searchQuery, category, status: statusFilter });
     const next = url.pathname + url.search;
     if (next !== page.url.pathname + page.url.search) replaceState(url, {});
   });
@@ -108,33 +118,51 @@
     ]);
   }
 
-  const toggleSubmit =
-    (m: ModuleState): SubmitFunction =>
-    () => {
-      const was = m.enabled;
-      pendingToggles.set(m.def.id, !was);
-      items = items.map((x) => (x.def.id === m.def.id ? { ...x, enabled: !was } : x));
-      setStatus(m.def.id, 'saving');
-      return async ({ result }) => {
-        const payload = actionPayload<ActionOk & { revision?: number }>(result);
-        pendingToggles.delete(m.def.id);
-        if (result.type === 'success' && payload?.ok) {
-          items = items.map((x) => x.def.id === m.def.id
-            ? { ...x, enabled: !was, revision: payload.revision ?? x.revision }
-            : x);
-          ackSaved(m.def.id);
-        } else {
-          items = items.map((x) => (x.def.id === m.def.id ? { ...x, enabled: was } : x));
-          setStatus(m.def.id, 'error');
-          timers.set(m.def.id, [setTimeout(() => (modStatus = { ...modStatus, [m.def.id]: 'idle' }), 4000)]);
-          toast('danger', t('modules.couldNotToggle', { label: tModuleLabel(t, m.def) }));
-        }
-      };
+  const confirmedToggles = new Map<string, boolean>();
+  const latestToggle = new Map<string, number>();
+  let toggleSeq = 0;
+
+  function patchRow(id: string, patch: Partial<ModuleState>) {
+    items = items.map((x) => (x.def.id === id ? { ...x, ...patch } : x));
+  }
+
+  function toggleFailed(m: ModuleState) {
+    setStatus(m.def.id, 'error');
+    timers.set(m.def.id, [setTimeout(() => (modStatus = { ...modStatus, [m.def.id]: 'idle' }), 4000)]);
+    toast('danger', t('modules.couldNotToggle', { label: tModuleLabel(t, m.def) }));
+  }
+
+  const toggleSubmit: SubmitFunction = ({ formData, cancel }) => {
+    const id = String(formData.get('name') ?? '');
+    const m = items.find((x) => x.def.id === id);
+    if (!m) return cancel();
+    const want = formData.get('is_enabled') === 'on';
+    if (!pendingToggles.has(id)) confirmedToggles.set(id, m.enabled);
+    const ticket = ++toggleSeq;
+    latestToggle.set(id, ticket);
+    pendingToggles.set(id, want);
+    patchRow(id, { enabled: want });
+    setStatus(id, 'saving');
+    return async ({ result }) => {
+      const payload = actionPayload<ActionOk & { enabled?: boolean; revision?: number }>(result);
+      const ok = result.type === 'success' && payload?.ok === true;
+      if (ok) confirmedToggles.set(id, payload.enabled ?? want);
+      const revision = Math.max(payload?.revision ?? 0, items.find((x) => x.def.id === id)?.revision ?? 0);
+      if (latestToggle.get(id) !== ticket) {
+        if (ok) patchRow(id, { revision });
+        return;
+      }
+      pendingToggles.delete(id);
+      patchRow(id, { enabled: confirmedToggles.get(id) ?? !want, ...(ok ? { revision } : {}) });
+      if (ok) ackSaved(id);
+      else toggleFailed(m);
     };
+  };
 
   let searchInput = $state<HTMLInputElement | undefined>(undefined);
   function onKey(e: KeyboardEvent) {
-    if (e.key === 'Escape' && document.activeElement === searchInput && searchQuery) {
+    const searching = document.activeElement === searchInput && searchQuery;
+    if (e.key === 'Escape' && searching) {
       e.preventDefault();
       searchQuery = '';
       return;
@@ -149,28 +177,37 @@
 
 <svelte:window onkeydown={onKey} />
 
-<section class="screen active mods">
-  <PageHead eyebrow={t('modules.eyebrow')}>{t('modules.titlePre')}<em>{t('modules.titleEm')}</em></PageHead>
+<section class="screen active mods" aria-label={t('modules.eyebrow')}>
+  <PageHead compact>
+    {t('modules.titlePre')}<em>{t('modules.titleEm')}</em>
+    {#snippet trailing()}
+      <span class="mods__count" class:filtered={!!category || !!searchQuery || statusFilter !== 'all'}>
+        <Text as="span" size="sm" tone="muted" aria-live="polite">
+          {t('modules.resultCount', { shown: filtered.length, total: items.length })}
+        </Text>
+      </span>
+    {/snippet}
+  </PageHead>
 
   {#if data.degraded}
     <AlertBanner>{t('modules.degraded')}</AlertBanner>
   {/if}
 
   <div class="mods__toolbar">
-    <div class="mods__find">
-      <SearchInput id="module-search" bind:value={searchQuery} bind:element={searchInput} placeholder={t('modules.searchPlaceholder')}
-        aria-label={t('modules.searchLabel')} clearLabel={t('modules.searchClear')} autocomplete="off" enterkeyhint="search" fill />
-      {#if !searchQuery}<span class="mods__keys" aria-hidden="true"><Kbd>/</Kbd></span>{/if}
-    </div>
-    <SegmentedControl
-      options={statusOptions}
-      label={t('modules.statusFilterLabel')}
-      bind:value={() => statusFilter, (v) => (statusFilter = v === 'on' ? 'on' : 'all')}
-    />
-  </div>
-
-  <div class="mods__help">
-    <span aria-live="polite">{t('modules.resultCount', { shown: filtered.length, total: items.length })}</span>
+    <ListToolbar>
+      {#snippet searchField()}
+        <div class="mods__find">
+          <SearchInput id="module-search" bind:value={searchQuery} bind:element={searchInput} placeholder={t('modules.searchPlaceholder')}
+            aria-label={t('modules.searchLabel')} clearLabel={t('modules.searchClear')} autocomplete="off" enterkeyhint="search" fill />
+          {#if !searchQuery}<span class="mods__keys" aria-hidden="true"><Kbd>/</Kbd></span>{/if}
+        </div>
+      {/snippet}
+      {#snippet filters()}
+        <Select fill label={t('modules.categoriesAria')} options={categories} bind:value={category} />
+        <SegmentedControl even plain options={statusOptions} label={t('modules.statusFilterLabel')}
+          bind:value={() => statusFilter, (v) => (statusFilter = parseStatusFilter(v))} />
+      {/snippet}
+    </ListToolbar>
   </div>
 
   {#if groups.length === 0}
@@ -178,7 +215,7 @@
       <Button variant="ghost" onclick={clearSearch}>{t('modules.searchClear')}</Button>
     </EmptyState>
   {:else}
-    <div class="mods__groups">
+    <DeckList plain>
       {#each groups as group (group.name)}
         <section
           class="mods__group"
@@ -186,47 +223,46 @@
           tabindex="-1"
           aria-labelledby="family-{categoryAnchorId(group.name)}"
         >
-          <Card class="mods__lane">
-            <header class="mods__lane-head">
-              <h2 class="mods__lane-title" id="family-{categoryAnchorId(group.name)}">{catLabel(group.name)}</h2>
-              <span class="mods__lane-count">{groupActive(group.modules)} / {group.modules.length} {t('modules.statusOn')}</span>
-            </header>
-            <div class="mods__rows">
-              {#each group.modules as m (m.def.id)}
-                <ModuleIndexRow module={m} status={modStatus[m.def.id] ?? 'idle'} toggleSubmit={toggleSubmit(m)} />
-              {/each}
-            </div>
-          </Card>
+          <header class="mods__category">
+            <CardHead variant="list" headingLevel={2} headingId="family-{categoryAnchorId(group.name)}"
+              title={catLabel(group.name)} count={group.modules.length} />
+            <div class="mods__art" aria-hidden="true"><CategoryArt category={group.name} /></div>
+          </header>
+          <div class="mods__rows">
+            {#each group.modules as m (m.def.id)}
+              <ModuleIndexRow module={m} status={modStatus[m.def.id] ?? 'idle'} {toggleSubmit} />
+            {/each}
+          </div>
         </section>
       {/each}
-    </div>
+    </DeckList>
   {/if}
 </section>
 
 <style>
   .mods {
-    display: flex;
-    flex-direction: column;
-    gap: var(--bb-space-5);
+    container-type: inline-size;
     padding-bottom: var(--bb-space-section);
   }
 
+  .mods__count {
+    opacity: 0;
+    font-variant-numeric: tabular-nums;
+    transition: opacity var(--bb-dur-fast) ease;
+  }
+  .mods__count.filtered { opacity: 1; }
+
   .mods__toolbar {
+    --list-filter-columns: minmax(0, 2fr) minmax(0, 3fr);
+    --tab-columns: .65fr 1fr 1.1fr;
     position: sticky;
-    top: calc(var(--bb-topbar-height) + 4px);
+    top: var(--bb-topbar-height);
     z-index: 5;
-    display: flex;
-    align-items: center;
-    gap: var(--bb-space-3);
-    padding: var(--bb-space-2);
-    border-radius: var(--bb-radius-md);
-    background: var(--bb-elev-1);
-    box-shadow: var(--bb-depth-2);
+    background: rgba(var(--bb-black-rgb), .96);
   }
 
   .mods__find {
     position: relative;
-    flex: 1;
     min-width: 0;
   }
 
@@ -238,68 +274,79 @@
     pointer-events: none;
   }
 
-  .mods__help {
-    display: flex;
-    justify-content: flex-end;
-    font-size: var(--bb-text-sm);
-    color: var(--bb-muted);
-  }
-
-  .mods__groups {
-    display: flex;
-    flex-direction: column;
-    gap: var(--bb-space-5);
-  }
-
   .mods__group {
-    scroll-margin-top: calc(var(--bb-topbar-height) + 84px);
+    --card-heading-size: var(--bb-text-lg);
+    --bb-control-on: #50766c;
+    --bb-control-on-hover: #5a8176;
+    scroll-margin-top: calc(var(--bb-topbar-height) + 76px);
   }
-
+  .mods__group + .mods__group { margin-top: var(--bb-space-8); }
   .mods__group:focus { outline: none; }
-
-  .mods :global(.mods__lane) {
-    display: flex;
-    flex-direction: column;
-    gap: var(--bb-space-3);
-    padding: var(--bb-space-5) var(--bb-space-5) var(--bb-space-3);
+  .mods__art {
+    width: fit-content;
+    zoom: 1.25;
+    position: relative;
+    isolation: isolate;
+  }
+  .mods__art::before {
+    content: "";
+    position: absolute;
+    inset: -12% -6%;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(35% 45% at 35% 55%, rgba(var(--bb-green-glow-rgb), .1), transparent 100%),
+      radial-gradient(32% 45% at 68% 45%, rgba(var(--bb-tan-rgb), .08), transparent 100%);
   }
 
-  .mods__lane-head {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--bb-space-3);
+  @container (min-width: 721px) {
+    .mods__group {
+      display: grid;
+      grid-template-columns: max(190px, 20%) minmax(0, 1fr);
+      --deck-first-divider: 0;
+      background: linear-gradient(90deg, rgba(var(--bb-white-rgb), .14), rgba(var(--bb-white-rgb), .08) 62%, transparent)
+        left top / 100% 1px no-repeat;
+      align-items: start;
+      gap: var(--bb-space-5);
+    }
+
+    .mods__category {
+      position: sticky;
+      top: calc(var(--bb-topbar-height) + 76px);
+      padding-top: var(--bb-space-4);
+      overflow-wrap: anywhere;
+    }
   }
 
-  .mods__lane-title {
-    margin: 0;
-    font-family: var(--bb-font-display);
-    font-size: 1.5rem;
-    font-weight: 500;
-    letter-spacing: -0.03em;
-    color: var(--bb-paper);
-  }
-
-  .mods__group:target .mods__lane-title { color: var(--bb-tan-pale); }
-
-  .mods__lane-count {
-    flex: none;
-    font: var(--bb-text-xs)/1.6 var(--bb-font-mono);
-    color: var(--bb-muted);
-  }
-
-  .mods__rows {
-    display: flex;
-    flex-direction: column;
-    margin-inline: calc(var(--bb-space-3) * -1);
-  }
-
-  .mods__rows > :global(* + *) {
-    box-shadow: inset 0 1px 0 var(--bb-border);
-  }
-
-  @media (max-width: 760px) {
+  @container (max-width: 720px) {
     .mods__keys { display: none; }
-    .mods :global(.mods__lane) { padding-inline: var(--bb-space-4); }
+    .mods__group + .mods__group { margin-top: var(--bb-space-7); }
+    .mods__group { scroll-margin-top: calc(var(--bb-topbar-height) + 124px); }
+    .mods__category {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--bb-space-2);
+      margin-bottom: var(--bb-space-3);
+      overflow-wrap: anywhere;
+    }
+    .mods__art { zoom: 1; }
   }
+
+  @container (max-width: 340px) {
+    .mods__art { zoom: .85; }
+  }
+
+  @container (max-width: 400px) {
+    .mods__toolbar { --list-filter-columns: minmax(0, 1fr); }
+    .mods__group { scroll-margin-top: calc(var(--bb-topbar-height) + 172px); }
+    .mods__count {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+
 </style>

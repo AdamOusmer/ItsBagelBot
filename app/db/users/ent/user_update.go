@@ -280,20 +280,6 @@ func (_u *UserUpdate) SetNillableLocale(v *string) *UserUpdate {
 	return _u
 }
 
-// SetCustomCursor sets the "custom_cursor" field.
-func (_u *UserUpdate) SetCustomCursor(v bool) *UserUpdate {
-	_u.mutation.SetCustomCursor(v)
-	return _u
-}
-
-// SetNillableCustomCursor sets the "custom_cursor" field if the given value is not nil.
-func (_u *UserUpdate) SetNillableCustomCursor(v *bool) *UserUpdate {
-	if v != nil {
-		_u.SetCustomCursor(*v)
-	}
-	return _u
-}
-
 // SetCommandsPageHidden sets the "commands_page_hidden" field.
 func (_u *UserUpdate) SetCommandsPageHidden(v bool) *UserUpdate {
 	_u.mutation.SetCommandsPageHidden(v)
@@ -435,6 +421,26 @@ func (_u *UserUpdate) SetNillableSubscriptionPaymentFailed(v *bool) *UserUpdate 
 	if v != nil {
 		_u.SetSubscriptionPaymentFailed(*v)
 	}
+	return _u
+}
+
+// SetStaffPaidUntil sets the "staff_paid_until" field.
+func (_u *UserUpdate) SetStaffPaidUntil(v time.Time) *UserUpdate {
+	_u.mutation.SetStaffPaidUntil(v)
+	return _u
+}
+
+// SetNillableStaffPaidUntil sets the "staff_paid_until" field if the given value is not nil.
+func (_u *UserUpdate) SetNillableStaffPaidUntil(v *time.Time) *UserUpdate {
+	if v != nil {
+		_u.SetStaffPaidUntil(*v)
+	}
+	return _u
+}
+
+// ClearStaffPaidUntil clears the value of the "staff_paid_until" field.
+func (_u *UserUpdate) ClearStaffPaidUntil() *UserUpdate {
+	_u.mutation.ClearStaffPaidUntil()
 	return _u
 }
 
@@ -1020,9 +1026,6 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.Locale(); ok {
 		_spec.SetField(user.FieldLocale, field.TypeString, value)
 	}
-	if value, ok := _u.mutation.CustomCursor(); ok {
-		_spec.SetField(user.FieldCustomCursor, field.TypeBool, value)
-	}
 	if value, ok := _u.mutation.CommandsPageHidden(); ok {
 		_spec.SetField(user.FieldCommandsPageHidden, field.TypeBool, value)
 	}
@@ -1058,6 +1061,12 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.SubscriptionPaymentFailed(); ok {
 		_spec.SetField(user.FieldSubscriptionPaymentFailed, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.StaffPaidUntil(); ok {
+		_spec.SetField(user.FieldStaffPaidUntil, field.TypeTime, value)
+	}
+	if _u.mutation.StaffPaidUntilCleared() {
+		_spec.ClearField(user.FieldStaffPaidUntil, field.TypeTime)
 	}
 	if value, ok := _u.mutation.BillingEventAt(); ok {
 		_spec.SetField(user.FieldBillingEventAt, field.TypeTime, value)
@@ -1645,20 +1654,6 @@ func (_u *UserUpdateOne) SetNillableLocale(v *string) *UserUpdateOne {
 	return _u
 }
 
-// SetCustomCursor sets the "custom_cursor" field.
-func (_u *UserUpdateOne) SetCustomCursor(v bool) *UserUpdateOne {
-	_u.mutation.SetCustomCursor(v)
-	return _u
-}
-
-// SetNillableCustomCursor sets the "custom_cursor" field if the given value is not nil.
-func (_u *UserUpdateOne) SetNillableCustomCursor(v *bool) *UserUpdateOne {
-	if v != nil {
-		_u.SetCustomCursor(*v)
-	}
-	return _u
-}
-
 // SetCommandsPageHidden sets the "commands_page_hidden" field.
 func (_u *UserUpdateOne) SetCommandsPageHidden(v bool) *UserUpdateOne {
 	_u.mutation.SetCommandsPageHidden(v)
@@ -1800,6 +1795,26 @@ func (_u *UserUpdateOne) SetNillableSubscriptionPaymentFailed(v *bool) *UserUpda
 	if v != nil {
 		_u.SetSubscriptionPaymentFailed(*v)
 	}
+	return _u
+}
+
+// SetStaffPaidUntil sets the "staff_paid_until" field.
+func (_u *UserUpdateOne) SetStaffPaidUntil(v time.Time) *UserUpdateOne {
+	_u.mutation.SetStaffPaidUntil(v)
+	return _u
+}
+
+// SetNillableStaffPaidUntil sets the "staff_paid_until" field if the given value is not nil.
+func (_u *UserUpdateOne) SetNillableStaffPaidUntil(v *time.Time) *UserUpdateOne {
+	if v != nil {
+		_u.SetStaffPaidUntil(*v)
+	}
+	return _u
+}
+
+// ClearStaffPaidUntil clears the value of the "staff_paid_until" field.
+func (_u *UserUpdateOne) ClearStaffPaidUntil() *UserUpdateOne {
+	_u.mutation.ClearStaffPaidUntil()
 	return _u
 }
 
@@ -2415,9 +2430,6 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	if value, ok := _u.mutation.Locale(); ok {
 		_spec.SetField(user.FieldLocale, field.TypeString, value)
 	}
-	if value, ok := _u.mutation.CustomCursor(); ok {
-		_spec.SetField(user.FieldCustomCursor, field.TypeBool, value)
-	}
 	if value, ok := _u.mutation.CommandsPageHidden(); ok {
 		_spec.SetField(user.FieldCommandsPageHidden, field.TypeBool, value)
 	}
@@ -2453,6 +2465,12 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 	}
 	if value, ok := _u.mutation.SubscriptionPaymentFailed(); ok {
 		_spec.SetField(user.FieldSubscriptionPaymentFailed, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.StaffPaidUntil(); ok {
+		_spec.SetField(user.FieldStaffPaidUntil, field.TypeTime, value)
+	}
+	if _u.mutation.StaffPaidUntilCleared() {
+		_spec.ClearField(user.FieldStaffPaidUntil, field.TypeTime)
 	}
 	if value, ok := _u.mutation.BillingEventAt(); ok {
 		_spec.SetField(user.FieldBillingEventAt, field.TypeTime, value)

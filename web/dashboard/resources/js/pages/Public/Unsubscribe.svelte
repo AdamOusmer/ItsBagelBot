@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import SetupActions from '@bagel/ui/svelte/SetupActions.svelte';
   import { SITE_LOGO } from '@bagel/kit/site-links';
   import '@bagel/kit/styles/ui-console.css';
   import { enhance, type SubmitFunction } from '$app/forms';
@@ -50,7 +51,7 @@
 
 <SetupStage label={title} orbs={false}>
   {#snippet art()}
-    <Bolota name="oven_fresh" size={240} palette={{ head: '#62a593', eye: '#111113' }} motionState="idle" expression="attentive" active follow />
+    <Bolota name="oven_fresh" size={240} palette="green" motionState="idle" expression="attentive" active follow />
   {/snippet}
   {#snippet start()}<Brand title="ItsBagelBot" sub={t('common.console')} logoSrc={SITE_LOGO.standard} logoAlt="" size="md" />{/snippet}
   <SetupStep {title} {body} kicker="" instant>
@@ -63,7 +64,7 @@
         <Button type="submit" {busy}>{t('emailPrefs.unsubscribe')}</Button>
       </form>
     {:else}
-      <div class="bb-setup-actions"><ButtonLink href="/settings">{t('emailPrefs.settings')}</ButtonLink></div>
+      <SetupActions><ButtonLink href="/settings">{t('emailPrefs.settings')}</ButtonLink></SetupActions>
     {/if}
     <div class="status" role="status">{status}</div>
   </SetupStep>

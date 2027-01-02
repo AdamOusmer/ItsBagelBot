@@ -1,0 +1,12 @@
+{
+  "errScope": "Twitch non ha concesso tutti i permessi richiesti per il bot. Autorizza di nuovo il bot e approva ogni permesso richiesto.",
+  "okTitle": "Bot autorizzato",
+  "okBody": "Il token dell'account bot è stato salvato. Puoi chiudere questa scheda.",
+  "failTitle": "Autorizzazione non riuscita",
+  "errState": "Il link di autorizzazione è scaduto o non valido. Avvia di nuovo l'autorizzazione del bot.",
+  "errOauth": "Twitch ha rifiutato l'autorizzazione. Riprova.",
+  "errAccount": "Questo account Twitch non è l'account bot configurato.",
+  "errConfig": "L'autorizzazione del bot è disabilitata finché TWITCH_BOT_USER_ID non è configurato.",
+  "errSave": "Twitch ha approvato il bot, ma ItsBagelBot non è riuscito a salvare il token. Controlla la configurazione del bot e autorizzalo di nuovo.",
+  "errGeneric": "Qualcosa è andato storto. Genera un nuovo link e riprova."
+}

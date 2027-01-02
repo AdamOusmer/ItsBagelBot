@@ -10,7 +10,7 @@
   import Stack from '@bagel/ui/svelte/Stack.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
-  import type { NotificationWire } from '#lib/wire/notifications';
+  import type { NotificationWire } from '@bagel/kit/notifications';
   import StatePill from '../StatePill.svelte';
   import { LEVEL_LABEL, LEVEL_TONE, audienceOf } from './notification-compose';
 
@@ -28,16 +28,18 @@
 
 <Scroller fill padding="var(--bb-space-4)">
   <Stack gap={5}>
-    <Stack gap={3}>
-      <Cluster gap={2}>
-        <StatePill tone={LEVEL_TONE[notification.level]}>
-          {t(LEVEL_LABEL[notification.level])}
-        </StatePill>
-        <StatePill tone="neutral">{t(audience.key, audience.params)}</StatePill>
-      </Cluster>
-      <Heading level={2} variant="title" class="notification-title">{notification.title}</Heading>
-      <div class="message"><Text size="sm">{notification.body}</Text></div>
-    </Stack>
+    <div style="container-type: inline-size">
+      <Stack gap={3}>
+        <Cluster gap={2}>
+          <StatePill tone={LEVEL_TONE[notification.level]}>
+            {t(LEVEL_LABEL[notification.level])}
+          </StatePill>
+          <StatePill tone="neutral">{t(audience.key, audience.params)}</StatePill>
+        </Cluster>
+        <Heading level={2} variant="title" class="notification-title">{notification.title}</Heading>
+        <div class="message"><Text size="sm">{notification.body}</Text></div>
+      </Stack>
+    </div>
 
     <FactList>
       <Fact fit term={t('admin.notifications.factSentBy')}>@{notification.created_by_login}</Fact>

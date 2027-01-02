@@ -12,7 +12,7 @@ defmodule Ingress.TrialUserChanged do
          id = to_string(id),
          true <- Trials.valid_id?(id),
          {:error, reason} <- Trials.stop(id, "promoted") do
-      Logger.warning("trial promotion failed for #{id}: #{inspect(reason)}")
+      Logger.warning("trial promotion failed: #{Platform.LogFormatter.reason(reason)}")
     end
 
     :ok

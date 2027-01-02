@@ -5,6 +5,7 @@ package automation
 
 import (
 	"cmp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -20,7 +21,34 @@ const (
 	CompareStarts   = "starts"
 )
 
-var compareTemplateOps = enum{CompareEQ, CompareNE, CompareGT, CompareGTE, CompareLT, CompareLTE, CompareContains, CompareStarts}
+var (
+	orderedOps         = enum{CompareEQ, CompareNE, CompareGT, CompareGTE, CompareLT, CompareLTE}
+	compareTemplateOps = append(slices.Clone(orderedOps), CompareContains, CompareStarts)
+)
+
+type CompareOp string
+
+func (op CompareOp) Ordered() bool { return slices.Contains(orderedOps, string(op)) }
+
+func (op CompareOp) Valid() bool { return slices.Contains(compareTemplateOps, string(op)) }
+
+func (op CompareOp) Holds(order int) bool {
+	switch op {
+	case CompareEQ:
+		return order == 0
+	case CompareNE:
+		return order != 0
+	case CompareGT:
+		return order > 0
+	case CompareGTE:
+		return order >= 0
+	case CompareLT:
+		return order < 0
+	case CompareLTE:
+		return order <= 0
+	}
+	return false
+}
 
 type CompareCondition struct {
 	Left       string `json:"left"`
@@ -32,41 +60,41 @@ type CompareCondition struct {
 func checkCompare(c chk, p CompareCondition) {
 	c.template("left", p.Left)
 	c.oneOf("op", p.Op, compareTemplateOps)
-	c.text("right", p.Right, compareRight(p.Op))
+	c.text("right", p.Right, CompareOp(p.Op).rightSpan())
 }
 
-func compareRight(op string) span {
+func (op CompareOp) rightSpan() span {
 	if op == CompareContains || op == CompareStarts {
 		return nonEmpty(MaxTemplateLength)
 	}
 	return upTo(MaxTemplateLength)
 }
 
-// ComparePasses must agree with comparePasses in web/kit/lib/automations/compare.ts; testdata/compare_cases.json pins both.
-func ComparePasses(op, left, right string, ignoreCase bool) bool {
-	if ignoreCase {
-		left, right = strings.ToLower(left), strings.ToLower(right)
+// Passes must agree with comparePasses in web/kit/lib/automations/compare.ts; testdata/compare_cases.json pins both.
+func (p CompareCondition) Passes() bool {
+	if p.IgnoreCase {
+		p.Left, p.Right = strings.ToLower(p.Left), strings.ToLower(p.Right)
 	}
-	switch op {
+	switch p.Op {
 	case CompareEQ:
-		return left == right
+		return p.Left == p.Right
 	case CompareNE:
-		return left != right
+		return p.Left != p.Right
 	case CompareContains:
-		return right != "" && strings.Contains(left, right)
+		return p.Right != "" && strings.Contains(p.Left, p.Right)
 	case CompareStarts:
-		return right != "" && strings.HasPrefix(left, right)
+		return p.Right != "" && strings.HasPrefix(p.Left, p.Right)
 	}
-	return orderedPasses(orderOp(op), left, right)
+	return p.orderedPasses()
 }
 
-func orderedPasses(op orderOp, left, right string) bool {
-	a, okLeft := decimalValue(left)
-	b, okRight := decimalValue(right)
+func (p CompareCondition) orderedPasses() bool {
+	a, okLeft := decimalValue(p.Left)
+	b, okRight := decimalValue(p.Right)
 	if !okLeft || !okRight {
 		return false
 	}
-	return op.holds(cmp.Compare(a, b))
+	return CompareOp(p.Op).Holds(cmp.Compare(a, b))
 }
 
 func decimalValue(s string) (float64, bool) {

@@ -16,8 +16,6 @@ import (
 	"ItsBagelBot/pkg/env"
 	"ItsBagelBot/pkg/tlsenv"
 
-	"entgo.io/ent/dialect"
-	entsql "entgo.io/ent/dialect/sql"
 	"github.com/go-sql-driver/mysql"
 	"github.com/newrelic/go-agent/v3/newrelic"
 	"go.uber.org/zap"
@@ -50,24 +48,6 @@ const (
 	writeTimeout = 30 * time.Second
 )
 
-func NewDriver(cfg Config) (*entsql.Driver, error) {
-
-	mc := newMySQLConfig(cfg)
-
-	tlsName, err := registerTLS([]byte(env.Get("DB_CA_CERT", "")), cfg.Address)
-	if err != nil {
-		return nil, err
-	}
-	mc.TLSConfig = tlsName
-
-	pool, err := openPool(mc, cfg)
-	if err != nil {
-		return nil, err
-	}
-
-	return entsql.OpenDB(dialect.MySQL, pool), nil
-}
-
 func newMySQLConfig(cfg Config) *mysql.Config {
 	mc := mysql.NewConfig()
 
@@ -77,26 +57,30 @@ func newMySQLConfig(cfg Config) *mysql.Config {
 	mc.Passwd = cfg.Password
 	mc.DBName = cfg.Schema
 
-	mc.ParseTime = true
-	mc.Loc = time.UTC
-	mc.Collation = "utf8mb4_unicode_ci"
-	mc.InterpolateParams = true
-	// Never enable: loyalty receipt admission trusts affected rows to count only inserted receipts.
-	mc.ClientFoundRows = false
-
+	ConfigureSession(mc)
 	mc.Timeout = dialTimeout
 	mc.DialFunc = newRetryDialer().DialContext
 	// Never remove: the NLB drops idle flows without a RST, so a query would block forever.
 	mc.ReadTimeout = readTimeout
 	mc.WriteTimeout = writeTimeout
 
-	mc.Params = map[string]string{
-		"transaction_isolation": "'READ-COMMITTED'",
-		"sql_mode":              "'STRICT_TRANS_TABLES,NO_ZERO_DATE,NO_ZERO_IN_DATE,ERROR_FOR_DIVISION_BY_ZERO'",
-		"time_zone":             "'+00:00'",
-	}
-
 	return mc
+}
+
+func ConfigureSession(mc *mysql.Config) {
+	mc.ParseTime = true
+	mc.Loc = time.UTC
+	mc.Collation = "utf8mb4_unicode_ci"
+	mc.InterpolateParams = true
+	// Affected row counts must distinguish inserted rows from unchanged rows.
+	mc.ClientFoundRows = false
+
+	if mc.Params == nil {
+		mc.Params = make(map[string]string)
+	}
+	mc.Params["transaction_isolation"] = "'READ-COMMITTED'"
+	mc.Params["sql_mode"] = "'STRICT_TRANS_TABLES,NO_ZERO_DATE,NO_ZERO_IN_DATE,ERROR_FOR_DIVISION_BY_ZERO'"
+	mc.Params["time_zone"] = "'+00:00'"
 }
 
 const tlsConfigName = "service-mysql"

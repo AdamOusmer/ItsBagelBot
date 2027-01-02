@@ -18,7 +18,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
-	"go.uber.org/zap/zaptest/observer"
 )
 
 type bumpCall struct {
@@ -198,7 +197,7 @@ func TestProcessTracksEveryChannelBeyondFlushThreshold(t *testing.T) {
 
 func TestStatsReachTheLoyaltyReporterUnderTheirOwnScopes(t *testing.T) {
 	pub := &rawPublisher{}
-	r := NewLoyaltyReporter(pub, zap.NewNop())
+	r := NewLoyaltyReporter(pub, zap.NewNop(), false)
 	p := statsPipeline(r, fakeReader{})
 	require.NoError(t, p.Process(chatMsg(t, "standard", "hi")))
 	p.Close()
@@ -220,22 +219,27 @@ func TestStatsReachTheLoyaltyReporterUnderTheirOwnScopes(t *testing.T) {
 	}, scopes)
 }
 
-func loggedFlagFields(logs *observer.ObservedLogs) (fleet map[string]int64, channels map[uint64][2]int64) {
-	for _, entry := range logs.All() {
-		fields := entry.ContextMap()
-		switch entry.Message {
-		case "automod detection flags":
-			fleet = map[string]int64{}
-			for name, value := range fields {
-				fleet[name] = value.(int64)
-			}
-		case "automod detection flags by channel":
-			channels = map[uint64][2]int64{}
-			for _, e := range fields["channels"].([]any) {
-				m := e.(map[string]any)
-				channels[m["broadcaster_id"].(uint64)] = [2]int64{m["flags_total"].(int64), m["flags_enforced"].(int64)}
-			}
-		}
+func TestProcessConcurrentChannelCountsAndRosters(t *testing.T) {
+	bumper := &fakeBumper{}
+	p := statsPipeline(bumper, fakeReader{})
+	var workers sync.WaitGroup
+	const rounds = 32
+	channels := []uint64{1, 2, 17, 18}
+	for i := range rounds * len(channels) {
+		channel := strconv.FormatUint(channels[i%len(channels)], 10)
+		line := envelopeMsg(t, strconv.Itoa(i), map[string]any{
+			"broadcaster_user_id": channel, "chatter_user_id": channel + "0",
+			"chatter_user_login": "alex", "chatter_user_name": "Alex", "text": "hello",
+		})
+		workers.Go(func() { assert.NoError(t, p.Process(line)) })
 	}
-	return fleet, channels
+	workers.Wait()
+	p.Close()
+	totals := bumper.channelTotals()
+	for _, id := range channels {
+		viewer, ok := p.roster.Resolve(id, "Alex")
+		require.True(t, ok)
+		assert.Equal(t, Viewer{ID: id * 10, Login: "alex", Name: "Alex"}, viewer)
+		assert.Equal(t, processed(rounds, rounds), totals[id])
+	}
 }

@@ -7,6 +7,8 @@ import (
 	"context"
 	"fmt"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	"ItsBagelBot/pkg/env"
 
@@ -37,11 +39,14 @@ func QueryConcurrency() int { return cap(gate()) }
 
 func WithQuery[T any](ctx context.Context, fn func(context.Context) (T, error)) (T, error) {
 	var zero T
-	release, err := acquire(ctx)
-	if err != nil {
+	slots := gate()
+	if err := acquire(ctx, slots); err != nil {
 		return zero, err
 	}
-	defer release()
+	defer func() { <-slots }()
+	if err := ctx.Err(); err != nil {
+		return zero, fmt.Errorf("db concurrency gate: %w", err)
+	}
 	return fn(ctx)
 }
 
@@ -61,30 +66,30 @@ const (
 	gateTimedOut gateResult = "timeout"
 )
 
-func acquire(ctx context.Context) (func(), error) {
-	return acquireFrom(ctx, gate())
+var gatePressure struct {
+	waiting   atomic.Int64
+	completed atomic.Int64
+	canceled  atomic.Int64
+	waitNS    atomic.Int64
 }
 
-func acquireFrom(ctx context.Context, slots chan struct{}) (func(), error) {
+func acquire(ctx context.Context, slots chan struct{}) error {
 	select {
 	case slots <- struct{}{}:
-		return releaseSlot(slots), nil
+		return nil
 	default:
 	}
-
+	start := time.Now()
+	gatePressure.waiting.Add(1)
 	segment := startGateSegment(ctx)
 	select {
 	case slots <- struct{}{}:
-		endGateSegment(segment, gateAcquired)
-		return releaseSlot(slots), nil
+		endGateSegment(segment, gateAcquired, start)
+		return nil
 	case <-ctx.Done():
-		endGateSegment(segment, gateTimedOut)
-		return nil, fmt.Errorf("db concurrency gate: %w", ctx.Err())
+		endGateSegment(segment, gateTimedOut, start)
+		return fmt.Errorf("db concurrency gate: %w", ctx.Err())
 	}
-}
-
-func releaseSlot(slots chan struct{}) func() {
-	return func() { <-slots }
 }
 
 func startGateSegment(ctx context.Context) *newrelic.Segment {
@@ -95,7 +100,13 @@ func startGateSegment(ctx context.Context) *newrelic.Segment {
 	return txn.StartSegment(gateWaitSegment)
 }
 
-func endGateSegment(segment *newrelic.Segment, result gateResult) {
+func endGateSegment(segment *newrelic.Segment, result gateResult, start time.Time) {
+	gatePressure.waitNS.Add(time.Since(start).Nanoseconds())
+	gatePressure.waiting.Add(-1)
+	gatePressure.completed.Add(1)
+	if result == gateTimedOut {
+		gatePressure.canceled.Add(1)
+	}
 	if segment == nil {
 		return
 	}

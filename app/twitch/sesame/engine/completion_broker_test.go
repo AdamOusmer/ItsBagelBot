@@ -12,6 +12,7 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/event/data"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/internal/valkeytest"
 	"ItsBagelBot/pkg/bus"
@@ -120,10 +121,10 @@ func (b completionBroker) publish(t *testing.T) {
 
 func (b completionBroker) pipeline(t *testing.T, client valkey.Client) (*Pipeline, *LoyaltyReporter) {
 	t.Helper()
-	reporter := NewLoyaltyReporter(b.pub, zap.NewNop())
+	reporter := NewLoyaltyReporter(b.pub, zap.NewNop(), false)
 	dedup := NewEventDedup(idempotency.NewValkeyStore(client, "completion:", nil), "completion:", time.Hour, nil)
 	m := module.NewModule("awards", module.KindCore)
-	m.On(chatType, func(ctx context.Context, c *module.Context, _ module.Emit) error {
+	m.On(eventsub.ChatMessage, func(ctx context.Context, c *module.Context, _ module.Emit) error {
 		return dedup.Effect(ctx, EffectRef{Identity: EventIdentity(&c.Env), Effect: EffectEarn}, func(ctx context.Context) error {
 			reporter.EarnContext(ctx, PointEarning{BroadcasterID: c.BroadcasterID, ViewerID: 999, Points: 10})
 			return nil

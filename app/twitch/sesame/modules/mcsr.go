@@ -8,7 +8,9 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
+	"ItsBagelBot/pkg/catalog"
 
 	"go.uber.org/zap"
 )
@@ -59,7 +61,7 @@ type mcsrConfig struct {
 }
 
 func Mcsr(d engine.Deps) module.Module {
-	m := module.FromCatalog("mcsr")
+	m := module.FromCatalog(catalog.ModMcsr)
 
 	m.Command("elo").Run(mcsrEloRun(d))
 	m.Command("session").Run(mcsrSessionRun(d))
@@ -73,13 +75,13 @@ func Mcsr(d engine.Deps) module.Module {
 	m.Command("lastfort").Run(mcsrLastFortRun(d))
 
 	online, offline := snapshotHandlers(d, snapshotSpec[mcsrConfig, gossiprpc.McsrSnapshotReply]{
-		provider: mcsrProvider,
+		provider: gossiprpc.ProviderMCSR,
 		enabled:  func(mcsrConfig) bool { return true },
 		request:  mcsrSnapshotRequest,
 		stored:   func(r *gossiprpc.McsrSnapshotReply) zap.Field { return zap.Int("elo", r.Elo) },
 	})
-	m.On("stream.online", online)
-	m.On("stream.offline", offline)
+	m.On(eventsub.StreamOnline, online)
+	m.On(eventsub.StreamOffline, offline)
 
 	return m.Build()
 }
@@ -92,26 +94,21 @@ func mcsrSnapshotRequest(c *module.Context, cfg mcsrConfig, channelID string) go
 }
 
 func mcsrRoute(endpoint string) engine.GossipRoute {
-	return engine.GossipRoute{Provider: mcsrProvider, Endpoint: endpoint}
+	return engine.GossipRoute{Provider: gossiprpc.ProviderMCSR, Endpoint: endpoint}
 }
 
 func pacemanRoute(endpoint string) engine.GossipRoute {
-	return engine.GossipRoute{Provider: pacemanProvider, Endpoint: endpoint}
+	return engine.GossipRoute{Provider: gossiprpc.ProviderPaceman, Endpoint: endpoint}
 }
 
 type mcsrRequest = func(statsCall[mcsrConfig], statsSubject) gossiprpc.Request
-
-const (
-	mcsrProvider    = "mcsr"
-	pacemanProvider = "paceman"
-)
 
 func mcsrCommand[R any](d engine.Deps, route engine.GossipRoute, enabled func(mcsrConfig) string, render func(statsCall[mcsrConfig], *R) string) statsHandler[mcsrConfig, R] {
 	return statsHandler[mcsrConfig, R]{
 		d:       d,
 		enabled: enabled,
 		route:   route,
-		target:  linkedTarget[mcsrConfig](route.Provider == mcsrProvider),
+		target:  linkedTarget[mcsrConfig](route.Provider == gossiprpc.ProviderMCSR),
 		request: accountRequest[mcsrConfig],
 		render:  render,
 	}

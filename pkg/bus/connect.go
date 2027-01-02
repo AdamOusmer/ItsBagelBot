@@ -6,6 +6,7 @@ package bus
 import (
 	"crypto/tls"
 	"crypto/x509"
+	"math/rand/v2"
 	"regexp"
 	"time"
 
@@ -132,13 +133,18 @@ func rpcOptions(name clientName) []nats.Option {
 	return opts
 }
 
+func busReconnectDelay(attempt int) time.Duration {
+	base := min(125*time.Millisecond<<min(attempt-1, 4), 2*time.Second)
+	return base + rand.N(base/2)
+}
+
 func busOptions(name clientName) []nats.Option {
 	identity := connectionIdentity{
 		name:     string(name),
 		jwt:      env.Get("NATS_JWT", ""),
 		nkeySeed: env.Get("NATS_NKEY_SEED", ""),
 	}
-	opts := baseOptions(identity)
+	opts := append(baseOptions(identity), nats.CustomReconnectDelay(busReconnectDelay))
 	if option := hubFailbackOption(identity); option != nil {
 		opts = append(opts, option)
 	}

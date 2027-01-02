@@ -49,7 +49,7 @@ func TestSetActivePreservesCommittedCommand(t *testing.T) {
 	require.False(t, got.IsActive)
 	require.Equal(t, original.Response, got.Response)
 	require.Equal(t, original.Aliases, got.Aliases)
-	want := repository.CommandView{Name: "hello", Aliases: []string{"hi"}, Response: "latest", Perm: "mod", AllowedUserID: "42", Uses: data.MaxCounter, CreatedAt: original.CreatedAt.Unix()}
+	want := repository.CommandView{CommandID: original.ID, Revision: 2, Name: "hello", Aliases: []string{"hi"}, Response: "latest", Perm: "mod", AllowedUserID: "42", Uses: data.MaxCounter, CreatedAt: original.CreatedAt.Unix()}
 	require.Equal(t, want, reply.Command)
 	s.checkPublished(t, want)
 }
@@ -94,4 +94,54 @@ func TestDashboardRestoreIsInsertOnly(t *testing.T) {
 	row := s.client.Commands.Query().OnlyX(ctx)
 	require.Equal(t, "live", row.Response)
 	require.Zero(t, row.Uses)
+}
+
+func TestGuardedCommandDeleteRejectsEditsAndNameReuse(t *testing.T) {
+	s := newCommandStore(t)
+	ctx := t.Context()
+	req := commandsrpc.DashboardRequest{UserID: "1001", Name: "hello", Response: "first", Perm: "everyone"}
+	write := func() commandsrpc.DashboardRequest {
+		reply, err := bus.RequestJSON[commandsrpc.DashboardReply](ctx, s.nc, "commands.upsert", req)
+		require.NoError(t, err)
+		require.NotNil(t, reply.Command)
+		return commandsrpc.DashboardRequest{UserID: req.UserID, Name: req.Name, ExpectedID: reply.Command.CommandID, ExpectedRev: reply.Command.Revision}
+	}
+	remove := func(target commandsrpc.DashboardRequest) error {
+		_, err := bus.RequestJSON[commandsrpc.DashboardReply](ctx, s.nc, "commands.delete", target)
+		return err
+	}
+	initial := write()
+	req.Response = "second"
+	edited := write()
+	require.Equal(t, initial.ExpectedID, edited.ExpectedID)
+	require.Greater(t, edited.ExpectedRev, initial.ExpectedRev)
+	require.Error(t, remove(initial))
+	require.NoError(t, remove(edited))
+	replacement := write()
+	require.NotEqual(t, initial.ExpectedID, replacement.ExpectedID)
+	require.Error(t, remove(initial))
+	require.NoError(t, remove(replacement))
+}
+
+func TestStaleCommandEditorCannotSaveRenameOrToggle(t *testing.T) {
+	s := newCommandStore(t)
+	ctx := t.Context()
+	row := s.client.Commands.Create().SetUserID(1001).SetName("hello").SetResponse("current").SetRevision(2).SaveX(ctx)
+	stale := commandsrpc.DashboardRequest{UserID: "1001", Name: "hello", Response: "stale", Perm: "everyone", ExpectedID: row.ID, ExpectedRev: 1}
+	rename := stale
+	rename.Name, rename.OriginalName = "other", "hello"
+	toggle := commandsrpc.SetActiveRequest{UserID: "1001", Name: "hello", ExpectedID: row.ID, ExpectedRev: 1, IsActive: false}
+	for _, tc := range []struct {
+		subject string
+		body    any
+	}{
+		{"commands.upsert", stale}, {"commands.upsert", rename}, {"commands.set_active", toggle},
+	} {
+		_, err := bus.RequestJSON[commandsrpc.DashboardReply](ctx, s.nc, tc.subject, tc.body)
+		var refusal bus.RPCReplyError
+		require.ErrorAs(t, err, &refusal)
+		require.Equal(t, domainrpc.CodeConflict, refusal.Code)
+	}
+	require.Equal(t, row.Revision, s.client.Commands.GetX(ctx, row.ID).Revision)
+	require.Empty(t, s.pub.On(data.SubjectCommandChanged))
 }

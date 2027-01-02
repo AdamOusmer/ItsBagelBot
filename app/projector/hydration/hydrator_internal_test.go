@@ -37,8 +37,8 @@ func (s *fakeStore) SetModulesWithTTL(ctx context.Context, id uint64, modules []
 	return s.setModules(ctx, id, modules, ttl)
 }
 
-func (s *fakeStore) SetCommandsWithTTL(ctx context.Context, id uint64, commands []projection.CommandView, ttl time.Duration) error {
-	return s.setCommands(ctx, id, commands, ttl)
+func (s *fakeStore) SetCommandsWithTTL(ctx context.Context, id uint64, snapshot rpcprojection.CommandsReply, ttl time.Duration) error {
+	return s.setCommands(ctx, id, snapshot.Commands, ttl)
 }
 
 type write struct {
@@ -150,4 +150,53 @@ func collectWrites(t *testing.T, ch <-chan write, count int) []write {
 		}
 	}
 	return out
+}
+
+func TestRefreshCommandsOnlySeedsCommands(t *testing.T) {
+	writes := make(chan write, 1)
+	store := noOpStore()
+	store.getState = func(context.Context, uint64) (projection.HydrationState, error) {
+		t.Error("command compaction must bypass the ready marker")
+		return projection.HydrationState{}, nil
+	}
+	store.setCommands = func(_ context.Context, _ uint64, commands []projection.CommandView, ttl time.Duration) error {
+		writes <- write{section: "commands", count: len(commands), ttl: ttl}
+		return nil
+	}
+	h := newHydrator(store, noOpFetchers(), time.Hour, 24*time.Hour, 1, zap.NewNop())
+	h.EnsureAsync(t.Context(), 42, Seed{RefreshCommands: true})
+	require.Equal(t, []write{{section: "commands", ttl: time.Hour}}, collectWrites(t, writes, 1))
+}
+
+func TestCommandCompactionDoesNotSwallowFullHydration(t *testing.T) {
+	store := noOpStore()
+	entered, release := make(chan struct{}, 1), make(chan struct{})
+	checked := make(chan struct{}, 1)
+	store.setCommands = func(ctx context.Context, _ uint64, _ []projection.CommandView, _ time.Duration) error {
+		entered <- struct{}{}
+		select {
+		case <-release:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	store.getState = func(context.Context, uint64) (projection.HydrationState, error) {
+		checked <- struct{}{}
+		return projection.HydrationState{}, errors.New("stop after state check")
+	}
+	h := newHydrator(store, noOpFetchers(), time.Hour, 24*time.Hour, 1, zap.NewNop())
+	h.EnsureAsync(t.Context(), 42, Seed{RefreshCommands: true})
+	select {
+	case <-entered:
+	case <-time.After(3 * time.Second):
+		t.Fatal("command refresh did not start")
+	}
+	h.EnsureAsync(t.Context(), 42, Seed{})
+	close(release)
+	select {
+	case <-checked:
+	case <-time.After(3 * time.Second):
+		t.Fatal("full hydration was dropped during command refresh")
+	}
 }

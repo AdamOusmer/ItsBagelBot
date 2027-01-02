@@ -3,7 +3,6 @@
 	// Proprietary. No license granted. See LICENSE.md.
   import '@bagel/ui/styles/elements/row-body.css';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
-  import Label from '@bagel/ui/svelte/Label.svelte';
   import ManagementRow from '@bagel/ui/svelte/ManagementRow.svelte';
   import SaveStatus from '@bagel/ui/svelte/SaveStatus.svelte';
   import Switch from '@bagel/ui/svelte/Switch.svelte';
@@ -23,7 +22,6 @@
     moduleId,
     reply,
     message = '',
-    index = undefined as number | undefined,
     status = 'idle' as SaveState,
     expanded = false,
     enabled = undefined as boolean | undefined,
@@ -34,7 +32,6 @@
     moduleId: string;
     reply: ModuleReply;
     message?: string;
-    index?: number;
     status?: SaveState;
     expanded?: boolean;
     enabled?: boolean;
@@ -44,7 +41,6 @@
   } = $props();
 
   const replyLabel = $derived(tModuleReplyPart(t, moduleId, reply, 'label'));
-  const idx = $derived(index !== undefined ? String(index).padStart(2, '0') : '');
   const preview = $derived(namespaceReplyTemplate(moduleId, reply, message.trim() ? message : tModuleReplyDefault(t, moduleId, reply)));
 </script>
 
@@ -58,10 +54,9 @@
   >
     {#snippet primary()}
       <span class="prow bb-row-body bb-row-body--stack">
-        {#if idx}<span class="bb-row-body__idx" aria-hidden="true"><Label mono as="span">{idx}</Label></span>{/if}
         <span class="cmd">
           <Heading level={6} as="span">{replyLabel}</Heading>
-          <Text as="span" size="xs" tone="muted" truncate>{preview}</Text>
+          <Text as="span" size="sm" tone="muted" truncate>{preview}</Text>
         </span>
         <span class="state"><SaveStatus state={status} /></span>
       </span>
@@ -77,9 +72,9 @@
 </div>
 
 <style>
-  .prow { --row-cols: 28px minmax(0, 1fr) auto; }
+  .prow { --row-cols: minmax(0, 1fr) auto; min-height: 52px; }
 
-  .cmd { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .cmd { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
   .state { min-width: 0; }
   .mini-spacer { width: 38px; }
 

@@ -5,8 +5,9 @@ import { MODULE_CATALOG } from '../catalog';
 import { MODULE_VARIABLES, MODULE_VARIABLE_SAMPLES } from '../variables/module-variables';
 
 import { RESPONSE_MAX_LINES, responseLines } from './commands-validate';
-import { queryEscape, resolveComputedUtil, UTIL_NAMES } from './pure';
-import { condText, type Cond, lex, parseCond, resolveToken, type VarToken } from './tmpl';
+import { normalizeCounterName } from '../validation';
+import { queryEscape, randomInRange, resolveComputedUtil, UTIL_NAMES } from './pure';
+import { condText, type Cond, dropsSlash, lex, parseCond, resolveToken, type VarToken } from './tmpl';
 import { unnest } from './tmpl-nest';
 import {
   ACCOUNTAGE_SAMPLE,
@@ -169,15 +170,18 @@ export function expandSegments(text: string, resolve: Resolve): Seg[] {
       out.push({ text: token.text, kind: 'plain' });
       continue;
     }
-    out.push(segFor(token, resolve));
+    out.push(segFor(token, resolve, out));
   }
   return out.filter((seg) => seg.text !== '');
 }
 
-function segFor(token: VarToken, resolve: Resolve): Seg {
+function segFor(token: VarToken, resolve: Resolve, before: Seg[]): Seg {
   const cond = parseCond(token);
   if (cond !== null) return condSeg(token, cond, resolve);
   const value = resolve(token);
+  const last = before.findLast((seg) => seg.text !== '');
+  const line = before.map((seg) => seg.text).join('');
+  if (last && dropsSlash({ line, token }, value)) last.text = last.text.slice(0, -1);
   return { text: resolveToken(token, value), kind: value === null ? 'unknown' : 'sample' };
 }
 
@@ -189,8 +193,16 @@ function condSeg(token: VarToken, cond: Cond, resolve: Resolve): Seg {
 function chainResolver(chain: readonly SampleScope[]): Resolve {
   return (token) => {
     const scope = chain.find((s) => s.owns(token));
-    return scope ? scope.get(token) : null;
+    return scope ? cleanValue(token, scope.get(token)) : null;
   };
+}
+
+export function cleanValue(token: Token, value: string | null): string | null {
+  return value === null || token.name === 'choice' ? value : sanitizeVar(value);
+}
+
+export function sanitizeVar(value: string): string {
+  return value.replace(/[\x00-\x1f\x7f]/g, '').replace(/^[ /]+/, '');
 }
 
 function commandChain(samples: Samples, modules: ModuleFlags = {}): SampleScope[] {
@@ -275,14 +287,7 @@ function choiceSample(token: Token): string | null {
 }
 
 function randomSample(token: Token): string | null {
-  if (token.payload === null) return RANDOM_SAMPLE;
-  const bounds = token.payload.match(/^(\d+)-(\d+)(?::([^]))?$/u);
-  if (!bounds) return null;
-  const min = Number(bounds[1]);
-  const max = Number(bounds[2]);
-  if (max < min) return null;
-  const value = String(Math.floor((min + max) / 2));
-  return bounds[3] === undefined ? value : value.replace(/\B(?=(\d{3})+(?!\d))/g, () => bounds[3]);
+  return token.payload === null ? RANDOM_SAMPLE : randomInRange(token.payload, (low, high) => (low + high) / 2n);
 }
 
 const UTIL_SCOPE: SampleScope = {
@@ -478,13 +483,13 @@ const COUNTER_SCOPE: SampleScope = {
   get: counterSample
 };
 
-function normalizeCounterName(payload: string | null): string {
-  const name = (payload ?? '').trim().replace(/^!/, '').trim().toLowerCase();
+function sampledCounterName(payload: string | null): string {
+  const name = normalizeCounterName(payload).trim();
   return name.startsWith('target:') ? name.slice('target:'.length) : name;
 }
 
 function counterSample(token: Token): string | null {
-  const base = normalizeCounterName(token.payload);
+  const base = sampledCounterName(token.payload);
   if (base === '') return null;
   return COUNTER_SAMPLE;
 }
@@ -519,7 +524,7 @@ const VERBS: readonly VerbSpec[] = [
   { verb: '/me', mode: 'me' }
 ];
 
-function parseSlash(text: string): SlashAction {
+export function parseSlash(text: string): SlashAction {
   for (const spec of VERBS) {
     const at = verbEnd(text, spec);
     if (at === null) continue;

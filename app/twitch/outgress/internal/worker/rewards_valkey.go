@@ -4,7 +4,10 @@
 package worker
 
 import (
+	"cmp"
 	"context"
+	"reflect"
+	"slices"
 	"time"
 
 	"ItsBagelBot/internal/domain/outgress"
@@ -19,26 +22,40 @@ const (
 	rewardRestoreLockTTL = 2 * time.Minute
 	rewardChangeLockWait = 2 * time.Second
 	rewardChangeLockPoll = 25 * time.Millisecond
-	// Outlives redelivery of one change, short enough that an abandoned one cannot outlast a later edit by much.
-	rewardStagedTTL = 15 * time.Minute
 )
 
 type rewardSnapshot struct {
-	Enabled               *bool `json:"enabled,omitempty"`
-	Cost                  *int  `json:"cost,omitempty"`
-	Paused                *bool `json:"paused,omitempty"`
-	GlobalCooldownEnabled *bool `json:"global_cooldown_enabled,omitempty"`
-	GlobalCooldownSeconds *int  `json:"global_cooldown_seconds,omitempty"`
+	Enabled               *bool                   `json:"enabled,omitempty"`
+	Cost                  *int                    `json:"cost,omitempty"`
+	Paused                *bool                   `json:"paused,omitempty"`
+	GlobalCooldownEnabled *bool                   `json:"global_cooldown_enabled,omitempty"`
+	GlobalCooldownSeconds *int                    `json:"global_cooldown_seconds,omitempty"`
+	Set                   *outgress.RewardUpdate  `json:"set,omitempty"`
+	Tried                 []outgress.RewardUpdate `json:"tried,omitempty"`
+}
+
+func (s rewardSnapshot) recording(change outgress.RewardUpdate) rewardSnapshot {
+	var set outgress.RewardUpdate
+	if s.Set != nil {
+		set = *s.Set
+	}
+	s.Set = &outgress.RewardUpdate{
+		Enabled:               cmp.Or(change.Enabled, set.Enabled),
+		Cost:                  cmp.Or(change.Cost, set.Cost),
+		Paused:                cmp.Or(change.Paused, set.Paused),
+		GlobalCooldownSeconds: cmp.Or(change.GlobalCooldownSeconds, set.GlobalCooldownSeconds),
+	}
+	unanswered := s.Tried[:max(len(s.Tried)-1, 0)]
+	s.Tried = slices.DeleteFunc(unanswered, func(tried outgress.RewardUpdate) bool { return reflect.DeepEqual(tried, change) })
+	return s
 }
 
 type RewardSnapshots struct {
 	client valkey.Client
-	kv     pkg_valkey.KV
 }
 
 func NewRewardSnapshots(client valkey.Client) *RewardSnapshots {
-	primary := pkg_valkey.Primary(client)
-	return &RewardSnapshots{client: primary, kv: pkg_valkey.NewKV(primary)}
+	return &RewardSnapshots{client: pkg_valkey.Primary(client)}
 }
 
 type rewardRef struct {
@@ -46,37 +63,38 @@ type rewardRef struct {
 	rewardID      string
 }
 
-func (r rewardRef) stagedKey() string {
-	return "outgress:rewards:staged:" + r.broadcasterID + ":" + r.rewardID
-}
-
 func (r rewardRef) field() pkg_valkey.HashField {
 	return pkg_valkey.HashField{Key: outgress.RewardSnapshotKey(r.broadcasterID), Field: r.rewardID}
 }
 
-func (s *RewardSnapshots) has(ctx context.Context, reward rewardRef) (bool, error) {
-	committed, err := reward.field().Exists(ctx, s.client)
-	if err != nil || committed {
-		return committed, err
-	}
-	staged, err := pkg_valkey.CountExisting(ctx, s.client, []string{reward.stagedKey()})
-	return staged > 0, err
+func (s *RewardSnapshots) stage(ctx context.Context, reward rewardRef, snapshot rewardSnapshot, change outgress.RewardUpdate) error {
+	snapshot.Set, snapshot.Tried = cmp.Or(snapshot.Set, &outgress.RewardUpdate{}), append(snapshot.Tried, change)
+	return s.save(ctx, reward, snapshot)
 }
 
-func (s *RewardSnapshots) stage(ctx context.Context, reward rewardRef, snapshot rewardSnapshot) error {
+func (s *RewardSnapshots) commit(ctx context.Context, reward rewardRef, change outgress.RewardUpdate) error {
+	snapshot, recordable, err := s.recordable(ctx, reward)
+	if err != nil || !recordable {
+		return err
+	}
+	return s.save(ctx, reward, snapshot.recording(change))
+}
+
+func (s *RewardSnapshots) save(ctx context.Context, reward rewardRef, snapshot rewardSnapshot) error {
 	body, err := codec.Marshal(snapshot)
 	if err != nil {
 		return err
 	}
-	return s.kv.SetIfAbsent(ctx, pkg_valkey.Key{Name: reward.stagedKey(), TTL: rewardStagedTTL}, string(body))
+	return reward.field().Write(ctx, s.client, pkg_valkey.HashWrite{Value: string(body), Replace: true, TTL: rewardSnapshotTTL})
 }
 
-func (s *RewardSnapshots) commit(ctx context.Context, reward rewardRef) error {
-	return reward.field().CommitStaged(ctx, s.client, pkg_valkey.StagedCommit{Staged: reward.stagedKey(), HashTTL: rewardSnapshotTTL})
-}
-
-func (s *RewardSnapshots) discard(ctx context.Context, reward rewardRef) error {
-	return s.kv.Del(ctx, reward.stagedKey())
+func (s *RewardSnapshots) recordable(ctx context.Context, reward rewardRef) (rewardSnapshot, bool, error) {
+	saved, err := s.all(ctx, reward.broadcasterID)
+	if err != nil {
+		return rewardSnapshot{}, false, err
+	}
+	committed, found := saved[reward.rewardID]
+	return committed, !found || committed.Set != nil, nil
 }
 
 func (s *RewardSnapshots) all(ctx context.Context, broadcasterID string) (map[string]rewardSnapshot, error) {

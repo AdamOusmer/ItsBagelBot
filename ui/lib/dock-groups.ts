@@ -5,7 +5,7 @@ import type { IconName } from './icons';
 import type { UiNavGroup, UiNavLink } from './nav-types';
 
 export function isGrouped(groups: UiNavGroup[]): boolean {
-  return groups.length > 1;
+  return groups.length > 1 && groups.every(group => group.label);
 }
 
 export function hoistHome(groups: UiNavGroup[], homeHref = '/'): UiNavLink | null {

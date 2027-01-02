@@ -23,7 +23,7 @@ import (
 func uintKey(id uint64) string { return strconv.FormatUint(id, 10) }
 
 func TestGetOrLoadCollapsesConcurrentMisses(t *testing.T) {
-	c := cache.NewKeyed[uint64, bool](cache.DefaultCapacity, time.Minute, uintKey)
+	c := cache.NewKeyed[uint64, bool](cache.DefaultCapacity, time.Minute)
 	defer c.Close()
 
 	var calls atomic.Int64
@@ -135,7 +135,7 @@ func TestGetOrLoadTTLCanSkipStore(t *testing.T) {
 }
 
 func TestGetReportsHitsMissesAndZeroValues(t *testing.T) {
-	c := cache.NewKeyed[uint64, bool](cache.DefaultCapacity, time.Minute, uintKey)
+	c := cache.NewKeyed[uint64, bool](cache.DefaultCapacity, time.Minute)
 	defer c.Close()
 
 	_, ok := c.Get(1)
@@ -212,7 +212,7 @@ func TestKeyedHitSavesStringAlloc(t *testing.T) {
 	ctx := context.Background()
 	const id uint64 = 123456789
 
-	keyed := cache.NewKeyed[uint64, bool](cache.DefaultCapacity, time.Minute, uintKey)
+	keyed := cache.NewKeyed[uint64, bool](cache.DefaultCapacity, time.Minute)
 	defer keyed.Close()
 	loader := func(context.Context) (bool, error) { return true, nil }
 	_, err := keyed.GetOrLoad(ctx, id, loader)
@@ -262,4 +262,18 @@ func TestInvalidateWhereDropsOnlyMatchingKeys(t *testing.T) {
 		_, ok := c.Get(key)
 		assert.Equal(t, want, ok, key)
 	}
+}
+
+func TestBoundedFreshnessDoesNotExtendTTL(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		c := cache.New[int](16, time.Second, cache.BoundedFreshness())
+		defer c.Close()
+		c.Set("key", 1)
+		time.Sleep(899 * time.Millisecond)
+		_, fresh := c.Get("key")
+		require.True(t, fresh)
+		time.Sleep(101 * time.Millisecond)
+		_, fresh = c.Get("key")
+		require.False(t, fresh)
+	})
 }

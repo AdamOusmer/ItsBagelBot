@@ -17,6 +17,7 @@ import (
 	"ItsBagelBot/app/db/overlays/lapse"
 	"ItsBagelBot/app/db/overlays/repository"
 	"ItsBagelBot/internal/domain/overlays"
+	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
 	"ItsBagelBot/internal/testdb"
 	"ItsBagelBot/pkg/bus/bustest"
 	"ItsBagelBot/pkg/objectstore"
@@ -66,7 +67,7 @@ func (f *fixture) seed(t *testing.T) {
 	}
 	_, _, err = f.repo.CreateCustom(t.Context(), owner, doc)
 	require.NoError(t, err)
-	_, _, err = f.repo.AddTemplate(t.Context(), owner, string(overlays.TemplatePowered))
+	_, _, err = f.repo.AddTemplate(t.Context(), owner, overlaysrpc.OverlayAddTemplateRequest{Template: string(overlays.TemplatePowered)})
 	require.NoError(t, err)
 }
 

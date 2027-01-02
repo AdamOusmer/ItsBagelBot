@@ -12,7 +12,7 @@ docType: explanation
 
 ## Write path and durability
 
-`pkg/batch/group.go` groups command edits and user preferences before calling a service-provided transaction. Callers wait for the MySQL commit before receiving success. Modules use synchronous `SetNow` and patch operations. Pending work lives in memory, so a crash before commit requires the caller to retry. Counter events retain stable receipt identities to make retries idempotent. Financial and credential writes keep their dedicated synchronous paths.
+`pkg/batch/group.go` groups command edits and user preferences before calling a service-provided transaction. Callers wait for the MySQL commit before receiving success. Modules use synchronous `SetNow` and patch operations. Pending work lives in memory, so a crash before commit requires the caller to retry. Command use counts commit a batch receipt with their increment, and Loyalty commits the stream offset with its earned and counter effects, so a redelivered event is not applied twice. Financial and credential writes keep their dedicated synchronous paths.
 
 ```mermaid
 sequenceDiagram

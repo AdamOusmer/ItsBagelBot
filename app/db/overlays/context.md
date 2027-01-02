@@ -5,7 +5,7 @@ and [app map](../../../CONTEXT-MAP.md).
 
 ## Responsibility and boundaries
 
-Owns each account's Powered-by and TTS overlay links and settings in the
+Owns each account's visual overlay documents, TTS settings and their links in the
 MySQL schema selected by `DB_SCHEMA` (`overlays`). Every write publishes the
 full overlay on the DATA stream so Projector can fold it into its read model;
 Projector answers the public overlay page (through the controls gateway) and
@@ -49,8 +49,8 @@ Other `ent/` files are generated from the schema.
   returns `OwnerPoweredReply`, refusing `not_found` when absent.
 - Creation, save and rotate publish `data.overlays.powered.changed` with the
   whole overlay; rotate also sets `previous_token`. Account deletion
-  (`data.users.deleted`) deletes the row and publishes `deleted` with the
-  removed token in `previous_token`.
+  (`data.users.deleted`) and deleting a `powered` system overlay delete the
+  row and publish `deleted` with the removed token in `previous_token`.
 
 ## Account TTS
 
@@ -76,17 +76,42 @@ Other `ent/` files are generated from the schema.
 
 - `overlay` rows hold system and custom overlays: kind, template, name,
   SHA-256 token hash (same hashing as the TTS link), generation, the v2
-  document and revision. One system overlay per account and template.
-  System templates are `powered` (document `config`) and `songqueue`
-  (document `songs`: `style` glass, strip or deck, and `up_next`); a
-  save carries only its template's settings.
+  document and revision. The original system entry is unique per account and template.
+  Gallery copies leave the indexed template column null and use the document
+  template. Each copy has its own id, link, settings and revision.
+  System templates are `powered` (document `config`), `songqueue`
+  (document `songs` with `style`, `up_next` and optional `background` and `progress_color`)
+  and `chatbox`, `mcsr` and `pet` (document `widget` with that kind and its `settings`). A
+  channel has one `pet`: a gallery copy or a style is refused. Each
+  save carries only its template's settings. Omitting the background restores
+  the style's original appearance.
+- The dashboard offers `powered` and `songqueue`, and to alpha accounts also `mcsr` and `pet`
+  (`overlays.Allowed` decides). The service still stores custom
+  overlays and answers `rpc.overlays.overlay.create_custom`,
+  `rpc.overlays.assets.*` and `rpc.overlays.imports.begin` for alpha accounts, but
+  the dashboard has no custom editor and the browser page has no custom renderer.
 - Boot copies each `powered_overlay` row into a system overlay with the token
   hashed, insert-if-absent and without events; the old table stays readable.
+  Deleting a `powered` system overlay removes the account's `powered_overlay`
+  row in the same transaction, so the next boot has nothing to copy.
 - `rpc.overlays.overlay.{list,add_template,get,save,rotate,delete}` are
   user-scoped; the link is returned once on add and rotate. Owner read for
-  Projector: `rpc.internal.overlays.powered.by_token` with `token_hash` set (reply `unified`). Writes publish
+  Projector: `rpc.internal.overlays.powered.by_token` with `token_hash`, or with `user_id` and
+  `template` for the system overlay of a channel (reply `unified`). Writes publish
   `data.overlays.overlay.changed` (`OverlayChangedDTO`, rotate sets
   `previous_token_hash`). Account deletion removes overlays by the same cutoff.
+
+## Usage analytics
+
+- `overlays.UsageOf` classifies a document as section, kind and variant (song
+  style, starter key or `-`). Projector puts it on the resolve reply; the
+  gateway reports stream events on core `overlays.usage` (queue group
+  `overlays-usage`, at most once), and `Overlays.RecordUsage` records
+  `overlay.opens`, `.seconds`, `.closes`, `.shows` and the distinct
+  `overlay.channels`.
+- `AddTemplate`, `CreateCustom` (starters included), `DeleteOverlay` and a
+  classification change in `writeOverlay` count `overlay.adds`, `.removes`
+  and `.restyles`.
 
 ## Overlay feed
 
@@ -109,7 +134,9 @@ Other `ent/` files are generated from the schema.
   `custom`, `event_id` is the Twitch event id, `expires_at` is the
   `bus.OverlayClipTTL` after publish, tier follows the owner's premium plan
   cached 60 s). Stats and, when the timer moved, subathon frames go on core
-  NATS `overlays.state.<user id>` as `{"type","data"}`, with no replay. Both
+  NATS `overlays.state.<user id>` as `{"type","data"}`, with no replay. The
+  controls gateway reads that subject only for song overlays and forwards only
+  `songs` frames, so no current page shows these frames. Both
   use the service's existing RPC connection. The `stats` frame carries no
   credit lists; a `credits` frame follows each event with the credit entries it
   touched as their new totals (merge by user id, so a repeat is harmless).
@@ -122,8 +149,7 @@ Other `ent/` files are generated from the schema.
 - Subathon rules come from the first timer widget in subathon mode
   (`settings.rules`).
 - Per-kind widget settings are checked against
-  `internal/domain/overlays/testdata/widget-settings.json`, shared with the
-  TypeScript runtime. Starter documents live in `templates/` and are added
+  `internal/domain/overlays/testdata/widget-settings.json`. Starter documents live in `templates/` and are added
   with `add_template` (alpha accounts only; custom overlays, assets, imports and
   the live feed are gated on `rpc.internal.users.alpha.check`).
 
@@ -133,6 +159,8 @@ Other `ent/` files are generated from the schema.
   a case variant of a link resolve.
 - Deletion only removes rows created before the deletion cutoff, so a
   re-registered account keeps its new link.
+- Account deletion then clears every `ovf:{<channel id>}:` key, unless the
+  channel still owns an overlay from an account registered again.
 - Projector's cold reads through the owner RPCs refill missing or expired
   entries if a change event failed to arrive.
 

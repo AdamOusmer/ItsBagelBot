@@ -45,12 +45,12 @@ func watchFixture(t *testing.T, id uint64) *loyaltyClockFixture {
 	client := newHotPathTestClient(t)
 	ctx := context.Background()
 	sid := strconv.FormatUint(id, 10)
-	keys := []string{"settings:" + sid, "live:" + sid, livekey.VerKey(id), watchtime.AdmissionKey(id), loyaltyScheduleKey(id), loyaltyClaimKey(id), "watchtime:operations:" + sid, loyaltyTickKey(id)}
+	keys := []string{"settings:" + sid, "live:" + sid, livekey.VerKey(id), watchtime.AdmissionKey(id), watchtime.ScheduleKey(id), watchtime.TickClaimKey(id), "watchtime:operations:" + sid, watchtime.TickKey(id)}
 	require.NoError(t, client.Do(ctx, client.B().Del().Key(keys...).Build()).Error())
-	require.NoError(t, client.Do(ctx, client.B().Zrem().Key(loyaltyDueKey).Member(sid).Build()).Error())
+	require.NoError(t, client.Do(ctx, client.B().Zrem().Key(watchtime.DueKey).Member(sid).Build()).Error())
 	t.Cleanup(func() {
 		client.Do(ctx, client.B().Del().Key(keys...).Build())
-		client.Do(ctx, client.B().Zrem().Key(loyaltyDueKey).Member(sid).Build())
+		client.Do(ctx, client.B().Zrem().Key(watchtime.DueKey).Member(sid).Build())
 		client.Do(ctx, client.B().Srem().Key("trial:desired").Member(sid).Build())
 		entries, err := client.Do(ctx, client.B().Xrange().Key(watchtime.Stream).Start("-").End("+").Build()).AsXRange()
 		if err == nil {
@@ -79,13 +79,13 @@ func (f *loyaltyClockFixture) due(t *testing.T) {
 	t.Helper()
 	ctx := context.Background()
 	sid := strconv.FormatUint(f.id, 10)
-	require.NoError(t, f.client.Do(ctx, f.client.B().Hset().Key(loyaltyScheduleKey(f.id)).FieldValue().FieldValue("due", strconv.FormatInt(f.now.Add(-watchTickInterval).UnixMilli(), 10)).Build()).Error())
-	require.NoError(t, f.client.Do(ctx, f.client.B().Zadd().Key(loyaltyDueKey).ScoreMember().ScoreMember(float64(f.now.UnixMilli()-1), sid).Build()).Error())
+	require.NoError(t, f.client.Do(ctx, f.client.B().Hset().Key(watchtime.ScheduleKey(f.id)).FieldValue().FieldValue("due", strconv.FormatInt(f.now.Add(-watchTickInterval).UnixMilli(), 10)).Build()).Error())
+	require.NoError(t, f.client.Do(ctx, f.client.B().Zadd().Key(watchtime.DueKey).ScoreMember().ScoreMember(float64(f.now.UnixMilli()-1), sid).Build()).Error())
 }
 
 func (f *loyaltyClockFixture) fields(t *testing.T) map[string]string {
 	t.Helper()
-	fields, err := f.client.Do(context.Background(), f.client.B().Hgetall().Key(loyaltyScheduleKey(f.id)).Build()).AsStrMap()
+	fields, err := f.client.Do(context.Background(), f.client.B().Hgetall().Key(watchtime.ScheduleKey(f.id)).Build()).AsStrMap()
 	require.NoError(t, err)
 	return fields
 }
@@ -117,7 +117,7 @@ func TestWatchTickVersionedOfflinePreservesNewerSession(t *testing.T) {
 	require.Equal(t, before["due"], fields["due"])
 	f.clock.DisarmVersioned(ctx, f.id, 3000)
 	require.Equal(t, "0", f.fields(t)["active"])
-	_, err := f.client.Do(ctx, f.client.B().Zscore().Key(loyaltyDueKey).Member(strconv.FormatUint(f.id, 10)).Build()).ToString()
+	_, err := f.client.Do(ctx, f.client.B().Zscore().Key(watchtime.DueKey).Member(strconv.FormatUint(f.id, 10)).Build()).ToString()
 	require.True(t, valkey.IsValkeyNil(err))
 	f.clock.ArmVersioned(ctx, f.id, 2000)
 	require.Equal(t, "0", f.fields(t)["active"], "stale online cannot undo newer offline")
@@ -130,7 +130,7 @@ func TestWatchTickRetryStateSharedAndTypedDelay(t *testing.T) {
 	for i := 1; i <= 3; i++ {
 		c := NewValkeyLoyaltyClock(f.client, nil, LoyaltyClockConfig{})
 		c.now = func() time.Time { return f.now }
-		require.NoError(t, f.client.Do(ctx, f.client.B().Zadd().Key(loyaltyDueKey).ScoreMember().ScoreMember(float64(f.now.UnixMilli()-1), strconv.FormatUint(f.id, 10)).Build()).Error())
+		require.NoError(t, f.client.Do(ctx, f.client.B().Zadd().Key(watchtime.DueKey).ScoreMember().ScoreMember(float64(f.now.UnixMilli()-1), strconv.FormatUint(f.id, 10)).Build()).Error())
 		c.request = func(_ context.Context, _ string, body []byte) (*nats.Msg, error) {
 			var req manage.ChattersRequest
 			require.NoError(t, codec.Unmarshal(body, &req))
@@ -141,7 +141,7 @@ func TestWatchTickRetryStateSharedAndTypedDelay(t *testing.T) {
 			encoded, err := codec.Marshal(reply)
 			return &nats.Msg{Data: encoded}, err
 		}
-		c.fire(ctx, f.id)
+		c.fire(ctx)
 		fields := f.fields(t)
 		require.Equal(t, strconv.Itoa(i), fields["failures"])
 		require.Equal(t, strconv.FormatInt(retryAt, 10), fields["retry_at"])
@@ -173,14 +173,14 @@ func TestWatchTickUnauthorizedChattersParksWindow(t *testing.T) {
 		fields := f.fields(t)
 		return parkedWindow{failures: fields["failures"], window: fields["window"], due: fields["due"], calls: calls, logs: logs.Len()}
 	}
-	f.clock.fire(ctx, f.id)
+	f.clock.fire(ctx)
 	parkedUntil := strconv.FormatInt(f.now.Add(loyaltyUnauthorizedPark).UnixMilli(), 10)
 	require.Equal(t, parkedWindow{failures: "0", due: parkedUntil, calls: 1, logs: 1}, observe())
 	f.now = f.now.Add(watchTickQuickRetry)
-	f.clock.fire(ctx, f.id)
+	f.clock.fire(ctx)
 	require.Equal(t, parkedWindow{failures: "0", due: parkedUntil, calls: 1, logs: 1}, observe(), "a parked window is not retried early")
 	f.now = f.now.Add(loyaltyUnauthorizedPark)
-	f.clock.fire(ctx, f.id)
+	f.clock.fire(ctx)
 	parkedUntil = strconv.FormatInt(f.now.Add(loyaltyUnauthorizedPark).UnixMilli(), 10)
 	require.Equal(t, parkedWindow{failures: "0", due: parkedUntil, calls: 2, logs: 1}, observe(), "a repeated park logs nothing new")
 }
@@ -205,7 +205,7 @@ func TestWatchTickTenantAndLeaseFences(t *testing.T) {
 				case "inactive":
 					require.NoError(t, f.client.Do(ctx, f.client.B().Hset().Key("settings:"+sid).FieldValue().FieldValue("active", "0").Build()).Error())
 				case "lease lost":
-					require.NoError(t, f.client.Do(ctx, f.client.B().Set().Key(loyaltyClaimKey(f.id)).Value("different-worker").PxMilliseconds(30000).Build()).Error())
+					require.NoError(t, f.client.Do(ctx, f.client.B().Set().Key(watchtime.TickClaimKey(f.id)).Value("different-worker").PxMilliseconds(30000).Build()).Error())
 				case "new session":
 					require.NoError(t, f.client.Do(ctx, f.client.B().Set().Key(livekey.Key(f.id)).Value("3000").Build()).Error())
 					f.clock.ArmVersioned(ctx, f.id, 3000)
@@ -213,7 +213,7 @@ func TestWatchTickTenantAndLeaseFences(t *testing.T) {
 				encoded, err := codec.Marshal(reply)
 				return &nats.Msg{Data: encoded}, err
 			}
-			f.clock.fire(ctx, f.id)
+			f.clock.fire(ctx)
 			require.Zero(t, f.operations(t), "revoked/expired workers cannot enqueue awards")
 			if scenario == "new session" {
 				require.Equal(t, "1", f.fields(t)["active"])
@@ -237,7 +237,7 @@ func TestWatchTickEmptyPageAndOfflineConfirmation(t *testing.T) {
 				encoded, err := codec.Marshal(reply)
 				return &nats.Msg{Data: encoded}, err
 			}
-			f.clock.fire(context.Background(), f.id)
+			f.clock.fire(context.Background())
 			require.Zero(t, f.operations(t))
 			if live {
 				require.Empty(t, f.fields(t)["window"])
@@ -262,20 +262,20 @@ func TestWatchTickCompletionPreservesCadenceAfterSlowPage(t *testing.T) {
 		encoded, err := codec.Marshal(reply)
 		return &nats.Msg{Data: encoded}, err
 	}
-	f.clock.fire(ctx, f.id)
+	f.clock.fire(ctx)
 	next, err := strconv.ParseInt(f.fields(t)["due"], 10, 64)
 	require.NoError(t, err)
 	require.Equal(t, original+2*watchTickInterval.Milliseconds(), next)
 	require.Greater(t, next, f.now.UnixMilli(), "overdue intervals are skipped rather than backfilled")
 }
 
-func TestWatchBoundedQueueYieldsLargeTenantAfterOnePage(t *testing.T) {
+func TestWatchWorkerYieldsLargeTenantAfterOnePage(t *testing.T) {
 	large := watchFixture(t, 77204)
 	small := watchFixture(t, 77205)
 	ctx := t.Context()
 	large.now = small.now
 	for i, f := range []*loyaltyClockFixture{large, small} {
-		require.NoError(t, f.client.Do(ctx, f.client.B().Zadd().Key(loyaltyDueKey).ScoreMember().ScoreMember(float64(i), strconv.FormatUint(f.id, 10)).Build()).Error())
+		require.NoError(t, f.client.Do(ctx, f.client.B().Zadd().Key(watchtime.DueKey).ScoreMember().ScoreMember(float64(i), strconv.FormatUint(f.id, 10)).Build()).Error())
 	}
 	calls := []string{}
 	large.clock.request = func(_ context.Context, _ string, body []byte) (*nats.Msg, error) {
@@ -294,19 +294,10 @@ func TestWatchBoundedQueueYieldsLargeTenantAfterOnePage(t *testing.T) {
 		b, err := codec.Marshal(reply)
 		return &nats.Msg{Data: b}, err
 	}
-	jobs := make(chan uint64, 1)
-	large.clock.queueDue(ctx, jobs)
-	require.Len(t, jobs, 1, "full bounded queue returns without blocking")
-	first := <-jobs
-	require.Equal(t, large.id, first)
-	large.clock.fire(ctx, first)
-	require.Len(t, calls, 1, "large tenant yields after one page")
+	large.clock.fire(ctx)
+	require.Equal(t, []string{strconv.FormatUint(large.id, 10)}, calls, "large tenant yields after one page")
 	require.Equal(t, "large-next-page", large.fields(t)["cursor"])
-	large.clock.queueDue(ctx, jobs)
-	require.Len(t, jobs, 1)
-	second := <-jobs
-	require.Equal(t, small.id, second, "small tenant remains eligible ahead of large continuation")
-	large.clock.fire(ctx, second)
+	large.clock.fire(ctx)
 	require.Equal(t, []string{strconv.FormatUint(large.id, 10), strconv.FormatUint(small.id, 10)}, calls)
 	require.Empty(t, small.fields(t)["window"])
 	require.NotEmpty(t, large.fields(t)["window"])
@@ -343,16 +334,16 @@ func isScriptCall(verb string) bool {
 func (f *loyaltyClockFixture) clearSchedule(t *testing.T) {
 	t.Helper()
 	ctx := context.Background()
-	require.NoError(t, f.client.Do(ctx, f.client.B().Del().Key(loyaltyScheduleKey(f.id), loyaltyClaimKey(f.id)).Build()).Error())
-	require.NoError(t, f.client.Do(ctx, f.client.B().Zrem().Key(loyaltyDueKey).Member(strconv.FormatUint(f.id, 10)).Build()).Error())
+	require.NoError(t, f.client.Do(ctx, f.client.B().Del().Key(watchtime.ScheduleKey(f.id), watchtime.TickClaimKey(f.id)).Build()).Error())
+	require.NoError(t, f.client.Do(ctx, f.client.B().Zrem().Key(watchtime.DueKey).Member(strconv.FormatUint(f.id, 10)).Build()).Error())
 }
 func (f *loyaltyClockFixture) requireUnscheduled(t *testing.T) {
 	t.Helper()
 	ctx := context.Background()
-	n, err := f.client.Do(ctx, f.client.B().Exists().Key(loyaltyScheduleKey(f.id)).Build()).AsInt64()
+	n, err := f.client.Do(ctx, f.client.B().Exists().Key(watchtime.ScheduleKey(f.id)).Build()).AsInt64()
 	require.NoError(t, err)
 	require.Zero(t, n, "denied arm must not create an active schedule")
-	err = f.client.Do(ctx, f.client.B().Zscore().Key(loyaltyDueKey).Member(strconv.FormatUint(f.id, 10)).Build()).Error()
+	err = f.client.Do(ctx, f.client.B().Zscore().Key(watchtime.DueKey).Member(strconv.FormatUint(f.id, 10)).Build()).Error()
 	require.True(t, valkey.IsValkeyNil(err), "denied arm must not enter due queue")
 }
 
@@ -451,7 +442,7 @@ func TestWatchTickNewerLiveBetweenAdmissionAndArmIsFenced(t *testing.T) {
 			f := watchFixture(t, 77124)
 			ctx := context.Background()
 			f.clearSchedule(t)
-			require.NoError(t, f.client.Do(ctx, f.client.B().Set().Key(loyaltyClaimKey(f.id)).Value("existing-claim").Build()).Error())
+			require.NoError(t, f.client.Do(ctx, f.client.B().Set().Key(watchtime.TickClaimKey(f.id)).Value("existing-claim").Build()).Error())
 			f.clock.client = &interceptLoyaltyArm{Client: f.client, before: func() {
 				n, err := setLiveScript.Exec(ctx, f.client, []string{livekey.Key(f.id), livekey.VerKey(f.id)}, []string{"5000", "3600", "172800"}).AsInt64()
 				require.NoError(t, err)
@@ -463,7 +454,7 @@ func TestWatchTickNewerLiveBetweenAdmissionAndArmIsFenced(t *testing.T) {
 				f.clock.Arm(ctx, f.id)
 			}
 			f.requireUnscheduled(t)
-			claim, err := f.client.Do(ctx, f.client.B().Get().Key(loyaltyClaimKey(f.id)).Build()).ToString()
+			claim, err := f.client.Do(ctx, f.client.B().Get().Key(watchtime.TickClaimKey(f.id)).Build()).ToString()
 			require.NoError(t, err)
 			require.Equal(t, "existing-claim", claim)
 			f.clock.Arm(ctx, f.id)
@@ -471,7 +462,7 @@ func TestWatchTickNewerLiveBetweenAdmissionAndArmIsFenced(t *testing.T) {
 			require.Equal(t, "1", fields["active"])
 			require.Equal(t, "5000", fields["version"])
 			require.Equal(t, "5000", fields["live_session"])
-			score, err := f.client.Do(ctx, f.client.B().Zscore().Key(loyaltyDueKey).Member(strconv.FormatUint(f.id, 10)).Build()).ToString()
+			score, err := f.client.Do(ctx, f.client.B().Zscore().Key(watchtime.DueKey).Member(strconv.FormatUint(f.id, 10)).Build()).ToString()
 			require.NoError(t, err)
 			require.Equal(t, fields["due"], score)
 		})

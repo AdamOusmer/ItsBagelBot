@@ -103,7 +103,9 @@
     "offline": "Hors ligne",
     "not_found": "Introuvable",
     "queue_full": "File pleine",
-    "player_refused": "Lecteur refusé"
+    "player_refused": "Lecteur refusé",
+    "blocked": "Chanson bloquée",
+    "banned": "Viewer banni"
   },
   "send": {
     "chat": "Chat",
@@ -143,5 +145,17 @@
     "billing": "Facturation",
     "settings": "Paramètres",
     "access": "Accès"
+  },
+  "overlaySection": {
+    "system": "Intégrés",
+    "custom": "Personnalisés",
+    "tts": "Synthèse vocale"
+  },
+  "overlayKind": {
+    "powered": "Powered by Bagel",
+    "songqueue": "Demandes de musique",
+    "custom": "Personnalisé",
+    "tts": "Synthèse vocale",
+    "pet": "Animal de stream"
   }
 }

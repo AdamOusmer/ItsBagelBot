@@ -5,7 +5,6 @@ package engine
 
 import (
 	"context"
-	"fmt"
 
 	"ItsBagelBot/internal/analytics"
 	catalog "ItsBagelBot/internal/domain/analytics"
@@ -18,24 +17,15 @@ type LoyaltyWallet struct {
 
 func NewLoyaltyWallet(loyalty LoyaltyStore) *LoyaltyWallet { return &LoyaltyWallet{loyalty: loyalty} }
 
-func (w *LoyaltyWallet) Debit(ctx context.Context, broadcasterID uint64, entry DuelStake) (bool, bool, error) {
-	out, err := w.loyalty.BalanceWager(ctx, PointWager{BroadcasterID: broadcasterID, ViewerID: entry.ViewerID, Login: entry.Login, Amount: entry.Stake})
-	if err == nil && out.Applied {
+func (w *LoyaltyWallet) Debit(ctx context.Context, debit PointDebit) (bool, bool, error) {
+	out, err := w.loyalty.BalanceDebit(ctx, debit)
+	if err == nil && out.Spent {
 		w.analytics.AddContext(ctx, catalog.PointsFlows, 1, "duel_stake")
 	}
-	return out.Found, out.Applied, err
+	return out.Balance.ViewerID != "", out.Spent, err
 }
 
-func (w *LoyaltyWallet) Credit(ctx context.Context, broadcasterID uint64, entry DuelStake) (int64, error) {
-	if entry.Stake <= 0 {
-		return 0, nil
-	}
-	bal, found, err := w.loyalty.BalanceAdjustViewer(ctx, BalanceAdjustment{BroadcasterID: broadcasterID, ViewerID: entry.ViewerID, ViewerLogin: entry.Login, Value: entry.Stake})
-	if err != nil {
-		return 0, err
-	}
-	if !found {
-		return 0, fmt.Errorf("duel: credit target %q unseen by loyalty (bal %+v)", entry.Login, bal)
-	}
-	return bal.Points, nil
+func (w *LoyaltyWallet) Credit(ctx context.Context, credit PointCredit) (int64, error) {
+	out, err := w.loyalty.BalanceCredit(ctx, credit)
+	return out.Balance.Points, err
 }

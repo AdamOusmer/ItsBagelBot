@@ -8,26 +8,27 @@ import (
 	"time"
 
 	"ItsBagelBot/app/db/users/repository"
+	giveaways "ItsBagelBot/internal/domain/rpc/giveaways"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"ItsBagelBot/pkg/bus"
 )
 
-func SubscribeGiveaways(w Wiring, prefix string) error {
+func SubscribeGiveaways(w Wiring) error {
 	rpc := giveawayRPC{w: w}
 	budgeted := w.Within(giveawayBudget)
-	if err := bus.Serve(budgeted, prefix+".pool", rpc.pool); err != nil {
+	if err := bus.Serve(budgeted, giveaways.UsersPoolSubject, rpc.pool); err != nil {
 		return err
 	}
-	if err := bus.Serve(budgeted, prefix+".coverage", rpc.coverage); err != nil {
+	if err := bus.Serve(budgeted, giveaways.UsersCoverageSubject, rpc.coverage); err != nil {
 		return err
 	}
-	if err := bus.Serve(budgeted, prefix+".prepare", rpc.prepare); err != nil {
+	if err := bus.Serve(budgeted, giveaways.UsersPrepareSubject, rpc.prepare); err != nil {
 		return err
 	}
-	if err := bus.Serve(budgeted, prefix+".commit", rpc.commit); err != nil {
+	if err := bus.Serve(budgeted, giveaways.UsersCommitSubject, rpc.commit); err != nil {
 		return err
 	}
-	return bus.Serve(budgeted, prefix+".cancel", rpc.cancel)
+	return bus.Serve(budgeted, giveaways.UsersCancelSubject, rpc.cancel)
 }
 
 type giveawayRPC struct {
@@ -37,7 +38,7 @@ type giveawayRPC struct {
 func (g giveawayRPC) pool(ctx context.Context, req usersrpc.GiveawayPoolRequest) usersrpc.GiveawayPoolReply {
 	snapshot, err := g.w.Repo.GiveawayPoolSnapshot(ctx, req.CreatedBefore)
 	if err != nil {
-		return usersrpc.GiveawayPoolReply{Error: err.Error()}
+		return usersrpc.GiveawayPoolReply{Refusal: refusal(err)}
 	}
 	return usersrpc.GiveawayPoolReply{Candidates: snapshot.Candidates, Excluded: snapshot.Excluded, SnapshotAt: snapshot.SnapshotAt,
 		RuleVersion: snapshot.RuleVersion, Counts: giveawayCounts(snapshot.Counts)}
@@ -52,7 +53,11 @@ func giveawayCounts(c repository.GiveawayPoolCounts) usersrpc.GiveawayPoolCounts
 func (g giveawayRPC) coverage(ctx context.Context, req usersrpc.GiveawayCoverageRequest) usersrpc.GiveawayCoverageReply {
 	id, err := bus.UserID(req.UserID)
 	if err != nil {
-		return usersrpc.GiveawayCoverageReply{Error: err.Error()}
+		return usersrpc.GiveawayCoverageReply{Refusal: refusal(err)}
+	}
+	erased, err := g.erasedSince(ctx, id, req.ErasedSince)
+	if err != nil || erased {
+		return usersrpc.GiveawayCoverageReply{Erased: erased, Refusal: refusal(err)}
 	}
 	now := req.Now
 	if now.IsZero() {
@@ -60,15 +65,22 @@ func (g giveawayRPC) coverage(ctx context.Context, req usersrpc.GiveawayCoverage
 	}
 	view, err := g.w.Repo.PremiumCoverage(ctx, id, now)
 	if err != nil {
-		return usersrpc.GiveawayCoverageReply{Error: err.Error()}
+		return usersrpc.GiveawayCoverageReply{Refusal: refusal(err)}
 	}
 	return usersrpc.GiveawayCoverageReply{Coverage: &view}
+}
+
+func (g giveawayRPC) erasedSince(ctx context.Context, id uint64, since time.Time) (bool, error) {
+	if since.IsZero() {
+		return false, nil
+	}
+	return g.w.Repo.ErasedSince(ctx, id, since)
 }
 
 func (g giveawayRPC) prepare(ctx context.Context, req usersrpc.PreparePremiumGrantRequest) usersrpc.PreparePremiumGrantReply {
 	grant, err := g.w.Repo.PreparePremiumGrant(ctx, req)
 	if err != nil {
-		return usersrpc.PreparePremiumGrantReply{Error: err.Error()}
+		return usersrpc.PreparePremiumGrantReply{Refusal: refusal(err)}
 	}
 	return usersrpc.PreparePremiumGrantReply{Grant: &grant}
 }
@@ -76,18 +88,11 @@ func (g giveawayRPC) prepare(ctx context.Context, req usersrpc.PreparePremiumGra
 func (g giveawayRPC) commit(ctx context.Context, req usersrpc.CommitPremiumGrantRequest) usersrpc.CommitPremiumGrantReply {
 	grant, err := g.w.Repo.CommitPremiumGrant(ctx, req)
 	if err != nil {
-		return usersrpc.CommitPremiumGrantReply{Error: err.Error()}
+		return usersrpc.CommitPremiumGrantReply{Refusal: refusal(err)}
 	}
 	return usersrpc.CommitPremiumGrantReply{Grant: &grant}
 }
 
 func (g giveawayRPC) cancel(ctx context.Context, req usersrpc.CommitPremiumGrantRequest) usersrpc.GiveawayCancelReply {
-	return usersrpc.GiveawayCancelReply{Error: errorText(g.w.Repo.CancelPremiumGrant(ctx, req))}
-}
-
-func errorText(err error) string {
-	if err == nil {
-		return ""
-	}
-	return err.Error()
+	return usersrpc.GiveawayCancelReply{Refusal: refusal(g.w.Repo.CancelPremiumGrant(ctx, req))}
 }

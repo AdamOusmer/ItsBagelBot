@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
   import '@bagel/kit/styles/ui-console.css';
   import { getI18n } from '@bagel/kit';
   import { page } from '$app/state';
@@ -68,7 +69,7 @@
 
       <AlertBanner tone="warning" role="note">{t('oauthDesktop.onlyIfYouStarted')}</AlertBanner>
 
-      <div class="oauth-desktop-actions">
+      <Cluster gap={2} justify="end">
         <form method="POST" action={actionUrl('cancel')}>
           {@render hiddenFields()}
           <Button type="submit" variant="ghost">{t('oauthDesktop.cancel')}</Button>
@@ -77,7 +78,7 @@
           {@render hiddenFields()}
           <Button type="submit" variant="primary">{t('oauthDesktop.approve')}</Button>
         </form>
-      </div>
+      </Cluster>
     </Card>
   {/if}
 </section>
@@ -122,11 +123,4 @@
     margin: 0;
   }
 
-  .oauth-desktop-actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
 </style>

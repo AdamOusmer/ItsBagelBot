@@ -8,7 +8,7 @@ import (
 
 	"go.laravel.com/web"
 
-	"ItsBagelBot/web/dashboard/platform/fabric"
+	"ItsBagelBot/web/console/platform/fabric"
 )
 
 var invalidate = web.Event{Name: "invalidate", Data: "1"}

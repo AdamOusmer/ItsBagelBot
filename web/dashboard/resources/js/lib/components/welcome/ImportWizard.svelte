@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
   import { SITE_LOGO } from '@bagel/kit/site-links';
   import { onMount, tick, untrack } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
@@ -10,6 +11,7 @@
   import Brand from '@bagel/ui/svelte/Brand.svelte';
   import SetupStage from '@bagel/ui/svelte/SetupStage.svelte';
   import VisuallyHidden from '@bagel/ui/svelte/VisuallyHidden.svelte';
+  import WelcomeScenery from './WelcomeScenery.svelte';
   import Completion from '#lib/components/welcome/Completion.svelte';
   import ImportAlert from '#lib/import/ImportAlert.svelte';
   import ImportFailed from '#lib/import/ImportFailed.svelte';
@@ -23,6 +25,7 @@
   import ImportSourcePicker from '#lib/import/ImportSourcePicker.svelte';
   import ImportSteps from '#lib/import/ImportSteps.svelte';
   import { normalizeName } from '@bagel/kit/importer/validate';
+  import type { BoardId } from '#lib/board-storage';
   import { ImportSession, type ImportTranslate } from '#lib/import/session.svelte';
   import {
     clearSnapshot,
@@ -56,7 +59,7 @@
   } from '@bagel/kit/importer/strategy';
   import type { ImportSource, MessageKey } from '@bagel/kit';
 
-  let { onback, onexit, locale }: { onback: (welcomeStep: number) => void; onexit: (to: string) => void; locale: Locale } = $props();
+  let { board, onback, onexit, locale }: { board: BoardId; onback: (welcomeStep: number) => void; onexit: (to: string) => void; locale: Locale } = $props();
   const t = (key: MessageKey, params?: Record<string, string | number>) => translate(locale, key, params);
   const importText: ImportTranslate = (text, params) => t(`import.${text}`, params);
   const rowText = { cannotImport: (m: string) => t('import.cannotImport', { m }), alreadyExists: () => t('import.alreadyExists') };
@@ -80,7 +83,7 @@
 
   const session = new ImportSession();
   session.configure({ t: importText, isConnected: () => sourceConnected, onPosting: () => play('entrance') });
-  const resumed = retainedSnapshot();
+  const resumed = untrack(() => retainedSnapshot(board));
   if (resumed) session.restore(resumed);
   applyDeepLink();
 
@@ -238,17 +241,17 @@
     session.source;
     session.previewResult;
     session.commitResult;
-    if (hydrated) untrack(() => saveSnapshot(session.snapshot()));
+    if (hydrated) untrack(() => saveSnapshot(board, session.snapshot()));
   });
 
   $effect(() => {
     const snap = { selected: session.selected, overwrite: session.overwrite };
-    if (hydrated) saveSelection(snap);
+    if (hydrated) saveSelection(board, snap);
   });
 
   onMount(() => {
     if (!resumed) {
-      const saved = loadSnapshot(ORDER);
+      const saved = loadSnapshot(board, ORDER);
       if (saved) session.restore(saved);
       applyDeepLink();
     }
@@ -256,7 +259,7 @@
     hydrated = true;
     return () => {
       if (reactionTimer) clearTimeout(reactionTimer);
-      if (!finished) retainSnapshot(session.snapshot());
+      if (!finished) retainSnapshot(board, session.snapshot());
     };
   });
 
@@ -352,7 +355,7 @@
   async function afterCompletion() {
     if (!(await finishSaved)) return;
     finished = true;
-    clearSnapshot();
+    clearSnapshot(board);
     onexit(finishDestination);
   }
 
@@ -377,9 +380,10 @@
   class="welcome-import"
   orbs={false}
 >
+  {#snippet backdrop()}<WelcomeScenery />{/snippet}
   {#snippet start()}<Brand title="ItsBagelBot" sub={t('common.console')} logoSrc={SITE_LOGO.standard} logoAlt="" size="md" />{/snippet}
   {#snippet art()}
-    <Bolota name={page.data.name ?? 'ItsBagelBot'} size={240} active follow cycle={false} {expression} {sequence} {sequenceKey} sequenceFor={1000} sequenceHold={200} />
+    <Bolota name={page.data.name ?? 'ItsBagelBot'} size={240} active cycle={false} {expression} {sequence} {sequenceKey} sequenceFor={1000} sequenceHold={200} />
   {/snippet}
     <div class="flow">
   {#key step}
@@ -452,14 +456,14 @@
       <div class="step-title"><Heading level={6} as="h2">{unnumbered(t('import.reviewTitle'))}</Heading></div>
       <div class="hint"><Text size="sm" tone="muted">{reviewHint}</Text></div>
 
-      <div class="review-bar">
+      <Cluster gap={2}>
         {#each session.statChips as c (c)}<Tag tone="quiet">{c}</Tag>{/each}
         <span class="review-spacer"></span>
         <span class="review-select">
           <Button type="button" variant="ghost" size="sm" onclick={() => session.setAll(true)}>{t('import.selectAll')}</Button>
           <Button type="button" variant="ghost" size="sm" onclick={() => session.setAll(false)}>{t('import.selectNone')}</Button>
         </span>
-      </div>
+      </Cluster>
     </Card>
     {:else}
       <div class="category-head">
@@ -621,10 +625,8 @@
 
 <style>
   .category-head {
-    padding: 26px 30px;
-    border-radius: var(--bb-radius-md);
-    background: var(--bb-elev-1);
-    box-shadow: var(--bb-depth-1);
+    padding-block: clamp(8px, 2svh, 22px);
+    border-bottom: 1px solid rgba(var(--bb-white-rgb), .1);
   }
   .category-title { margin-bottom: 12px; }
   .category-actions {
@@ -690,12 +692,6 @@
     margin-bottom: 16px;
   }
 
-  .review-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-items: center;
-  }
   .review-spacer {
     flex: 1;
   }
@@ -721,7 +717,7 @@
     .actions { margin-top: 12px; }
     .hint { margin-bottom: 8px; }
     .done-seal { margin-bottom: 6px; }
-    .category-head { padding: 16px 18px; }
+    .category-head { padding-block: 8px; }
     .category-title { margin-bottom: 6px; }
     .category-actions {
       position: sticky;

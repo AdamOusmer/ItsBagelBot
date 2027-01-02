@@ -5,14 +5,17 @@ package projection
 
 import (
 	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"ItsBagelBot/internal/domain/invalidate"
 	"ItsBagelBot/internal/testnats"
 	"ItsBagelBot/internal/valkeytest"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/codec"
 
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
@@ -41,7 +44,7 @@ func newTestStore(t *testing.T) (*Store, *fakeValkey) {
 	return NewStore(f.Client()), f
 }
 
-type evictFunc func(scope string, userID uint64, keys ...string)
+type evictFunc func(scope invalidate.Scope, userID uint64, keys ...string)
 
 func invalidatedClient(t *testing.T, store *Store) (*Client, evictFunc) {
 	t.Helper()
@@ -53,19 +56,11 @@ func invalidatedClient(t *testing.T, store *Store) (*Client, evictFunc) {
 		Subjects: Subjects{Users: unanswered, Modules: unanswered, Commands: unanswered, Fetches: unanswered},
 	})
 	t.Cleanup(c.Close)
-	return c, func(scope string, userID uint64, keys ...string) {
+	return c, func(scope invalidate.Scope, userID uint64, keys ...string) {
 		t.Helper()
 		h.Publish(scope, userID, keys...)
 		require.NoError(t, nc.Flush())
 	}
-}
-
-func (f *fakeValkey) failHGET(field string) {
-	if field == "" {
-		f.Heal("HGET")
-		return
-	}
-	f.Fail(valkeytest.Failure{Cmd: "HGET", Message: "SIMULATED transient read failure", Match: func(a valkeytest.Args) bool { return a[1] == field }})
 }
 
 func (f *fakeValkey) seed(key string, kv fakeField) {
@@ -83,6 +78,13 @@ func (f *fakeValkey) hash(key string) fakeHash {
 	return out
 }
 
+func isSnapshotField(name string, extra []string) bool {
+	if strings.HasPrefix(name, moduleFieldPrefix) {
+		return true
+	}
+	return name == modulesMarkerField || slices.Contains(extra, name)
+}
+
 func execEVALRO(s *valkeytest.Server, args valkeytest.Args) valkeytest.Reply {
 	if !strings.Contains(args[0], "module-only settings snapshot") {
 		return valkeytest.Err("unsupported read-only script")
@@ -91,7 +93,7 @@ func execEVALRO(s *valkeytest.Server, args valkeytest.Args) valkeytest.Reply {
 	flat := []string{}
 	if s.Alive(key) {
 		for name, value := range s.Hashes[key] {
-			if name == modulesMarkerField || strings.HasPrefix(name, moduleFieldPrefix) {
+			if isSnapshotField(name, args[3:]) {
 				flat = append(flat, name, value)
 			}
 		}
@@ -116,18 +118,53 @@ func execEVAL(s *valkeytest.Server, args valkeytest.Args) valkeytest.Reply {
 	if strings.Contains(script, "module hydration revision seed") {
 		return execModuleHydrationSeed(s, keys, argv)
 	}
+	if strings.Contains(script, "cjson.decode(current).revision") {
+		return execRevisionedRow(s, keys[0], argv)
+	}
 	if !strings.Contains(script, "HKEYS") || !strings.Contains(script, "HDEL") {
 		return valkeytest.Err("unsupported script in fake")
 	}
 	return valkeytest.Int(deleteByPrefixes(s, keys[0], argv))
 }
 
-func execUserAdmissionWrite(s *valkeytest.Server, keys, argv valkeytest.Args) valkeytest.Reply {
-	if !userAdmissionWriteAllowed(s, keys[1], argv) {
+func execRevisionedRow(s *valkeytest.Server, key string, argv valkeytest.Args) valkeytest.Reply {
+	current, known := s.Hashes[key][argv[0]]
+	if known && !revisionedRowReplaces(current, argv) {
 		return valkeytest.Int(0)
 	}
-	applyUserAdmissionWrite(s, keys[0], keys[1], argv)
+	if s.Hashes[key] == nil {
+		s.Hashes[key] = fakeHash{}
+	}
+	s.Hashes[key][argv[0]] = argv[1]
 	return valkeytest.Int(1)
+}
+
+func revisionedRowReplaces(current string, argv valkeytest.Args) bool {
+	if current == "" || argv[1] == "" {
+		return current != ""
+	}
+	var row struct {
+		Revision int `json:"revision"`
+	}
+	if codec.Unmarshal([]byte(current), &row) != nil {
+		return false
+	}
+	return row.Revision <= argv.Int(2)
+}
+
+func execUserAdmissionWrite(s *valkeytest.Server, keys, argv valkeytest.Args) valkeytest.Reply {
+	if !userAdmissionWriteAllowed(s, keys[1], argv) {
+		return valkeytest.Array(nil)
+	}
+	applyUserAdmissionWrite(s, keys[0], keys[1], argv)
+	settings := s.Hashes[keys[0]]
+	var cold int64
+	missing := settings[argv[15]] != "1" || settings[argv[16]] != "1"
+	eligible := argv[9] == "1" && argv[8] != "null"
+	if eligible && missing {
+		cold = 1
+	}
+	return valkeytest.Array([]valkeytest.Reply{valkeytest.Int(0), valkeytest.Int(cold)})
 }
 
 func userAdmissionWriteAllowed(s *valkeytest.Server, admission string, argv valkeytest.Args) bool {

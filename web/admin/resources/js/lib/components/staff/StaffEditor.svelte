@@ -2,8 +2,8 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
+  import Collapse from '@bagel/ui/svelte/Collapse.svelte';
   import { enhance, type SubmitFunction } from '$app/forms';
-  import '@bagel/ui/styles/elements/collapse.css';
   import Input from '@bagel/ui/svelte/Input.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
   import Select from '@bagel/ui/svelte/Select.svelte';
@@ -67,19 +67,22 @@
         <input type="hidden" name="user_id" value={draft.userId} />
         <input type="hidden" name="login" value={draft.login} />
         <input type="hidden" name="display_name" value={draft.displayName} />
-        <Cluster gap={3} nowrap>
-          <Bolota name={member.display_name || member.login} size={40} active cycle={false} />
-          <div class="identity">
-            <Heading level={2} variant="title" id="staff-member-name" tabindex={-1}>{member.display_name || member.login}</Heading>
-            <Text as="div" size="xs" mono tone="muted" truncate>
-              {t('admin.staff.rowMeta', { login: member.login, id: String(member.id) })}
-            </Text>
-            <Text as="div" size="xs" tone="muted">
-              {t('admin.staff.added', { date: dateFormat.format(new Date(member.created_at)) })}
-            </Text>
-          </div>
-        </Cluster>
+        <div style="container-type: inline-size">
+          <Cluster gap={3} nowrap>
+            <Bolota name={member.display_name || member.login} size={40} active cycle={false} />
+            <div class="identity">
+              <Heading level={2} variant="title" id="staff-member-name" tabindex={-1}>{member.display_name || member.login}</Heading>
+              <Text as="div" size="xs" mono tone="muted" truncate>
+                {t('admin.staff.rowMeta', { login: member.login, id: String(member.id) })}
+              </Text>
+              <Text as="div" size="xs" tone="muted">
+                {t('admin.staff.added', { date: dateFormat.format(new Date(member.created_at)) })}
+              </Text>
+            </div>
+          </Cluster>
+        </div>
       {:else}
+        <input type="hidden" name="restore" value="true" />
         <Field label={t('admin.staff.fieldUserId')} fit>
           <Input id="staff-user-id" name="user_id" fill mono inputmode="numeric" pattern="[0-9]+" required
             placeholder={t('admin.staff.fieldUserIdPlaceholder')} bind:value={draft.userId} disabled={busy} />
@@ -102,20 +105,20 @@
               (value) => (draft = { ...draft, role: value as AdminRole })} />
         </Field>
         {#if member}
-          <div class="bb-collapse" style="--bb-collapse-gap: var(--bb-space-1)" class:is-open={!canEditRole} aria-hidden={canEditRole} inert={canEditRole} id="staff-role-hint">
+          <Collapse open={!canEditRole} id="staff-role-hint" gap="var(--bb-space-1)">
             <div>
               <div class="role-hint bb-fit-box">
                 <Text as="span" size="xs" tone="muted"><bb-fit><span data-fit>{t('admin.staff.roleRestricted')}</span></bb-fit></Text>
               </div>
             </div>
-          </div>
+          </Collapse>
         {/if}
       </Stack>
 
       {#if member}
         <Stack as="section" gap={2} aria-labelledby="staff-access-title">
           <Cluster justify="between" nowrap>
-            <Heading id="staff-access-title" level={3} variant="label">{t('admin.staff.activeLabel')}</Heading>
+            <Heading id="staff-access-title" level={6} as="h3" variant="title">{t('admin.staff.activeLabel')}</Heading>
             <Switch
               bind:checked={() => member?.active ?? false, onAccess}
               label={t('admin.staff.activeLabel')}

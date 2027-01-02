@@ -53,7 +53,7 @@ defmodule Ingress.Twitch.Api do
   def create_conduit(shard_count) do
     with {:ok, %{"data" => [%{"id" => id} | _]}} <-
            request(:post, "/eventsub/conduits", %{shard_count: shard_count}) do
-      Logger.info("created conduit #{id} with #{shard_count} shards")
+      Logger.info("created conduit with #{shard_count} shards")
       {:ok, id}
     end
   end
@@ -61,7 +61,7 @@ defmodule Ingress.Twitch.Api do
   def update_conduit(conduit_id, shard_count) do
     with {:ok, _} <-
            request(:patch, "/eventsub/conduits", %{id: conduit_id, shard_count: shard_count}) do
-      Logger.info("resized conduit #{conduit_id} to #{shard_count} shards")
+      Logger.info("resized conduit to #{shard_count} shards")
       :ok
     end
   end

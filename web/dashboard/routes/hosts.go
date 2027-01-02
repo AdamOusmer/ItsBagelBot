@@ -9,7 +9,7 @@ import (
 	"go.laravel.com/config"
 	lmiddleware "go.laravel.com/middleware"
 
-	"ItsBagelBot/web/dashboard/kit"
+	"ItsBagelBot/web/console/kit"
 )
 
 func TrustHosts(cfg *config.Config) lmiddleware.TrustHosts {

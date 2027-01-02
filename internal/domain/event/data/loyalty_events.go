@@ -16,9 +16,41 @@ const (
 // Changing CounterPartitions reroutes channels between ordered lanes: drain every partition first.
 const CounterPartitions = 8
 
+var (
+	counterSubjects    = partitionSubjects(SubjectLoyaltyCounters)
+	commandUseSubjects = partitionSubjects(SubjectCommandUsed)
+	earnedSubjects     = partitionSubjects(SubjectLoyaltyEarned)
+)
+
 func CounterSubject(userID uint64) string {
-	return SubjectLoyaltyCounters + "." + strconv.FormatUint(userID%CounterPartitions, 10)
+	return counterSubjects[userID%CounterPartitions]
 }
+
+func CommandUseSubject(userID uint64) string {
+	return commandUseSubjects[userID%CounterPartitions]
+}
+
+func EarnedSubject(userID uint64) string {
+	return earnedSubjects[userID%CounterPartitions]
+}
+
+func partitionSubjects(prefix string) [CounterPartitions]string {
+	var subjects [CounterPartitions]string
+	for i := range subjects {
+		subjects[i] = prefix + "." + strconv.Itoa(i)
+	}
+	return subjects
+}
+
+func Partitions(subject func(uint64) string) []string {
+	subjects := make([]string, CounterPartitions)
+	for i := range subjects {
+		subjects[i] = subject(uint64(i))
+	}
+	return subjects
+}
+
+type CounterScope string
 
 const (
 	CounterScopeBot           = "bot"
@@ -28,6 +60,22 @@ const (
 	CounterScopeViewerCommand = "viewer_command"
 )
 
+func (s CounterScope) ViewerScoped() bool {
+	return s == CounterScopeViewer || s == CounterScopeViewerCommand
+}
+
+func (s CounterScope) CommandScoped() bool {
+	return s == CounterScopeCommand || s == CounterScopeViewerCommand
+}
+
+func (s CounterScope) HasEntries() bool {
+	return s.ViewerScoped() || s.CommandScoped()
+}
+
+func (s CounterScope) ChannelOwned() bool {
+	return s == CounterScopeChannel || s.HasEntries()
+}
+
 const (
 	CounterMessagesProcessed = "messages_processed"
 	CounterEventsProcessed   = "events_processed"
@@ -36,6 +84,8 @@ const (
 const (
 	CounterCommandsAnswered = "commands_answered"
 	CounterModActionsTaken  = "mod_actions"
+	CounterRewardsRedeemed  = "bagel_rewards_redeemed"
+	CounterPointsRedeemed   = "bagel_points_redeemed"
 )
 
 const (
@@ -50,6 +100,8 @@ var systemCounterNames = []string{
 	CounterEventsProcessed,
 	CounterCommandsAnswered,
 	CounterModActionsTaken,
+	CounterRewardsRedeemed,
+	CounterPointsRedeemed,
 }
 
 func SystemCounter(name string) bool {
@@ -76,12 +128,12 @@ type LoyaltyEarnEntry struct {
 	WatchSeconds uint64 `json:"watch_seconds,omitempty"`
 }
 
-// BatchID is stable across uncertain publish retries; old deliveries fall back
-// to their broker message UUID. SQL receipts have no expiry.
 type LoyaltyEarnedDTO struct {
-	BatchID string             `json:"batch_id,omitempty"`
-	UserID  uint64             `json:"user_id"`
-	Entries []LoyaltyEarnEntry `json:"entries"`
+	AccountCreatedAt int64              `json:"account_created_at,omitempty"`
+	StoredAt         int64              `json:"-"`
+	BatchID          string             `json:"batch_id,omitempty"`
+	UserID           uint64             `json:"user_id"`
+	Entries          []LoyaltyEarnEntry `json:"entries"`
 }
 
 type CounterBumpEntry struct {
@@ -95,9 +147,10 @@ type CounterBumpEntry struct {
 }
 
 type CounterBumpedDTO struct {
-	BatchID string             `json:"batch_id,omitempty"`
-	UserID  uint64             `json:"user_id"`
-	Bumps   []CounterBumpEntry `json:"bumps"`
+	BatchID  string             `json:"batch_id,omitempty"`
+	UserID   uint64             `json:"user_id"`
+	Bumps    []CounterBumpEntry `json:"bumps"`
+	Channels []CounterChannel   `json:"channels,omitempty"`
 }
 
 // WatchAwardDTO is immutable, admission-fenced work accepted into the Valkey

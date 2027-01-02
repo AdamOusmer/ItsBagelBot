@@ -31,7 +31,7 @@ func streamConfig(spec StreamSpec) jsapi.StreamConfig {
 		Retention:         jsapi.RetentionPolicy(spec.Retention),
 		Discard:           jsapi.DiscardPolicy(spec.Discard),
 		MaxAge:            spec.MaxAge,
-		MaxBytes:          spec.MaxBytes,
+		MaxBytes:          streamBytes(spec.MaxBytes),
 		MaxMsgsPerSubject: spec.MaxMsgsPer,
 		Replicas:          spec.Replicas,
 		Duplicates:        duplicateWindow,

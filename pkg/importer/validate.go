@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	"ItsBagelBot/internal/utils"
 	"ItsBagelBot/pkg/tmpl"
 )
 
@@ -34,7 +35,6 @@ const (
 	CodeTriggerInvalid         = "trigger_invalid"
 	CodeQuoteTextInvalid       = "quote_text_invalid"
 	CodeQuoteDateInvalid       = "quote_date_invalid"
-	CodeAutomodTermsTooMany    = "automod_terms_too_many"
 	CodeModuleReadFailed       = "module_read_failed"
 	CodeWriteFailed            = "write_failed"
 	CodeCommandTooMany         = "command_too_many"
@@ -45,7 +45,6 @@ const (
 	MaxResponseLines           = 5
 	MaxCooldownSeconds         = 86400
 	MinTimerIntervalSeconds    = 30
-	MaxAutomodTerms            = 200
 	maxQuoteTextLen            = 450
 	maxCommandNameLen          = 64
 	maxCommandAliases          = 25
@@ -73,17 +72,6 @@ func ClampCooldown(seconds float64) float64 {
 	return min(seconds, MaxCooldownSeconds)
 }
 
-func truncateBytes(s string, limit int) string {
-	if len(s) <= limit {
-		return s
-	}
-	cut := limit
-	for cut > 0 && s[cut]&0xc0 == 0x80 {
-		cut--
-	}
-	return s[:cut]
-}
-
 var lineBreaks = strings.NewReplacer("\r\n", "\n", "\r", "\n")
 
 func CanonicalizeResponse(raw string, itemIndex int) ([]string, []Diagnostic) {
@@ -108,7 +96,7 @@ func chatLine(piece string, itemIndex int, diags *[]Diagnostic) (string, bool) {
 		return "", false
 	}
 	if len(line) > MaxResponseLineBytes {
-		cut := truncateBytes(line, MaxResponseLineBytes)
+		cut := utils.TruncateBytes(line, MaxResponseLineBytes)
 		message := fmt.Sprintf("response line cut from %d to %d bytes (Twitch per-message limit)", len(line), len(cut))
 		*diags = append(*diags, WarnDiag(itemIndex, CodeResponseTruncated, message))
 		line = cut

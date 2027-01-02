@@ -66,10 +66,11 @@ function fontFaces(): string {
 }
 
 function tokens(): string {
-  return ui('styles/brand.css').replace(/^@import .*$/m, '');
+  const semantic = ui('styles/semantic.css').replace(/^.*url\(.*$/gm, '');
+  return ui('styles/brand.css').replace('@import "./semantic.css";', semantic);
 }
 
-type BrandColor = 'bb-green-glow' | 'bb-black';
+type BrandColor = 'bb-green-glow' | 'bb-ink';
 
 function brandColor(name: BrandColor): string {
   const value = tokens().match(new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{3,8})\\s*;`))?.[1];
@@ -78,7 +79,7 @@ function brandColor(name: BrandColor): string {
 }
 
 function mascot(): string {
-  const palette = { head: brandColor('bb-green-glow'), eye: brandColor('bb-black') };
+  const palette = { head: brandColor('bb-green-glow'), eye: brandColor('bb-ink') };
   const { inner } = parts(MASCOT.name, { size: MASCOT.size, palette, background: false });
   return `<svg viewBox="0 0 100 100" aria-hidden="true" data-error-bolota="${MASCOT.name}" data-size="${MASCOT.size}" data-head="${palette.head}" data-eye="${palette.eye}"><g data-pose>${inner}</g></svg>`;
 }

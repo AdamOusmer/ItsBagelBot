@@ -5,6 +5,7 @@
   import { fly } from 'svelte/transition';
   import '../styles/elements/page-hero.css';
   import '../styles/elements/setup-step.css';
+  import '../styles/elements/setup-compact.css';
   import { riseLines } from '../lib/line-rise';
   import { bezier } from '../lib/tween';
   import { prefersReducedMotion } from '../lib/motion-query';
@@ -19,6 +20,7 @@
     instant?: boolean;
     deferControls?: boolean;
     hero?: boolean;
+    compact?: boolean;
     heading?: HTMLHeadingElement | null;
     class?: string;
     children?: Snippet;
@@ -33,6 +35,7 @@
     instant = false,
     deferControls = false,
     hero = false,
+    compact = false,
     heading = $bindable(null),
     class: className = '',
     children,
@@ -57,7 +60,7 @@
     if (!still() && heading) return riseLines(heading);
     shown = true;
   });
-  const classes = $derived(['bb-setup-step', hero && 'bb-setup-step--hero', className || null].filter(Boolean).join(' '));
+  const classes = $derived(['bb-setup-step', hero && 'bb-setup-step--hero', compact && 'bb-setup-step--compact', className || null].filter(Boolean).join(' '));
 </script>
 
 <section class={classes} aria-labelledby="{id}-title">

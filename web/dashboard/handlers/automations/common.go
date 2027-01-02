@@ -6,17 +6,16 @@ package automations
 import (
 	"context"
 
-	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
 	"ItsBagelBot/pkg/catalog"
 
-	"ItsBagelBot/web/dashboard/kit"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/middleware"
 	"ItsBagelBot/web/dashboard/platform/actionerrors"
-	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/platform/gate"
-	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -66,20 +65,3 @@ func (a actor) deniedFail() *web.Response {
 }
 
 func loginRedirect() *web.Response { return web.Redirect("/login") }
-
-func moduleLoad(r *web.Request, component string, read func(a actor) (inertia.Props, error), blank func() inertia.Props) *web.Response {
-	cur := session.Current(r)
-	if denied := gate.GateModulePage(cur, catalog.ModAutomations); denied != nil {
-		return denied
-	}
-	a, ok := newActor(r)
-	if !ok {
-		return loginRedirect()
-	}
-	props, err := read(a)
-	if err != nil {
-		props = blank()
-		props["degraded"] = true
-	}
-	return inertia.Render(component, props)
-}

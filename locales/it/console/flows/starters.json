@@ -1,0 +1,7 @@
+{
+  "title": "Ricette iniziali",
+  "open": "Usa questa ricetta",
+  "hug": { "title": "Comando abbraccio", "body": "Manda un abbraccio con !hug.", "message": "{user} dà un grande e caldo abbraccio a {touser}." },
+  "follow": { "title": "Benvenuto ai follower", "body": "Saluta ogni nuovo follower in chat.", "message": "Benvenuto in live, {user}!" },
+  "sub": { "title": "Ringrazia gli abbonati", "body": "Ringrazia ogni nuovo abbonato in chat.", "message": "Grazie per la sub, {user}!" }
+}

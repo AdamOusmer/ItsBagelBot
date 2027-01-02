@@ -4,18 +4,21 @@
 package tmpl
 
 import (
+	"math"
 	"math/rand/v2"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 )
 
-func Dynamic(tok Token) (val string, ok bool) {
+func Dynamic(tok Token) (val string, ok bool) { return DynamicWith(tok, rand.IntN) }
+
+func DynamicWith(tok Token, intN func(n int) int) (val string, ok bool) {
 	switch tok.Name {
 	case dynamicRandom:
-		return randomValue(tok)
+		return randomValue(tok, intN)
 	case dynamicChoice:
-		return choiceValue(tok)
+		return choiceValue(tok, intN)
 	default:
 		return "", false
 	}
@@ -28,9 +31,9 @@ const (
 	randomDefaultMax = 100
 )
 
-func randomValue(tok Token) (string, bool) {
+func randomValue(tok Token, intN func(n int) int) (string, bool) {
 	if !tok.HasPayload {
-		return strconv.Itoa(rand.IntN(randomDefaultMax) + 1), true
+		return strconv.Itoa(intN(randomDefaultMax) + 1), true
 	}
 	rangeText, separator, hasSeparator := strings.Cut(tok.Payload, ":")
 	if hasSeparator && utf8.RuneCountInString(separator) != 1 {
@@ -40,7 +43,7 @@ func randomValue(tok Token) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	value := strconv.Itoa(rand.IntN(high-low+1) + low)
+	value := strconv.Itoa(intN(high-low+1) + low)
 	if hasSeparator {
 		for i := len(value) - 3; i > 0; i -= 3 {
 			value = value[:i] + separator + value[i:]
@@ -62,18 +65,18 @@ func rangeBounds(payload string) (low, high int, ok bool) {
 	if err != nil {
 		return 0, 0, false
 	}
-	if high < low {
+	if high < low || high-low == math.MaxInt {
 		return 0, 0, false
 	}
 	return low, high, true
 }
 
-func choiceValue(tok Token) (string, bool) {
+func choiceValue(tok Token, intN func(n int) int) (string, bool) {
 	if !tok.HasPayload {
 		return "", false
 	}
 	options := strings.Split(tok.Payload, ",")
-	return options[rand.IntN(len(options))], true
+	return options[intN(len(options))], true
 }
 
 func NormalizeName(name string) string {

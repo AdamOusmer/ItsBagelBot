@@ -7,10 +7,12 @@ import (
 	"cmp"
 	"context"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/internal/domain/outgress"
 	"ItsBagelBot/internal/projection"
@@ -77,7 +79,7 @@ func (tc replyCase) envelope() lane.Envelope {
 }
 
 func TestCustomCommandReplies(t *testing.T) {
-	cases := slices.Concat(replyEmissionCases(), replyBatchCases(), replyIdentityCases(), replyArgumentCases(), replyConditionCases())
+	cases := slices.Concat(replyEmissionCases(), replyBatchCases(), replyIdentityCases(), replyArgumentCases(), replyNestedCases(), replyConditionCases())
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			got := replies(t, customPipeline(tc.response, "everyone"), tc.envelope())
@@ -120,6 +122,12 @@ func replyEmissionCases() []replyCase {
 			msgID:    "event-message-1",
 			batch:    true,
 			want:     []module.Output{chatLine("first alice"), chatLine("second line"), announceLine("third")},
+		},
+		{
+			name:     "each long line of a multi-line reply is cut to its own limit",
+			response: strings.Repeat("a", 501) + "\n/announce " + strings.Repeat("é", 501),
+			batch:    true,
+			want:     []module.Output{chatLine(strings.Repeat("a", 500)), announceLine(strings.Repeat("é", 500))},
 		},
 	}
 }
@@ -258,6 +266,30 @@ func replyArgumentCases() []replyCase {
 			want:     []module.Output{chatLine("hey me is a cat")},
 		},
 		{
+			name:     "a word behind a blank word and a slash stays chat",
+			response: "{1}/{2} is the score",
+			line:     "!so / pin",
+			want:     []module.Output{chatLine("pin is the score")},
+		},
+		{
+			name:     "a word behind a missing word and a slash stays chat",
+			response: "{2}/{1} is the score",
+			line:     "!so pin",
+			want:     []module.Output{chatLine("pin is the score")},
+		},
+		{
+			name:     "the rest behind a blank target and a slash stays chat",
+			response: "{touser}/{2:}",
+			line:     "!so @ announce hi",
+			want:     []module.Output{chatLine("announce hi")},
+		},
+		{
+			name:     "a number behind a blank word keeps the slash",
+			response: "{1}/{2} is the score",
+			line:     "!so / 8",
+			want:     []module.Output{chatLine("/8 is the score")},
+		},
+		{
 			name:     "a condition on a named viewer picks the then branch",
 			response: "{if:touser:hi there:hi nobody}",
 			line:     "!so bob",
@@ -267,6 +299,45 @@ func replyArgumentCases() []replyCase {
 			name:     "a condition on a missing word picks the else branch",
 			response: "{if:4:word four:no fourth word}",
 			want:     []module.Output{chatLine("no fourth word")},
+		},
+	}
+}
+
+func replyNestedCases() []replyCase {
+	return []replyCase{
+		{
+			name:     "viewer options never mint a command",
+			response: "{choice:{args}}",
+			line:     "!so |/announce hi,/announce hi",
+			want:     []module.Output{chatLine("announce hi")},
+		},
+		{
+			name:     "a repeated viewer phrase never mints a command",
+			response: "{repeat:{args}}",
+			line:     "!so 2:/announce hi",
+			want:     []module.Output{chatLine("announce hi /announce hi")},
+		},
+		{
+			name:     "a slash behind the target's at sign never mints a command",
+			response: "{touser} hi",
+			line:     "!so /@/announce",
+			want:     []module.Output{chatLine("announce hi")},
+		},
+		{
+			name:     "a viewer address keeps its slashes inside an outer token",
+			response: "{queryescape:{args}}",
+			line:     "!so https://a.b/c, d",
+			want:     []module.Output{chatLine("https%3A%2F%2Fa.b%2Fc%2C+d")},
+		},
+		{
+			name:     "slash options in the reply still route",
+			response: "{choice:/announce go,/announce go}",
+			want:     []module.Output{announceLine("go")},
+		},
+		{
+			name:     "slash options in a branch of the reply still route",
+			response: "{choice:{if:user:/announce go,/announce go:bye}}",
+			want:     []module.Output{announceLine("go")},
 		},
 	}
 }
@@ -315,6 +386,17 @@ func replyConditionCases() []replyCase {
 			want:     []module.Output{chatLine("keep {whatever} intact, dangling {user and {more")},
 		},
 	}
+}
+
+func TestCustomCommandWithUnknownPermissionRefusesViewers(t *testing.T) {
+	pub := &fakePublisher{}
+	reader := fakeReader{
+		cmd:      projection.Command{Name: "raid", Response: "go", IsActive: true, Perm: "owner"},
+		cmdFound: true,
+	}
+
+	require.NoError(t, newPipelineWith(pub, reader).Process(chatMsg(t, "standard", "!raid")))
+	assert.Empty(t, pub.snapshot())
 }
 
 func TestCustomMultiLineBatchSurvivesPublish(t *testing.T) {
@@ -617,13 +699,15 @@ type liveAlways struct{}
 
 func (liveAlways) IsLive(context.Context, uint64) (bool, error) { return true, nil }
 
+func (liveAlways) IsLiveAdmitted(context.Context, uint64) (bool, error) { return true, nil }
+
 func (liveAlways) SetLive(context.Context, uint64, int64) (bool, error) { return true, nil }
 
 func (liveAlways) ClearLive(context.Context, uint64, int64) (bool, error) { return true, nil }
 
 func emitModule(name string, kind module.Kind, text string) module.Module {
 	b := module.NewModule(name, kind)
-	b.On(chatType, func(_ context.Context, c *module.Context, emit module.Emit) error {
+	b.On(eventsub.ChatMessage, func(_ context.Context, c *module.Context, emit module.Emit) error {
 		o := GetOutput()
 		defer PutOutput(o)
 		o.Type = outgress.TypeChat

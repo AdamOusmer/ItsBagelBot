@@ -3,8 +3,12 @@
 package ent
 
 import (
+	"ItsBagelBot/app/db/commands/ent/commandmove"
+	"ItsBagelBot/app/db/commands/ent/commandpublication"
 	"ItsBagelBot/app/db/commands/ent/commands"
 	"ItsBagelBot/app/db/commands/ent/commandusebatch"
+	"ItsBagelBot/app/db/commands/ent/commandwatermark"
+	"ItsBagelBot/app/db/commands/ent/deliveryoffset"
 	"ItsBagelBot/app/db/commands/ent/fetchdefinition"
 	"ItsBagelBot/app/db/commands/ent/fetchkey"
 	"ItsBagelBot/app/db/commands/ent/fetchquota"
@@ -78,12 +82,16 @@ var (
 func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
-			commandusebatch.Table: commandusebatch.ValidColumn,
-			commands.Table:        commands.ValidColumn,
-			fetchdefinition.Table: fetchdefinition.ValidColumn,
-			fetchkey.Table:        fetchkey.ValidColumn,
-			fetchquota.Table:      fetchquota.ValidColumn,
-			migrations.Table:      migrations.ValidColumn,
+			commandmove.Table:        commandmove.ValidColumn,
+			commandpublication.Table: commandpublication.ValidColumn,
+			commandusebatch.Table:    commandusebatch.ValidColumn,
+			commandwatermark.Table:   commandwatermark.ValidColumn,
+			commands.Table:           commands.ValidColumn,
+			deliveryoffset.Table:     deliveryoffset.ValidColumn,
+			fetchdefinition.Table:    fetchdefinition.ValidColumn,
+			fetchkey.Table:           fetchkey.ValidColumn,
+			fetchquota.Table:         fetchquota.ValidColumn,
+			migrations.Table:         migrations.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

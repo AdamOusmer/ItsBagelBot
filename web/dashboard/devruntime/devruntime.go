@@ -6,7 +6,9 @@
 package devruntime
 
 import (
+	"context"
 	"log"
+	"maps"
 	"net"
 	"strings"
 	"time"
@@ -21,12 +23,15 @@ import (
 	lsession "go.laravel.com/session"
 	"go.laravel.com/web"
 
+	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/pkg/logger"
+	"ItsBagelBot/pkg/playqueue"
+	"ItsBagelBot/pkg/songqueue"
 	uitemplates "ItsBagelBot/ui/templates"
 
-	"ItsBagelBot/web/dashboard/kit"
-	bagelsession "ItsBagelBot/web/dashboard/platform/session"
-	"ItsBagelBot/web/dashboard/platform/store"
+	"ItsBagelBot/web/console/kit"
+	bagelsession "ItsBagelBot/web/console/platform/session"
+	"ItsBagelBot/web/console/platform/store"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -37,11 +42,11 @@ const (
 
 var sessions = lsession.NewMemoryStore(bagelsession.TTL)
 
-func Build(env *config.Env, _ *laravel.App) *services.Services {
+func Build(env *config.Env, app *laravel.App) *services.Services {
 	cfg := withDefaults(services.LoadConfig(env), env)
 	catalog, err := kit.LoadCatalog(cfg.LocalesDir)
 	if err != nil {
-		log.Fatalf("dev runtime: locales: %v", err)
+		log.Fatalf("dev runtime: locales: %T", err)
 	}
 	client, live := connectValkey(cfg.ValkeyAddr, cfg.ValkeyPassword)
 	if live {
@@ -49,9 +54,23 @@ func Build(env *config.Env, _ *laravel.App) *services.Services {
 	} else {
 		client = unreachableValkey()
 	}
-	built, err := services.Assemble(cfg, logger.New("development"), services.Backends{NATS: startFixtureBus(newRuntime(cfg)), Valkey: client, Catalog: catalog})
+	rt := newRuntime(cfg)
+	store := songqueue.NewValkeySongQueueStore(client, time.Hour, nil)
+	rt.routes[cfg.Subjects.Gossip+"."+gossiprpc.SpotifyUnqueue] = func(body object) any {
+		req := gossiprpc.SpotifyUnqueueRequest{ChannelID: text(body, "channel_id")}
+		ids, _ := body["request_ids"].([]any)
+		for _, id := range ids {
+			value, _ := id.(string)
+			req.IDs = append(req.IDs, value)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		return store.Unqueue(ctx, req)
+	}
+	maps.Copy(rt.routes, rt.queueRoutes(playqueue.NewStore(client)))
+	built, err := services.Assemble(app, cfg, logger.New("development"), services.Backends{NATS: startFixtureBus(rt), Valkey: client, Catalog: catalog})
 	if err != nil {
-		log.Fatalf("dev runtime: services: %v", err)
+		log.Fatalf("dev runtime: services: %T", err)
 	}
 	return built
 }
@@ -69,7 +88,7 @@ func withDefaults(cfg services.Config, env *config.Env) services.Config {
 func startFixtureBus(rt *runtime) *nats.Conn {
 	server, err := natsserver.NewServer(&natsserver.Options{Host: "127.0.0.1", Port: -1, NoLog: true, NoSigs: true})
 	if err != nil {
-		log.Fatalf("dev runtime: nats: %v", err)
+		log.Fatalf("dev runtime: nats: %T", err)
 	}
 	server.Start()
 	if !server.ReadyForConnections(natsReadyTimeout) {
@@ -77,7 +96,7 @@ func startFixtureBus(rt *runtime) *nats.Conn {
 	}
 	conn, err := nats.Connect(server.ClientURL())
 	if err != nil {
-		log.Fatalf("dev runtime: nats connect: %v", err)
+		log.Fatalf("dev runtime: nats connect: %T", err)
 	}
 	_, err = conn.Subscribe(">", func(msg *nats.Msg) {
 		if !answerable(msg) {
@@ -86,7 +105,7 @@ func startFixtureBus(rt *runtime) *nats.Conn {
 		_ = msg.Respond(rt.reply(msg.Subject, msg.Data))
 	})
 	if err != nil {
-		log.Fatalf("dev runtime: nats subscribe: %v", err)
+		log.Fatalf("dev runtime: nats subscribe: %T", err)
 	}
 	return conn
 }
@@ -102,7 +121,7 @@ func isInternalSubject(subject string) bool {
 func unreachableValkey() valkey_go.Client {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
-		log.Fatalf("dev runtime: valkey placeholder: %v", err)
+		log.Fatalf("dev runtime: valkey placeholder: %T", err)
 	}
 	address := listener.Addr().String()
 	_ = listener.Close()

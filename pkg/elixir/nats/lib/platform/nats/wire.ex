@@ -11,6 +11,7 @@ defmodule Platform.Nats.Wire do
       result
     end
   catch
+    :exit, {:timeout, _} -> {:error, :publish_timeout}
     :exit, _ -> {:error, :not_connected}
   end
 
@@ -43,7 +44,10 @@ defmodule Platform.Nats.Wire do
         emit_pub(subject, started)
         result
 
-      _down_or_timeout ->
+      :timeout ->
+        {:error, :publish_timeout}
+
+      _down ->
         {:error, :not_connected}
     end
   end

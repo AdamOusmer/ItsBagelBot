@@ -6,7 +6,7 @@ package middleware
 import (
 	"go.laravel.com/web"
 
-	"ItsBagelBot/web/dashboard/platform/harden"
+	"ItsBagelBot/web/console/platform/harden"
 
 	"ItsBagelBot/web/admin/services"
 )

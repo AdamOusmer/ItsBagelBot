@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	domain "ItsBagelBot/internal/domain/automation"
+	"ItsBagelBot/internal/domain/event/eventsub"
 )
 
 type fgThresholdSpec struct {
@@ -19,19 +20,19 @@ type fgThresholdSpec struct {
 	Tier   bool
 }
 
-const fgAdBreakKind = "channel.ad_break.begin"
-const fgChannelUpdateKind = "channel.update"
+const fgAdBreakKind = eventsub.ChannelAdBreakBegin
+const fgChannelUpdateKind = eventsub.ChannelUpdate
 const fgChatSources = "chat,sub_message"
 
 var fgSubKinds = map[string]string{
-	"any": "channel.subscribe", "new": "channel.subscribe", "gifted": "channel.subscribe",
-	"resub": "channel.subscription.message", "gift": "channel.subscription.gift",
+	"any": eventsub.ChannelSubscribe, "new": eventsub.ChannelSubscribe, "gifted": eventsub.ChannelSubscribe,
+	"resub": eventsub.ChannelSubMessage, "gift": eventsub.ChannelSubGift,
 }
 
 var fgThresholdFilters = map[string]fgThresholdSpec{
-	"channel.cheer":             {Type: "twitch.cheer", Key: "minBits", Filter: "amount", Actor: "cheerer"},
-	"channel.raid":              {Type: "twitch.raid", Key: "minViewers", Filter: "viewers"},
-	"channel.subscription.gift": {Type: "twitch.sub_gift", Key: "minGifts", Filter: "amount", Actor: "gifter", Tier: true},
+	eventsub.ChannelCheer:   {Type: "twitch.cheer", Key: "minBits", Filter: "amount", Actor: "cheerer"},
+	eventsub.ChannelRaid:    {Type: "twitch.raid", Key: "minViewers", Filter: "viewers"},
+	eventsub.ChannelSubGift: {Type: "twitch.sub_gift", Key: "minGifts", Filter: "amount", Actor: "gifter", Tier: true},
 }
 
 var fgSubMonths = map[string]string{"months": "minMonths", "streak": "minStreak"}
@@ -40,10 +41,10 @@ var fgAdStartedByWriters = map[string]string{"automatic": "true", "manual": "fal
 var fgAnonymousWriters = map[string]string{"named": "false", "anonymous": "true"}
 
 var fgFixedEventNodes = map[string]string{
-	"twitch.follow":         "channel.follow",
-	"twitch.unban_request":  "channel.unban_request.create",
-	"twitch.stream.online":  "stream.online",
-	"twitch.stream.offline": "stream.offline",
+	"twitch.follow":         eventsub.ChannelFollow,
+	"twitch.unban_request":  eventsub.ChannelUnbanRequest,
+	"twitch.stream.online":  eventsub.StreamOnline,
+	"twitch.stream.offline": eventsub.StreamOffline,
 	"twitch.ad_break":       fgAdBreakKind,
 	"twitch.channel_update": fgChannelUpdateKind,
 }
@@ -53,7 +54,7 @@ func fgEventTrigger(kind string, filters map[string]string) domain.Trigger {
 	if filters != nil {
 		params["filters"] = filters
 	}
-	return domain.Trigger{Type: "event", Params: fgMarshalParams(params)}
+	return domain.Trigger{Type: domain.TriggerEvent, Params: fgMarshalParams(params)}
 }
 
 func fgFilteredEvent(kind string, filters map[string]string) domain.Trigger {
@@ -110,7 +111,7 @@ func fgRewardTrigger(config FlowConfig) domain.Trigger {
 		if chosen != "" {
 			params["on_redeem"] = chosen
 		}
-		return domain.Trigger{Type: "reward", Params: fgMarshalParams(params)}
+		return domain.Trigger{Type: domain.TriggerReward, Params: fgMarshalParams(params)}
 	}
 	rewardID := fgStr(config["reward"])
 	if rewardID == "" {
@@ -124,7 +125,7 @@ func fgRewardTrigger(config FlowConfig) domain.Trigger {
 		"reward_id": rewardID, "title": title, "cost": fgNum(config["cost"]), "color": fgStr(config["color"]),
 		"cooldown_s": fgNum(config["cooldown"]), "on_redeem": onRedeem, "input_required": fgBool(config["userInput"]),
 	}
-	return domain.Trigger{Type: "reward", Params: fgMarshalParams(params)}
+	return domain.Trigger{Type: domain.TriggerReward, Params: fgMarshalParams(params)}
 }
 
 func fgBangName(name string) string {
@@ -171,7 +172,7 @@ func fgChatTrigger(config FlowConfig, params map[string]any, aliases []string) d
 	if len(aliases) > 0 {
 		params["aliases"] = aliases
 	}
-	return domain.Trigger{Type: "command", Params: fgMarshalParams(params)}
+	return domain.Trigger{Type: domain.TriggerCommand, Params: fgMarshalParams(params)}
 }
 
 func fgCommandTrigger(config FlowConfig) domain.Trigger {
@@ -293,7 +294,7 @@ func fgTimerTrigger(config FlowConfig) domain.Trigger {
 	if fgBool(config["offline"]) {
 		params["offline_ok"] = true
 	}
-	return domain.Trigger{Type: "timer", Params: fgMarshalParams(params)}
+	return domain.Trigger{Type: domain.TriggerTimer, Params: fgMarshalParams(params)}
 }
 
 func fgAdStartedByOption(value string, present bool) (string, bool) {
@@ -330,31 +331,31 @@ func fgChannelUpdateTrigger(config FlowConfig) domain.Trigger {
 
 var fgTriggerWriters = map[string]func(FlowConfig) (domain.Trigger, bool){
 	"countdown.finished": func(config FlowConfig) (domain.Trigger, bool) {
-		return domain.Trigger{Type: "countdown", Params: fgMarshalParams(map[string]any{"name": fgRecipeName(config["name"])})}, true
+		return domain.Trigger{Type: domain.TriggerCountdown, Params: fgMarshalParams(map[string]any{"name": fgRecipeName(config["name"])})}, true
 	},
 	"twitch.chat.command": func(config FlowConfig) (domain.Trigger, bool) { return fgCommandTrigger(config), true },
 	"twitch.chat.word":    func(config FlowConfig) (domain.Trigger, bool) { return fgWordTrigger(config), true },
-	"twitch.follow":       func(FlowConfig) (domain.Trigger, bool) { return fgEventTrigger("channel.follow", nil), true },
+	"twitch.follow":       func(FlowConfig) (domain.Trigger, bool) { return fgEventTrigger(eventsub.ChannelFollow, nil), true },
 	"twitch.unban_request": func(FlowConfig) (domain.Trigger, bool) {
-		return fgEventTrigger("channel.unban_request.create", nil), true
+		return fgEventTrigger(eventsub.ChannelUnbanRequest, nil), true
 	},
-	"twitch.stream.online":  func(FlowConfig) (domain.Trigger, bool) { return fgEventTrigger("stream.online", nil), true },
-	"twitch.stream.offline": func(FlowConfig) (domain.Trigger, bool) { return fgEventTrigger("stream.offline", nil), true },
+	"twitch.stream.online":  func(FlowConfig) (domain.Trigger, bool) { return fgEventTrigger(eventsub.StreamOnline, nil), true },
+	"twitch.stream.offline": func(FlowConfig) (domain.Trigger, bool) { return fgEventTrigger(eventsub.StreamOffline, nil), true },
 	"twitch.sub":            fgSubTrigger,
 	"twitch.sub_gift": func(config FlowConfig) (domain.Trigger, bool) {
 		return fgThresholdTrigger(fgSubKinds["gift"], config), true
 	},
 	"twitch.cheer": func(config FlowConfig) (domain.Trigger, bool) {
-		return fgThresholdTrigger("channel.cheer", config), true
+		return fgThresholdTrigger(eventsub.ChannelCheer, config), true
 	},
 	"twitch.raid": func(config FlowConfig) (domain.Trigger, bool) {
-		return fgThresholdTrigger("channel.raid", config), true
+		return fgThresholdTrigger(eventsub.ChannelRaid, config), true
 	},
 	"twitch.reward":         func(config FlowConfig) (domain.Trigger, bool) { return fgRewardTrigger(config), true },
 	"twitch.ad_break":       func(config FlowConfig) (domain.Trigger, bool) { return fgAdBreakTrigger(config), true },
 	"twitch.channel_update": func(config FlowConfig) (domain.Trigger, bool) { return fgChannelUpdateTrigger(config), true },
 	"schedule.timer":        func(config FlowConfig) (domain.Trigger, bool) { return fgTimerTrigger(config), true },
-	"schedule.manual":       func(FlowConfig) (domain.Trigger, bool) { return domain.Trigger{Type: "manual"}, true },
+	"schedule.manual":       func(FlowConfig) (domain.Trigger, bool) { return domain.Trigger{Type: domain.TriggerManual}, true },
 }
 
 func fgWriteTrigger(nodeType string, config FlowConfig) (domain.Trigger, bool) {

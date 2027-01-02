@@ -61,6 +61,7 @@ spec:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
           whenUnsatisfiable: DoNotSchedule
+          nodeTaintsPolicy: Honor
           matchLabelKeys: [pod-template-hash]
           labelSelector:
             matchLabels:
@@ -81,7 +82,7 @@ spec:
       terminationGracePeriodSeconds: 45
       containers:
         - name: controls-gateway
-          image: ghcr.io/adamousmer/itsbagelbot/controls-gateway:main-1796955210-9ee014b2671e@sha256:9a3bfd6b9a4d06aab37fa0eadbad99b6be85259d592adc87701085c17c2fa894
+          image: ghcr.io/adamousmer/itsbagelbot/core/controls-gateway:sha-c4824ca63c82-5ecac35643a9@sha256:c646ee5f4a842b605a69b773691afe363bf56a8667f616afdffecbd13c2ffe86
           imagePullPolicy: IfNotPresent
           env:
             - name: CONTROLS_GATEWAY_PORT
@@ -144,7 +145,7 @@ spec:
           resources:
             requests:
               cpu: 250m
-              memory: 256Mi
+              memory: 192Mi
             limits:
               cpu: "2"
               memory: 1Gi

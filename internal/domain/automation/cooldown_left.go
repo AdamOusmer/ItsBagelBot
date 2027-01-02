@@ -3,11 +3,7 @@
 
 package automation
 
-import (
-	"strings"
-
-	"ItsBagelBot/pkg/tmpl"
-)
+import "ItsBagelBot/pkg/tmpl"
 
 const (
 	CooldownTokenName    = "cooldown"
@@ -18,7 +14,7 @@ const (
 
 // NormalizeCommandName is the form two command names are compared in.
 func NormalizeCommandName(name string) string {
-	return strings.ToLower(strings.TrimPrefix(strings.TrimSpace(name), "!"))
+	return tmpl.NormalizeName(name)
 }
 
 // IsCooldownLeftToken reports the {cooldown:left} token.
@@ -72,7 +68,7 @@ func actionLeftCommand(a Action) string {
 
 // TriggerCommandNames lists the names a command trigger answers to, normalized; a pattern is not a name.
 func TriggerCommandNames(def Definition) []string {
-	if def.Trigger.Type != "command" {
+	if def.Trigger.Type != TriggerCommand {
 		return nil
 	}
 	t, err := DecodeParams[CommandTrigger](def.Trigger.Params)

@@ -40,7 +40,7 @@ Assistants helping a channel owner start using ItsBagelBot or resume unfinished 
 - Connection controls are owner-only. Shared-dashboard access cannot change the connection.
 - Onboarding offers a fresh setup, integration with an existing setup, quiet setup, or import.
 - Quiet onboarding turns off shipped features and built-ins; custom commands and saved settings remain available.
-- Finished features are {{website:pricingTiers.free}}. AutoMod requires {{website:pricingTiers.premium}} during beta.
+- Finished features are {{website:pricingTiers.free}}. A module still in beta can require {{website:pricingTiers.premium}}.
 - Spotify and Govee have separate provider setup flows. Enabling their module alone does not finish that setup.
 
 </facts>

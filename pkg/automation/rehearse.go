@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	domain "ItsBagelBot/internal/domain/automation"
+	"ItsBagelBot/internal/domain/event/eventsub"
 )
 
 type Prepared struct {
@@ -30,7 +31,7 @@ func PrepareRehearsal(def Definition, scenario Scenario) Prepared {
 func rehearsalScenario(def Definition, s Scenario) Scenario {
 	s = scenarioIdentity(def, s)
 	s.Args = scenarioArgs(def, s)
-	triggerKind := map[string]string{"reward": domain.RewardRedemptionKind, "countdown": countdownKind}[def.Trigger.Type]
+	triggerKind := map[domain.TriggerType]string{domain.TriggerReward: eventsub.RewardRedemption, domain.TriggerCountdown: countdownKind}[def.Trigger.Type]
 	if triggerKind == "" {
 		triggerKind = triggerParams[domain.EventTrigger](def).Kind
 	}

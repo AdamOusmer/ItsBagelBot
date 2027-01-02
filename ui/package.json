@@ -8,6 +8,7 @@
     "**/*.css"
   ],
   "exports": {
+    "./assets/hills.svg": "./assets/hills.svg",
     "./styles/*.css": "./styles/*.css",
     "./fonts/*.woff2": "./fonts/*.woff2",
     "./lib/box-transform": "./lib/box-transform.ts",
@@ -28,6 +29,7 @@
     "./lib/nav-types": "./lib/nav-types.ts",
     "./lib/offstage": "./lib/offstage.ts",
     "./lib/overlay-stack": "./lib/overlay-stack.ts",
+    "./drawings/*": "./drawings/*",
     "./lib/raf-loop": "./lib/raf-loop.ts",
     "./lib/smooth-scroll": "./lib/smooth-scroll.ts",
     "./lib/reveal": "./lib/reveal.ts",
@@ -35,6 +37,7 @@
     "./lib/select": "./lib/select.ts",
     "./lib/studio": "./lib/studio.ts",
     "./lib/text-fit": "./lib/text-fit.ts",
+    "./lib/tone": "./lib/tone.ts",
     "./lib/tween": "./lib/tween.ts",
     "./svelte": "./svelte/index.ts",
     "./astro": "./astro/index.ts",
@@ -48,14 +51,15 @@
     "./svelte/toast": "./svelte/toast.svelte.ts"
   },
   "scripts": {
-    "check": "tsc --noEmit && svelte-check --tsconfig ./tsconfig.json && bun scripts/assert-framework-free.mjs && bun scripts/assert-tokens.mjs && bun scripts/assert-own-css.mjs && bun scripts/assert-layer-order.mjs && bun scripts/assert-compositor-motion.mjs && bun scripts/assert-control-names.mjs && bun scripts/gen-locales.mjs --check && bun scripts/gen-catalog.mjs --check",
+    "check": "bun test test/drawing-style.test.ts && tsc --noEmit && svelte-check --tsconfig ./tsconfig.json && bun scripts/assert-framework-free.mjs && bun scripts/assert-tokens.mjs && bun scripts/assert-own-css.mjs && bun scripts/assert-layer-order.mjs && bun scripts/assert-compositor-motion.mjs && bun scripts/assert-control-names.mjs && bun scripts/gen-locales.mjs --check && bun scripts/gen-catalog.mjs --check",
     "test": "bun test && bun scripts/size.ts",
     "gen:go-fixtures": "bun --preload ./test/loaders.ts scripts/gen-go-fixtures.ts",
     "test:go-twin": "bun test test/go-twin.test.ts",
+    "drawings": "bun scripts/drawings.mjs",
     "showcase": "bun --bun astro dev --root showcase"
   },
   "dependencies": {
-    "@luzir/bolota": "0.3.0",
+    "@luzir/bolota": "0.4.0",
     "@paper-design/shaders": "0.0.82",
     "lenis": "^1.3.23"
   },
@@ -75,6 +79,8 @@
     "typescript": "^6.0.3"
   },
   "overrides": {
-    "undici": "8.12.2"
+    "css-what": "8.1.0",
+    "undici": "8.12.2",
+    "vite": "8.3.7"
   }
 }

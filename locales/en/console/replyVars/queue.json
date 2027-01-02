@@ -1,14 +1,51 @@
 {
   "join": {
     "user": {
-      "name": "Joiner",
-      "hint": "Who joined the queue",
-      "desc": "Who joined the queue."
+      "name": "Viewer",
+      "hint": "The viewer in line",
+      "desc": "The viewer in line."
     },
     "pos": {
       "name": "Queue position",
       "hint": "Their spot in line",
       "desc": "Their spot in line."
+    },
+    "count": {
+      "name": "In line",
+      "hint": "How many viewers are in line",
+      "desc": "How many viewers are in line."
+    },
+    "wait": {
+      "name": "Time left",
+      "hint": "About how long until they play",
+      "desc": "About how long until they play. Empty when no game length is set."
+    },
+    "channel": {
+      "name": "Channel",
+      "hint": "Your channel name",
+      "desc": "Your channel name."
+    }
+  },
+  "already": {
+    "user": {
+      "name": "Viewer",
+      "hint": "The viewer in line",
+      "desc": "The viewer in line."
+    },
+    "pos": {
+      "name": "Queue position",
+      "hint": "Their spot in line",
+      "desc": "Their spot in line."
+    },
+    "count": {
+      "name": "In line",
+      "hint": "How many viewers are in line",
+      "desc": "How many viewers are in line."
+    },
+    "wait": {
+      "name": "Time left",
+      "hint": "About how long until they play",
+      "desc": "About how long until they play. Empty when no game length is set."
     },
     "channel": {
       "name": "Channel",
@@ -18,7 +55,7 @@
   },
   "next": {
     "target": {
-      "name": "Next player",
+      "name": "Next players",
       "hint": "Who is up next",
       "desc": "Who is up next."
     },
@@ -29,8 +66,25 @@
     },
     "user": {
       "name": "Invoker",
-      "hint": "The mod who pulled up the next player",
-      "desc": "The mod who ran !queue next."
+      "hint": "The mod who called the next players",
+      "desc": "The mod who called the next players."
+    },
+    "channel": {
+      "name": "Channel",
+      "hint": "Your channel name",
+      "desc": "Your channel name."
+    }
+  },
+  "boost": {
+    "user": {
+      "name": "Viewer",
+      "hint": "The viewer in line",
+      "desc": "The viewer in line."
+    },
+    "pos": {
+      "name": "Queue position",
+      "hint": "Their spot in line",
+      "desc": "Their spot in line."
     },
     "channel": {
       "name": "Channel",

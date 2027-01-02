@@ -23,13 +23,8 @@ import (
 )
 
 type clipMeta struct {
-	Title    string  `json:"title"`
-	Clipper  string  `json:"clipper"`
-	Duration float64 `json:"duration"`
-	Reply    string  `json:"reply"`
-	Quiet    bool    `json:"quiet"`
-
-	BroadcasterID string `json:"-"`
+	outgress.Clip
+	BroadcasterID string
 }
 
 type clipCreateReply struct {
@@ -42,7 +37,7 @@ type clipCreateReply struct {
 func (w *Worker) processClip(ctx context.Context, payload *outgress.Message) error {
 	var meta clipMeta
 	if len(payload.Payload) > 0 {
-		_ = codec.Unmarshal(payload.Payload, &meta)
+		_ = codec.Unmarshal(payload.Payload, &meta.Clip)
 	}
 	meta.BroadcasterID = payload.BroadcasterID
 
@@ -98,7 +93,7 @@ func (w *Worker) clipCreated(ctx context.Context, broadcasterID string, res *htt
 		w.log.Error("dropping clip: twitch rejected create",
 			zap.Int("status", res.StatusCode),
 			zap.String("broadcaster_id", broadcasterID),
-			zap.String("body", body))
+			zap.String("upstream_message", body))
 		noticeError(ctx, fmt.Errorf("twitch rejected clip create: %d %s", res.StatusCode, body))
 		return false, nil
 	}
@@ -129,7 +124,9 @@ func (w *Worker) replyWithClip(ctx context.Context, meta clipMeta, res *http.Res
 		Title:         strings.TrimSpace(meta.Title),
 	}
 	w.publishClipCreated(ctx, evt)
-	w.scheduleClipVerify(ctx, clipProbe{broadcasterID: evt.BroadcasterID, clipper: evt.Clipper, clipID: evt.ClipID, quiet: meta.Quiet})
+	w.scheduleClipVerify(ctx, clipProbe{
+		broadcasterID: evt.BroadcasterID, clipper: evt.Clipper, clipID: evt.ClipID, quiet: meta.Quiet, fence: jobFence(ctx),
+	})
 }
 
 func (w *Worker) publishClipCreated(ctx context.Context, evt data.ClipCreated) {
@@ -189,7 +186,7 @@ func clipExpand(meta clipMeta, clipURL string) string {
 		"target":  title,
 		"title":   title,
 	}
-	return expandTokensNamespaced("clip", strings.TrimSpace(meta.Reply), tokens)
+	return expandTokensNamespaced("clip", meta.Reply, tokens)
 }
 
 func expandTokens(t string, tokens map[string]string) string {
@@ -197,10 +194,10 @@ func expandTokens(t string, tokens map[string]string) string {
 }
 
 func expandTokensNamespaced(namespace, t string, tokens map[string]string) string {
-	return tmpl.Expand(t, func(tok tmpl.Token) (string, bool) {
+	return tmpl.ValueUnescaper.Replace(tmpl.Expand(t, func(tok tmpl.Token) (string, bool) {
 		if val, ok := tokens[tmpl.TokenKey(tok, namespace)]; ok {
 			return val, true
 		}
 		return tmpl.Dynamic(tok)
-	})
+	}))
 }

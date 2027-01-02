@@ -1,0 +1,74 @@
+{
+  "label": "Giveaway",
+  "tagline": "Estrai premi in oggetti per i tuoi spettatori.",
+  "description": "Apri le iscrizioni in chat, estrai i vincitori e gestisci il riscatto e la consegna dei premi.",
+  "settings": {
+    "defaultPrize": {
+      "label": "Premio predefinito"
+    },
+    "winners": {
+      "label": "Vincitori predefiniti"
+    },
+    "windowSeconds": {
+      "label": "Finestra di iscrizione (secondi)"
+    },
+    "claimSeconds": {
+      "label": "Tempo per riscattare il premio (secondi)",
+      "help": "Imposta 0 per disattivare il riscatto dei premi."
+    },
+    "rerollNoShows": {
+      "label": "Riestrai automaticamente gli assenti"
+    },
+    "openedEnabled": {
+      "label": "Riga di apertura"
+    },
+    "wonEnabled": {
+      "label": "Riga vincitori"
+    },
+    "noShowEnabled": {
+      "label": "Riga assenti"
+    },
+    "refusalEnabled": {
+      "label": "Riga rifiuto iscrizione"
+    },
+    "openedMessage": {
+      "label": "Messaggio di apertura",
+      "placeholder": "Giveaway: {giveaway:prize} | Vincitori: {giveaway:count} | Tempo: {giveaway:left}. Scrivi !join."
+    },
+    "wonMessage": {
+      "label": "Messaggio vincitori",
+      "placeholder": "Premio assegnato a {giveaway:targets}: {giveaway:prize}!"
+    },
+    "defaultPreset": {
+      "label": "Preset predefinito"
+    },
+    "presets": {
+      "label": "Preset regole"
+    }
+  },
+  "replies": {
+    "opened": {
+      "label": "Riga di apertura",
+      "tagline": "Quando si aprono le iscrizioni.",
+      "event": "!giveaway start",
+      "defaultMessage": "Giveaway: {giveaway:prize} | Vincitori: {giveaway:count} | Tempo: {giveaway:left}. Scrivi !join."
+    },
+    "won": {
+      "label": "Riga vincitori",
+      "tagline": "Quando l'estrazione nomina i vincitori.",
+      "event": "!giveaway draw",
+      "defaultMessage": "Premio assegnato a {giveaway:targets}: {giveaway:prize}!"
+    }
+  },
+  "commands": {
+    "giveaway_start_preset_prize": "Apri un giveaway con un preset e un premio opzionali.",
+    "giveaway_draw": "Chiudi le iscrizioni ed estrai i vincitori.",
+    "giveaway_cancel": "Annulla il giveaway attivo.",
+    "reroll_slot": "Sostituisci un candidato o riestrai tutti gli assenti.",
+    "join": "Partecipa al giveaway attivo.",
+    "check": "Controlla l'idoneità al giveaway.",
+    "claim": "Riscatta un premio vinto.",
+    "winner": "Mostra gli ultimi vincitori del giveaway.",
+    "enter": "Partecipa al giveaway attivo con un trigger alternativo."
+  }
+}

@@ -57,6 +57,9 @@ const COMMAND_TEXT: [name: string, template: string, want: string, overrides?: O
   ['formats random numbers with the chosen separator', "{random:1000000-1000000:,} {random:1000000-1000000:'} {random:1000-1000:·} {random:999-999:,}", "1,000,000 1'000'000 1·000 999"],
   ['invalid random separators stay literal', '{random:1000-1000:} {random:1000-1000:ab}', '{random:1000-1000:} {random:1000-1000:ab}'],
   ['invalid random ranges stay literal, like ParseDynamic ok=false', '{random:5-1} {random:x-y}', '{random:5-1} {random:x-y}'],
+  ['a range chat cannot draw from stays literal', '{random:0-9223372036854775807} {random:1-9223372036854775808}', '{random:0-9223372036854775807} {random:1-9223372036854775808}'],
+  ['the widest range chat draws from previews its exact middle', '{random:1-9223372036854775807}', '4611686018427387904'],
+  ['a signed bound reads like chat', '{random:+5-+5}', '5'],
   ['a conditional picks a branch from the sample of the token it names', '{if:touser:hi you:hi everyone} - {touser}', 'hi you - Lotti'],
   ['a conditional on a missing word tests emptiness', '{if:9:word nine:no ninth word}', 'no ninth word'],
   ['a conditional equality is true on a match', '{if:command=hug:hugs:waves}', 'hugs'],
@@ -87,7 +90,13 @@ const COMMAND_TEXT: [name: string, template: string, want: string, overrides?: O
   ['{count:name} previews like {counter:name}', '{counter:deaths} deaths, {count:Deaths} today', '42 deaths, 42 today'],
   ['bare {count} is the {uses} alias, not a counter read', '{count}', '317'],
   ['a bot-addressed counter read resolves', '{count:bot:feeds}', '42'],
-  ['a target-addressed read previews like the bump', '{count:target:shutups}', '42']
+  ['a target-addressed read previews like the bump', '{count:target:shutups}', '42'],
+  ['viewer options never open with a slash', '{choice:{args}}', 'announce hi', { args: '/announce hi,/announce hi' }],
+  ['a repeated viewer phrase never opens with a slash', '{repeat:{args}}', 'announce hi /announce hi', { args: '2:/announce hi' }],
+  ['a word behind a blank word and a slash stays chat', '{1}/{2} is the score', 'pin is the score', { args: '/ pin' }],
+  ['a word behind a missing word and a slash stays chat', '{2}/{1} is the score', 'pin is the score', { args: 'pin' }],
+  ['the rest behind a blank target and a slash stays chat', '{touser}/{2:}', 'announce hi', { args: '@ announce hi', touser: '' }],
+  ['a number behind a blank word keeps the slash', '{1}/{2} is the score', '/8 is the score', { args: '/ 8' }]
 ];
 
 const COMMAND_RESOLVED: [name: string, template: string, want: string][] = [
@@ -238,9 +247,15 @@ describe('rehearseReply', () => {
   });
 
   test('routes verbs after expansion, matching the emit order', () => {
-    const [line] = rehearseReply('{opener} everyone', { opener: '/pin welcome' });
+    const [line] = rehearseReply('{choice:/pin welcome,/pin hello} everyone', {});
     expect(line.mode).toBe('pin');
     expect(textOf(line.segments)).toBe('welcome everyone');
+  });
+
+  test('a sample value never starts a slash verb', () => {
+    const [line] = rehearseReply('{input} everyone', { input: '/pin welcome' });
+    expect(line.mode).toBe('chat');
+    expect(textOf(line.segments)).toBe('pin welcome everyone');
   });
 
   test('/me renders as an italic action on reply surfaces too', () => {

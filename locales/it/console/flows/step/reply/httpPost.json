@@ -1,0 +1,22 @@
+{
+  "label": "Invia a un indirizzo web",
+  "summary": "Invia a un webhook tramite https",
+  "field": {
+    "url": {
+      "label": "Indirizzo",
+      "placeholder": "https://example.com/hook"
+    },
+    "body": {
+      "label": "Corpo",
+      "placeholder": "{user} l'ha fatto"
+    },
+    "saveAs": {
+      "label": "Salva come",
+      "placeholder": "risposta"
+    }
+  },
+  "out": {
+    "ok": "Riuscito",
+    "failure": "Fallito"
+  }
+}

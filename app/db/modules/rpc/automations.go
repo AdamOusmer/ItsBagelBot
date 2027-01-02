@@ -11,6 +11,7 @@ import (
 	"ItsBagelBot/internal/domain/automation"
 	domainrpc "ItsBagelBot/internal/domain/rpc"
 	automationrpc "ItsBagelBot/internal/domain/rpc/automation"
+	commandsrpc "ItsBagelBot/internal/domain/rpc/commands"
 	"ItsBagelBot/pkg/bus"
 )
 
@@ -22,6 +23,9 @@ func SubscribeAutomations(w bus.RPCWiring, repo *repository.Automations) error {
 	a := &automationsRPC{repo: repo}
 	prefix := automationrpc.AutomationPrefix + "."
 	verbs := []func() error{
+		func() error {
+			return bus.ServeForUser[commandsrpc.ModuleMove](w, commandsrpc.ModuleMoveSubject, a.repo.MoveCommand)
+		},
 		func() error {
 			return bus.ServeForUser[automationrpc.ListRequest](w, prefix+automationrpc.VerbList, a.handleList)
 		},

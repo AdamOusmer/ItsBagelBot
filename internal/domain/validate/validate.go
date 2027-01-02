@@ -9,6 +9,9 @@ import (
 	"net/mail"
 	"strings"
 
+	"ItsBagelBot/internal/domain/account"
+	"ItsBagelBot/internal/domain/perm"
+	"ItsBagelBot/internal/moderation"
 	"ItsBagelBot/pkg/codec"
 )
 
@@ -153,26 +156,18 @@ func validResponseLine(line string) bool {
 	return true
 }
 
-var CheckFloor func(text string) (term string, hit bool)
-
 func FloorClean(text string) error {
-	if CheckFloor == nil {
-		return nil
-	}
-	if term, hit := CheckFloor(text); hit {
+	if term, hit := moderation.CheckFloor(text); hit {
 		return fmt.Errorf("%w: %q", ErrContentFloor, term)
 	}
 	return nil
 }
 
-func Perm(perm string) error {
-
-	switch perm {
-	case "everyone", "sub", "vip", "mod", "lead_mod", "broadcaster":
-		return nil
+func Perm(raw string) error {
+	if _, ok := perm.Parse(raw); !ok {
+		return ErrPermInvalid
 	}
-
-	return ErrPermInvalid
+	return nil
 }
 
 func Cooldown(seconds uint) error {
@@ -286,13 +281,10 @@ func Token(token []byte) error {
 }
 
 func Status(status string) error {
-
-	switch status {
-	case "free", "paid", "vip":
-		return nil
+	if _, ok := account.ParseStatus(status); !ok {
+		return ErrStatusInvalid
 	}
-
-	return ErrStatusInvalid
+	return nil
 }
 
 func isAlphanumeric(c byte) bool {

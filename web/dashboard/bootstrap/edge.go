@@ -11,8 +11,8 @@ import (
 
 	laravel "go.laravel.com"
 
+	"ItsBagelBot/web/console/platform/servetls"
 	"ItsBagelBot/web/dashboard/middleware"
-	"ItsBagelBot/web/dashboard/platform/servetls"
 	"ItsBagelBot/web/dashboard/services"
 )
 

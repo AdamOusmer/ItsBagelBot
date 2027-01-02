@@ -14,8 +14,8 @@ import (
 	notificationsrpc "ItsBagelBot/internal/domain/rpc/notifications"
 	"ItsBagelBot/pkg/importer"
 
-	"ItsBagelBot/web/dashboard/kit"
-	"ItsBagelBot/web/dashboard/platform/forms"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/forms"
 
 	"ItsBagelBot/web/admin/access"
 	"ItsBagelBot/web/admin/actions"

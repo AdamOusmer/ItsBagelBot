@@ -28,7 +28,7 @@
   {/snippet}
   {#if series}
     {#if series.values.length === 1}
-      <StatTile label={labels[0]} value={formatCount(series.values[0])} fitCopy static />
+      <StatTile inline label={labels[0]} value={formatCount(series.values[0])} fitCopy static />
     {:else}
       <AreaSeries values={series.values} {labels} ticks={series.ticks} label={title} uid={id} formatValue={formatCount} />
       <div class="axis">

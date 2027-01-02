@@ -143,5 +143,5 @@ type urlFetches struct {
 }
 
 func (f urlFetches) Fetch(ctx context.Context, names []string) map[string]string {
-	return f.p.fetchUrlValues(ctx, f.run.c, f.run.command, names)
+	return f.p.fetchUrlValues(ctx, f.run.c, names)
 }

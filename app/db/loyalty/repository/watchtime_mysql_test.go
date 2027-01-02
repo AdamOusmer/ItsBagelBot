@@ -113,7 +113,7 @@ func TestWatchMySQLRecreationAndEarnedRace(t *testing.T) {
 	old := watchAward(77, 87, 100)
 	old.WindowStartedAtUnixMilli = time.Now().UnixMilli()
 	require.NoError(t, r.RestoreUser(ctx, old.UserID, old.AccountCreatedAt))
-	require.NoError(t, r.ApplyEarned(ctx, data.LoyaltyEarnedDTO{BatchID: "before", UserID: old.UserID, Entries: old.Entries}))
+	require.NoError(t, postEarnings(ctx, r, 1, data.LoyaltyEarnedDTO{BatchID: "before", UserID: old.UserID, Entries: old.Entries}))
 	concurrent := func(actions ...func() error) {
 		t.Helper()
 		start := make(chan struct{})
@@ -141,12 +141,12 @@ func TestWatchMySQLRecreationAndEarnedRace(t *testing.T) {
 	}
 	concurrent(
 		func() error {
-			return r.ApplyEarned(ctx, data.LoyaltyEarnedDTO{BatchID: "during-one", UserID: old.UserID, Entries: old.Entries})
+			return postEarnings(ctx, r, 2, data.LoyaltyEarnedDTO{BatchID: "during-one", UserID: old.UserID, Entries: old.Entries})
 		},
 		func() error { return r.DeleteAccount(ctx, old.UserID, old.AccountCreatedAt) },
 		func() error { return post(old) },
 		func() error {
-			return r.ApplyEarned(ctx, data.LoyaltyEarnedDTO{BatchID: "during-two", UserID: old.UserID, Entries: old.Entries})
+			return postEarnings(ctx, r, 3, data.LoyaltyEarnedDTO{BatchID: "during-two", UserID: old.UserID, Entries: old.Entries})
 		},
 	)
 	_, found, err := r.BalanceGet(ctx, old.UserID, 87)
@@ -161,7 +161,7 @@ func TestWatchMySQLRecreationAndEarnedRace(t *testing.T) {
 		func() error { return post(old) },
 		func() error { return post(fresh) },
 		func() error {
-			return r.ApplyEarned(ctx, data.LoyaltyEarnedDTO{BatchID: "fresh", UserID: fresh.UserID, Entries: []data.LoyaltyEarnEntry{{ViewerID: 87, ViewerLogin: "viewer", Points: 5}}})
+			return postEarnings(ctx, r, 4, data.LoyaltyEarnedDTO{BatchID: "fresh", UserID: fresh.UserID, Entries: []data.LoyaltyEarnEntry{{ViewerID: 87, ViewerLogin: "viewer", Points: 5}}})
 		},
 	)
 	require.NoError(t, post(fresh), "duplicate fresh award is idempotent")

@@ -58,6 +58,7 @@
   "errNameTaken": "Vous avez déjà !{name}. Choisissez un autre nom, ou ouvrez-la.",
   "errAliasTaken": "Un nom alternatif est déjà utilisé par une autre commande ou une commande intégrée.",
   "errUnavailable": "Impossible de vérifier vos commandes existantes. Réessayez dans un instant.",
+  "errChanged": "Cette commande a été modifiée ou supprimée depuis que vous l'avez ouverte. Enregistrez maintenant pour conserver votre version.",
   "openExisting": "L'ouvrir",
   "sortLabel": "Trier les commandes",
   "sortUses": "Les plus utilisées",

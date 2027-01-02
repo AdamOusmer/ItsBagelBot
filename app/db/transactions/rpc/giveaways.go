@@ -16,6 +16,7 @@ import (
 	"ItsBagelBot/app/db/transactions/ent/giveawaydraw"
 	"ItsBagelBot/app/db/transactions/ent/giveawayfulfillmentplan"
 	giveawayengine "ItsBagelBot/app/db/transactions/giveaway"
+	"ItsBagelBot/internal/domain/account"
 	"ItsBagelBot/internal/domain/rpc"
 	giveaways "ItsBagelBot/internal/domain/rpc/giveaways"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
@@ -407,7 +408,7 @@ func addPoolCandidate(s *giveaways.PoolSummary, c giveawayengine.Candidate) {
 	switch {
 	case facts.SubscriptionRef != nil && *facts.SubscriptionRef != "":
 		s.Subscribers++
-	case facts.Status == "free":
+	case facts.Status == string(account.Free):
 		s.Free++
 	default:
 		s.Premium++

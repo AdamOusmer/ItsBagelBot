@@ -4,6 +4,7 @@
 package public_test
 
 import (
+	"encoding/base64"
 	"net/http"
 	"testing"
 
@@ -46,7 +47,7 @@ func TestWebhookRefusesWithoutAValidSignature(t *testing.T) {
 		status int
 	}{
 		{"no secret configured", "", http.StatusServiceUnavailable},
-		{"unsigned delivery", "whsec_NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1", http.StatusUnauthorized},
+		{"unsigned delivery", "whsec_" + base64.StdEncoding.EncodeToString(make([]byte, 24)), http.StatusUnauthorized},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

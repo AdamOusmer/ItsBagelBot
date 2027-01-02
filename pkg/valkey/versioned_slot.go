@@ -14,6 +14,7 @@ import (
 
 // A lower or equal version must never overwrite a higher one already recorded in VerKey.
 var VersionedSlotSetScript = NewScript(`
+if KEYS[3] and redis.call('HGET', KEYS[3], 'active') == '0' then return 0 end
 local cur = redis.call('GET', KEYS[2])
 if cur then
   local curv = tonumber(cur)
@@ -23,21 +24,24 @@ redis.call('SET', KEYS[1], ARGV[1], 'EX', tonumber(ARGV[2]))
 redis.call('SET', KEYS[2], ARGV[1], 'EX', tonumber(ARGV[3]))
 return 1`)
 
-// Not retryable: a retried DEL racing a concurrent Set could delete a freshly confirmed key.
-var VersionedSlotClearScript = NewScript(`
-local cur = redis.call('GET', KEYS[2])
-if cur then
-  local curv = tonumber(cur)
-  if curv and curv > tonumber(ARGV[1]) then return 0 end
+const clearVersionedSlot = `
+local function clearSlot(key, stamp, version, ttl)
+  local cur = tonumber(redis.call('GET', stamp))
+  if cur and cur > tonumber(version) then return 0 end
+  redis.call('DEL', key)
+  redis.call('SET', stamp, version, 'EX', ttl)
+  return 1
 end
-redis.call('DEL', KEYS[1])
-redis.call('SET', KEYS[2], ARGV[1], 'EX', tonumber(ARGV[2]))
-return 1`)
+`
+
+// Not retryable: a retried DEL racing a concurrent Set could delete a freshly confirmed key.
+var VersionedSlotClearScript = NewScript(clearVersionedSlot + `return clearSlot(KEYS[1], KEYS[2], ARGV[1], ARGV[2])`)
 
 // VersionedSlot is a value guarded by a monotonically increasing version stamped in a sibling key, so a stale write never overwrites a newer one.
 type VersionedSlot struct {
-	Key    string
-	VerKey string
+	Key        string
+	VerKey     string
+	ActiveHash string
 }
 
 // SlotWrite is one versioned value and how long the value and its version stamp live.
@@ -49,10 +53,14 @@ type SlotWrite struct {
 
 // Set stamps the write's version as the slot's value and as the version stamp, unless a higher version already holds the stamp.
 func (s VersionedSlot) Set(ctx context.Context, client valkey_go.Client, write SlotWrite) (bool, error) {
+	also := []string{s.VerKey}
+	if s.ActiveHash != "" {
+		also = append(also, s.ActiveHash)
+	}
 	n, err := RunScripts(ctx, client, []ScriptCall{{
 		Script: VersionedSlotSetScript,
 		Key:    s.Key,
-		Also:   []string{s.VerKey},
+		Also:   also,
 		Args: []string{
 			strconv.FormatInt(write.Version, 10),
 			strconv.FormatInt(int64(write.TTL.Seconds()), 10),

@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"ItsBagelBot/pkg/bus/subject"
 	"ItsBagelBot/pkg/env"
 
 	"github.com/nats-io/nats.go"
@@ -30,29 +31,30 @@ type StreamSpec struct {
 	Replicas     int
 	// Never change tags and Replicas in one edit: the server rejects a move combined with a scale.
 	PlacementTags []string
+	deadLetters   bool
 }
 
 var OutgressStream = StreamSpec{
 	Name:         "TWITCH_OUTGRESS",
-	Subjects:     []string{"twitch.outgress.premium", "twitch.outgress.standard"},
+	Subjects:     []string{subject.OutgressPremium, subject.OutgressStandard},
 	Retention:    nats.WorkQueuePolicy,
 	MaxAge:       60 * time.Second,
 	Duplicates:   60 * time.Second,
 	MaxBytes:     256 << 20,
 	Storage:      nats.MemoryStorage,
 	BatchPublish: true,
-	Replicas:     3,
+	Replicas:     streamReplicas,
 }
 
 var OutgressSystemStream = StreamSpec{
 	Name:         "TWITCH_OUTGRESS_SYSTEM",
-	Subjects:     []string{"twitch.outgress.system"},
+	Subjects:     []string{subject.OutgressSystem},
 	Retention:    nats.WorkQueuePolicy,
 	MaxAge:       5 * time.Minute,
 	MaxBytes:     64 << 20,
-	Storage:      nats.FileStorage,
+	Storage:      systemOutgressStorage,
 	BatchPublish: true,
-	Replicas:     3,
+	Replicas:     streamReplicas,
 }
 
 const dataMaxAge = 5 * time.Minute
@@ -64,10 +66,10 @@ var DataStream = StreamSpec{
 	MaxBytes:     512 << 20,
 	Storage:      nats.FileStorage,
 	BatchPublish: true,
-	Replicas:     3,
+	Replicas:     streamReplicas,
+	deadLetters:  true,
 }
 
-// Counter batches republished or replayed from DLQ after the 24-hour SQL receipt horizon are not deduplicated.
 var DataDeadLetterStream = StreamSpec{
 	Name:       "DATA_DLQ",
 	Subjects:   []string{DeadLetterPrefix + "data.>"},
@@ -75,7 +77,7 @@ var DataDeadLetterStream = StreamSpec{
 	MaxBytes:   256 << 20,
 	Duplicates: dataMaxAge,
 	Storage:    nats.FileStorage,
-	Replicas:   3,
+	Replicas:   streamReplicas,
 }
 
 var IngressDeadLetterStream = StreamSpec{
@@ -86,7 +88,7 @@ var IngressDeadLetterStream = StreamSpec{
 	MaxBytes:   32 << 20,
 	Duplicates: 5 * time.Minute,
 	Storage:    nats.FileStorage,
-	Replicas:   3,
+	Replicas:   streamReplicas,
 }
 
 var dataDeferralStream = StreamSpec{
@@ -95,102 +97,82 @@ var dataDeferralStream = StreamSpec{
 	MaxAge:     dataMaxAge,
 	Duplicates: dataMaxAge,
 	Storage:    nats.FileStorage,
-	Replicas:   3,
+	Replicas:   streamReplicas,
 }
 
 var TwitchIngressStream = StreamSpec{
 	Name: "TWITCH_INGRESS",
 	Subjects: []string{
-		"twitch.ingress.event.stream",
-		"twitch.ingress.status.>",
+		subject.IngressStream,
+		subject.IngressStatuses,
 	},
 	MaxAge:       5 * time.Minute,
 	Storage:      nats.MemoryStorage,
-	Replicas:     3,
+	Replicas:     streamReplicas,
 	MaxBytes:     64 << 20,
 	Duplicates:   60 * time.Second,
 	BatchPublish: true,
+	deadLetters:  true,
 }
 
 var TwitchIngressPremiumStream = StreamSpec{
 	Name:         "TWITCH_INGRESS_PREMIUM",
-	Subjects:     []string{"twitch.ingress.event.premium"},
+	Subjects:     []string{subject.IngressPremium},
 	Retention:    nats.InterestPolicy,
 	Discard:      nats.DiscardOld,
 	MaxAge:       60 * time.Second,
 	Storage:      nats.MemoryStorage,
-	Replicas:     3,
+	Replicas:     streamReplicas,
 	MaxBytes:     768 << 20,
 	Duplicates:   60 * time.Second,
 	BatchPublish: true,
+	deadLetters:  true,
 }
 
 var TwitchIngressStandardStream = StreamSpec{
 	Name:         "TWITCH_INGRESS_STANDARD",
-	Subjects:     []string{"twitch.ingress.event.standard"},
+	Subjects:     []string{subject.IngressStandard},
 	Retention:    nats.InterestPolicy,
 	Discard:      nats.DiscardOld,
 	MaxAge:       60 * time.Second,
 	Storage:      nats.MemoryStorage,
-	Replicas:     3,
+	Replicas:     streamReplicas,
 	MaxBytes:     1152 << 20,
 	Duplicates:   60 * time.Second,
 	BatchPublish: true,
+	deadLetters:  true,
 }
 
 var TwitchIngressRetryStream = StreamSpec{
 	Name:     "TWITCH_INGRESS_RETRY",
-	Subjects: []string{"twitch.ingress.retry.>"},
+	Subjects: []string{subject.IngressRetries},
 	// Must outlive the retry delay: an evicted schedule row silently cancels the retry.
 	MaxAge:       2 * time.Minute,
 	MaxBytes:     32 << 20,
 	Storage:      nats.MemoryStorage,
-	Replicas:     3,
+	Replicas:     streamReplicas,
 	MsgSchedules: true,
 	BatchPublish: true,
 }
 
-var YouTubeOutgressStream = StreamSpec{
-	Name:         "YOUTUBE_OUTGRESS",
-	Subjects:     []string{"youtube.outgress.premium", "youtube.outgress.standard"},
-	Retention:    nats.WorkQueuePolicy,
-	MaxAge:       5 * time.Second,
-	MaxBytes:     64 << 20,
-	Storage:      nats.MemoryStorage,
-	BatchPublish: true,
-	Replicas:     3,
+func DataOwnerStreams() []StreamSpec {
+	return []StreamSpec{DataStream, DataDeadLetterStream, dataDeferralStream}
 }
 
-var YouTubeIngressStream = StreamSpec{
-	Name: "YOUTUBE_INGRESS",
-	Subjects: []string{
-		"youtube.ingress.event.premium",
-		"youtube.ingress.event.standard",
-		"youtube.ingress.event.stream",
-		"youtube.ingress.status.>",
-	},
-	Retention:    nats.LimitsPolicy,
-	MaxAge:       10 * time.Second,
-	Storage:      nats.MemoryStorage,
-	Replicas:     3,
-	MaxBytes:     32 << 20,
-	MaxMsgsPer:   100_000,
-	Duplicates:   10 * time.Second,
-	BatchPublish: true,
-}
-
-var DataStreams = []StreamSpec{
-	DataStream,
-	dataDeferralStream,
-	TwitchIngressStream,
-	TwitchIngressPremiumStream,
-	TwitchIngressStandardStream,
-	TwitchIngressRetryStream,
+func dataStreams() []StreamSpec {
+	return []StreamSpec{
+		DataStream,
+		dataDeferralStream,
+		TwitchIngressStream,
+		TwitchIngressPremiumStream,
+		TwitchIngressStandardStream,
+		TwitchIngressRetryStream,
+	}
 }
 
 // Flip on only after every ingress publisher stages per-subject cohorts, or mixed batches drop.
 func IngressPartitionEnabled() bool {
-	return env.Get("NATS_INGRESS_PARTITION", "off") == "on"
+	return env.Get("NATS_INGRESS_PARTITION", defaultIngressPartition) == "on"
 }
 
 func IngressLaneSpecs() []StreamSpec {
@@ -202,7 +184,7 @@ func IngressLaneSpecs() []StreamSpec {
 
 func legacyTwitchIngressStream() StreamSpec {
 	spec := TwitchIngressStream
-	spec.Subjects = []string{"twitch.ingress.event.>", "twitch.ingress.status.>"}
+	spec.Subjects = []string{subject.IngressEvents, subject.IngressStatuses}
 	spec.MaxBytes = 1 << 30
 	return spec
 }
@@ -240,11 +222,9 @@ func streamForTopic(topic string) (string, error) {
 }
 
 func resolveStreamForTopic(topic string) (string, error) {
-	specs := make([]StreamSpec, 0, len(DataStreams)+2)
-	specs = append(specs, DataStream)
+	specs := []StreamSpec{DataStream}
 	specs = append(specs, IngressLaneSpecs()...)
-	specs = append(specs, TwitchIngressRetryStream, OutgressStream, OutgressSystemStream,
-		YouTubeOutgressStream, YouTubeIngressStream)
+	specs = append(specs, TwitchIngressRetryStream, OutgressStream, OutgressSystemStream)
 	specs = append(specs, feedStreams...)
 
 	for _, spec := range specs {

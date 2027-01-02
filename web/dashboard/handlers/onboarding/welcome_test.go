@@ -6,6 +6,7 @@ package onboarding_test
 import (
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"ItsBagelBot/web/dashboard/tests"
@@ -52,7 +53,7 @@ func TestWelcomeLoad(t *testing.T) {
 				res.AssertStatus(http.StatusSeeOther).AssertRedirect(c.location)
 				return
 			}
-			res.AssertInertia("Welcome").AssertProp("accepted", c.accepted)
+			res.AssertInertia("Welcome").AssertProp("accepted", c.accepted).AssertProp("board", g.UID)
 			if c.accepted {
 				res.AssertProp("consent", nil)
 			}
@@ -101,6 +102,16 @@ func TestWelcomeActions(t *testing.T) {
 				t.Errorf("status = %d, want %d (body %.200s)", res.Status, c.status, res.Body)
 			}
 		})
+	}
+}
+
+func TestWelcomePaintsItsSkyBeforeTheAppLoads(t *testing.T) {
+	g := newRig(t, "owner")
+	g.AnswerState(t, acceptedState)
+	body := g.Client.Get("/welcome").Body
+	sky, app := strings.Index(body, "setup-sky--boot"), strings.Index(body, `id="app"`)
+	if sky < 0 || app < sky {
+		t.Fatalf("sky at %d and app at %d, want the sky first:\n%s", sky, app, body)
 	}
 }
 

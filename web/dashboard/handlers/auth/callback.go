@@ -16,11 +16,11 @@ import (
 	"go.laravel.com/web"
 	"go.uber.org/zap"
 
-	"ItsBagelBot/web/dashboard/kit"
-	"ItsBagelBot/web/dashboard/platform/cookies"
-	"ItsBagelBot/web/dashboard/platform/oauth"
-	"ItsBagelBot/web/dashboard/platform/rpc"
-	"ItsBagelBot/web/dashboard/platform/session"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/cookies"
+	"ItsBagelBot/web/console/platform/oauth"
+	"ItsBagelBot/web/console/platform/rpc"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -30,7 +30,6 @@ const (
 	failDeclined loginFailure = "declined"
 	failOAuth    loginFailure = "oauth"
 	failState    loginFailure = "state"
-	failBot      loginFailure = "bot"
 	failScope    loginFailure = "scope"
 	failLink     loginFailure = "link"
 	failRetry    loginFailure = "retry"
@@ -51,22 +50,8 @@ func reject(svc *services.Services, step loginFailure) *web.Response {
 	return web.Redirect("/login?e=" + string(step))
 }
 
-func isBot(svc *services.Services, tokens oauth.Tokens) bool {
-	return svc.Config.TwitchBotUserID != "" && tokens.Claims.Sub == svc.Config.TwitchBotUserID
-}
-
 func lacksOpenID(tokens oauth.Tokens) bool {
 	return len(tokens.Scopes) > 0 && !slices.Contains(tokens.Scopes, "openid")
-}
-
-func claimRejection(svc *services.Services, tokens oauth.Tokens) loginFailure {
-	switch {
-	case isBot(svc, tokens):
-		return failBot
-	case lacksOpenID(tokens):
-		return failScope
-	}
-	return ""
 }
 
 func stateMatches(returned, stored, nonce string) bool {
@@ -145,28 +130,20 @@ func priorLogin(ctx context.Context, svc *services.Services, userID string) prio
 	return prior{unknown: true}
 }
 
-func seedCookies(r *web.Request, svc *services.Services, userID string) []*http.Cookie {
-	var seeded []*http.Cookie
+func seedCookies(r *web.Request, svc *services.Services, userID string, signup bool) []*http.Cookie {
 	ctx := r.Context()
-	if saved, err := svc.UserLocale(ctx, userID); err == nil {
-		device := r.CookieValue(kit.LocaleCookie)
-		switch {
-		case kit.IsLocale(device) && device != saved:
-			if err := svc.SetLocale(ctx, userID, device); err != nil {
-				svc.Log.Error("callback: sync pre-login locale failed", zap.Error(err))
-			}
-		case kit.IsLocale(saved):
-			seeded = append(seeded, cookie.New(kit.LocaleCookie, saved, cookies.Year))
+	device := r.CookieValue(kit.LocaleCookie)
+	if signup && kit.IsLocale(device) {
+		if err := svc.SetLocale(ctx, userID, device); err != nil {
+			svc.Log.Error("callback: sync pre-login locale failed", zap.Error(err))
 		}
+		return nil
 	}
-	if on, err := svc.UserCursor(ctx, userID); err == nil {
-		value := "0"
-		if on {
-			value = "1"
-		}
-		seeded = append(seeded, cookie.New(session.CursorCookie, value, cookies.Year))
+	saved, err := svc.UserLocale(ctx, userID)
+	if err != nil || !kit.IsLocale(saved) {
+		return nil
 	}
-	return seeded
+	return []*http.Cookie{kit.NewLocaleCookie(r, saved)}
 }
 
 type loginResult struct {
@@ -204,8 +181,8 @@ func verifiedSignIn(r *web.Request, svc *services.Services, code, nonce string) 
 	if err != nil {
 		return signIn{}, "", err
 	}
-	if rejected := claimRejection(svc, tokens); rejected != "" {
-		return signIn{}, rejected, nil
+	if lacksOpenID(tokens) {
+		return signIn{}, failScope, nil
 	}
 	reads := readSignIn(r.Context(), svc, tokens)
 	if reads.banned {
@@ -255,7 +232,7 @@ func completeLogin(r *web.Request, svc *services.Services, code, nonce string) (
 		return loginResult{}, failure
 	}
 	forget := cookie.Forget(cookies.PendingDelegation)
-	seeded := seedCookies(r, svc, in.id.userID)
+	seeded := seedCookies(r, svc, in.id.userID, signup)
 	landing, delegated, failure := acceptPending(r, svc, in.id)
 	if failure != "" {
 		return loginResult{cookies: append(seeded, forget)}, failure

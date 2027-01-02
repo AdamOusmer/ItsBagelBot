@@ -8,25 +8,35 @@ import (
 
 	"ItsBagelBot/app/db/commands/ent"
 	catalog "ItsBagelBot/internal/domain/analytics"
-	"ItsBagelBot/internal/domain/event/data"
+
 	"ItsBagelBot/pkg/db"
 )
 
-func (r *Commands) commitCommandBatch(ctx context.Context, items []data.CommandChangedDTO) error {
+func (r *Commands) commitCommandBatch(ctx context.Context, items []commandEdit) error {
+	committed := make([]CommandView, len(items))
 	created, err := db.WithTxResult(ctx, r.client, func(tx *ent.Tx) (int, error) {
-		return writeCommandBatch(ctx, tx.Commands, items)
+		if err := lockEditors(ctx, tx, items); err != nil {
+			return 0, err
+		}
+		return writeCommandBatch(ctx, tx, items, committed)
 	})
 	if err != nil {
 		return err
+	}
+	for i, item := range items {
+		if item.result != nil {
+			*item.result = committed[i]
+		}
 	}
 	r.analytics.Add(catalog.CustomCommands, int64(created), "created")
 	return nil
 }
 
-func writeCommandBatch(ctx context.Context, client *ent.CommandsClient, items []data.CommandChangedDTO) (int, error) {
+func writeCommandBatch(ctx context.Context, tx *ent.Tx, items []commandEdit, committed []CommandView) (int, error) {
 	created := 0
-	for _, item := range items {
-		inserted, err := upsertCommand(ctx, client, item)
+	for i, item := range items {
+		item.result = &committed[i]
+		inserted, err := upsertCommand(ctx, tx, item)
 		if err != nil {
 			return 0, err
 		}
@@ -35,4 +45,13 @@ func writeCommandBatch(ctx context.Context, client *ent.CommandsClient, items []
 		}
 	}
 	return created, nil
+}
+
+func lockEditors(ctx context.Context, tx *ent.Tx, items []commandEdit) error {
+	for _, id := range distinctUsers(commandKeys(items)) {
+		if err := lockWatermark(ctx, tx, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }

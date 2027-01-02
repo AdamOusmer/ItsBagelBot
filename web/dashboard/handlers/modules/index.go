@@ -15,15 +15,15 @@ import (
 	"go.laravel.com/web"
 	"go.uber.org/zap"
 
-	"ItsBagelBot/web/dashboard/handlers/commands"
-	"ItsBagelBot/web/dashboard/platform/forms"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/rpc"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/platform/gate"
-	"ItsBagelBot/web/dashboard/platform/rpc"
-	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 
-const section = "modules"
+const section = kit.SectionModules
 
 func Register(r *routing.Router, _ *services.Services) {
 	r.Get("/modules", Index)
@@ -46,7 +46,7 @@ func merge(rows []contract.ModuleView, cur *session.Session, premium bool) []mod
 		if !def.Indexable() || !gate.DelegateCanOpen(def, cur) {
 			continue
 		}
-		row := commands.ModuleRow(rows, def.ID)
+		row := services.ModuleRow(rows, def.ID)
 		config, revision := services.ModuleEditState(row)
 		enabled := def.DefaultEnabled
 		if row != nil {
@@ -79,7 +79,7 @@ func Index(r *web.Request) *web.Response {
 }
 
 func userToggleable(def catalog.ModuleDef, found bool) bool {
-	return found && def.Toggleable() && def.Parent == ""
+	return found && def.Toggleable() && def.Indexable()
 }
 
 func Action(r *web.Request) *web.Response {

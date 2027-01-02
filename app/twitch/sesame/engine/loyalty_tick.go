@@ -25,10 +25,6 @@ import (
 )
 
 const (
-	loyaltyTickKeyPrefix       = "loyaltick:"
-	loyaltyTickClaimPrefix     = "loyaltick:claim:"
-	loyaltySchedulePrefix      = "loyaltick:state:"
-	loyaltyDueKey              = "loyaltick:due"
 	loyaltyDiscoveryCursorKey  = "loyaltick:discovery:cursor"
 	loyaltyDiscoveryQueueKey   = "loyaltick:discovery:queue"
 	watchTickInterval          = 5 * time.Minute
@@ -44,7 +40,7 @@ const (
 	loyaltyEscalationLevel     = 3
 	loyaltyUnauthorizedPark    = 30 * time.Minute
 	loyaltyReconcileInterval   = time.Minute
-	loyaltyReconcileClaimKey   = loyaltyTickClaimPrefix + "reconcile"
+	loyaltyReconcileClaimKey   = watchtime.TickClaimKeyPrefix + "reconcile"
 	loyaltyReconcileClaimTTL   = 30 * time.Second
 	loyaltyPollInterval        = time.Second
 	loyaltyWorkers             = 4
@@ -108,15 +104,9 @@ func NewValkeyLoyaltyClock(client valkey.Client, nc *nats.Conn, cfg LoyaltyClock
 		chattersSubject: cfg.OutgressRPCPrefix + ".chatters.get", invalidations: cfg.Invalidations, botID: cfg.BotUserID, keyspaceDB: cfg.KeyspaceDB, expiry: cfg.Expiry,
 		log: log, wake: make(chan struct{}, 1), rearms: make(chan uint64, loyaltyQueueSize), now: time.Now,
 		watchStatus: cfg.WatchStatus, windowHealth: func(ctx context.Context, id uint64) (pkg_valkey.WindowHealth, error) {
-			return pkg_valkey.ReadWindowHealth(ctx, primary, loyaltyScheduleKey(id))
+			return pkg_valkey.ReadWindowHealth(ctx, primary, watchtime.ScheduleKey(id))
 		}}
 }
-
-func loyaltyTickKey(id uint64) string { return cache.UserKey(loyaltyTickKeyPrefix, id) }
-
-func loyaltyScheduleKey(id uint64) string { return cache.UserKey(loyaltySchedulePrefix, id) }
-
-func loyaltyClaimKey(id uint64) string { return cache.UserKey(loyaltyTickClaimPrefix, id) }
 
 type loyaltyArmRequest struct {
 	broadcaster uint64
@@ -163,7 +153,7 @@ func (s *ValkeyLoyaltyClock) arm(ctx context.Context, request loyaltyArmRequest)
 func (s *ValkeyLoyaltyClock) persistArm(ctx context.Context, request loyaltyArmRequest, generation string) bool {
 	offset := time.Duration(rand.Int64N(int64(watchTickJitter/time.Second)+1)) * time.Second
 	due := s.now().Add(watchTickInterval + offset).UnixMilli()
-	result, err := s.eval(ctx, loyaltyArmScript, []string{loyaltyScheduleKey(request.broadcaster), loyaltyDueKey, loyaltyClaimKey(request.broadcaster), livekey.Key(request.broadcaster)}, strconv.FormatUint(request.broadcaster, 10), strconv.FormatInt(request.version, 10), generation, strconv.FormatInt(request.liveSession, 10), strconv.FormatInt(due, 10), request.mode())
+	result, err := s.eval(ctx, loyaltyArmScript, []string{watchtime.ScheduleKey(request.broadcaster), watchtime.DueKey, watchtime.TickClaimKey(request.broadcaster), livekey.Key(request.broadcaster)}, strconv.FormatUint(request.broadcaster, 10), strconv.FormatInt(request.version, 10), generation, strconv.FormatInt(request.liveSession, 10), strconv.FormatInt(due, 10), request.mode())
 	if err != nil {
 		s.log.Warn("loyalty: failed to persist watch schedule", module.BIDField(request.broadcaster), zap.Error(err))
 		return false
@@ -207,7 +197,7 @@ func (s *ValkeyLoyaltyClock) DisarmVersioned(ctx context.Context, id uint64, ver
 	if version == 0 {
 		version = livekey.VersionNow()
 	}
-	_, err := s.eval(ctx, loyaltyDisarmScript, []string{loyaltyScheduleKey(id), loyaltyDueKey, loyaltyTickKey(id), loyaltyClaimKey(id)},
+	_, err := s.eval(ctx, loyaltyDisarmScript, []string{watchtime.ScheduleKey(id), watchtime.DueKey, watchtime.TickKey(id), watchtime.TickClaimKey(id)},
 		strconv.FormatUint(id, 10), strconv.FormatInt(version, 10), strconv.FormatInt(loyaltyStateRetention.Milliseconds(), 10))
 	if err != nil {
 		s.log.Warn("loyalty: failed to stop watch schedule", module.BIDField(id), zap.Error(err))

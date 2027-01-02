@@ -20,13 +20,13 @@ type dormancyLiveReader interface {
 // merits one durable probe per outage window, never one check per sweep/replica.
 func dormancyDecision(s lifecycle.State, live projection.StreamLive, unavailable bool, now time.Time) string {
 	if dormancyOffline(live, unavailable) {
-		return "offline"
+		return usersrpc.ReasonStreamOffline
 	}
 	if dormancyFreshLive(live, unavailable, now) {
 		return "live"
 	}
 	if dormancyOutageExpired(s, now) {
-		return "unavailable"
+		return usersrpc.ReasonLiveUnavailable
 	}
 	if dormancyProbeDue(s, live, unavailable, now) {
 		return "probe"
@@ -48,7 +48,7 @@ func (w *Worker) dormancyRequest(ctx context.Context, req usersrpc.LifecycleRequ
 func (w *Worker) reconcileDormancy(parent context.Context, item usersrpc.LifecycleWork) {
 	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
 	defer cancel()
-	req := workRequest(item, "dormancy_claim")
+	req := workRequest(item, usersrpc.LifecycleDormancyClaim)
 	claimed, err := w.dormancyRequest(ctx, req)
 	if err != nil || !claimed.Applied {
 		return
@@ -117,18 +117,18 @@ func readDormancyLive(ctx context.Context, reader dormancyLiveReader, uid uint64
 }
 func dormancyCompletion(req usersrpc.LifecycleRequest, decision string) usersrpc.LifecycleRequest {
 	switch decision {
-	case "offline", "unavailable":
-		req.Action = "dormancy"
+	case usersrpc.ReasonStreamOffline, usersrpc.ReasonLiveUnavailable:
+		req.Action = usersrpc.LifecycleDormancy
 		req.Reason = decision
 	case "live":
-		req.Action = "dormancy_live"
+		req.Action = usersrpc.LifecycleDormancyLive
 	default:
-		req.Action = "dormancy_defer"
+		req.Action = usersrpc.LifecycleDormancyDefer
 	}
 	return req
 }
 func (w *Worker) probeDormancy(ctx context.Context, item usersrpc.LifecycleWork, reader dormancyLiveReader, live projection.StreamLive) string {
-	probe, err := w.dormancyRequest(ctx, workRequest(item, "dormancy_probe"))
+	probe, err := w.dormancyRequest(ctx, workRequest(item, usersrpc.LifecycleDormancyProbe))
 	if err != nil || !probe.Applied {
 		return "stopped"
 	}
@@ -158,5 +158,5 @@ func (w *Worker) probeStreamDecision(ctx context.Context, id string) string {
 	if live {
 		return "live"
 	}
-	return "offline"
+	return usersrpc.ReasonStreamOffline
 }

@@ -1,8 +1,7 @@
 {
-  "titlePre": "Eventos do ciclo de vida dos ",
+  "titlePre": "Eventos dos ",
   "titleEm": "shards",
   "description": "Histórico recente e atualizações ao vivo das conexões dos shards, dos vínculos do Conduit e das desconexões.",
-  "subject": "twitch.ingress.status.>",
   "toneFilter": "Tom do evento",
   "searchPlaceholder": "Buscar eventos…",
   "pauseLabel": "Pausar o fluxo",

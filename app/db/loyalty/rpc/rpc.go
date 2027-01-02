@@ -47,28 +47,32 @@ func Subscribe(w Wiring, prefix string) error {
 	if err := l.subscribeSnapshots(w.RPCWiring, prefix); err != nil {
 		return err
 	}
+	if err := l.subscribeStreams(w.RPCWiring, prefix); err != nil {
+		return err
+	}
 
 	return bus.ServeVerbs(w.RPCWiring, prefix,
-		bus.At("balance.get", l.handleBalanceGet),
+		bus.At(loyaltyrpc.VerbBalanceGet, l.handleBalanceGet),
 		bus.At(loyaltyrpc.VerbBalanceCredit, l.keyedBalanceHandler(loyaltyrpc.VerbBalanceCredit, l.repo.BalanceCredit)),
 		bus.At(loyaltyrpc.VerbBalanceDebit, l.keyedBalanceHandler(loyaltyrpc.VerbBalanceDebit, l.repo.BalanceDebit)),
-		bus.At("balance.set", l.handleBalanceSet),
-		bus.At("balance.add", l.handleBalanceAdd),
-		bus.At("balance.wager", l.handleBalanceWager),
-		bus.At("balance.transfer", l.handleBalanceTransfer),
-		bus.At("balance.reset", l.handleBalanceReset),
-		bus.At("top.get", l.handleTopGet),
-		bus.At("counter.get", l.handleCounterGet),
-		bus.At("counter.create", l.handleCounterCreate),
-		bus.At("counter.set", l.handleCounterSet),
-		bus.At("counter.rename", l.handleCounterRename),
-		bus.At("counter.delete", l.handleCounterDelete),
-		bus.At("counter.entry.delete", l.handleCounterEntryDelete),
-		bus.At("counter.list", l.handleCounterList),
-		bus.At("counter.board", l.handleCounterBoard),
-		bus.At("counter.entries", l.handleCounterEntries),
-		bus.At("counter.trial", l.handleCounterTrial),
-		bus.At("counter.promote_trial", l.handlePromoteTrial),
+		bus.At(loyaltyrpc.VerbBalanceSet, l.handleBalanceSet),
+		bus.At(loyaltyrpc.VerbBalanceAdd, l.handleBalanceAdd),
+		bus.At(loyaltyrpc.VerbBalanceWager, l.handleBalanceWager),
+		bus.At(loyaltyrpc.VerbBalanceTransfer, l.handleBalanceTransfer),
+		bus.At(loyaltyrpc.VerbBalanceReset, l.handleBalanceReset),
+		bus.At(loyaltyrpc.VerbTopGet, l.handleTopGet),
+		bus.At(loyaltyrpc.VerbCounterGet, l.handleCounterGet),
+		bus.At(loyaltyrpc.VerbCounterCreate, l.handleCounterCreate),
+		bus.At(loyaltyrpc.VerbCounterSet, l.handleCounterSet),
+		bus.At(loyaltyrpc.VerbCounterImport, l.handleCounterImport),
+		bus.At(loyaltyrpc.VerbCounterRename, l.handleCounterRename),
+		bus.At(loyaltyrpc.VerbCounterDelete, l.handleCounterDelete),
+		bus.At(loyaltyrpc.VerbCounterEntryDelete, l.handleCounterEntryDelete),
+		bus.At(loyaltyrpc.VerbCounterList, l.handleCounterList),
+		bus.At(loyaltyrpc.VerbCounterBoard, l.handleCounterBoard),
+		bus.At(loyaltyrpc.VerbCounterEntries, l.handleCounterEntries),
+		bus.At(loyaltyrpc.VerbCounterTrial, l.handleCounterTrial),
+		bus.At(loyaltyrpc.VerbCounterPromoteTrial, l.handlePromoteTrial),
 	)
 }
 
@@ -240,15 +244,16 @@ func (l *loyaltyRPC) handleCounterEntries(ctx context.Context, req loyaltyrpc.Re
 	if !ok {
 		return reply
 	}
-	rows, logins, err := l.repo.CounterEntries(ctx, repository.CounterRef{UserID: userID, Name: req.Name}, req.Limit)
+	page, err := l.repo.CounterEntries(ctx, repository.CounterRef{UserID: userID, Name: req.Name},
+		repository.EntryQuery{Limit: req.Limit, Offset: req.Offset, Search: req.Query})
 	if err != nil {
 		return l.fail("loyalty counter.entries", err)
 	}
-	entries := make([]loyaltyrpc.CounterEntry, 0, len(rows))
-	for _, e := range rows {
+	entries := make([]loyaltyrpc.CounterEntry, 0, len(page.Rows))
+	for _, e := range page.Rows {
 		login := e.ViewerLogin
 		if login == "" {
-			login = logins[e.ViewerID]
+			login = page.Logins[e.ViewerID]
 		}
 		entries = append(entries, loyaltyrpc.CounterEntry{
 			ViewerID:    strconv.FormatUint(e.ViewerID, 10),
@@ -258,11 +263,7 @@ func (l *loyaltyRPC) handleCounterEntries(ctx context.Context, req loyaltyrpc.Re
 			Value:       e.Value,
 		})
 	}
-	return loyaltyrpc.Reply{Entries: entries, Found: true}
-}
-
-func (l *loyaltyRPC) handleCounterGet(ctx context.Context, req loyaltyrpc.Request) loyaltyrpc.Reply {
-	return l.queryCounter(ctx, req, false)
+	return loyaltyrpc.Reply{Entries: entries, Total: page.Total, Found: true}
 }
 
 func (l *loyaltyRPC) queryCounter(ctx context.Context, req loyaltyrpc.Request, create bool) loyaltyrpc.Reply {
@@ -348,6 +349,21 @@ func (l *loyaltyRPC) handleCounterSet(ctx context.Context, req loyaltyrpc.Reques
 		l.counterChanged(userID, req.Name)
 	}
 	return l.foundReply("loyalty counter.set", found, err)
+}
+
+func (l *loyaltyRPC) handleCounterImport(ctx context.Context, req loyaltyrpc.Request) loyaltyrpc.Reply {
+	userID, _, ok, reply := parseIDs(req, false)
+	if !ok {
+		return reply
+	}
+	existing, err := l.repo.ImportCounter(ctx, repository.CounterRef{UserID: userID, Name: req.Name}, req)
+	if err != nil {
+		return l.fail("loyalty counter.import", err)
+	}
+	if req.Apply && len(existing) < len(req.Entries) {
+		l.counterChanged(userID, req.Name)
+	}
+	return loyaltyrpc.Reply{Found: true, Entries: existing}
 }
 
 func (l *loyaltyRPC) handleCounterRename(ctx context.Context, req loyaltyrpc.Request) loyaltyrpc.Reply {

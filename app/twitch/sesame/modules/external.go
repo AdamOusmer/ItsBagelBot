@@ -15,7 +15,9 @@ import (
 	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/internal/domain/outgress"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
+	autocore "ItsBagelBot/pkg/automation"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/tmpl"
 
 	"go.uber.org/zap"
@@ -65,21 +67,17 @@ func resolveLinked(c *module.Context, s accountSources) (account, display string
 	return account, resolveAccount(s)
 }
 
+func literalText(text string) string {
+	return tmpl.ValueEscaper.Replace(autocore.SanitizeVar(text))
+}
+
 func chatReplyError(c *module.Context, emit module.Emit, account string, err error) bool {
 	var re bus.RPCReplyError
 	if errors.As(err, &re) {
-		emit(&module.Output{
-			Type:          outgress.TypeChat,
-			BroadcasterID: c.Env.BroadcasterUserID,
-			Text:          tmpl.ValueEscaper.Replace(account + ": " + re.Message),
-		})
+		emitChat(c, emit, literalText(account+": "+re.Message))
 		return true
 	}
-	emit(&module.Output{
-		Type:          outgress.TypeChat,
-		BroadcasterID: c.Env.BroadcasterUserID,
-		Text:          tmpl.ValueEscaper.Replace(account) + ": " + i18n.T(c.Locale, "external.retry"),
-	})
+	emitChat(c, emit, literalText(account+": "+i18n.T(c.Locale, "external.retry")))
 	return false
 }
 
@@ -156,11 +154,20 @@ func (h statsHandler[C, R]) run(ctx context.Context, c *module.Context, args str
 	}
 
 	var reply R
-	if err := h.d.Gossip.Call(ctx, h.route, h.request(call, subject), &reply); err != nil {
+	if err := h.d.Gossip.Call(ctx, h.route, withStreamStart(ctx, h.d, h.request(call, subject)), &reply); err != nil {
 		return gossipCallErr(c, emit, subject.Display, err)
 	}
 	emitChat(c, emit, h.render(call, &reply))
 	return nil
+}
+
+func withStreamStart(ctx context.Context, d engine.Deps, req gossiprpc.Request) gossiprpc.Request {
+	if req.ChannelID == "" || d.Uptime == nil {
+		return req
+	}
+	stream, _ := d.Uptime.Lookup(ctx, req.ChannelID)
+	req.StreamStartedAt = stream.StartedAt
+	return req
 }
 
 func gossipCallErr(c *module.Context, emit module.Emit, display string, err error) error {
@@ -220,17 +227,17 @@ func (e externalCommand[C, R]) run(d engine.Deps) module.RunFunc { return e.hand
 
 func (e externalCommand[C, R]) render(call statsCall[C], reply *R) string {
 	if text, ok := specialText(e.special, call, reply); ok {
-		return text
+		return literalText(text)
 	}
 	return e.tokens.ExpandNamespaced(module.Namespace(externalNamespace(e.route)), orDefault(e.message(call.Cfg), e.fallback), reply)
 }
 
 func externalNamespace(route engine.GossipRoute) string {
 	switch route.Provider {
-	case "hypixel":
-		return "urchin"
-	case "paceman":
-		return "mcsr"
+	case gossiprpc.ProviderHypixel:
+		return catalog.ModUrchin
+	case gossiprpc.ProviderPaceman:
+		return catalog.ModMcsr
 	default:
 		return route.Provider
 	}
@@ -270,10 +277,7 @@ type snapshotSpec[C any, R any] struct {
 }
 
 func snapshotHandlers[C any, R any](d engine.Deps, spec snapshotSpec[C, R]) (online, offline module.EventHandler) {
-	log := d.Log
-	if log == nil {
-		log = zap.NewNop()
-	}
+	log := moduleLog(d)
 	return spec.onlineHandler(d, log), spec.offlineHandler(d, log)
 }
 
@@ -291,7 +295,7 @@ func (spec snapshotSpec[C, R]) onlineHandler(d engine.Deps, log *zap.Logger) mod
 			wctx, cancel := context.WithTimeout(ctx, snapshotTimeout)
 			defer cancel()
 			var reply R
-			route := engine.GossipRoute{Provider: spec.provider, Endpoint: "session_start"}
+			route := engine.GossipRoute{Provider: spec.provider, Endpoint: gossiprpc.EndpointSessionStart}
 			if err := d.Gossip.Call(wctx, route, req, &reply); err != nil {
 				log.Warn(spec.provider+": stream-start snapshot failed",
 					zap.String("channel_id", channelID), zap.String("account", req.Account), zap.Error(err))
@@ -324,7 +328,7 @@ func (spec snapshotSpec[C, R]) offlineHandler(d engine.Deps, log *zap.Logger) mo
 			wctx, cancel := context.WithTimeout(ctx, snapshotTimeout)
 			defer cancel()
 			var reply R
-			route := engine.GossipRoute{Provider: spec.provider, Endpoint: "session_end"}
+			route := engine.GossipRoute{Provider: spec.provider, Endpoint: gossiprpc.EndpointSessionEnd}
 			if err := d.Gossip.Call(wctx, route, gossiprpc.Request{ChannelID: channelID}, &reply); err != nil {
 				log.Debug(spec.provider+": stream-end snapshot clear failed",
 					zap.String("channel_id", channelID), zap.Error(err))

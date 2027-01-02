@@ -2,6 +2,7 @@ package repository
 
 import (
 	"ItsBagelBot/internal/domain/lifecycle"
+	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"time"
 )
 
@@ -54,7 +55,7 @@ func (t *lifecycleTransition) completeRecovery() (bool, error) {
 	if !t.hasRecoveryIdentity() {
 		return false, nil
 	}
-	if t.request.Action == "recovery_failed" {
+	if t.request.Action == usersrpc.LifecycleRecoveryFailed {
 		return t.failRecovery()
 	}
 	return t.succeedRecovery()
@@ -66,19 +67,7 @@ func (t *lifecycleTransition) succeedRecovery() (bool, error) {
 	if !t.canRecover() {
 		return false, nil
 	}
-	s := t.state
-	s.GrantHealth = lifecycle.GrantHealthy
-	s.RuntimeState = lifecycle.Active
-	s.LastEngagedAt = t.now
-	s.OperationID = ""
-	s.NextAttemptAt = time.Time{}
-	s.DegradedRetries = 0
-	t.retractIncident()
-	s.IncidentID = ""
-	s.IncidentReason = ""
-	s.IncidentAnnounced = false
-	s.LastFailure = ""
-	t.bump()
+	t.activate()
 	return true, nil
 }
 func (t *lifecycleTransition) retractIncident() {
@@ -122,10 +111,17 @@ func (t *lifecycleTransition) parkedDegraded() bool {
 }
 
 func (t *lifecycleTransition) resumeAfterReconnect() (bool, error) {
-	if !t.parkedDegraded() {
+	if !t.onboarded || !t.parkedDegraded() {
 		return false, nil
 	}
 	return t.ownerRetry()
+}
+
+func (t *lifecycleTransition) resumeAfterOnboarding() (bool, error) {
+	if t.onboarded && t.state.RuntimeState == lifecycle.Dormant {
+		return t.ownerRetry()
+	}
+	return t.resumeAfterReconnect()
 }
 
 func (t *lifecycleTransition) ownerRetry() (bool, error) {
@@ -141,6 +137,10 @@ func (t *lifecycleTransition) retryDegraded() (bool, error) {
 	}
 	if t.recoveryRetryBlocked() {
 		t.state.NextAttemptAt = t.now.Add(degradedRetryDelay)
+		return true, nil
+	}
+	if !t.onboarded {
+		t.state.NextAttemptAt = time.Time{}
 		return true, nil
 	}
 	t.state.DegradedRetries++
@@ -165,7 +165,7 @@ func (t *lifecycleTransition) completeControlRepair() (bool, error) {
 	if r.AdmissionGeneration != s.AdmissionGeneration {
 		return false, nil
 	}
-	if r.Action == "control_success" || s.ControlRepairAttempts >= 3 {
+	if r.Action == usersrpc.LifecycleControlSuccess || s.ControlRepairAttempts >= 3 {
 		s.ControlRepairAt = time.Time{}
 	} else {
 		s.ControlRepairAt = t.now.Add(time.Duration(s.ControlRepairAttempts+1) * time.Minute)
@@ -193,7 +193,7 @@ func (t *lifecycleTransition) completeCleanup() (bool, error) {
 	if r.AdmissionGeneration != s.AdmissionGeneration || s.NormalCleanupAt.IsZero() {
 		return false, nil
 	}
-	if r.Action == "cleanup_success" {
+	if r.Action == usersrpc.LifecycleCleanupSuccess {
 		s.NormalCleanupAt = time.Time{}
 		s.NormalCleanupAttempts = 0
 	} else if s.NormalCleanupAttempts >= 3 {

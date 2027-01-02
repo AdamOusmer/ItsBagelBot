@@ -14,6 +14,7 @@ import (
 	"ItsBagelBot/internal/domain/invalidate"
 	"ItsBagelBot/internal/domain/rpc/projection"
 	"ItsBagelBot/internal/domain/validate"
+	"ItsBagelBot/pkg/batch"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/cache"
 
@@ -48,6 +49,7 @@ type Modules struct {
 	recipeState      *RecipeState
 	client           *ent.Client
 	views            *cache.Cache[[]ModuleView]
+	reads            *batch.Group[*moduleRead]
 	pub              bus.Publisher
 	invalidations    *bus.Invalidations
 	app              *newrelic.Application
@@ -73,6 +75,7 @@ func NewModules(client *ent.Client, pub bus.Publisher, app *newrelic.Application
 		recipeState: &RecipeState{client: client},
 	}
 
+	r.reads = r.newModuleReads()
 	return r
 }
 
@@ -334,37 +337,6 @@ func setRev(cfg map[string]codec.RawMessage, rev int) {
 	cfg[revKey] = b
 }
 
-func (r *Modules) loadModuleViews(ctx context.Context, userID uint64) ([]ModuleView, error) {
-	return db.WithRead(ctx, func(ctx context.Context) ([]ModuleView, error) {
-		rows, err := r.client.Modules.Query().Where(modules.UserIDEQ(userID)).All(ctx)
-		if err != nil {
-			return nil, err
-		}
-		return r.projectableModuleViews(rows), nil
-	})
-}
-
-func (r *Modules) projectableModuleViews(rows []*ent.Modules) []ModuleView {
-	views := make([]ModuleView, 0, len(rows))
-	for _, row := range rows {
-		if !r.mayProjectModule(row) {
-			continue
-		}
-		views = append(views, ModuleView{AccountCreatedAt: accountInstance(row.Configs), Name: row.Name, IsEnabled: row.IsEnabled, Configs: row.Configs, Revision: row.Revision})
-	}
-	return views
-}
-
-func (r *Modules) mayProjectModule(row *ent.Modules) bool {
-	if row.Name != "loyalty" {
-		return true
-	}
-	if r.instanceResolver == nil {
-		return true
-	}
-	return accountInstance(row.Configs) != 0
-}
-
 func (r *Modules) modulePage(ctx context.Context, afterID, limit int) ([]*ent.Modules, error) {
 	return db.WithQuery(ctx, func(ctx context.Context) ([]*ent.Modules, error) {
 		return r.client.Modules.Query().Where(modules.IDGT(afterID)).Order(ent.Asc(modules.FieldID)).Limit(limit).All(ctx)
@@ -454,13 +426,10 @@ func (r *Modules) publishProjectableModule(ctx context.Context, row *ent.Modules
 	return bus.PublishJSON(ctx, r.pub, data.SubjectModuleChanged, persistedModuleEvent(row))
 }
 
-func (r *Modules) List(ctx context.Context, userID uint64) ([]ModuleView, error) {
-	return r.views.GetOrLoad(ctx, cache.UserKey(modulesKeyPrefix, userID), func(ctx context.Context) ([]ModuleView, error) {
-		return r.loadModuleViews(ctx, userID)
-	})
-}
-
 func (r *Modules) Close(ctx context.Context) {
+	if err := r.reads.Close(ctx); err != nil {
+		r.log.Warn("module read drain interrupted", zap.Error(err))
+	}
 	r.views.Close()
 }
 

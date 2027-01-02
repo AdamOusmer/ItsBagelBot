@@ -13,10 +13,9 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine/draw"
 	"ItsBagelBot/app/twitch/sesame/engine/eligibility"
 	"ItsBagelBot/internal/projection"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 )
-
-const GiveawayModuleName = "giveaway"
 
 type GiveawayModuleConfig struct {
 	DefaultPrize   string           `json:"defaultPrize"`
@@ -143,7 +142,7 @@ type giveawayPrizeSeed struct {
 
 func readGiveawayModule(ctx context.Context, proj projection.Reader, channel uint64) (GiveawayModuleConfig, ModuleState, error) {
 	cfg := defaultGiveawayConfig()
-	view, state, err := ModuleLookup{Proj: proj, BroadcasterID: channel, Name: GiveawayModuleName, Absent: ModuleOff}.Resolve(ctx)
+	view, state, err := ModuleLookup{Proj: proj, BroadcasterID: channel, Name: catalog.ModGiveaway, Absent: ModuleOff}.Resolve(ctx)
 	switch {
 	case err != nil:
 		return cfg, state, err

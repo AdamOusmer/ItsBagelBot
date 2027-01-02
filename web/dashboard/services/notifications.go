@@ -10,8 +10,8 @@ import (
 
 	notificationsrpc "ItsBagelBot/internal/domain/rpc/notifications"
 
-	"ItsBagelBot/web/dashboard/platform/fabric"
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/platform/fabric"
+	"ItsBagelBot/web/console/platform/rpc"
 )
 
 type Notification = notificationsrpc.NotificationView
@@ -28,7 +28,7 @@ func (v NotificationsView) expired(now time.Time) bool {
 }
 
 func (s *Services) NotificationsForUser(ctx context.Context, userID string) (NotificationsView, error) {
-	key := "notifications:" + userID
+	key := fabric.FamilyNotifications.Key(userID)
 	load := func(ctx context.Context) (NotificationsView, error) {
 		reply, err := rpc.Request[notificationsrpc.UserListReply](ctx, s.RPC, rpc.Call{Subject: s.Config.Subjects.Notifications + ".list", Body: notificationsrpc.UserListRequest{UserID: userID}, Timeout: rpc.ReadTimeout})
 		return NotificationsView{Notifications: emptyIfNil(reply.Notifications), UnreadCount: reply.UnreadCount}, err

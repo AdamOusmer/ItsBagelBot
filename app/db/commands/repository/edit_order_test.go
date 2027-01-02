@@ -18,14 +18,26 @@ import (
 	"go.uber.org/zap"
 )
 
+func concurrentCommandWriters(t *testing.T, mysql bool) (*ent.Client, *repository.Commands) {
+	t.Helper()
+	if mysql {
+		return durableCommands(t, true)
+	}
+	client := sqliteCommands(t, 2)
+	repo := repository.NewCommands(client, bustest.NewPublisher(), nil, zap.NewNop())
+	t.Cleanup(func() { require.NoError(t, repo.Close(context.Background())) })
+	return client, repo
+}
+
 func TestCommandOrderingIsScopedToBroadcaster(t *testing.T) {
 	for _, mysql := range []bool{false, true} {
 		t.Run(map[bool]string{false: "SQLite", true: "MySQL"}[mysql], func(t *testing.T) {
-			client, repo := durableCommands(t, mysql)
+			client, repo := concurrentCommandWriters(t, mysql)
 			entered, release := make(chan struct{}), make(chan struct{})
-			client.Commands.Use(func(next ent.Mutator) ent.Mutator {
+			var first atomic.Bool
+			client.CommandWatermark.Use(func(next ent.Mutator) ent.Mutator {
 				return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
-					if m.Op().Is(ent.OpDelete) {
+					if first.CompareAndSwap(false, true) {
 						close(entered)
 						<-release
 					}
@@ -56,12 +68,12 @@ type deletionPublisher struct {
 	entered, release chan struct{}
 }
 
-func (p *deletionPublisher) PublishOwned(ctx context.Context, topic string, payload []byte) error {
+func (p *deletionPublisher) PublishOwnedWithID(ctx context.Context, topic, id string, payload []byte) error {
 	var event data.CommandChangedDTO
 	if err := codec.Unmarshal(payload, &event); err != nil {
 		return err
 	}
-	if event.Deleted {
+	if event.Deleted || event.PreviousName != "" {
 		close(p.entered)
 		select {
 		case <-p.release:
@@ -69,7 +81,7 @@ func (p *deletionPublisher) PublishOwned(ctx context.Context, topic string, payl
 			return ctx.Err()
 		}
 	}
-	return p.Publisher.PublishOwned(ctx, topic, payload)
+	return p.Publisher.PublishOwnedWithID(ctx, topic, id, payload)
 }
 
 func TestExclusiveCommandOrdering(t *testing.T) {

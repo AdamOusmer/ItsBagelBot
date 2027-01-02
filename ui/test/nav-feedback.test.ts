@@ -264,7 +264,7 @@ describe('Modal viewer and InspectorSurface idle', () => {
       slots: { default: '<svg></svg>', toolbar: '<button>+</button>', hint: '<span>Drag to pan</span>' },
       html:
         '<div class="bb-modal bb-modal--viewer" style="z-index: 200">' +
-        '<button class="bb-modal__backdrop" type="button" aria-label="Close" style="--bb-cursor: quiet"></button>' +
+        '<button class="bb-modal__backdrop" type="button" aria-label="Close"></button>' +
         '<div class="bb-modal__card" role="dialog" aria-modal="true" tabindex="-1" aria-label="Diagram" data-lenis-prevent>' +
         '<div class="bb-modal__stage"><svg></svg></div>' +
         '<div class="bb-modal__toolbar" role="toolbar" aria-label="Controls"><button>+</button></div>' +
@@ -382,6 +382,14 @@ describe('Dock grouping', () => {
     expect(await dock({ groups: [board, ops] })).toContain('bb-dock__group');
   });
 
+  test('an unlabeled rail group leaves the mobile destinations directly navigable', async () => {
+    const account = { items: [link('/billing', 'Billing'), link('/settings', 'Settings')] };
+    const html = await dock({ groups: [board, account], items: [...board.items, ...account.items] });
+    expect(html).toContain('<a class="bb-dock-item" href="/billing">');
+    expect(html).toContain('<a class="bb-dock-item" href="/commands">');
+    expect(html).not.toContain('bb-dock__group');
+  });
+
   test('the home route is hoisted out of whichever group holds it', async () => {
     const inner = '<div class="bb-dock__inner">';
     expect(await dock({ groups: [board, ops] })).toContain(`${inner}<a class="bb-dock-item" href="/">`);
@@ -433,6 +441,23 @@ describe('Dock grouping', () => {
     const html = await dock({ groups: [bare, drawn], fallbackIcon: 'list' });
     expect(html.split(normalise(icons.list))).toHaveLength(2);
     expect(html).toContain(normalise(icons.audit));
+  });
+});
+
+describe('Rail branches', () => {
+  const child = [{ href: '/x#a', label: 'A' }];
+  const groups = [
+    { label: 'One', items: [{ href: '/one', label: 'One', children: child }] },
+    { label: 'Two', items: [{ href: '/two', label: 'Two' }, { href: '/three', label: 'Three', current: true, children: child }] },
+  ];
+
+  test('each chevron controls its own sub list, and only the open one is reachable', async () => {
+    const html = await bothHtml(SvelteRail, AstroRail, { brand: { title: 'Bagel' }, groups });
+    expect([...html.matchAll(/aria-controls="([\w-]+)"/g)].map((match) => match[1])).toEqual(['bb-rail-subs-0-0', 'bb-rail-subs-1-1']);
+    expect([...html.matchAll(/<div class="bb-rail__subs( is-open)?" id="([\w-]+)"( inert)?>/g)].map((match) => [match[2], !match[1], !!match[3]])).toEqual([
+      ['bb-rail-subs-0-0', true, true],
+      ['bb-rail-subs-1-1', false, false],
+    ]);
   });
 });
 
@@ -536,10 +561,21 @@ describe('ProfileMenu', () => {
       feedback: { href: 'https://example.test/issues', label: 'Feedback', external: true },
     });
     expect(html.startsWith('<div class="bb-profile-rail__side-foot"><div class="bb-profile-rail__help">')).toBe(true);
-    expect(html).toContain('aria-haspopup="menu">Support</button>');
-    expect(html).toContain('<a class="bb-profile-rail__help-btn" href="https://example.test/issues" target="_blank" rel="noopener noreferrer">Feedback</a>');
+    expect(html).toContain('aria-haspopup="menu"><bb-fit>Support</bb-fit></button>');
+    expect(html).toContain('<a class="bb-profile-rail__help-btn" href="https://example.test/issues" target="_blank" rel="noopener noreferrer"><bb-fit>Feedback</bb-fit></a>');
     expect(html).toContain('<button class="bb-profile-rail__account bb-profile-rail__account--btn" type="button" aria-expanded="false" aria-haspopup="menu">');
     expect(html).not.toContain('bb-profile-rail__logout');
+  });
+
+  test('compact support opens the help links and feedback from one named trigger', () => {
+    const html = svelteHtml(SvelteProfileMenu, {
+      ...base, variant: 'rail', compactHelp: true, helpOpen: true, helpLabel: 'Support',
+      help: [{ href: 'mailto:help@example.test', label: 'Contact' }],
+      feedback: { href: '/feedback', label: 'Bug or idea' },
+    });
+    expect(html).toContain('aria-label="Support" title="Support" aria-expanded="true"');
+    expect(html).toContain(icon('headset', 18));
+    expect(html.split('role="menu"')[1]).toContain('href="/feedback" role="menuitem"');
   });
 
   test('rail account menu opens on click and keeps the logout behind it', () => {

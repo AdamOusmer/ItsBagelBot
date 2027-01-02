@@ -9,8 +9,9 @@ import (
 
 	"go.laravel.com/config"
 
-	"ItsBagelBot/internal/adminauth"
 	"ItsBagelBot/pkg/env/conf"
+
+	"ItsBagelBot/web/console/platform/boot"
 )
 
 type Subjects struct {
@@ -27,11 +28,11 @@ func loadSubjects(env *config.Env) Subjects {
 		}
 		return fallback
 	}
-	shared := func(subject conf.Subject) string { return pick(subject.Key(), subject.Default()) }
-	dashboard := pick("NATS_DASHBOARD_SUBJECT_PREFIX", "rpc.dashboard")
+	shared := func(subject conf.Subject) string { return boot.Subject(env, subject) }
+	dashboard := shared(conf.DashboardPrefix)
 	return Subjects{
-		Broadcaster:     pick("NATS_BROADCASTER_STATUS_SUBJECT", "rpc.broadcaster.status.get"),
-		StreamInfo:      pick("NATS_BROADCASTER_STREAM_INFO_SUBJECT", "rpc.broadcaster.stream_info.get"),
+		Broadcaster:     shared(conf.BroadcasterStatus),
+		StreamInfo:      shared(conf.BroadcasterStreamInfo),
 		DashboardDevice: pick("NATS_DASHBOARD_DEVICE_SUBJECT_PREFIX", dashboard+".device"),
 		Dashboard:       dashboard,
 		Commands:        shared(conf.CommandsPrefix),
@@ -43,13 +44,13 @@ func loadSubjects(env *config.Env) Subjects {
 		Gossip:          shared(conf.GossipPrefix),
 		Loyalty:         shared(conf.LoyaltyPrefix),
 		Overlays:        pick("NATS_OVERLAYS_SUBJECT_PREFIX", "rpc.overlays"),
-		GoveeKey:        pick("NATS_MODULES_GOVEE_SUBJECT_PREFIX", "rpc.modules.govee"),
-		SpotifyKey:      pick("NATS_MODULES_SPOTIFY_SUBJECT_PREFIX", "rpc.modules.spotify"),
-		Audit:           pick("NATS_ADMIN_AUDIT_SUBJECT_PREFIX", adminauth.DefaultAuditPrefix),
-		Delegation:      pick("NATS_DELEGATION_SUBJECT_PREFIX", "rpc.delegation"),
-		Notifications:   pick("NATS_NOTIFICATIONS_SUBJECT_PREFIX", "rpc.notifications"),
-		Transactions:    pick("NATS_TRANSACTIONS_SUBJECT_PREFIX", "rpc.transactions"),
-		UsersMarketing:  pick("NATS_USERS_MARKETING_SUBJECT_PREFIX", "rpc.internal.users.marketing"),
+		GoveeKey:        shared(conf.GoveeSettingsPrefix),
+		SpotifyKey:      shared(conf.SpotifySettingsPrefix),
+		Audit:           shared(conf.AdminAuditPrefix),
+		Delegation:      shared(conf.DelegationPrefix),
+		Notifications:   shared(conf.NotificationsPrefix),
+		Transactions:    shared(conf.TransactionsPrefix),
+		UsersMarketing:  shared(conf.UsersMarketingPrefix),
 	}
 }
 
@@ -89,7 +90,6 @@ type Config struct {
 	Nightbot               NightbotApp
 	EdgePurge              EdgeCredentials
 	OverlaysInternal       OverlaysInternal
-	OverlayOrigin          string
 	Replay                 ReplayApp
 	SpotifyRedirectURI     string
 	SpotifyScopes          []string
@@ -97,7 +97,7 @@ type Config struct {
 	TwitchClientID         string
 	TwitchClientSecret     string
 	TwitchRedirectURI      string
-	TwitchBotUserID        string
+	TwitchExtensionID      string
 	LoginScopes            []string
 	SessionKey             string
 	ImpersonationPublicKey string
@@ -122,7 +122,6 @@ func LoadConfig(env *config.Env) Config {
 		},
 		EdgePurge:        EdgeCredentials{ZoneID: env.String("CF_ZONE_ID", ""), Token: env.String("CF_CACHE_PURGE_TOKEN", "")},
 		OverlaysInternal: OverlaysInternal{URL: env.String("OVERLAYS_INTERNAL_URL", ""), CAPEM: env.String("OVERLAYS_INTERNAL_CA_PEM", "")},
-		OverlayOrigin:    env.String("OVERLAY_ORIGIN", ""),
 		Replay: ReplayApp{
 			AccountID:     env.String("NR_ACCOUNT_ID", ""),
 			ApplicationID: env.String("NR_BROWSER_APPLICATION_ID", ""),
@@ -134,7 +133,7 @@ func LoadConfig(env *config.Env) Config {
 		TwitchClientID:         env.String("TWITCH_CLIENT_ID", ""),
 		TwitchClientSecret:     env.String("TWITCH_CLIENT_SECRET", ""),
 		TwitchRedirectURI:      env.String("TWITCH_REDIRECT_URI", ""),
-		TwitchBotUserID:        strings.TrimSpace(env.String("TWITCH_BOT_USER_ID", "")),
+		TwitchExtensionID:      strings.TrimSpace(env.String("TWITCH_EXTENSION_CLIENT_ID", "")),
 		LoginScopes:            strings.Fields(env.String("DASHBOARD_LOGIN_SCOPES", "")),
 		SessionKey:             strings.TrimSpace(env.String("SESSION_KEY", "")),
 		ImpersonationPublicKey: env.String("IMPERSONATION_PUBLIC_KEY", ""),

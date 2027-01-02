@@ -61,7 +61,7 @@ func TestExportedSpansReachTheTraceAPIOnShutdown(t *testing.T) {
 	root := spans[0]["attributes"].(map[string]any)
 	assert.Equal(t, map[string]any{"trace.id": "t1", "id": "root", "timestamp": float64(1_800_000_000_000)},
 		map[string]any{"trace.id": spans[0]["trace.id"], "id": spans[0]["id"], "timestamp": spans[0]["timestamp"]})
-	assert.Equal(t, map[string]any{"name": "Ingress/Notification", "service.name": "ItsBagelBot-Ingress", "duration.ms": 1.5, "event.message_id": "m1"}, root)
+	assert.Equal(t, map[string]any{"name": "Ingress/Notification", "service.name": "ItsBagelBot-Ingress", "duration.ms": 1.5}, root)
 	assert.Equal(t, "root", spans[1]["attributes"].(map[string]any)["parent.id"])
 }
 

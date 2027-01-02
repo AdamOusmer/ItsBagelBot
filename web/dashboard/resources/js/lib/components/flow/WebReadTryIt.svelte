@@ -1,8 +1,8 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Collapse from '@bagel/ui/svelte/Collapse.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import '@bagel/ui/styles/elements/collapse.css';
   import FieldError from '@bagel/ui/svelte/FieldError.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { buildJsonPath, getI18n, type ActionOk } from '@bagel/kit';
@@ -43,11 +43,11 @@
     <Button variant="ghost" size="sm" disabled={!eligible} busy={loading} aria-describedby={eligible ? undefined : hintId} onclick={tryRead}>
       <bb-fit>{t('flows.step.reply.httpGet.tryIt.label')}</bb-fit>
     </Button>
-    <div class="bb-collapse" class:is-open={!eligible} aria-hidden={eligible} inert={eligible}>
+    <Collapse open={!eligible}>
       <div><small class="bb-field__hint" id={hintId}>{t('flows.step.reply.httpGet.tryIt.fixedAddress')}</small></div>
-    </div>
+    </Collapse>
   </div>
-  <div class="bb-collapse" class:is-open={resultOpen} aria-hidden={!resultOpen} inert={!resultOpen}>
+  <Collapse open={resultOpen}>
     <div class="result">
       <div role="status">
         {#if loading}
@@ -57,7 +57,7 @@
       <FieldError message={error} />
       <JsonTree json={sample} onPick={(segments) => onPick({ path: buildJsonPath(segments), sample })} />
     </div>
-  </div>
+  </Collapse>
 </div>
 
 <style>

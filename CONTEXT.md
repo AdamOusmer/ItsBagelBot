@@ -2,7 +2,7 @@
 
 Shared language for ItsBagelBot: Premium access, giveaways, public channel pages, and recipes.
 
-For app responsibilities, local terminology, code navigation, and focused checks, start with the [context map](CONTEXT-MAP.md), then read the relevant app's `context.md`.
+Look up an individual term with `rg -i -F -A 2 "**Premium**" CONTEXT.md`, substituting the term you need. Search the [context map](CONTEXT-MAP.md) when ownership is unclear.
 
 ## Language
 

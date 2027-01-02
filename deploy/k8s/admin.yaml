@@ -77,6 +77,7 @@ spec:
         podAntiAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
             - topologyKey: kubernetes.io/hostname
+              matchLabelKeys: [pod-template-hash]
               labelSelector:
                 matchLabels:
                   app: admin
@@ -84,6 +85,7 @@ spec:
         - maxSkew: 1
           topologyKey: kubernetes.io/hostname
           whenUnsatisfiable: DoNotSchedule
+          nodeTaintsPolicy: Honor
           matchLabelKeys: [pod-template-hash]
           labelSelector:
             matchLabels:
@@ -108,7 +110,7 @@ spec:
       priorityClassName: bagel-service
       containers:
         - name: admin
-          image: ghcr.io/adamousmer/itsbagelbot/admin:main-1796273941-a3f11485230e@sha256:e64ff29aea95b1c3ac6d772fd780fc93e83f06ca818acdf6044d509d4bcda9c2
+          image: ghcr.io/adamousmer/itsbagelbot/admin:main-1798901829-3459d4b5a6a4@sha256:d5100615b03a8b196ed6885c4823c3fdd64827019dcca5448a8a59c576d10e46
           imagePullPolicy: IfNotPresent
           env:
             - name: NATS_HOST

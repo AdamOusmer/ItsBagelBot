@@ -89,7 +89,7 @@ func (s *Synthesizer) Synthesize(ctx context.Context, req gossiprpc.Request) gos
 }
 
 func build(cfg Config, d provider.Deps) (*provider.Builder, *synthesizer) {
-	b := provider.NewProvider("tts", d)
+	b := provider.NewProvider(gossiprpc.ProviderTTS, d)
 	log := d.Logger()
 	cfg = cfg.withValidDefaults(log)
 	return b, &synthesizer{
@@ -102,8 +102,8 @@ func build(cfg Config, d provider.Deps) (*provider.Builder, *synthesizer) {
 
 func New(cfg Config, d provider.Deps) provider.Provider {
 	b, api := build(cfg, d)
-	b.Endpoint("voices").Handle(api.listVoices)
-	b.Endpoint("synthesize").Timeout(25 * time.Second).Handle(api.synthesize)
+	b.Endpoint(gossiprpc.EndpointVoices).Handle(api.listVoices)
+	b.Endpoint(gossiprpc.EndpointSynthesize).Timeout(25 * time.Second).Handle(api.synthesize)
 	return b.Build()
 }
 

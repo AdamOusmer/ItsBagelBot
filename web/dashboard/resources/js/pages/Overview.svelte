@@ -1,11 +1,12 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import VisuallyHidden from '@bagel/ui/svelte/VisuallyHidden.svelte';
   import { SITE_LOGO } from '@bagel/kit/site-links';
   import { enhance, type ActionResult } from '$app/forms';
   import { onMount } from 'svelte';
-  import { visibleEventSource } from '#lib/visible-stream';
-  import Button from '@bagel/ui/svelte/Button.svelte';
+  import { visibleEventSource } from '@bagel/kit/visible-stream';
+  import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import FieldError from '@bagel/ui/svelte/FieldError.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
@@ -14,16 +15,19 @@
   import OverviewGrid from '@bagel/ui/svelte/OverviewGrid.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
+  import { failureText } from '@bagel/kit';
   import { getI18n } from '@bagel/kit/i18n/context';
+  import { greetingKey } from '@bagel/kit/greeting';
   import { connectionUiState, mergeConnectionSignals, type ConnSignals, type ConnUi, type ChannelLifecycle } from '@bagel/kit/connection-state';
   import { toast } from '@bagel/ui/svelte/toast';
   import BotStatusPanel from '#lib/components/overview/BotStatusPanel.svelte';
   import NeedsAttention from '#lib/components/overview/NeedsAttention.svelte';
-  import QuickActions from '#lib/components/overview/QuickActions.svelte';
+  import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
+  import DashboardSunset from '@bagel/ui/drawings/DashboardSunset.svelte';
   import LinkedSummary from '#lib/components/overview/LinkedSummary.svelte';
-  import TopCommands from '#lib/components/overview/TopCommands.svelte';
   import SetupProgress from '#lib/components/overview/SetupProgress.svelte';
   import StreamSection from '#lib/components/overview/StreamSection.svelte';
+  import RecentStreams from '#lib/components/overview/RecentStreams.svelte';
   import RetryButton from '#lib/components/overview/RetryButton.svelte';
   import ActivityLog from '#lib/components/overview/ActivityLog.svelte';
   import AnsweredTonight from '#lib/components/overview/AnsweredTonight.svelte';
@@ -34,9 +38,17 @@
     CONNECTION_POLL_TIMEOUT_MS,
     connectionPollDelay,
     connectionPollSettled,
-    type ConnectionPollGoal
+    type ConnectionPollGoal,
+    type ConnectionPollState
   } from '#lib/connection-poll';
-  import { LIVE_STALE_MS, isFreshChannel, mergeLive, type LiveLanes } from '#lib/overview-live';
+  import {
+    LIVE_LANES,
+    LIVE_STALE_MS,
+    isFreshChannel,
+    applyLiveFrame,
+    type LiveLane,
+    type LiveState
+  } from '#lib/overview-live';
   import { deferred } from '@bagel/kit/inertia';
   let data = $props();
 
@@ -45,10 +57,10 @@
   const logo = $derived(data.isPremium ? SITE_LOGO.premium : SITE_LOGO.standard);
   const isDelegate = $derived(!!data.delegateOf);
 
-  type Conn = { signals: ConnSignals; ui: ConnUi };
+  type Conn = { signals: ConnSignals; ui: ConnUi; chatDrop: string };
 
   function liveUi(c: Conn): ConnUi {
-    return connectionUiState(mergeConnectionSignals(c.signals, sub ? { sub: sub.state as ConnSignals['sub'], lifecycle: sub.lifecycle, lifecycleRevision: sub.lifecycleRevision, accountCreatedAt: sub.accountCreatedAt } : null));
+    return connectionUiState(mergeConnectionSignals(c.signals, sub ? { sub: sub.state, lifecycle: sub.lifecycle, lifecycleRevision: sub.lifecycleRevision, accountCreatedAt: sub.accountCreatedAt } : null));
   }
 
   const statusLabel = (s: string) =>
@@ -56,82 +68,80 @@
       ? t('overview.planUnknown')
       : t(`planLabel.${(['free', 'paid', 'vip'].includes(s) ? s : 'free')}`);
 
-  let greeting = $state(t('overview.greetingEvening'));
-
-  function greetingForHour(hour: number): string {
-    if (hour >= 5 && hour < 12) return t('overview.greetingMorning');
-    if (hour >= 12 && hour < 17) return t('overview.greetingAfternoon');
-    return t('overview.greetingEvening');
-  }
-
-  onMount(() => {
-    greeting = greetingForHour(new Date().getHours());
-  });
-
   const NOW_TICK_MS = 15_000;
   let now = $state(Date.now());
+  const greeting = $derived(t(greetingKey(new Date(now).getHours())));
   onMount(() => {
     const id = setInterval(() => (now = Date.now()), NOW_TICK_MS);
     return () => clearInterval(id);
   });
 
-  let live = $state.raw<LiveLanes>({});
-  let liveStale = $state(false);
-  let staleTimer: ReturnType<typeof setTimeout> | undefined;
+  let snapshot = $state.raw<LiveState>({ live: {}, healthy: [] });
+  const live = $derived(snapshot.live);
+  let staleLanes = $state.raw<ReadonlySet<LiveLane>>(new Set());
+  const laneTimers = new Map<LiveLane, ReturnType<typeof setTimeout>>();
+  const STREAM_LANES: LiveLane[] = ['stream', 'counters', 'volume'];
+  const streamStale = $derived(STREAM_LANES.some((lane) => staleLanes.has(lane)));
 
-  function armStale() {
-    clearTimeout(staleTimer);
-    staleTimer = setTimeout(() => (liveStale = true), LIVE_STALE_MS);
+  function armLane(lane: LiveLane) {
+    clearTimeout(laneTimers.get(lane));
+    laneTimers.set(lane, setTimeout(() => (staleLanes = new Set([...staleLanes, lane])), LIVE_STALE_MS));
+  }
+
+  function freshen(lanes: LiveLane[]) {
+    for (const lane of lanes) armLane(lane);
+    if (lanes.some((lane) => staleLanes.has(lane))) {
+      staleLanes = new Set([...staleLanes].filter((lane) => !lanes.includes(lane)));
+    }
   }
 
   function onLiveFrame(raw: string) {
-    try {
-      live = mergeLive(live, JSON.parse(raw));
-    } catch {
-      return;
-    }
-    liveStale = false;
-    armStale();
+    snapshot = applyLiveFrame(snapshot, raw);
+    freshen(snapshot.healthy);
   }
 
   onMount(() => {
     if (typeof EventSource === 'undefined' || isDelegate) return;
-    armStale();
+    for (const lane of LIVE_LANES) armLane(lane);
     const stop = visibleEventSource('/overview/stream', (es) => {
+      es.addEventListener('ready', () => {
+        snapshot = { live: snapshot.live, healthy: [] };
+      });
       es.addEventListener('live', (e) => onLiveFrame((e as MessageEvent).data));
     });
     return () => {
       stop();
-      clearTimeout(staleTimer);
+      for (const timer of laneTimers.values()) clearTimeout(timer);
     };
   });
 
   type PendingAction = 'restart' | 'disconnect' | null;
+  let actionForm = $state<HTMLFormElement>();
   let pending = $state<PendingAction>(null);
 
-  const modalTitle = $derived(
+  const reviewTitle = $derived(
     pending === 'restart' ? t('overview.modalRestartTitle') : t('overview.modalDisconnectTitle')
   );
-  const modalBody = $derived(
+  const reviewBody = $derived(
     pending === 'restart' ? t('overview.modalRestartBody') : t('overview.modalDisconnectBody')
   );
-  const modalAction = $derived(pending === 'restart' ? '?/restart' : '?/disconnect');
+  const reviewTarget = $derived(pending === 'restart' ? '?/restart' : '?/disconnect');
 
   let actionError = $state('');
 
-  function openModal(action: PendingAction) {
+  function reviewAction(action: PendingAction) {
     if (actionBusy) return;
     actionError = '';
     pending = action;
   }
 
-  function closeModal(force = false) {
+  function cancelAction(force = false) {
     if (actionBusy && !force) return;
     actionError = '';
     pending = null;
   }
 
-  let sub = $state<{ state: string; error: string; lifecycle?: ChannelLifecycle; lifecycleRevision?: number; accountCreatedAt?: number } | null>(null);
+  let sub = $state<{ state: ConnSignals['sub']; error: string; chatDrop?: string; lifecycle?: ChannelLifecycle; lifecycleRevision?: number; accountCreatedAt?: number } | null>(null);
   let actionBusy = $state(false);
   let stopPoll: (() => void) | null = null;
 
@@ -142,7 +152,7 @@
     if (clearBusy) actionBusy = false;
   }
 
-  async function refreshSub(): Promise<string> {
+  async function refreshSub(): Promise<ConnectionPollState> {
     try {
       const r = await fetch('/substate');
       if (r.ok) {
@@ -201,13 +211,13 @@
     return async ({ result, update }: Enhanced) => {
       if (result.type === 'success') {
         await update();
-        closeModal(true);
+        cancelAction(true);
         if (action === 'restart') trackReconnect();
         else startPolling('disconnected');
       } else {
         await update({ reset: false });
         actionBusy = false;
-        actionError = t('overview.actionFailed');
+        actionError = failureText(result, t('overview.actionFailed'));
       }
     };
   }
@@ -221,19 +231,41 @@
       } else {
         await update({ reset: false });
         actionBusy = false;
-        toast('danger', t('overview.actionFailed'));
+        toast('danger', failureText(result, t('overview.actionFailed')));
       }
+    };
+  }
+
+  const CHAT_TEST_WAIT_MS = 3000;
+  let chatTestBusy = $state(false);
+
+  function reportChatTest() {
+    if (sub?.chatDrop === '') toast('success', t('overview.chatTestPassed'));
+    else toast('danger', t('overview.chatTestBlocked'));
+  }
+
+  function chatTestSubmit() {
+    chatTestBusy = true;
+    return async ({ result }: Enhanced) => {
+      if (result.type === 'success') {
+        await new Promise((done) => setTimeout(done, CHAT_TEST_WAIT_MS));
+        await refreshSub();
+        reportChatTest();
+      } else {
+        toast('danger', failureText(result, t('overview.actionFailed')));
+      }
+      chatTestBusy = false;
     };
   }
 </script>
 
-<section class="screen active">
-  <PageHead
-    compact
-    eyebrow={t('overview.eyebrow')}
-    description={t('overview.description')}
-  >{greeting}, <em class="nr-mask">{data.displayName ?? data.login}</em></PageHead>
-
+<section class="screen active overview-study">
+  <div class="sunset">
+    <DashboardSunset />
+    <div class="welcome">
+      <PageHead compact>{greeting}, <em class="nr-mask">{data.displayName ?? data.login}</em></PageHead>
+      <ButtonLink variant="primary" href="/commands#commands-new">{t('overview.quickNewCommand')}</ButtonLink>
+    </div>
   {#await deferred(data.conn)}
     <BotStatusPanel loading logoSrc={logo} checkingText={t('overview.checking')} />
   {:then c}
@@ -246,53 +278,75 @@
       isPremium={data.isPremium}
       logoSrc={logo}
       planLabel={c.signals.status === 'unknown' ? undefined : statusLabel(c.signals.status)}
-      onRestart={() => openModal('restart')}
-      onDisconnect={() => openModal('disconnect')}
+      onRestart={() => reviewAction('restart')}
+      onDisconnect={() => reviewAction('disconnect')}
       enableSubmit={enableSubmit}
     />
   {/await}
+
+  </div>
+
+  <form hidden method="POST" action={reviewTarget} use:enhance={closeAfterSubmit} bind:this={actionForm}></form>
+  <ConfirmDialog
+    open={pending !== null}
+    title={reviewTitle}
+    body={reviewBody}
+    confirmLabel={pending === 'restart' ? t('overview.restart') : t('overview.disconnect')}
+    tone={pending === 'restart' ? 'neutral' : 'danger'}
+    busy={actionBusy}
+    onCancel={() => cancelAction()}
+    onConfirm={() => actionForm?.requestSubmit()}
+  >
+    <FieldError message={actionError} />
+  </ConfirmDialog>
 
   {#if !data.isPremium && !isDelegate}
     <PremiumStrip />
   {/if}
 
-  {#await Promise.all([deferred(data.stream), deferred(data.counters), deferred(data.volume), deferred(data.commands), deferred(data.conn), deferred(data.modules)])}
+  {#await Promise.all([deferred(data.stream), deferred(data.history), deferred(data.counters), deferred(data.volume), deferred(data.commands), deferred(data.conn), deferred(data.modules)])}
     <section class="ov-loading" aria-busy="true" aria-label={t('overview.loadingStream')}>
-      <span class="bb-sr-only">{t('overview.loadingStream')}</span>
-      <SkeletonStack rows={1} height="316px" />
+      <VisuallyHidden>{t('overview.loadingStream')}</VisuallyHidden>
+      <SkeletonStack rows={1} height="178px" />
     </section>
-  {:then [meta, counters, volume, cd, c, md]}
-    {@const fresh = isFreshChannel(meta, cd)}
+  {:then [meta, past, counters, volume, cd, c, md]}
+    {@const currentMeta = live.stream ?? meta}
+    {@const history = live.history ?? past}
+    {@const fresh = isFreshChannel(currentMeta, history, cd)}
     {#if fresh}
       {@render setup(c, cd.total > 0, md.switchedOn > 0)}
     {/if}
     <StreamSection
-      meta={live.stream ?? meta}
+      meta={currentMeta}
+      {history}
       counters={live.counters ?? counters}
       volume={live.volume ?? volume}
       {now}
-      stale={liveStale}
+      stale={streamStale}
       slim={fresh}
     />
+    {#if history.recent.length}
+      <RecentStreams streams={history.recent} />
+    {/if}
   {/await}
 
-  <OverviewGrid>
+  <OverviewGrid style="--ov-gap: var(--overview-space); column-gap: clamp(40px, 5vw, 80px)">
     {#snippet main()}
       {#await deferred(data.feed)}
-        <Skeleton variant="block" height="420px" />
+        <Skeleton variant="block" height="280px" />
       {:then feed}
-        <ActivityLog feed={live.feed ?? feed} stale={liveStale} />
+        <ActivityLog feed={live.feed ?? feed} {now} stale={staleLanes.has('feed')} />
       {/await}
     {/snippet}
 
     {#snippet side()}
-      {#await deferred(data.answered)}
-        <Skeleton variant="block" height="260px" />
-      {:then answered}
-        <AnsweredTonight answered={live.answered ?? answered} />
+      {#await Promise.all([deferred(data.answered), deferred(data.commands)])}
+        <Skeleton variant="block" height="280px" />
+      {:then [answered, commands]}
+        <AnsweredTonight top={commands.top ?? []} answered={live.answered ?? answered} />
       {/await}
 
-      {#await Promise.all([deferred(data.commands), deferred(data.shares)]) then [cd, sh]}
+      {#await Promise.all([deferred(data.commands), deferred(data.shares), deferred(data.conn)]) then [cd, sh, c]}
         <NeedsAttention
           active={cd.active}
           total={cd.total}
@@ -300,11 +354,17 @@
           pendingShares={sh.pending}
           sharesOk={sh.ok}
           twitchScopeGap={data.twitchScopeGap}
+          chatDrop={sub?.chatDrop ?? c.chatDrop}
+          {chatTestBusy}
+          {chatTestSubmit}
         />
       {/await}
 
+    {/snippet}
+  </OverviewGrid>
+
       {#await Promise.all([deferred(data.commands), deferred(data.modules), deferred(data.conn), deferred(data.shares)])}
-        <SkeletonStack rows={4} height="56px" columns={2} />
+        <SkeletonStack rows={1} height="48px" />
       {:then [cd, md, c, sh]}
         <LinkedSummary
           active={cd.active}
@@ -316,17 +376,13 @@
           sharesOk={sh.ok}
         />
       {/await}
-    {/snippet}
-  </OverviewGrid>
 
-  <QuickActions />
-
-  {#await Promise.all([deferred(data.commands), deferred(data.conn), deferred(data.modules), deferred(data.stream)])}
+  {#await Promise.all([deferred(data.commands), deferred(data.conn), deferred(data.modules), deferred(data.stream), deferred(data.history)])}
     <section class="ov-loading" aria-busy="true" aria-label={t('overview.loadingCommands')}>
-      <span class="bb-sr-only">{t('overview.loadingCommands')}</span>
+      <VisuallyHidden>{t('overview.loadingCommands')}</VisuallyHidden>
       <SkeletonStack rows={3} height="52px" />
     </section>
-  {:then [cd, c, md, meta]}
+  {:then [cd, c, md, meta, past]}
     {#if !cd.ok}
       <section class="ov-top" aria-labelledby="ov-cmd-h">
         <Heading level={6} as="h2" variant="title" id="ov-cmd-h">{t('overview.topCommands')}</Heading>
@@ -340,9 +396,7 @@
           {/snippet}
         </AlertBanner>
       </section>
-    {:else if cd.top.length}
-      <TopCommands top={cd.top} />
-    {:else if !isFreshChannel(meta, cd)}
+    {:else if !cd.top.length && !isFreshChannel(live.stream ?? meta, live.history ?? past, cd)}
       {@render setup(c, cd.total > 0, md.switchedOn > 0)}
     {/if}
   {/await}
@@ -352,26 +406,27 @@
   <SetupProgress receiving={liveUi(c).live} needsAuth={liveUi(c).showConnect} {hasCommands} {modulesOn} />
 {/snippet}
 
-{#if pending !== null}
-  {#await import('@bagel/ui/svelte/Modal.svelte') then { default: Modal }}
-    <Modal open title={modalTitle} onClose={closeModal}>
-      <p class="bb-modal__body">{modalBody}</p>
-      <FieldError message={actionError} />
-      <form method="POST" action={modalAction} use:enhance={closeAfterSubmit} class="bb-modal__actions">
-        <Button variant="ghost" type="button" disabled={actionBusy} onclick={() => closeModal()}>{t('common.cancel')}</Button>
-        <Button
-          variant={pending === 'disconnect' ? 'secondary' : 'primary'}
-          type="submit"
-          busy={actionBusy}
-        >
-          {pending === 'restart' ? t('overview.restart') : t('overview.disconnect')}
-        </Button>
-      </form>
-    </Modal>
-  {/await}
-{/if}
-
 <style>
+  .overview-study {
+    --overview-space: clamp(32px, 3.25vw, 52px);
+    --card-bg: transparent;
+    --card-shadow: none;
+    --card-shadow-raised: none;
+  }
+  :global(#main-content:has(.overview-study)) {container-type:inline-size}
+  .sunset { position:relative; isolation:isolate; }
+  .welcome {
+    min-height:clamp(168px,20vh,222px);
+    display:flex;
+    flex-direction:column;
+    align-items:flex-start;
+    justify-content:center;
+    gap:10px;
+    width:58%;
+  }
+  @media(max-width:760px){
+    .welcome {min-height:196px;width:100%;justify-content:flex-start;padding-top:8px}
+  }
   .ov-loading {
     margin-bottom: var(--row-gap);
   }

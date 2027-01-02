@@ -4,32 +4,18 @@
 package middleware
 
 import (
-	"net/http"
-
 	"go.laravel.com/web"
+
+	"ItsBagelBot/web/console/platform/harden"
 
 	"ItsBagelBot/web/admin/services"
 )
 
 // A path added here posts without a CSRF token.
-var CSRFExcept = []string{"lang", "cursor", "auth/logout"}
-
-func requestOrigin(r *web.Request, configured string) string {
-	if configured != "" {
-		return configured
-	}
-	scheme := "http"
-	if r.IsSecure() {
-		scheme = "https"
-	}
-	return scheme + "://" + r.Host
-}
+var CSRFExcept = []string{"lang", "auth/logout"}
 
 func RequireSameOrigin() web.Middleware {
-	return web.MiddlewareFunc(func(r *web.Request, next web.Next) *web.Response {
-		if r.Header.Get("Origin") != requestOrigin(r, services.From(r.Context()).Config.Origin) {
-			return web.Abort(http.StatusForbidden)
-		}
-		return next(r)
+	return harden.RequireSameOrigin(func(r *web.Request) string {
+		return services.From(r.Context()).Config.Origin
 	})
 }

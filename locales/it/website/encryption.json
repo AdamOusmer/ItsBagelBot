@@ -1,0 +1,8 @@
+{
+  "p1Eyebrow": "Crittografato in transito e a riposo",
+  "p1Title": "I dati della tua chat sono crittografati.",
+  "p1Desc": "Il traffico tra tutti i servizi interni passa su TLS e tutto ciò che è salvato su disco è crittografato.",
+  "p3Eyebrow": "Codice sorgente disponibile",
+  "p3Title": "Puoi leggere il codice.",
+  "p3Desc": "Il codice sorgente è su GitHub con licenza a codice sorgente disponibile. Controllalo, apri issue e guarda esattamente cosa gira nella tua chat."
+}

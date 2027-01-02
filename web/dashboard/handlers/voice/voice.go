@@ -7,7 +7,6 @@ import (
 	"context"
 	"net/http"
 	"strconv"
-	"strings"
 	"sync"
 
 	"go.laravel.com/inertia"
@@ -17,23 +16,24 @@ import (
 	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
 	"ItsBagelBot/internal/domain/rpc/projection"
 	sesamerpc "ItsBagelBot/internal/domain/rpc/sesame"
+	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/internal/domain/voiceplan"
+	"ItsBagelBot/pkg/catalog"
 
-	"ItsBagelBot/web/dashboard/handlers/commands"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/rpc"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/handlers/voice/settings"
-	"ItsBagelBot/web/dashboard/kit"
 	"ItsBagelBot/web/dashboard/middleware"
-	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/platform/loginresolver"
-	"ItsBagelBot/web/dashboard/platform/rpc"
-	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 
 const (
 	allowanceOK  = "ok"
-	alertsModule = "alerts"
-	ttsModule    = "tts"
+	alertsModule = catalog.ModAlerts
+	ttsModule    = catalog.ModTTS
 )
 
 func Register(r *routing.Router, _ *services.Services) {
@@ -98,8 +98,8 @@ func voicePanels(ctx context.Context, svc *services.Services, sess *session.Sess
 	if rowsErr != nil || overlay == nil {
 		return panels
 	}
-	panels["alerts"] = alertsView(commands.ModuleRow(rows, alertsModule))
-	panels["command"] = commandView(commands.ModuleRow(rows, ttsModule))
+	panels["alerts"] = alertsView(services.ModuleRow(rows, alertsModule))
+	panels["command"] = commandView(services.ModuleRow(rows, ttsModule))
 	return panels
 }
 
@@ -229,7 +229,7 @@ func saveAlerts(c call, save settings.VoiceSave) (conflict bool, rev int, err er
 	if err != nil {
 		return false, 0, err
 	}
-	row := commands.ModuleRow(rows, alertsModule)
+	row := services.ModuleRow(rows, alertsModule)
 	if len(save.Alerts) == 0 {
 		_, current := services.ModuleEditState(row)
 		return false, current, nil
@@ -334,7 +334,7 @@ func writeCommand(c call, parsed settings.CommandSave) (commandResult, error) {
 	if err != nil {
 		return commandResult{}, err
 	}
-	row := commands.ModuleRow(rows, ttsModule)
+	row := services.ModuleRow(rows, ttsModule)
 	enabled := row != nil && row.IsEnabled
 	if parsed.Enabled != nil {
 		enabled = *parsed.Enabled
@@ -401,7 +401,7 @@ func blockOutcome(c call, audit string, refusal string, err error) *web.Response
 }
 
 func blockViewer(c call) *web.Response {
-	login := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(c.fields()["viewer"]), "@"))
+	login := validate.NormalizeLogin(c.fields()["viewer"])
 	refusal, err := blockByName(c, login)
 	return blockOutcome(c, "voice:block", refusal, err)
 }

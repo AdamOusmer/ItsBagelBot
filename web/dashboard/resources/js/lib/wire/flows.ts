@@ -29,7 +29,9 @@ export type FlowWarning =
   | 'command_delete_failed'
   | 'automation_delete_failed'
   | 'alert_off_failed'
-  | 'alerts_module_turned_on';
+  | 'alerts_module_turned_on'
+  | 'reward_shared'
+  | 'reward_hide_failed';
 
 type NavLabels = Record<string, string>;
 

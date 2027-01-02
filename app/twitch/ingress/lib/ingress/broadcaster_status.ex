@@ -2,12 +2,13 @@
 # Proprietary. No license granted. See LICENSE.md.
 
 defmodule Ingress.BroadcasterStatus do
+  alias Ingress.Nats.Connections
   alias Ingress.Trace
   alias Platform.Sift
 
-  @connection :gnat
+  @connection Connections.rpc()
 
-  @spec lane_for(String.t()) :: {:ok, :premium | :standard | :drop} | {:error, term()}
+  @spec lane_for(String.t()) :: {:ok, Ingress.Config.admission()} | {:error, term()}
   def lane_for(broadcaster_id) do
     request = Sift.encode_to_iodata!(%{broadcaster_id: broadcaster_id})
 

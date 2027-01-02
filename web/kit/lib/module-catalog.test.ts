@@ -11,6 +11,7 @@ const policyOf = (def: Def) => ({
   category: def.category,
   href: def.href,
   defaultEnabled: def.defaultEnabled,
+  indexable: catalogIndexable(def),
   toggleable: def.toggleable !== false,
   listed: !def.hidden,
   delegates: moduleDelegateSections(def),
@@ -27,9 +28,14 @@ interface PolicyRow {
 
 const POLICY_ROWS: PolicyRow[] = [
   {
-    name: 'stream management is a Channel tile on /commands with no master switch',
+    name: 'Recipes owns automations without a separate module row',
+    id: 'automations',
+    want: { href: '/flows', indexable: false, defaultEnabled: false, delegates: [] }
+  },
+  {
+    name: 'stream management lives in Commands without a separate tile',
     id: 'stream',
-    want: { href: '/commands', toggleable: false, defaultEnabled: true, category: 'Channel', delegates: ['commands'] }
+    want: { href: '/commands', indexable: false, toggleable: false, defaultEnabled: true, category: 'Channel', delegates: ['commands'] }
   },
   {
     name: 'stream management ships the Nightbot command set at lead_mod',
@@ -81,40 +87,6 @@ const POLICY_ROWS: PolicyRow[] = [
       ]
     }
   },
-  {
-    name: 'CODM is a generic Stats profile module with the shared account settings',
-    id: 'codm',
-    want: {
-      label: 'CODM Profile',
-      category: 'Stats',
-      defaultEnabled: false,
-      replies: [
-        {
-          key: 'profile',
-          label: '!codm',
-          command: 'codm',
-          event: '!codm [UID/exact nickname]',
-          enableKey: 'profileEnabled',
-          messageKey: 'profileMessage',
-          defaultMessage: '{codm:player} · level {codm:level} · MP {codm:rank} · {codm:rating} rating · {codm:country}',
-          previewArgs: 'iFerg',
-          tokens: [
-            { name: 'codm:player', sample: 'iFerg' },
-            { name: 'codm:level', sample: '414' },
-            { name: 'codm:rank', sample: 'Master I' },
-            { name: 'codm:rankclass', sample: '21' },
-            { name: 'codm:rating', sample: '4590' },
-            { name: 'codm:country', sample: 'US' },
-            { name: 'codm:shortid', sample: 'IFERG' }
-          ]
-        }
-      ],
-      settings: [
-        { key: 'account', help: 'Default profile for the command. If blank, enter a CODM UID or exact nickname after !codm.' },
-        { key: 'linkedOnly' }
-      ]
-    }
-  },
   { name: 'govee shares Gear with Song Requests', id: 'govee', want: { category: 'Gear' } },
   {
     name: 'songqueue shares Gear and is a bespoke href module listing !sr, !remove, !skip, !clear, !srlist and !current',
@@ -133,7 +105,6 @@ const POLICY_ROWS: PolicyRow[] = [
     }
   },
   { name: 'songqueue opens for modules and channel-points delegates', id: 'songqueue', want: { delegates: ['modules', 'channelpoints'] } },
-  { name: 'AutoMod stays a visible Moderation row', id: 'automod', want: { listed: true, category: 'Moderation' } },
   { name: 'loyalty owns the /loyalty page', id: 'loyalty', want: { href: '/loyalty' } }
 ];
 

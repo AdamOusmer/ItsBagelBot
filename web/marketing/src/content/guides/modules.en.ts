@@ -107,10 +107,10 @@ const modules = [
   },
   {
     name: 'Play Queue',
-    tagline: 'Let viewers line up to play with you, first come first served.',
+    tagline: 'Let viewers line up to play with you, on your rules.',
     cat: 'Play',
     start: 'Off by default',
-    commands: '!join, !leave, !list, !queuelist, !queue, !queue open, !queue close, !queue next, !queue remove <user>, !queue clear',
+    commands: '!join [details], !leave, !pos, !position, !list, !queuelist, !queue, !queue full, !queue open [who], !queue close [seconds], !queue next [count], !queue rotate [count], !queue pick <user>, !queue add <name>, !queue remove <user>, !queue move <user> <spot>, !queue shuffle, !queue notes, !queue clear',
   },
   {
     name: 'Raffle',

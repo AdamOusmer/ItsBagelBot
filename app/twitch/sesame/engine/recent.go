@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
@@ -20,7 +21,7 @@ import (
 const (
 	recentTTL          = 10 * time.Minute
 	recentRingCap      = 128
-	recentShards       = 16
+	chatChannelShards  = 16
 	recentMaxTextRunes = 200
 	recentPruneEvery   = 1024
 	recentChanCap      = 4096
@@ -46,17 +47,15 @@ type chanRecent struct {
 
 func (c *chanRecent) push(e recentEntry, cutoff stamp) {
 	for c.len > 0 && c.buf[c.oldestIdx()].at < cutoff {
+		c.buf[c.oldestIdx()] = recentEntry{}
 		c.len--
 	}
-	if c.buf == nil {
-		c.buf = make([]recentEntry, 0, recentRingCap)
-	}
-	if c.len < recentRingCap {
+	if c.head == len(c.buf) {
 		c.buf = append(c.buf, e)
-		c.len++
 	} else {
 		c.buf[c.head] = e
 	}
+	c.len = min(c.len+1, recentRingCap)
 	c.head = (c.head + 1) % recentRingCap
 	if e.at > c.last {
 		c.last = e.at
@@ -77,7 +76,7 @@ type recentStore interface {
 }
 
 type RecentLog struct {
-	shards [recentShards]recentShard
+	shards [chatChannelShards]recentShard
 }
 
 func NewRecentLog() *RecentLog {
@@ -88,14 +87,15 @@ func NewRecentLog() *RecentLog {
 	return l
 }
 
-// Text aliases the lane payload: safe only while pkg/bus never reuses a delivered Data buffer.
-func chatEntriesFromEnvelope(env *lane.Envelope, now time.Time) []recentEntry {
+func chatEntriesFromEnvelope(env *lane.Envelope, now time.Time, out []recentEntry) []recentEntry {
 	if env.Text == "" || isCommandShape(env.Text) {
 		return nil
 	}
-	text := utils.TruncateRunes(env.Text, recentMaxTextRunes)
+	text := strings.Clone(utils.TruncateRunes(env.Text, recentMaxTextRunes))
 	at := stamp(now.UnixNano())
-	var out []recentEntry
+	if len(env.Senders) > cap(out) {
+		out = make([]recentEntry, 0, len(env.Senders))
+	}
 	add := func(id string, role module.Role) {
 		if uid, ok := parseTwitchID(id); ok {
 			out = append(out, recentEntry{at: at, uid: uid, text: text, role: role})
@@ -113,14 +113,15 @@ func chatEntriesFromEnvelope(env *lane.Envelope, now time.Time) []recentEntry {
 }
 
 func (l *RecentLog) Record(chanID channelID, env *lane.Envelope, now time.Time) {
-	entries := chatEntriesFromEnvelope(env, now)
-	if entries == nil {
+	var solo [1]recentEntry
+	entries := chatEntriesFromEnvelope(env, now, solo[:0])
+	if len(entries) == 0 {
 		return
 	}
 	at := entries[0].at
 	cutoff := at - stamp(recentTTL)
 
-	sh := &l.shards[uint64(chanID)%recentShards]
+	sh := &l.shards[uint64(chanID)%chatChannelShards]
 	sh.mu.Lock()
 	defer sh.mu.Unlock()
 
@@ -154,7 +155,7 @@ func (l *RecentLog) Sweep(_ context.Context, chanID channelID, phrase string, no
 	}
 	defer sweep.release()
 
-	sh := &l.shards[uint64(chanID)%recentShards]
+	sh := &l.shards[uint64(chanID)%chatChannelShards]
 	sh.mu.Lock()
 	defer sh.mu.Unlock()
 

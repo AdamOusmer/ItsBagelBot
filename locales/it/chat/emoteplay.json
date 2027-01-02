@@ -1,0 +1,4 @@
+{
+  "pyramid": "{emoteplay:user} ha completato la piramide di {emoteplay:emote}! (alta {emoteplay:height})",
+  "streak": "Serie di {emoteplay:emote} ×{emoteplay:count}!"
+}

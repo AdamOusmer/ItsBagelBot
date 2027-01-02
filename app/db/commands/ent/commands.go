@@ -20,6 +20,12 @@ type Commands struct {
 	ID int `json:"id,omitempty"`
 	// UserID holds the value of the "user_id" field.
 	UserID uint64 `json:"user_id,omitempty"`
+	// AccountCreatedAt holds the value of the "account_created_at" field.
+	AccountCreatedAt int64 `json:"account_created_at,omitempty"`
+	// Revision holds the value of the "revision" field.
+	Revision int `json:"revision,omitempty"`
+	// Moving holds the value of the "moving" field.
+	Moving bool `json:"moving,omitempty"`
 	// Name holds the value of the "name" field.
 	Name string `json:"name,omitempty"`
 	// Aliases holds the value of the "aliases" field.
@@ -40,6 +46,8 @@ type Commands struct {
 	AllowedUserID uint64 `json:"allowed_user_id,omitempty"`
 	// Uses holds the value of the "uses" field.
 	Uses int64 `json:"uses,omitempty"`
+	// UsesDirty holds the value of the "uses_dirty" field.
+	UsesDirty bool `json:"uses_dirty,omitempty"`
 	// BumpCounter holds the value of the "bump_counter" field.
 	BumpCounter string `json:"bump_counter,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
@@ -56,9 +64,9 @@ func (*Commands) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case commands.FieldAliases:
 			values[i] = new([]byte)
-		case commands.FieldIsActive, commands.FieldStreamOnlineOnly:
+		case commands.FieldMoving, commands.FieldIsActive, commands.FieldStreamOnlineOnly, commands.FieldUsesDirty:
 			values[i] = new(sql.NullBool)
-		case commands.FieldID, commands.FieldUserID, commands.FieldCooldown, commands.FieldUserCooldown, commands.FieldAllowedUserID, commands.FieldUses:
+		case commands.FieldID, commands.FieldUserID, commands.FieldAccountCreatedAt, commands.FieldRevision, commands.FieldCooldown, commands.FieldUserCooldown, commands.FieldAllowedUserID, commands.FieldUses:
 			values[i] = new(sql.NullInt64)
 		case commands.FieldName, commands.FieldResponse, commands.FieldPerm, commands.FieldBumpCounter:
 			values[i] = new(sql.NullString)
@@ -90,6 +98,24 @@ func (_m *Commands) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field user_id", values[i])
 			} else if value.Valid {
 				_m.UserID = uint64(value.Int64)
+			}
+		case commands.FieldAccountCreatedAt:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field account_created_at", values[i])
+			} else if value.Valid {
+				_m.AccountCreatedAt = value.Int64
+			}
+		case commands.FieldRevision:
+			if value, ok := values[i].(*sql.NullInt64); !ok {
+				return fmt.Errorf("unexpected type %T for field revision", values[i])
+			} else if value.Valid {
+				_m.Revision = int(value.Int64)
+			}
+		case commands.FieldMoving:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field moving", values[i])
+			} else if value.Valid {
+				_m.Moving = value.Bool
 			}
 		case commands.FieldName:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -153,6 +179,12 @@ func (_m *Commands) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Uses = value.Int64
 			}
+		case commands.FieldUsesDirty:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field uses_dirty", values[i])
+			} else if value.Valid {
+				_m.UsesDirty = value.Bool
+			}
 		case commands.FieldBumpCounter:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field bump_counter", values[i])
@@ -210,6 +242,15 @@ func (_m *Commands) String() string {
 	builder.WriteString("user_id=")
 	builder.WriteString(fmt.Sprintf("%v", _m.UserID))
 	builder.WriteString(", ")
+	builder.WriteString("account_created_at=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AccountCreatedAt))
+	builder.WriteString(", ")
+	builder.WriteString("revision=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Revision))
+	builder.WriteString(", ")
+	builder.WriteString("moving=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Moving))
+	builder.WriteString(", ")
 	builder.WriteString("name=")
 	builder.WriteString(_m.Name)
 	builder.WriteString(", ")
@@ -239,6 +280,9 @@ func (_m *Commands) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("uses=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Uses))
+	builder.WriteString(", ")
+	builder.WriteString("uses_dirty=")
+	builder.WriteString(fmt.Sprintf("%v", _m.UsesDirty))
 	builder.WriteString(", ")
 	builder.WriteString("bump_counter=")
 	builder.WriteString(_m.BumpCounter)

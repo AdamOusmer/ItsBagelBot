@@ -1,14 +1,14 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import type { Snippet } from 'svelte';
   import ErrorScene from '@bagel/ui/svelte/ErrorScene.svelte';
   import { page } from '$app/state';
   import { getI18n } from '../lib/i18n/context';
   import Bolota from '@bagel/ui/svelte/Bolota.svelte';
 
-  const mascotPalette = { head: '#62a593', eye: '#111113' };
 
-  let { appName, loginHref = '/login' }: { appName: string; loginHref?: string } = $props();
+  let { appName, loginHref = '/login', backdrop }: { appName: string; loginHref?: string; backdrop?: Snippet } = $props();
   const { t } = getI18n();
   const localizedApp = $derived(appName === 'Dashboard' ? t('error.appDashboard') : appName === 'Admin' ? t('error.appAdmin') : appName);
   const homeLabel = $derived(appName === 'Dashboard' ? t('error.backToDashboard') : t('error.backToApp', { app: localizedApp }));
@@ -58,6 +58,7 @@
 </svelte:head>
 
 <ErrorScene
+  {backdrop}
   status={page.status}
   eyebrow={view.eyebrow}
   title={view.title}
@@ -67,5 +68,5 @@
   primary={view.primary}
   secondary={backAction}
 >
-  {#snippet mascot()}<Bolota name="oven_fresh" size={240} palette={mascotPalette} active follow />{/snippet}
+  {#snippet mascot()}<Bolota name="oven_fresh" size={240} palette="green" active follow={!backdrop} cycle={!backdrop} expression={backdrop ? 'curious' : null} />{/snippet}
 </ErrorScene>

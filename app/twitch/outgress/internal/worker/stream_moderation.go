@@ -6,6 +6,7 @@ package worker
 import (
 	"ItsBagelBot/app/twitch/outgress/internal/twitch"
 	"ItsBagelBot/internal/domain/outgress"
+	"ItsBagelBot/internal/utils"
 	"context"
 	"strings"
 )
@@ -17,7 +18,7 @@ func (w *Worker) processUnbanResolve(ctx context.Context, payload *outgress.Mess
 	if !w.decodeTyped(payload, &req) || !validUnbanResolve(req) {
 		return nil
 	}
-	resolution := truncateRunes(strings.TrimSpace(req.Resolution), unbanResolutionMaxRune)
+	resolution := utils.TruncateRunes(strings.TrimSpace(req.Resolution), unbanResolutionMaxRune)
 	return w.asModerator(ctx, payload, func(ctx context.Context, botID string) error {
 		return w.twitch.ResolveUnbanRequest(ctx, twitch.ChannelModerator{BroadcasterID: payload.BroadcasterID, ModeratorID: botID}, twitch.UnbanResolution{RequestID: req.RequestID, Status: req.Status, Text: resolution})
 	})

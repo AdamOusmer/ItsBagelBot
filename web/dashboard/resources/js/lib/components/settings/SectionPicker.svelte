@@ -30,7 +30,8 @@
   <Label as="legend">{legend}</Label>
   <div class="picks">
     {#each options as opt (opt.value)}
-      <Checkbox name={opt.value} checked={opt.checked}>{opt.label}</Checkbox>
+      {@const checked = opt.checked}
+      <Checkbox name={opt.value} {checked}>{opt.label}</Checkbox>
     {/each}
   </div>
   {#if invalid}<div id={errorId}><FieldError message={error} /></div>{/if}

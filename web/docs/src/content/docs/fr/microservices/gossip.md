@@ -16,6 +16,8 @@ Le préfixe RPC par défaut est `rpc.gossip` ; les points d’accès des fournis
 
 Les fournisseurs sont enregistrés dans `internal/providers/` ; chacun déclare ses points d’accès et leur niveau de confiance avant de construire les clients. Une absence en cache diffère d’une panne d’infrastructure. Les requêtes personnalisées vérifient à nouveau les destinations et appliquent des budgets par chaîne, définition et hôte. La disponibilité du port WARP ne prouve pas le succès du trafic externe ; les fournisseurs fiables peuvent rester disponibles si la route non fiable tombe.
 
+La recherche textuelle Spotify dispose de quatre requêtes au total pour la recherche initiale, les variantes et la pagination. Le classement tient compte du titre, des artistes crédités et de la version demandée. Une réponse vide peut indiquer qu’aucun morceau ne correspond assez bien. Une panne du fournisseur produit une erreur.
+
 ## État et dépendances
 
 Les caches et budgets partagés servent les requêtes typées. Les identifiants restent chez leurs propriétaires et sont résolus au besoin.

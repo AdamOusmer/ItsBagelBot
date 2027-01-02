@@ -6,17 +6,12 @@ package main
 import (
 	"context"
 	"crypto/rand"
-	"errors"
-	"fmt"
-	"strconv"
+	"time"
 
 	"ItsBagelBot/internal/analytics"
 	catalog "ItsBagelBot/internal/domain/analytics"
 
-	domainrpc "ItsBagelBot/internal/domain/rpc"
 	modulesrpc "ItsBagelBot/internal/domain/rpc/modules"
-	"ItsBagelBot/internal/domain/rpc/projection"
-	"ItsBagelBot/pkg/codec"
 
 	"ItsBagelBot/app/db/modules/ent"
 	// Without the ent runtime import every write fails.
@@ -25,9 +20,8 @@ import (
 	"ItsBagelBot/app/db/modules/rpc"
 	"ItsBagelBot/internal/domain/cooldownmarker"
 	"ItsBagelBot/internal/domain/event/data"
-	"ItsBagelBot/internal/domain/validate"
-	"ItsBagelBot/internal/moderation"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/bus/consumers"
 	"ItsBagelBot/pkg/env/conf"
 	"ItsBagelBot/pkg/svcboot"
 	"ItsBagelBot/pkg/svcboot/databoot"
@@ -44,19 +38,12 @@ const (
 )
 
 func main() {
-	validate.CheckFloor = moderation.CheckFloor
-
 	core, done := svcboot.NewCore(serviceName)
 	defer done()
 	log := core.Log
 
-	driver := databoot.MustEntDriver(core)
-	client := ent.NewClient(ent.Driver(driver))
-	defer func() { _ = client.Close() }()
-
-	databoot.AutoMigrate(core.Ctx, log, func(ctx context.Context) error {
-		return repository.MigrateSchema(ctx, client, driver.Dialect())
-	})
+	client, store := databoot.MustOpen(core, ent.NewClient, ent.Driver, repository.MigrateSchema)
+	defer store.Close()
 
 	n, closeIntake := svcboot.MustNATS(core)
 	defer func() { _ = n.Pub.Close() }()
@@ -64,22 +51,7 @@ func main() {
 	h := bus.NewInvalidations(n.RPC, conf.CacheInvalidationPrefix.Get(), log)
 	pub := h.Publisher(n.Pub)
 	repo := repository.NewModules(client, pub, core.NR, log)
-	repo.SetAccountInstanceResolver(func(ctx context.Context, id uint64) (int64, error) {
-		requested := strconv.FormatUint(id, 10)
-		body, err := codec.Marshal(projection.Request{UserID: requested})
-		if err != nil {
-			return 0, err
-		}
-		msg, err := bus.RequestWithContext(ctx, n.RPC, conf.ProjectionUsersSubject.Get(), body)
-		if err != nil {
-			return 0, err
-		}
-		var reply projection.UserReply
-		if err := codec.Unmarshal(msg.Data, &reply); err != nil {
-			return 0, err
-		}
-		return canonicalAccountInstance(reply, requested)
-	})
+	repo.SetAccountInstanceResolver(databoot.AccountInstance(n.RPC))
 	defer repo.Close(context.Background())
 	defer closeIntake() // stops intake before the repo flush above
 
@@ -113,12 +85,7 @@ func main() {
 	projectionSubject := subscribeRPCs(rpcWiring{
 		nc: n.RPC, client: client, repo: repo, quotes: quotes, automations: automations, recipeState: recipeState, app: core.NR, log: log, invalidations: h,
 	})
-	databoot.ServeHealth(databoot.Health{
-		Health: svcboot.Health{
-			Log: log, NC: n.RPC, Service: serviceName, QueueGroup: queueGroup, ListenAddr: core.ListenAddr,
-		},
-		Pool: driver.DB(),
-	}, bus.LaneCheck("data", n.Grouped))
+	store.ServeHealth(n.RPC, queueGroup, bus.LaneCheck("data", n.Grouped))
 
 	log.Info("modules service ready", zap.String("projection_subject", projectionSubject))
 
@@ -147,22 +114,13 @@ func consumeEvents(ctx context.Context, w eventsWiring) {
 }
 
 func deleteUser(w eventsWiring) func(*bus.Message) error {
-	return func(msg *bus.Message) error {
-		var dto data.UserDeletedDTO
-		if err := codec.Unmarshal(msg.Payload, &dto); err != nil {
-			return nil
-		}
-		if err := validate.UserID(dto.UserID); err != nil {
-			return nil
-		}
-		ctx := msg.Context()
-		userID := dto.UserID
-		if err := w.repo.DeleteAccount(ctx, userID, dto.AccountCreatedAt); err != nil {
+	return consumers.OnAccountDeleted(serviceName, w.log, func(ctx context.Context, dto data.UserDeletedDTO, _ time.Time) error {
+		if err := w.repo.DeleteAccount(ctx, dto.UserID, dto.AccountCreatedAt); err != nil {
 			return err
 		}
-		w.quotes.Announce(ctx, userID)
+		w.quotes.Announce(ctx, dto.UserID)
 		return nil
-	}
+	})
 }
 
 type rpcWiring struct {
@@ -217,24 +175,4 @@ func subscribeRPCs(w rpcWiring) string {
 		w.log.Fatal("failed to subscribe personality rpc", zap.Error(err))
 	}
 	return projectionSubject
-}
-
-// Only canonical not-found proves absence; other refusals must not authorize account cleanup.
-func canonicalAccountInstance(reply projection.UserReply, requested string) (int64, error) {
-	if reply.Code == domainrpc.CodeNotFound {
-		if reply.UserID != requested || reply.AccountCreatedAt != 0 {
-			return 0, errors.New("invalid canonical absence identity")
-		}
-		return 0, nil
-	}
-	if reply.Error != "" {
-		return 0, errors.New(reply.Error)
-	}
-	if reply.Code != domainrpc.CodeOK {
-		return 0, fmt.Errorf("canonical account refusal: %s", reply.Code)
-	}
-	if reply.UserID != requested || reply.AccountCreatedAt <= 0 {
-		return 0, errors.New("invalid canonical account identity")
-	}
-	return reply.AccountCreatedAt, nil
 }

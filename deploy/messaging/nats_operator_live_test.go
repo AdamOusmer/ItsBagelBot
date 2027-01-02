@@ -9,6 +9,7 @@ import (
 	"time"
 
 	sesamerpc "ItsBagelBot/internal/domain/rpc/sesame"
+	"ItsBagelBot/pkg/bus"
 
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
@@ -52,8 +53,7 @@ func TestLiveACLPermissions(t *testing.T) {
 			{roleEndpoint{controlsGatewayAccount, "controls_gateway_rpc"}, "$JS.API.STREAM.CREATE.OVERLAY_TTS"},
 			{roleEndpoint{controlsGatewayAccount, "controls_gateway_rpc"}, "$JS.API.STREAM.CREATE.OVERLAYS_PREMIUM"},
 			{roleEndpoint{controlsGatewayAccount, "controls_gateway_rpc"}, "overlays.premium.tts.42"},
-			{roleEndpoint{controlsGatewayAccount, "controls_gateway_rpc"}, "overlays.state.42"},
-			{roleEndpoint{controlsGatewayAccount, "gossip_jobs_bus"}, "overlays.state.42"},
+			{roleEndpoint{controlsGatewayAccount, "worker_tts_bus"}, "overlays.state.42"},
 			{roleEndpoint{controlsGatewayAccount, "gossip_jobs_bus"}, "overlays.presence.42"},
 			{roleEndpoint{controlsGatewayAccount, "overlays_feed_bus"}, "overlays.premium.tts.42"},
 			{roleEndpoint{controlsGatewayAccount, "worker_tts_bus"}, "overlays.session.42"},
@@ -83,8 +83,10 @@ func TestLiveACLPermissions(t *testing.T) {
 			{roleEndpoint{"BUS", "overlays_bus"}, "dlq.data.users.deleted"},
 			{roleEndpoint{controlsGatewayAccount, "overlays_feed_bus"}, "overlays.state.42"},
 			{roleEndpoint{controlsGatewayAccount, "overlays_feed_bus"}, "overlays.standard.custom.42"},
-			{roleEndpoint{controlsGatewayAccount, "worker_tts_bus"}, "overlays.state.42"},
+			{roleEndpoint{controlsGatewayAccount, "gossip_jobs_bus"}, "overlays.state.42"},
 			{roleEndpoint{controlsGatewayAccount, "controls_gateway_rpc"}, "overlays.presence.42"},
+			{roleEndpoint{controlsGatewayAccount, "controls_gateway_rpc"}, "overlays.state.42"},
+			{roleEndpoint{controlsGatewayAccount, "controls_gateway_rpc"}, "overlays.standard.pet.42"},
 		} {
 			assert.NoError(t, server.publishOutcome(t, probe.role, probe.subject, 50*time.Millisecond), "%s should publish %s", probe.role.role, probe.subject)
 		}
@@ -137,5 +139,67 @@ func TestAuditDeliveryCannotBeCalledByConsoles(t *testing.T) {
 				require.ErrorIs(t, err, nats.ErrNoResponders)
 			}
 		})
+	}
+}
+
+func TestDataOwnersAndConsumersShareDeferralStream(t *testing.T) {
+	s := startLiveACLServer(t, committedACL(t), true)
+	owner := s.connectRole(t, roleEndpoint{"BUS", "users_bus"})
+	js, err := owner.JetStream(nats.Domain("hub"))
+	require.NoError(t, err)
+	for _, spec := range bus.DataOwnerStreams() {
+		_, err = js.AddStream(&nats.StreamConfig{Name: spec.Name, Subjects: spec.Subjects, Storage: spec.Storage, MaxAge: spec.MaxAge, Replicas: 1})
+		require.NoError(t, err)
+	}
+	for _, role := range []string{"commands_bus", "modules_bus", "loyalty_bus", "overlays_bus", "projector_bus", "users_bus"} {
+		t.Run(role, func(t *testing.T) {
+			nc := s.connectRole(t, roleEndpoint{"BUS", role})
+			consumer, err := nc.JetStream(nats.Domain("hub"))
+			require.NoError(t, err)
+			subject := "bus.data.deferral." + role
+			ack, err := consumer.Publish(subject, nil)
+			require.NoError(t, err)
+			require.Equal(t, "DATA_DEFERRALS", ack.Stream)
+			_, err = consumer.GetLastMsg(ack.Stream, subject)
+			require.NoError(t, err)
+		})
+	}
+}
+
+func TestLiveChatSubjectsCrossOnlyTheirDeclaredAccounts(t *testing.T) {
+	server := newLiveACLServer(t, committedACL(t))
+	ingress := server.connectRole(t, roleEndpoint{"BUS", "twitch_ingress_bus"})
+	gateway := server.connectRole(t, roleEndpoint{controlsGatewayAccount, "controls_gateway_rpc"})
+	for _, route := range []struct {
+		sender, receiver *nats.Conn
+		subject          string
+	}{
+		{gateway, ingress, "chat.presence.instance"},
+		{ingress, gateway, "chat.premium.42"},
+		{ingress, gateway, "chat.standard.42"},
+		{ingress, gateway, "chat.moderation.42"},
+	} {
+		t.Run(route.subject, func(t *testing.T) {
+			sub, err := route.receiver.SubscribeSync(route.subject)
+			require.NoError(t, err)
+			require.NoError(t, route.receiver.Flush())
+			require.NoError(t, route.sender.Publish(route.subject, []byte("fact")))
+			msg, err := sub.NextMsg(3 * time.Second)
+			require.NoError(t, err)
+			assert.Equal(t, "fact", string(msg.Data))
+		})
+	}
+}
+
+func TestSongRPCPermissions(t *testing.T) {
+	server := newLiveACLServer(t, committedACL(t))
+	for _, probe := range []crossAccountProbe{
+		{roleEndpoint{"WORKER_RPC", "worker_rpc"}, roleEndpoint{"GOSSIP_RPC", "gossip_rpc"}, "rpc.internal.sesame.song"},
+		{roleEndpoint{"WORKER_RPC", "worker_rpc"}, roleEndpoint{"GOSSIP_RPC", "gossip_rpc"}, "rpc.internal.sesame.song.node.n1"},
+		{roleEndpoint{"GOSSIP_RPC", "gossip_rpc"}, roleEndpoint{"WORKER_RPC", "worker_rpc"}, "rpc.gossip.spotify.requests"},
+		{roleEndpoint{"GOSSIP_RPC", "gossip_rpc"}, roleEndpoint{"DASHBOARD_RPC", "dashboard_rpc"}, "rpc.gossip.spotify.next"},
+		{roleEndpoint{"GOSSIP_RPC", "gossip_rpc"}, roleEndpoint{"DASHBOARD_RPC", "dashboard_rpc"}, "rpc.gossip.spotify.unqueue"},
+	} {
+		server.assertCrossAccountRequest(t, probe)
 	}
 }

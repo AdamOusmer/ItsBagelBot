@@ -43,16 +43,22 @@ func newFakeLiveStore() *fakeLiveStore {
 	return &fakeLiveStore{totals: map[uint64]map[projection.CounterName]int64{}, boards: map[projection.CounterName][]projection.BoardEntry{}}
 }
 
-func (f *fakeLiveStore) ApplyLiveCounters(_ context.Context, b projection.LiveBatch) (projection.LiveOutcome, error) {
-	f.batches = append(f.batches, b)
-	return f.outcome, f.applyErr
+func (f *fakeLiveStore) ApplyLiveCounters(_ context.Context, b []projection.LiveBatch) ([]projection.LiveOutcome, error) {
+	f.batches = append(f.batches, b...)
+	results := make([]projection.LiveOutcome, len(b))
+	for i := range results {
+		results[i] = f.outcome
+	}
+	return results, f.applyErr
 }
 
-func (f *fakeLiveStore) SeedLiveCounters(_ context.Context, userID uint64, values []projection.CounterValue, seededAt time.Time) error {
+func (f *fakeLiveStore) SeedLiveCounterBatch(_ context.Context, seeds map[uint64][]projection.CounterValue, seededAt time.Time) error {
 	f.seededAt = seededAt
-	f.totals[userID] = map[projection.CounterName]int64{}
-	for _, v := range values {
-		f.totals[userID][v.Name] = v.Value
+	for userID, values := range seeds {
+		f.totals[userID] = map[projection.CounterName]int64{}
+		for _, v := range values {
+			f.totals[userID][v.Name] = v.Value
+		}
 	}
 	return nil
 }
@@ -137,7 +143,7 @@ func message(t *testing.T, id string, payload any) *bus.Message {
 	t.Helper()
 	body, err := codec.Marshal(payload)
 	require.NoError(t, err)
-	return &bus.Message{UUID: id, Payload: body}
+	return bus.NewMessage(id, body)
 }
 
 func testValkey(t *testing.T) valkey.Client {

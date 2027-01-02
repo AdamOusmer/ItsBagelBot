@@ -16,11 +16,6 @@ type KeysetPathEnv string
 
 const keysetPathEnv KeysetPathEnv = "TINK_KEYSET_PATH"
 
-func MustFromEnv(log *zap.Logger) *Crypto {
-	path := env.MustGet(string(keysetPathEnv))
-	return mustCrypto(loadKeysetFile(path, "crypto", false, log), log)
-}
-
 func OptionalFromEnv(feature string, log *zap.Logger) *Crypto {
 	keysetJSON := optionalKeyset(keysetPathEnv, feature, log)
 	if keysetJSON == nil {

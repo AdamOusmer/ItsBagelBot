@@ -5,17 +5,20 @@ package chatvolume
 
 import (
 	"context"
+	"errors"
+	"net"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
+	"ItsBagelBot/internal/domain/event/eventsub"
 	pkgvalkey "ItsBagelBot/pkg/valkey"
 
 	"github.com/valkey-io/valkey-go"
 	"go.uber.org/zap"
 )
 
-// web/dashboard/src/lib/server/chat-volume.ts parses this hash layout; change both together.
 const (
 	keyPrefix = "chatvol:"
 
@@ -23,10 +26,7 @@ const (
 
 	chatVolTTL = 90 * time.Minute
 
-	typeChatMessage  = "channel.chat.message"
-	typeStreamOnline = "stream.online"
-
-	writeTimeout = 200 * time.Millisecond
+	writeTimeout = 4 * time.Second
 	readTimeout  = 200 * time.Millisecond
 )
 
@@ -36,8 +36,11 @@ var (
 )
 
 type Store struct {
-	client valkey.Client
-	log    *zap.Logger
+	client         valkey.Client
+	log            *zap.Logger
+	mu             sync.Mutex
+	pending, spare updates
+	writer         sync.Mutex
 }
 
 func New(client valkey.Client, log *zap.Logger) *Store {
@@ -52,35 +55,168 @@ type Event struct {
 }
 
 func (s *Store) Observe(ev Event) {
+	s.Accumulate(ev)
+	s.Flush()
+}
+
+type minuteBump struct {
+	id      uint64
+	epoch   int64
+	count   int
+	handled bool
+}
+
+type updates struct {
+	latest map[uint64]int
+	bumps  []minuteBump
+}
+
+func (s *Store) Accumulate(ev Event) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	u := &s.pending
+	if u.latest == nil {
+		u.latest = make(map[uint64]int)
+	}
 	switch ev.Type {
-	case typeStreamOnline:
-		s.reset(ev.BroadcasterID)
-	case typeChatMessage:
-		s.bump(ev.BroadcasterID, ev.At, ev.Handled)
+	case eventsub.StreamOnline:
+		delete(u.latest, ev.BroadcasterID)
+		u.bumps = append(u.bumps, minuteBump{id: ev.BroadcasterID})
+	case eventsub.ChatMessage:
+		u.bumps = addLine(u.bumps, u.latest, ev)
 	}
 }
 
-func (s *Store) reset(broadcasterID uint64) {
-	ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
-	defer cancel()
-	c := pkgvalkey.Primary(s.client)
-	if err := pkgvalkey.Exec1(ctx, c, pkgvalkey.DelCmd(c, chatVolKey(broadcasterID))).Error(); err != nil && s.log != nil {
-		s.log.Warn("chatvolume: reset failed", zap.Uint64("broadcaster_id", broadcasterID), zap.Error(err))
+func (s *Store) Flush() {
+	s.writer.Lock()
+	defer s.writer.Unlock()
+	s.mu.Lock()
+	batch := s.pending
+	s.pending = s.spare
+	s.mu.Unlock()
+	if len(batch.bumps) != 0 {
+		s.write(batch.bumps)
 	}
+	clear(batch.latest)
+	batch.bumps = batch.bumps[:0]
+	s.spare = batch
 }
 
-func (s *Store) bump(broadcasterID uint64, at time.Time, handled bool) {
-	ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
-	defer cancel()
-	c := pkgvalkey.Primary(s.client)
+func addLine(bumps []minuteBump, latest map[uint64]int, ev Event) []minuteBump {
+	id, epoch := ev.BroadcasterID, epochMinute(ev.At)
+	i, ok := latest[id]
+	if !ok || bumps[i].epoch != epoch {
+		latest[id] = len(bumps)
+		return append(bumps, minuteBump{id: id, epoch: epoch, count: 1, handled: ev.Handled})
+	}
+	bumps[i].count++
+	bumps[i].handled = bumps[i].handled || ev.Handled
+	return bumps
+}
+
+func (b minuteBump) call() pkgvalkey.ScriptCall {
 	h := "0"
-	if handled {
+	if b.handled {
 		h = "1"
 	}
-	epoch := strconv.FormatInt(epochMinute(at), 10)
-	_, err := pkgvalkey.RunRingWindowBump(ctx, c, []string{chatVolKey(broadcasterID)}, []string{epoch, h, ttlArg, widthArg}).AsInt64()
-	if err != nil && s.log != nil {
-		s.log.Warn("chatvolume: bump failed", zap.Uint64("broadcaster_id", broadcasterID), zap.Error(err))
+	return pkgvalkey.RingWindowBump(chatVolKey(b.id), []string{strconv.FormatInt(b.epoch, 10), h, ttlArg, widthArg, strconv.Itoa(b.count)})
+}
+
+type volumeWriter struct {
+	client      valkey.Client
+	unconfirmed int
+	err         error
+}
+
+func (s *Store) write(bumps []minuteBump) {
+	ctx, cancel := context.WithTimeout(context.Background(), writeTimeout)
+	defer cancel()
+	w := volumeWriter{client: pkgvalkey.Primary(s.client)}
+	start := 0
+	for i, b := range bumps {
+		if b.count != 0 {
+			continue
+		}
+		w.bump(ctx, bumps[start:i])
+		w.reset(ctx, b.id)
+		start = i + 1
+	}
+	w.bump(ctx, bumps[start:])
+	if w.err != nil && s.log != nil {
+		s.log.Warn("chatvolume: flush incomplete", zap.Int("unconfirmed_updates", w.unconfirmed), zap.Error(w.err))
+	}
+}
+
+func (w *volumeWriter) reset(ctx context.Context, id uint64) {
+	key := chatVolKey(id)
+	for delay := 25 * time.Millisecond; ; delay *= 2 {
+		err := pkgvalkey.Exec1(ctx, w.client, pkgvalkey.DelCmd(w.client, key)).Error()
+		if err == nil {
+			return
+		}
+		if !rejected(err) || !waitRetry(ctx, delay) {
+			w.failed(1, err)
+			return
+		}
+	}
+}
+
+func (w *volumeWriter) failed(count int, err error) {
+	w.unconfirmed += count
+	w.err = err
+}
+
+func (w *volumeWriter) bump(ctx context.Context, bumps []minuteBump) {
+	if len(bumps) == 0 {
+		return
+	}
+	calls := make([]pkgvalkey.ScriptCall, len(bumps))
+	for i, b := range bumps {
+		calls[i] = b.call()
+	}
+	for delay := 25 * time.Millisecond; ; delay *= 2 {
+		calls = w.send(ctx, calls)
+		if len(calls) == 0 {
+			return
+		}
+		if !waitRetry(ctx, delay) {
+			w.failed(len(calls), ctx.Err())
+			return
+		}
+	}
+}
+
+func (w *volumeWriter) send(ctx context.Context, calls []pkgvalkey.ScriptCall) []pkgvalkey.ScriptCall {
+	pending := calls[:0]
+	for i, res := range pkgvalkey.RunScripts(ctx, w.client, calls) {
+		err := res.Error()
+		if err == nil {
+			continue
+		}
+		if rejected(err) {
+			pending = append(pending, calls[i])
+			continue
+		}
+		w.failed(1, err)
+	}
+	return pending
+}
+
+// Lost replies can hide committed increments or resets. Only retry pre-execution refusals.
+func rejected(err error) bool {
+	if v, ok := valkey.IsValkeyErr(err); ok {
+		return v.IsLoading() || v.IsTryAgain() || v.IsClusterDown()
+	}
+	var op *net.OpError
+	return errors.As(err, &op) && op.Op == "dial"
+}
+
+func waitRetry(ctx context.Context, delay time.Duration) bool {
+	select {
+	case <-ctx.Done():
+		return false
+	case <-time.After(min(delay, 500*time.Millisecond)):
+		return true
 	}
 }
 

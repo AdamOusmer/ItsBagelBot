@@ -17,6 +17,7 @@ import (
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/bus/bustest"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 	pkg_valkey "ItsBagelBot/pkg/valkey"
 
@@ -48,7 +49,7 @@ type rpcFixture struct {
 }
 
 func automationOn() map[string]projection.ModuleView {
-	return map[string]projection.ModuleView{AutomationsModuleName: {IsEnabled: true}}
+	return map[string]projection.ModuleView{catalog.ModAutomations: {IsEnabled: true}}
 }
 
 func chatAutomation(id, name, trigger string, params string) automation.Automation {
@@ -57,7 +58,7 @@ func chatAutomation(id, name, trigger string, params string) automation.Automati
 		ID: id, UserID: 1, Name: name, Enabled: true,
 		Definition: automation.Definition{
 			Version: 1,
-			Trigger: automation.Trigger{Type: trigger, Params: codec.RawMessage(params)},
+			Trigger: automation.Trigger{Type: automation.TriggerType(trigger), Params: codec.RawMessage(params)},
 			Actions: []automation.Action{{Type: "chat", Params: action}},
 		},
 	}

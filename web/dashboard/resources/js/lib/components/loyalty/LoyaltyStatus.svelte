@@ -5,9 +5,8 @@
   import { invalidateAll } from '$app/navigation';
   import '@bagel/ui/styles/elements/collapse.css';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
+  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
-  import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Input from '@bagel/ui/svelte/Input.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { getI18n, type MessageKey } from '@bagel/kit';
@@ -63,16 +62,18 @@
 </script>
 
 <section class="block" aria-labelledby="loy-freeze-h">
-  <PageNotice role="status" gap="var(--bb-space-3)" tone={enabled && health === 'stalled' ? 'warning' : 'info'}>
+  <PageNotice role="status" gap="var(--bb-space-6)" tone={enabled && health === 'stalled' ? 'warning' : 'info'}>
     {t(!enabled ? 'loyalty.accrualOff' : health ? healthCopy[health] : 'loyalty.accrualUnavailable')}
   </PageNotice>
-  <Heading level={6} as="h2" variant="title" id="loy-freeze-h">{t('loyalty.freezeTitle')}</Heading>
-  <Card>
-    <div class="freeze-copy" role="status">
-      <Text as="span" size="sm"><bb-fit mode="block">{freezeStatus}</bb-fit></Text>
-    </div>
-    <div class="freeze-copy">
-      <Text as="span" size="xs" tone="muted"><bb-fit mode="block">{t('loyalty.freezeHint')}</bb-fit></Text>
+  <div class="freeze">
+    <div>
+      <CardHead variant="list" headingLevel={2} headingId="loy-freeze-h" title={t('loyalty.freezeTitle')} />
+      <div class="freeze-copy" role="status">
+        <Text as="span" size="sm"><bb-fit mode="block">{freezeStatus}</bb-fit></Text>
+      </div>
+      <div class="freeze-copy">
+        <Text as="span" size="xs" tone="muted"><bb-fit mode="block">{t('loyalty.freezeHint')}</bb-fit></Text>
+      </div>
     </div>
     <form method="POST" action={freeze ? '?/unfreeze' : '?/freeze'} use:enhance={freezeSubmit} class="actions">
       <div class="minutes" class:folded={!!freeze} inert={!!freeze} aria-hidden={!!freeze}>
@@ -87,13 +88,18 @@
         </Button>
       </div>
     </form>
-  </Card>
+  </div>
 </section>
 
 <style>
-  .block { display: flex; flex-direction: column; gap: var(--bb-space-3); margin-bottom: var(--bb-space-5); }
+  .block { min-width: 0; margin-bottom: var(--section-gap); }
+  .freeze { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: center; }
+  @container (min-width: 56rem) {
+    .freeze { grid-template-columns: minmax(0, 1fr) 26rem; gap: var(--section-gap); }
+    .actions { justify-content: flex-end; }
+  }
   .freeze-copy { display: grid; block-size: 2.5em; }
-  .actions { display: flex; flex-wrap: wrap; align-items: end; gap: var(--bb-space-3); }
+  .actions { --field-mb: 0; display: flex; flex-wrap: wrap; align-items: end; gap: var(--bb-space-3); }
   .minutes {
     flex: 1 0 9rem;
     min-inline-size: 0;

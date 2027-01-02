@@ -60,7 +60,7 @@ When moving a page, add a redirect in `astro.config.mjs`. Keep old decision URLs
 
 ```sh
 # From the repository root
-python3 scripts/translations.py check --strict fr
+bun scripts/translations/main.ts check --strict fr
 ```
 
 The content check parses YAML and Markdown, validates page types and heading structure, and checks navigation, translation parity, local routes and anchors, source targets, image targets, and ADR numbering. The diagram check renders every Mermaid block in Chromium; run `bunx playwright install chromium` once to install the browser. The site build checks that Astro can render the result.
@@ -76,7 +76,7 @@ The content check parses YAML and Markdown, validates page types and heading str
 bun run adr:new "Short title"
 ```
 
-The generator needs Python 3 and creates the next numbered English record with frontmatter. Complete its context, decision and trade-off, then add the French counterpart. Keep original dates when editing an existing record; describe a later change as a supersession rather than inventing a new history.
+The generator uses Bun to create the next numbered English record with frontmatter. Complete its context, decision and trade-off, then add the French counterpart. Keep original dates when editing an existing record; describe a later change as a supersession rather than inventing a new history.
 
 ## Localization
 

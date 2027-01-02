@@ -7,8 +7,10 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
+	"ItsBagelBot/internal/domain/validate"
 	"ItsBagelBot/pkg/codec"
 
 	"github.com/stretchr/testify/assert"
@@ -22,13 +24,13 @@ type basketRequests struct {
 
 func clientConfig(srv *httptest.Server) Config {
 	return Config{
-		WebstoreToken:   "token-123",
-		PrivateKey:      "private-456",
-		IncludeUsername: true,
-		PackageID:       42,
-		CompleteURL:     "https://dashboard.example/billing?checkout=complete",
-		CancelURL:       "https://dashboard.example/billing?checkout=cancelled",
-		BaseURL:         srv.URL,
+		WebhookSecret: "webhook-secret",
+		WebstoreToken: "token-123",
+		PrivateKey:    "private-456",
+		PackageID:     42,
+		CompleteURL:   "https://dashboard.example/billing?checkout=complete",
+		CancelURL:     "https://dashboard.example/billing?checkout=cancelled",
+		BaseURL:       srv.URL,
 	}
 }
 
@@ -79,7 +81,6 @@ func TestCreateBasketCarriesAttributionAndAuthentication(t *testing.T) {
 		name          string
 		spec          BasketSpec
 		noKey         bool
-		noUsername    bool
 		linksOnCreate bool
 		auth          string
 		create        map[string]any
@@ -89,36 +90,36 @@ func TestCreateBasketCarriesAttributionAndAuthentication(t *testing.T) {
 		pkg           map[string]any
 	}{
 		{
-			name:   "self purchase carries the buyer, username and authenticated IP",
-			spec:   BasketSpec{UserID: 804932984, Username: "mavey", IPAddress: "203.0.113.10"},
+			name:   "self purchase carries the buyer ID and authenticated IP",
+			spec:   BasketSpec{UserID: 804932984, IPAddress: "203.0.113.10"},
 			auth:   basicAuth,
-			create: map[string]any{"complete_url": "https://dashboard.example/billing?checkout=complete", "username": "mavey", "ip_address": "203.0.113.10"},
+			create: map[string]any{"complete_url": "https://dashboard.example/billing?checkout=complete", "ip_address": "203.0.113.10"},
 			custom: map[string]any{"user_id": "804932984"}, noCustom: []string{"gifted_by"},
 			pkg: map[string]any{"package_id": float64(42), "type": "subscription"},
 		},
 		{
-			name: "TestCreateBasketWithoutPrivateKeyOmitsAuthenticatedIP", noKey: true, noUsername: true, linksOnCreate: true,
-			spec:     BasketSpec{UserID: 804932984, Username: "mavey", IPAddress: "203.0.113.10"},
-			noCreate: []string{"ip_address", "username"},
-			custom:   map[string]any{"username": "mavey"},
+			name: "TestCreateBasketWithoutPrivateKeyOmitsAuthenticatedIP", noKey: true, linksOnCreate: true,
+			spec:     BasketSpec{UserID: 804932984, IPAddress: "203.0.113.10"},
+			noCreate: []string{"ip_address"},
+			custom:   map[string]any{"user_id": "804932984"},
 		},
 		{
 			name:     "a gift carries the recipient and the buyer attribution",
-			spec:     BasketSpec{UserID: 111, Username: "recipient", GiftedByID: 804932984, GiftedByLogin: "mavey", PackageType: "single"},
+			spec:     BasketSpec{UserID: 111, GiftedByID: 804932984, PackageType: "single"},
 			auth:     basicAuth,
-			custom:   map[string]any{"user_id": "111", "gifted_by": "804932984", "gifted_by_login": "mavey"},
+			custom:   map[string]any{"user_id": "111", "gifted_by": "804932984"},
 			noCustom: []string{"gift_message"},
 			pkg:      map[string]any{"type": "single"},
 		},
 		{
 			name:   "a gift carries its message",
-			spec:   BasketSpec{UserID: 111, Username: "recipient", GiftedByID: 804932984, GiftedByLogin: "mavey", PackageType: "single", GiftMessage: "happy streaming!"},
+			spec:   BasketSpec{UserID: 111, GiftedByID: 804932984, PackageType: "single", GiftMessage: "happy streaming!"},
 			auth:   basicAuth,
 			custom: map[string]any{"gift_message": "happy streaming!"},
 		},
 		{
 			name:     "a self purchase ignores a message",
-			spec:     BasketSpec{UserID: 804932984, Username: "mavey", GiftMessage: "note"},
+			spec:     BasketSpec{UserID: 804932984, GiftMessage: "note"},
 			auth:     basicAuth,
 			noCustom: []string{"gift_message"},
 		},
@@ -128,9 +129,6 @@ func TestCreateBasketCarriesAttributionAndAuthentication(t *testing.T) {
 			cfg := clientConfig(srv)
 			if tc.noKey {
 				cfg.PrivateKey = ""
-			}
-			if tc.noUsername {
-				cfg.IncludeUsername = false
 			}
 			client, err := New(cfg)
 			require.NoError(t, err)
@@ -144,9 +142,39 @@ func TestCreateBasketCarriesAttributionAndAuthentication(t *testing.T) {
 			requireFields(t, seen.create, tc.create)
 			requireFields(t, custom, tc.custom)
 			requireFields(t, seen.addPackage, tc.pkg)
-			requireAbsent(t, seen.create, tc.noCreate)
-			requireAbsent(t, custom, tc.noCustom)
+			requireAbsent(t, seen.create, append(tc.noCreate, "username"))
+			requireAbsent(t, custom, append(tc.noCustom, "username", "gifted_by_login"))
 		})
+	}
+}
+
+func TestCreateBasketReadsEveryCheckoutLinkShape(t *testing.T) {
+	for _, links := range []string{
+		`"https://pay.example/b1"`,
+		`[{"rel":"self","href":"https://pay.example/self"},{"rel":"checkout","href":"https://pay.example/b1"}]`,
+		`[{"name":"Checkout","url":"https://pay.example/b1"},{"checkout":"https://pay.example/later"}]`,
+		`[{"checkout":"https://pay.example/b1"}]`,
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(`{"data":{"ident":"b1","links":` + links + `}}`))
+		}))
+		t.Cleanup(srv.Close)
+		client, err := New(clientConfig(srv))
+		require.NoError(t, err)
+		basket, err := client.CreateBasket(t.Context(), BasketSpec{UserID: 1})
+		require.NoError(t, err)
+		require.Equal(t, "https://pay.example/b1", basket.CheckoutURL, links)
+	}
+}
+
+func TestCreateBasketRequiresBeneficiaryBeforeProviderCall(t *testing.T) {
+	srv, seen := basketServer(t, false)
+	client, err := New(clientConfig(srv))
+	require.NoError(t, err)
+	for _, spec := range []BasketSpec{{}, {GiftedByID: 42, PackageType: "single"}} {
+		_, err := client.CreateBasket(t.Context(), spec)
+		require.ErrorIs(t, err, validate.ErrUserIDZero)
+		require.Nil(t, seen.create)
 	}
 }
 
@@ -158,6 +186,9 @@ func TestCreateBasketRefusesAnUnusableUpstream(t *testing.T) {
 	}{
 		{"an upstream refusal", http.StatusForbidden, `{"message":"store disabled"}`},
 		{"a basket response without an ident", http.StatusOK, `{"data":{}}`},
+		{"neither response supplies a checkout link", http.StatusOK, `{"data":{"ident":"b1","links":[]}}`},
+		{"only a blank checkout link", http.StatusOK, `{"data":{"ident":"b1","links":{"checkout":"  "}}}`},
+		{"an oversized basket response", http.StatusOK, `{"data":{"ident":"b1","links":{"checkout":"https://pay.tebex.io/b1"}}}` + strings.Repeat(" ", 1<<20)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -171,6 +202,8 @@ func TestCreateBasketRefusesAnUnusableUpstream(t *testing.T) {
 			_, err = client.CreateBasket(context.Background(), BasketSpec{UserID: 1})
 
 			require.Error(t, err)
+			require.NotContains(t, err.Error(), "store disabled")
+			require.NotContains(t, err.Error(), "token-123")
 		})
 	}
 }

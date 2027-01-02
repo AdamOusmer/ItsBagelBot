@@ -48,8 +48,6 @@ const (
 	FieldStatus = "status"
 	// FieldLocale holds the string denoting the locale field in the database.
 	FieldLocale = "locale"
-	// FieldCustomCursor holds the string denoting the custom_cursor field in the database.
-	FieldCustomCursor = "custom_cursor"
 	// FieldCommandsPageHidden holds the string denoting the commands_page_hidden field in the database.
 	FieldCommandsPageHidden = "commands_page_hidden"
 	// FieldLeaderboardPageHidden holds the string denoting the leaderboard_page_hidden field in the database.
@@ -68,6 +66,8 @@ const (
 	FieldSubscriptionCancelPending = "subscription_cancel_pending"
 	// FieldSubscriptionPaymentFailed holds the string denoting the subscription_payment_failed field in the database.
 	FieldSubscriptionPaymentFailed = "subscription_payment_failed"
+	// FieldStaffPaidUntil holds the string denoting the staff_paid_until field in the database.
+	FieldStaffPaidUntil = "staff_paid_until"
 	// FieldBillingEventAt holds the string denoting the billing_event_at field in the database.
 	FieldBillingEventAt = "billing_event_at"
 	// FieldBillingEventID holds the string denoting the billing_event_id field in the database.
@@ -196,7 +196,6 @@ var Columns = []string{
 	FieldBanned,
 	FieldStatus,
 	FieldLocale,
-	FieldCustomCursor,
 	FieldCommandsPageHidden,
 	FieldLeaderboardPageHidden,
 	FieldSongqueuePageHidden,
@@ -206,6 +205,7 @@ var Columns = []string{
 	FieldSubscriptionRef,
 	FieldSubscriptionCancelPending,
 	FieldSubscriptionPaymentFailed,
+	FieldStaffPaidUntil,
 	FieldBillingEventAt,
 	FieldBillingEventID,
 	FieldGiftsSent,
@@ -263,8 +263,6 @@ var (
 	DefaultLocale string
 	// LocaleValidator is a validator for the "locale" field. It is called by the builders before save.
 	LocaleValidator func(string) error
-	// DefaultCustomCursor holds the default value on creation for the "custom_cursor" field.
-	DefaultCustomCursor bool
 	// DefaultCommandsPageHidden holds the default value on creation for the "commands_page_hidden" field.
 	DefaultCommandsPageHidden bool
 	// DefaultLeaderboardPageHidden holds the default value on creation for the "leaderboard_page_hidden" field.
@@ -431,11 +429,6 @@ func ByLocale(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldLocale, opts...).ToFunc()
 }
 
-// ByCustomCursor orders the results by the custom_cursor field.
-func ByCustomCursor(opts ...sql.OrderTermOption) OrderOption {
-	return sql.OrderByField(FieldCustomCursor, opts...).ToFunc()
-}
-
 // ByCommandsPageHidden orders the results by the commands_page_hidden field.
 func ByCommandsPageHidden(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCommandsPageHidden, opts...).ToFunc()
@@ -479,6 +472,11 @@ func BySubscriptionCancelPending(opts ...sql.OrderTermOption) OrderOption {
 // BySubscriptionPaymentFailed orders the results by the subscription_payment_failed field.
 func BySubscriptionPaymentFailed(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSubscriptionPaymentFailed, opts...).ToFunc()
+}
+
+// ByStaffPaidUntil orders the results by the staff_paid_until field.
+func ByStaffPaidUntil(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldStaffPaidUntil, opts...).ToFunc()
 }
 
 // ByBillingEventAt orders the results by the billing_event_at field.

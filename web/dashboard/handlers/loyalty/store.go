@@ -4,7 +4,6 @@
 package loyalty
 
 import (
-	"context"
 	"errors"
 	"math"
 	"strings"
@@ -12,7 +11,7 @@ import (
 	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 
-	"ItsBagelBot/web/dashboard/kit"
+	"ItsBagelBot/web/console/kit"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -46,18 +45,9 @@ type loyaltyView struct {
 	DisabledTriggers string
 }
 
-func loyaltyAllowedTriggers() catalog.TriggerSet {
-	def, _ := catalog.Module(catalog.ModLoyalty)
-	return def.AllowedTriggers()
-}
-
 func rate(v any) float64 { return finiteOrZero(numberOf(v)) }
 
-func readLoyalty(ctx context.Context, svc *services.Services, userID string) (loyaltyView, error) {
-	blob, err := svc.ReadModuleBlob(ctx, userID, catalog.ModLoyalty)
-	if err != nil {
-		return loyaltyView{}, err
-	}
+func loyaltyFromBlob(blob services.ModuleBlob) loyaltyView {
 	raw, enabled := blob.Configs, blob.Enabled
 	config := loyaltyConfig{
 		PointsName: services.JSString(raw["pointsName"]), WatchSubBonus: raw["watchSubBonus"] == true,
@@ -68,85 +58,77 @@ func readLoyalty(ctx context.Context, svc *services.Services, userID string) (lo
 		WatchTier1Percent: rate(raw["watchTier1Percent"]), WatchTier2Percent: rate(raw["watchTier2Percent"]),
 		WatchTier3Percent: rate(raw["watchTier3Percent"]),
 	}
-	return loyaltyView{Enabled: enabled, Config: config, DisabledTriggers: services.JSString(raw[catalog.DisabledTriggersKey])}, nil
+	return loyaltyView{Enabled: enabled, Config: config, DisabledTriggers: services.JSString(raw[catalog.DisabledTriggersKey])}
 }
 
-func writeLoyalty(ctx context.Context, svc *services.Services, userID string, view loyaltyView) error {
-	partial := map[string]any{
-		"pointsName":         view.Config.PointsName,
-		"watchSubBonus":      view.Config.WatchSubBonus,
-		"subPoints":          view.Config.SubPoints,
-		"resubPoints":        view.Config.ResubPoints,
-		"giftSubPoints":      view.Config.GiftSubPoints,
-		"cheerPointsPer100":  view.Config.CheerPointsPer100,
-		"watchPointsPerTick": view.Config.WatchPointsPerTick,
-		"modSetPoints":       view.Config.ModSetPoints,
-		"modAdjustPoints":    view.Config.ModAdjustPoints,
-		"viewerTransfers":    view.Config.ViewerTransfers,
-		"streamerPoints":     view.Config.StreamerPoints,
-		"watchTier1Percent":  view.Config.WatchTier1Percent,
-		"watchTier2Percent":  view.Config.WatchTier2Percent,
-		"watchTier3Percent":  view.Config.WatchTier3Percent,
-	}
-	if view.DisabledTriggers != "" {
-		partial[catalog.DisabledTriggersKey] = view.DisabledTriggers
-	}
-	_, err := svc.PatchModule(ctx, services.ModulePatch{UserID: userID, Name: catalog.ModLoyalty, IsEnabled: view.Enabled, Partial: partial})
-	return err
+var savedFields = map[string]func(any) any{
+	"pointsName":         pointsName,
+	"watchSubBonus":      func(raw any) any { return raw == true },
+	"subPoints":          clampRate,
+	"resubPoints":        clampRate,
+	"giftSubPoints":      clampRate,
+	"cheerPointsPer100":  clampRate,
+	"watchPointsPerTick": clampRate,
+	"modSetPoints":       permValue,
+	"modAdjustPoints":    permValue,
+	"viewerTransfers":    permValue,
+	"streamerPoints":     permValue,
+	"watchTier1Percent":  tierPercent,
+	"watchTier2Percent":  tierPercent,
+	"watchTier3Percent":  tierPercent,
 }
 
-func writeLoyaltyTriggers(ctx context.Context, svc *services.Services, userID, raw string) (string, error) {
-	normalized := catalog.ToggleTriggersInList(raw, nil, true, loyaltyAllowedTriggers())
-	err := svc.PatchModuleConfig(ctx, userID, catalog.ModLoyalty, map[string]any{catalog.DisabledTriggersKey: normalized})
-	return normalized, err
+func pointsName(raw any) any {
+	return kit.UTF16Prefix(strings.TrimSpace(services.JSString(raw)), maxPointsName)
 }
 
-func clampRate(raw any) float64 {
+func clampRate(raw any) any {
 	n := math.Trunc(finiteOrZero(numberOf(raw)))
-	if n < 0 {
-		return -1
-	}
-	return math.Min(maxRate, n)
+	return math.Min(maxRate, math.Max(-1, n))
 }
 
-func permValue(raw any) float64 {
+func permValue(raw any) any {
 	if math.Trunc(finiteOrZero(numberOf(raw))) < 0 {
-		return -1
+		return -1.0
 	}
-	return 0
+	return 0.0
 }
 
-func tierPercent(raw any) float64 {
+func tierPercent(raw any) any {
 	n := math.Trunc(finiteOrZero(numberOf(raw)))
 	if n == 0 {
-		return 0
+		return 0.0
 	}
 	return math.Min(maxTierRate, math.Max(minTierRate, n))
 }
 
-func parseConfig(raw string) (loyaltyConfig, bool, error) {
+func changedSince(before map[string]any, partial map[string]any, stored codec.RawMessage) bool {
+	current := map[string]any{}
+	_ = codec.Unmarshal(stored, &current)
+	for key := range partial {
+		read := savedFields[key]
+		opened, sent := before[key]
+		if sent && read(opened) != read(current[key]) {
+			return true
+		}
+	}
+	return false
+}
+
+func parseConfig(raw string) (map[string]any, bool, error) {
 	var decoded any
 	if codec.UnmarshalFromString(raw, &decoded) != nil {
-		return loyaltyConfig{}, false, nil
+		return nil, false, nil
 	}
 	if decoded == nil {
-		return loyaltyConfig{}, false, errors.New("loyalty config is null")
+		return nil, false, errors.New("loyalty config is null")
 	}
-	obj, _ := decoded.(map[string]any)
-	return loyaltyConfig{
-		PointsName:         kit.UTF16Prefix(strings.TrimSpace(services.JSString(obj["pointsName"])), maxPointsName),
-		SubPoints:          clampRate(obj["subPoints"]),
-		ResubPoints:        clampRate(obj["resubPoints"]),
-		GiftSubPoints:      clampRate(obj["giftSubPoints"]),
-		CheerPointsPer100:  clampRate(obj["cheerPointsPer100"]),
-		WatchPointsPerTick: clampRate(obj["watchPointsPerTick"]),
-		ModSetPoints:       permValue(obj["modSetPoints"]),
-		ModAdjustPoints:    permValue(obj["modAdjustPoints"]),
-		ViewerTransfers:    permValue(obj["viewerTransfers"]),
-		StreamerPoints:     permValue(obj["streamerPoints"]),
-		WatchSubBonus:      obj["watchSubBonus"] == true,
-		WatchTier1Percent:  tierPercent(obj["watchTier1Percent"]),
-		WatchTier2Percent:  tierPercent(obj["watchTier2Percent"]),
-		WatchTier3Percent:  tierPercent(obj["watchTier3Percent"]),
-	}, true, nil
+	posted, _ := decoded.(map[string]any)
+	partial := map[string]any{}
+	for key, value := range posted {
+		if read, known := savedFields[key]; known {
+			partial[key] = read(value)
+		}
+	}
+	return partial, true, nil
 }

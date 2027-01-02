@@ -17,6 +17,7 @@
     dockItems?: UiNavLink[];
     dockQuick?: number;
     rail?: boolean;
+    splitRail?: boolean;
     offset?: boolean;
     stacked?: boolean;
     skipLabel?: string;
@@ -42,6 +43,7 @@
     dockItems = [],
     dockQuick,
     rail = false,
+    splitRail = false,
     offset = false,
     stacked = false,
     skipLabel,
@@ -67,6 +69,7 @@
       offset ? 'bb-shell--offset' : null,
       stacked ? 'bb-shell--stacked' : null,
       rail ? 'bb-shell--railed' : null,
+      rail && splitRail ? 'bb-shell--split-rail' : null,
       immersive ? 'bb-shell--immersive' : null,
       className || null,
     ]
@@ -78,6 +81,7 @@
     dockItems.length ? dockItems : groups.flatMap((group) => group.items),
   );
 
+  let collapsed = $derived(immersive ?? false);
   let mainEl = $state<HTMLElement | null>(null);
   function skipToMain(event: MouseEvent) {
     event.preventDefault();
@@ -92,11 +96,12 @@
 
 <div class={classes} {...rest}>
   {#if rail}
-    <Rail {brand} {groups} account={railAccount} bind:accountOpen={railAccountOpen} label={railLabel} collapsible={immersive} collapsed={immersive} />
+    <Rail {brand} {groups} account={railAccount} bind:accountOpen={railAccountOpen} label={railLabel} collapsible={splitRail || immersive} bind:collapsed />
   {/if}
   <div class="bb-shell__stage">
-    {#if !immersive}<Topbar
+    <Topbar
       {brand}
+      showBrand={!immersive}
       {crumbs}
       {crumbLabel}
       {clock}
@@ -104,12 +109,12 @@
       context={topbarContext}
       actions={topActions}
       {account}
-    />{/if}
+    />
     <main class="bb-shell__main" id="main-content" tabindex="-1" bind:this={mainEl}>
       <div class="bb-shell__canvas">{@render children()}</div>
     </main>
   </div>
   <div class="bb-shell__dock-slot">
-    <Dock {items} {groups} quick={dockQuick} label={dockLabel} />
+    <Dock {items} {groups} glide={splitRail} quick={dockQuick} label={dockLabel} />
   </div>
 </div>

@@ -9,7 +9,6 @@ import Card from '../svelte/Card.svelte';
 import Cluster from '../svelte/Cluster.svelte';
 import Code from '../svelte/Code.svelte';
 import CopySurface from '../svelte/CopySurface.svelte';
-import Cursor from '../svelte/Cursor.svelte';
 import DonateCard from '../svelte/DonateCard.svelte';
 import EmptyState from '../svelte/EmptyState.svelte';
 import Glide from '../svelte/Glide.svelte';
@@ -310,7 +309,6 @@ export const CASES: TwinCase[] = [
   { name: 'visually-hidden-focusable', template: 'visually_hidden', component: VisuallyHidden, props: { focusable: true, class: 'x' }, attrs: { id: 'skip' }, slots: { default: 'Skip' } },
 
   { name: 'reading-progress', template: 'reading_progress', component: ReadingProgress },
-  { name: 'cursor', template: 'cursor', component: Cursor },
 
   { name: 'nav-link-rail', template: 'nav_link', component: NavLink, props: { href: '/a', label: 'Alpha', current: true, fit: true } },
   { name: 'nav-link-twitch-external', template: 'nav_link', component: NavLink, props: { href: 'https://x.example.test', label: 'Twitch', variant: 'twitch', external: true, block: true, fit: true, fitGroup: 'g', class: 'x' } },

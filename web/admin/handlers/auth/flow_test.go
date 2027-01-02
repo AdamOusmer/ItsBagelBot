@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"testing"
 
-	"ItsBagelBot/web/dashboard/platform/oauth"
+	"ItsBagelBot/web/console/platform/oauth"
 )
 
 func TestExchangeFailureMapsClaimsToState(t *testing.T) {

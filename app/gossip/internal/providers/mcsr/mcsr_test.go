@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"sync"
 	"testing"
+	"time"
 
 	"ItsBagelBot/app/gossip/internal/core"
 	"ItsBagelBot/app/gossip/internal/provider"
@@ -324,25 +325,33 @@ func TestSessionTracksChangesSinceTheStoredBaseline(t *testing.T) {
 	assert.Equal(t, 4, sess.Played)
 }
 
-func TestSessionBaselineBelongsToOneAccount(t *testing.T) {
+var sessionKey = gossiprpc.SessionSnapshotKey(gossiprpc.ProviderMCSR, "77")
+
+func TestSessionBaselineBelongsToOneAccountAndStream(t *testing.T) {
+	const baselineAge = 24 * time.Hour
 	for _, tc := range []struct {
 		name         string
 		startAccount string
+		streamStart  time.Time
 		wantSnapshot [2]bool
 	}{
-		{"the first session read starts tracking", "", [2]bool{false, true}},
-		{"a baseline stored for another account is reset", "OldAcc", [2]bool{false, true}},
-		{"a baseline stored for the same account is kept", "Feinberg", [2]bool{true, true}},
+		{"the first session read starts tracking", "", time.Time{}, [2]bool{false, true}},
+		{"a baseline stored for another account is reset", "OldAcc", time.Time{}, [2]bool{false, true}},
+		{"a baseline stored for the same account is kept", "Feinberg", time.Time{}, [2]bool{true, true}},
+		{"a baseline from the running stream is kept", "Feinberg", time.Now().Add(-baselineAge - time.Hour), [2]bool{true, true}},
+		{"a baseline from an earlier stream is reset", "Feinberg", time.Now().Add(-time.Hour), [2]bool{false, true}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			p := newProvider(t, providertest.Respond(http.StatusOK, userBody(1650, 40, 20, 61)))
+			store := providertest.NewMemStore()
+			p := newProviderWithStore(t, providertest.Respond(http.StatusOK, userBody(1650, 40, 20, 61)), store)
 			if tc.startAccount != "" {
 				start := providertest.Call[gossiprpc.McsrSnapshotReply](t, p, "session_start", gossiprpc.Request{Account: tc.startAccount, ChannelID: "77"})
 				require.Empty(t, start.Error)
+				providertest.AgeSession(t, core.NewCache(store), sessionKey, baselineAge)
 			}
 
 			for i, want := range tc.wantSnapshot {
-				sess := providertest.Call[gossiprpc.McsrSessionReply](t, p, "session", gossiprpc.Request{Account: "Feinberg", ChannelID: "77"})
+				sess := providertest.Call[gossiprpc.McsrSessionReply](t, p, "session", gossiprpc.Request{Account: "Feinberg", ChannelID: "77", StreamStartedAt: tc.streamStart})
 				require.Empty(t, sess.Error)
 				assert.Equal(t, want, sess.HasSnapshot, "read %d", i+1)
 				assert.Zero(t, sess.EloChange)
@@ -351,25 +360,67 @@ func TestSessionBaselineBelongsToOneAccount(t *testing.T) {
 	}
 }
 
-func TestSessionEndDropsTheBaseline(t *testing.T) {
-	p := newProvider(t, providertest.Respond(http.StatusOK, userBody(1650, 40, 20, 61)))
-	req := gossiprpc.Request{Account: "Feinberg", ChannelID: "77"}
-	require.Empty(t, providertest.Call[gossiprpc.McsrSnapshotReply](t, p, "session_start", req).Error)
+func TestSessionEndDropsTheBaselineOfTheFinishedStream(t *testing.T) {
+	for _, tc := range []struct {
+		name, start string
+		age         time.Duration
+		kept        bool
+	}{
+		{"a finished stream clears its baseline", "session_start", 3 * time.Minute, false},
+		{"a late end of the previous stream keeps the new baseline", "session_start", 2 * time.Minute, true},
+		{"tracking that began in chat ends with the stream", "session", 0, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := providertest.NewMemStore()
+			p := newProviderWithStore(t, providertest.Respond(http.StatusOK, userBody(1650, 40, 20, 61)), store)
+			req := gossiprpc.Request{Account: "Feinberg", ChannelID: "77"}
+			require.Empty(t, providertest.ErrorOf(t, providertest.Endpoint(t, p, tc.start)(t.Context(), req)))
+			providertest.AgeSession(t, core.NewCache(store), sessionKey, tc.age)
 
-	ended := providertest.Call[gossiprpc.McsrSnapshotReply](t, p, "session_end", req)
-	sess := providertest.Call[gossiprpc.McsrSessionReply](t, p, "session", req)
+			ended := providertest.Call[gossiprpc.McsrSnapshotReply](t, p, "session_end", req)
+			sess := providertest.Call[gossiprpc.McsrSessionReply](t, p, "session", req)
 
-	assert.Empty(t, ended.Error)
-	assert.False(t, sess.HasSnapshot, "an ended session must start tracking afresh")
-	assert.Equal(t, "missing channel", providertest.Call[gossiprpc.McsrSnapshotReply](t, p, "session_end", gossiprpc.Request{}).Error)
+			assert.Empty(t, ended.Error)
+			assert.Equal(t, tc.kept, sess.HasSnapshot)
+		})
+	}
 }
 
 func TestSessionRequiresAChannel(t *testing.T) {
 	p := newProvider(t, providertest.Forbid(t))
 
 	reply := providertest.Call[gossiprpc.McsrSessionReply](t, p, "session", gossiprpc.Request{Account: "x"})
+	ended := providertest.Call[gossiprpc.McsrSnapshotReply](t, p, "session_end", gossiprpc.Request{})
 
 	assert.Equal(t, "missing account or channel", reply.Error)
+	assert.Equal(t, "missing channel", ended.Error)
+}
+
+func TestEachLookupKeepsItsOwnAnswer(t *testing.T) {
+	for _, tc := range []struct {
+		name, endpoint string
+		refused, asked gossiprpc.Request
+		body           string
+	}{
+		{"a player spelled with another letter", "user",
+			gossiprpc.Request{Account: "\u212aim"}, gossiprpc.Request{Account: "kim"}, userBody(1650, 40, 20, 61)},
+		{"an opponent spelled with another letter", "versus",
+			gossiprpc.Request{Account: "Feinberg", AccountB: "\u212aim"}, gossiprpc.Request{Account: "Feinberg", AccountB: "kim"}, versusBody},
+		{"a country that reads like the predicted board", "leaderboard",
+			gossiprpc.Request{Board: "phase", Country: ":predicted"}, gossiprpc.Request{Board: "phase", Predicted: true}, phaseBoardBody},
+		{"a country that reads like a predicted country board", "leaderboard",
+			gossiprpc.Request{Board: "phase", Country: "us:predicted"}, gossiprpc.Request{Board: "phase", Country: "us", Predicted: true}, phaseBoardBody},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			upstream := providertest.NewSequence(t,
+				providertest.Reply{Status: http.StatusBadRequest, Body: notFoundBody}, providertest.Reply{Body: tc.body})
+			lookup := providertest.Endpoint(t, newProvider(t, upstream), tc.endpoint)
+
+			assert.Equal(t, "player not found", providertest.ErrorOf(t, lookup(t.Context(), tc.refused)))
+			assert.Empty(t, providertest.ErrorOf(t, lookup(t.Context(), tc.asked)))
+			assert.Equal(t, 2, upstream.Hits())
+		})
+	}
 }
 
 func TestCacheKeysFoldAccountSeasonAndCountry(t *testing.T) {
@@ -379,6 +430,7 @@ func TestCacheKeysFoldAccountSeasonAndCountry(t *testing.T) {
 			"/users/FrOsTy":                userBody(1650, 40, 20, 61),
 			"/users/FrOsTy/matches":        lastMatchBody(false, false, "u-self", 663135),
 			"/users/FrOsTy/versus/LowK3y_": versusBody,
+			"/users/FrOsTy/versus/kim@5":   versusBody,
 			"/leaderboard":                 eloBoardBody,
 			"/phase-leaderboard":           phaseBoardBody,
 			"/record-leaderboard":          recordBoardBody,
@@ -393,6 +445,7 @@ func TestCacheKeysFoldAccountSeasonAndCountry(t *testing.T) {
 		{"user", gossiprpc.Request{Account: "  FrOsTy  "}},
 		{"last_match", gossiprpc.Request{Account: "  FrOsTy  ", Season: 3}},
 		{"versus", gossiprpc.Request{Account: "  FrOsTy  ", AccountB: " LowK3y_ ", Season: 3}},
+		{"versus", gossiprpc.Request{Account: "  FrOsTy  ", AccountB: "kim@5", Season: 3}},
 		{"leaderboard", gossiprpc.Request{}},
 		{"leaderboard", gossiprpc.Request{Season: 2, Country: " Ca "}},
 		{"leaderboard", gossiprpc.Request{Board: "phase", Season: 2, Country: "ca", Predicted: true}},
@@ -408,6 +461,7 @@ func TestCacheKeysFoldAccountSeasonAndCountry(t *testing.T) {
 		"gossip:mcsr:leaderboard-phase:2:ca:predicted",
 		"gossip:mcsr:leaderboard-record:4",
 		"gossip:mcsr:user:frosty",
+		"gossip:mcsr:versus:frosty:3|kim%405",
 		"gossip:mcsr:versus:frosty:3|lowk3y_",
 	}, store.Keys())
 }

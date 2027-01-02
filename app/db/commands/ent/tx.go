@@ -12,10 +12,18 @@ import (
 // Tx is a transactional client that is created by calling Client.Tx().
 type Tx struct {
 	config
+	// CommandMove is the client for interacting with the CommandMove builders.
+	CommandMove *CommandMoveClient
+	// CommandPublication is the client for interacting with the CommandPublication builders.
+	CommandPublication *CommandPublicationClient
 	// CommandUseBatch is the client for interacting with the CommandUseBatch builders.
 	CommandUseBatch *CommandUseBatchClient
+	// CommandWatermark is the client for interacting with the CommandWatermark builders.
+	CommandWatermark *CommandWatermarkClient
 	// Commands is the client for interacting with the Commands builders.
 	Commands *CommandsClient
+	// DeliveryOffset is the client for interacting with the DeliveryOffset builders.
+	DeliveryOffset *DeliveryOffsetClient
 	// FetchDefinition is the client for interacting with the FetchDefinition builders.
 	FetchDefinition *FetchDefinitionClient
 	// FetchKey is the client for interacting with the FetchKey builders.
@@ -155,8 +163,12 @@ func (tx *Tx) Client() *Client {
 }
 
 func (tx *Tx) init() {
+	tx.CommandMove = NewCommandMoveClient(tx.config)
+	tx.CommandPublication = NewCommandPublicationClient(tx.config)
 	tx.CommandUseBatch = NewCommandUseBatchClient(tx.config)
+	tx.CommandWatermark = NewCommandWatermarkClient(tx.config)
 	tx.Commands = NewCommandsClient(tx.config)
+	tx.DeliveryOffset = NewDeliveryOffsetClient(tx.config)
 	tx.FetchDefinition = NewFetchDefinitionClient(tx.config)
 	tx.FetchKey = NewFetchKeyClient(tx.config)
 	tx.FetchQuota = NewFetchQuotaClient(tx.config)
@@ -170,7 +182,7 @@ func (tx *Tx) init() {
 // of them in order to commit or rollback the transaction.
 //
 // If a closed transaction is embedded in one of the generated entities, and the entity
-// applies a query, for example: CommandUseBatch.QueryXXX(), the query will be executed
+// applies a query, for example: CommandMove.QueryXXX(), the query will be executed
 // through the driver which created this transaction.
 //
 // Note that txDriver is not goroutine safe.

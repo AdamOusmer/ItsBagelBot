@@ -9,23 +9,25 @@ import (
 
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/internal/domain/invalidate"
+	contract "ItsBagelBot/internal/domain/rpc/projection"
+	"ItsBagelBot/internal/valkeytest"
 
 	"github.com/stretchr/testify/require"
 )
 
 type namedContentCase struct {
-	scope string
+	scope invalidate.Scope
 	seed  func(context.Context, uint64, string) error
 	read  func(context.Context, uint64) (string, error)
 }
 
 func TestKeylessContentInvalidationEvictsOnlyTheDeletedUser(t *testing.T) {
-	store, _ := newTestStore(t)
+	store := NewStore(valkeytest.Spawn(t))
 	c, evict := invalidatedClient(t, store)
 	cases := []namedContentCase{
 		{scope: invalidate.ScopeCommands,
 			seed: func(ctx context.Context, id uint64, value string) error {
-				return store.SetCommands(ctx, id, []CommandView{{Name: "hello", Aliases: []string{"hi"}, Response: value}})
+				return store.SetCommandsWithTTL(ctx, id, contract.CommandsReply{Commands: []CommandView{{Name: "hello", Aliases: []string{"hi"}, Response: value}}}, DefaultTTL)
 			},
 			read: func(ctx context.Context, id uint64) (string, error) {
 				cmd, _, err := c.Command(ctx, id, "hi")
@@ -43,7 +45,7 @@ func TestKeylessContentInvalidationEvictsOnlyTheDeletedUser(t *testing.T) {
 		},
 	}
 	for _, tc := range cases {
-		t.Run(tc.scope, func(t *testing.T) {
+		t.Run(string(tc.scope), func(t *testing.T) {
 			for _, id := range []uint64{7, 70} {
 				require.NoError(t, tc.seed(t.Context(), id, "before"))
 				value, err := tc.read(t.Context(), id)
@@ -81,15 +83,15 @@ func TestUserCacheWaitsForProjectionInvalidation(t *testing.T) {
 	require.NoError(t, store.SetUser(t.Context(), 7, UserProjection{Status: "standard", IsActive: true}))
 	before, err := c.User(t.Context(), 7)
 	require.NoError(t, err)
-	for _, scope := range []string{invalidate.ScopeStatus, invalidate.ScopeGrant, invalidate.ScopeLocale, invalidate.ScopeCommandsPage, invalidate.ScopeLeaderboardPage, invalidate.ScopeSongQueuePage} {
+	for _, scope := range []invalidate.Scope{invalidate.ScopeStatus, invalidate.ScopeGrant, invalidate.ScopeLocale, invalidate.ScopeCommandsPage, invalidate.ScopeLeaderboardPage, invalidate.ScopeSongQueuePage} {
 		evict(scope, 7)
 	}
-	require.NoError(t, store.SetUser(t.Context(), 7, UserProjection{Status: "premium", IsActive: true}))
+	require.NoError(t, store.SetUser(t.Context(), 7, UserProjection{Status: "paid", IsActive: true}))
 	window, err := c.User(t.Context(), 7)
 	require.NoError(t, err)
 	require.Equal(t, before, window)
 	evict(invalidate.ScopeUserProjection, 7)
 	after, err := c.User(t.Context(), 7)
 	require.NoError(t, err)
-	require.Equal(t, "premium", after.Status)
+	require.Equal(t, "paid", after.Status)
 }

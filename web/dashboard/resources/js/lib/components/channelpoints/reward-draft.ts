@@ -3,7 +3,9 @@
 
 import { namespaceReplyTemplate, type ChannelPointReward } from '@bagel/kit';
 import { CHANNELPOINTS_MODULE } from '@bagel/kit/catalog/channelpoints';
-import { REWARD_COOLDOWN_MAX, REWARD_COST_MAX, normalizeCounterName, wholeBetween } from '#lib/reward-fields';
+import { MAX_REWARD_COOLDOWN, MAX_REWARD_COST } from '@bagel/kit/automations/limits';
+import { normalizeCounterName } from '@bagel/kit/validation';
+import { wholeBetween } from '#lib/reward-fields';
 
 export const REWARD_DEFAULT_COLOR = '#9147ff';
 
@@ -42,7 +44,7 @@ function limitErrors(draft: ChannelPointReward): RewardErrors {
   const errors: RewardErrors = {};
   if (invalidLimit(draft.maxPerStreamEnabled, draft.maxPerStream)) errors.perStream = REWARD_ERROR_KEYS.perStream;
   if (invalidLimit(draft.maxPerUserPerStreamEnabled, draft.maxPerUserPerStream)) errors.perUser = REWARD_ERROR_KEYS.perUser;
-  if (invalidLimit(draft.globalCooldownEnabled, draft.globalCooldownSeconds, REWARD_COOLDOWN_MAX)) {
+  if (invalidLimit(draft.globalCooldownEnabled, draft.globalCooldownSeconds, MAX_REWARD_COOLDOWN)) {
     errors.cooldown = REWARD_ERROR_KEYS.cooldown;
   }
   return errors;
@@ -51,7 +53,7 @@ function limitErrors(draft: ChannelPointReward): RewardErrors {
 export function rewardErrors(draft: ChannelPointReward, counterOn: boolean, pointsOn: boolean): RewardErrors {
   const errors: RewardErrors = limitErrors(draft);
   if (!draft.title.trim()) errors.title = REWARD_ERROR_KEYS.title;
-  if (!wholeBetween(draft.cost, 1, REWARD_COST_MAX)) errors.cost = REWARD_ERROR_KEYS.cost;
+  if (!wholeBetween(draft.cost, 1, MAX_REWARD_COST)) errors.cost = REWARD_ERROR_KEYS.cost;
   if (counterOn && !normalizeCounterName(draft.counter)) errors.counter = REWARD_ERROR_KEYS.counter;
   if (pointsOn && !wholeBetween(draft.points, 1, REWARD_POINTS_MAX)) errors.points = REWARD_ERROR_KEYS.points;
   return errors;

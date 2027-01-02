@@ -8,7 +8,6 @@ import (
 	pkg_valkey "ItsBagelBot/pkg/valkey"
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -18,6 +17,8 @@ import (
 )
 
 type Store interface {
+	Increment(context.Context, string, time.Duration) (int64, error)
+	ExtendCooldown(context.Context, string, time.Duration) error
 	Get(ctx context.Context, key string) ([]byte, bool, error)
 	// val may be a pooled buffer recycled once Set returns; implementations must not retain it.
 	Set(ctx context.Context, key string, val []byte, ttl time.Duration) error
@@ -49,6 +50,14 @@ func (s *ValkeyStore) Get(ctx context.Context, key string) ([]byte, bool, error)
 
 func (s *ValkeyStore) Set(ctx context.Context, key string, val []byte, ttl time.Duration) error {
 	return s.kv.SetBytes(ctx, pkg_valkey.Key{Name: key, TTL: ttl}, codec.Pack(val))
+}
+
+func (s *ValkeyStore) Increment(ctx context.Context, key string, ttl time.Duration) (int64, error) {
+	return pkg_valkey.Incr(ctx, pkg_valkey.Primary(s.c), key, ttl)
+}
+
+func (s *ValkeyStore) ExtendCooldown(ctx context.Context, key string, wait time.Duration) error {
+	return s.kv.ExtendCooldown(ctx, key, wait)
 }
 
 func (s *ValkeyStore) SetNX(ctx context.Context, key string, ttl time.Duration) (bool, error) {
@@ -83,9 +92,18 @@ func Key(provider, endpoint, id string) string {
 func CacheID(parts ...string) string {
 	folded := make([]string, len(parts))
 	for i, part := range parts {
-		folded[i] = strings.ToLower(strings.TrimSpace(part))
+		folded[i] = LowerASCII(strings.TrimSpace(part))
 	}
 	return strings.Join(folded, ":")
+}
+
+func LowerASCII(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= 'A' && r <= 'Z' {
+			return r + ('a' - 'A')
+		}
+		return r
+	}, s)
 }
 
 type cacheEnvelope[T any] struct {
@@ -102,7 +120,7 @@ type envelope[T any] struct {
 
 func (e envelope[T]) stale() bool { return time.Now().UnixMilli() >= e.fresh }
 
-func decodeEnvelope[T any](b []byte) (out envelope[T], ok bool) {
+func (envelopeFlight[T]) decode(b []byte) (out envelope[T], ok bool) {
 	var probe struct {
 		Value codec.RawMessage `json:"v"`
 		Error *UpstreamError   `json:"e"`
@@ -126,58 +144,14 @@ func decodeEnvelope[T any](b []byte) (out envelope[T], ok bool) {
 }
 
 func Cached[T any](ctx context.Context, c *Cache, key string, ttl, negativeTTL time.Duration, admit func(context.Context) error, fetch func(context.Context) (T, error)) (T, error) {
-	ctx = c.guardFill(ctx, key)
-	f := envelopeFlight[T]{cache: c, key: key, ttl: ttl, negativeTTL: negativeTTL, admit: admit, fetch: fetch}
-	var zero T
-
-	if entry, ok := f.read(ctx); ok {
-		outcome := "hit"
-		if entry.negative == nil && entry.stale() {
-			outcome = "stale"
-			f.refresh(ctx)
-		}
-		RecordCacheOutcome(ctx, outcome)
-		return entry.answer()
-	}
-	RecordCacheOutcome(ctx, "miss")
-
-	if err := spend(ctx, admit); err != nil {
-		RecordFetchError(ctx, err)
-		return zero, err
-	}
-
-	res, err := c.load(ctx, key, f.fill)
-	if err != nil {
-		RecordFetchError(ctx, err)
-		return zero, err
-	}
-	if v, ok := res.(T); ok {
-		return v, nil
-	}
-	return zero, fmt.Errorf("cache %s: unexpected value type %T", key, res)
+	f := envelopeFlight[T]{ttl: ttl, negativeTTL: negativeTTL, fetch: fetch}
+	return cacheFlight[T, envelopeFlight[T]]{cache: c, key: key, admit: admit, source: f}.resolve(ctx)
 }
 
 type envelopeFlight[T any] struct {
-	cache       *Cache
-	key         string
 	ttl         time.Duration
 	negativeTTL time.Duration
-	admit       func(context.Context) error
 	fetch       func(context.Context) (T, error)
-}
-
-func (f envelopeFlight[T]) read(ctx context.Context) (envelope[T], bool) {
-	b, found, err := f.cache.store.Get(ctx, f.key)
-	RecordCacheError(ctx, "read", err)
-	if err != nil || !found {
-		return envelope[T]{}, false
-	}
-	entry, ok := decodeEnvelope[T](b)
-	if !ok {
-		RecordCacheError(ctx, "delete", f.cache.store.Del(ctx, f.key))
-		return envelope[T]{}, false
-	}
-	return entry, true
 }
 
 func (e envelope[T]) answer() (T, error) {
@@ -188,21 +162,14 @@ func (e envelope[T]) answer() (T, error) {
 	return e.value, nil
 }
 
-func (f envelopeFlight[T]) fill(ctx context.Context) (any, error) {
-	if entry, ok := f.read(ctx); ok {
-		return entry.answer()
-	}
-	return f.refetch(ctx)
-}
-
-func (f envelopeFlight[T]) refetch(ctx context.Context) (any, error) {
+func (f envelopeFlight[T]) refetch(ctx context.Context, c *Cache, key string) (any, error) {
 	v, ferr := f.fetch(ctx)
 	RecordFetchError(ctx, ferr)
 	env, cacheTTL, err := f.envelopeFor(v, ferr)
 	if err != nil {
 		return nil, err
 	}
-	f.cache.storeEnvelope(ctx, f.key, env, cacheTTL)
+	c.storeEnvelope(ctx, key, env, cacheTTL)
 	if env.Error != nil {
 		return v, env.Error
 	}
@@ -230,29 +197,6 @@ func cacheableAbsence(err error) *UpstreamError {
 	return nil
 }
 
-func (f envelopeFlight[T]) refresh(parent context.Context) {
-	if _, busy := f.cache.refreshing.LoadOrStore(f.key, struct{}{}); busy {
-		return
-	}
-	go func() {
-		defer f.cache.refreshing.Delete(f.key)
-		ctx, cancel := WithFetchTimeout(detachedFill(parent), swrRefreshTimeout)
-		defer cancel()
-		won, err := f.cache.store.SetNX(ctx, f.key+":swr", swrRefreshTimeout)
-		RecordCacheError(ctx, "claim", err)
-		if err != nil || !won {
-			return
-		}
-		if err := spend(ctx, f.admit); err != nil {
-			RecordFetchError(ctx, err)
-			return
-		}
-		RecordCacheOutcome(ctx, "refresh")
-		_, err = f.cache.load(ctx, f.key, f.refetch)
-		RecordCacheError(ctx, "refresh", err)
-	}()
-}
-
 type StoreRequest[T any] struct {
 	Key         string
 	TTL         time.Duration
@@ -262,7 +206,7 @@ type StoreRequest[T any] struct {
 }
 
 func StoreCached[T any](ctx context.Context, c *Cache, req StoreRequest[T]) {
-	f := envelopeFlight[T]{cache: c, key: req.Key, ttl: req.TTL, negativeTTL: req.NegativeTTL}
+	f := envelopeFlight[T]{ttl: req.TTL, negativeTTL: req.NegativeTTL}
 	env, storeTTL, err := f.envelopeFor(req.Value, req.Err)
 	if err != nil {
 		return
@@ -312,4 +256,36 @@ func (c *Cache) Exists(ctx context.Context, key string) (bool, error) {
 
 func (c *Cache) Claim(ctx context.Context, key string, ttl time.Duration) (bool, error) {
 	return c.store.SetNX(ctx, key, ttl)
+}
+
+func (c *Cache) Increment(ctx context.Context, key string, ttl time.Duration) (int64, error) {
+	stripe := c.stripe(key)
+	stripe.Lock()
+	defer stripe.Unlock()
+	stripe.generation.Add(1)
+	return c.store.Increment(ctx, key, ttl)
+}
+
+func (c *Cache) ExtendCooldown(ctx context.Context, key string, wait time.Duration) error {
+	stripe := c.stripe(key)
+	stripe.Lock()
+	defer stripe.Unlock()
+	stripe.generation.Add(1)
+	return c.store.ExtendCooldown(ctx, key, wait)
+}
+
+type RefreshPolicy struct {
+	Key         string
+	TTL         time.Duration
+	NegativeTTL time.Duration
+	MaxAge      time.Duration
+	Admit       func(context.Context) error
+}
+
+func CachedWithin[T any](ctx context.Context, c *Cache, policy RefreshPolicy, fetch func(context.Context) (T, error)) (T, error) {
+	f := envelopeFlight[T]{ttl: policy.TTL, negativeTTL: policy.NegativeTTL, fetch: fetch}
+	return cacheFlight[T, envelopeFlight[T]]{
+		cache: c, key: policy.Key, admit: policy.Admit, source: f,
+		minFresh: time.Now().Add(policy.TTL - policy.MaxAge).UnixMilli(),
+	}.resolve(ctx)
 }

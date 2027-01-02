@@ -1,6 +1,7 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import SetupActions from '@bagel/ui/svelte/SetupActions.svelte';
   import { enhance } from '$app/forms';
   import { translate, type Locale } from '@bagel/kit/i18n';
   import { SPOTIFY_SCREENS, type SpotifyScreen, type SpotifySetupData } from './spotify-setup';
@@ -15,13 +16,14 @@
   import Icon from '@bagel/ui/svelte/Icon.svelte';
   import Input from '@bagel/ui/svelte/Input.svelte';
   import SetupStep from '@bagel/ui/svelte/SetupStep.svelte';
-  import '@bagel/ui/styles/elements/setup-compact.css';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import CrossfadeLine from '../shared/CrossfadeLine.svelte';
 
   let {
     screen,
     mode,
+    overlayStyle,
+    busy = false,
     dir = 1,
     setup,
     locale,
@@ -30,6 +32,8 @@
     onfinish
   }: {
     screen: SpotifyScreen;
+    overlayStyle?: string;
+    busy?: boolean;
     mode: 'onboarding' | 'standalone';
     dir?: number;
     setup: SpotifySetupData;
@@ -48,7 +52,8 @@
   const back = () => onmove(SPOTIFY_SCREENS[index - 1]);
   const next = () => onmove(SPOTIFY_SCREENS[index + 1]);
 
-  let clientId = $derived(setup.app.clientId);
+  const storedClientId = $derived(setup.app.clientId);
+  let clientId = $derived(storedClientId);
   let clientSecret = $state('');
   const formId = $props.id();
   const errorId = `${formId}-error`;
@@ -66,9 +71,9 @@
     done: 'spotifySetup.doneBody'
   });
   const title = $derived(t(screen === 'signin' && handoff ? 'spotifySetup.handoffTitle' : titles[screen]));
-  const bodyFor = (s: SpotifyScreen) => (s === 'keys' ? '' : t(bodies[s]));
+  const bodyFor = (s: SpotifyScreen) => (s === 'keys' ? '' : t(overlayStyle && s === 'done' ? 'overlays.songsBanner.line' : bodies[s]));
   const body = $derived(handoff && screen === 'signin' ? '' : bodyFor(screen));
-  const connectHref = $derived(onboarding ? '/spotify/connect?return=welcome' : '/spotify/connect');
+  const connectHref = $derived(overlayStyle ? '/spotify/connect?return=overlay&style=' + overlayStyle : onboarding ? '/spotify/connect?return=welcome' : '/spotify/connect');
   const connect = spotifyConnect(() => {
     clientSecret = '';
     onmove('signin');
@@ -89,9 +94,9 @@
   </CopySurface>
 {/snippet}
 
-<SetupStep class="bb-setup-step--compact" kicker="Spotify" {title} {body} {dir} deferControls={screen === 'signin'}>
+<SetupStep compact kicker="Spotify" {title} {body} {dir} deferControls={screen === 'signin'}>
   {#if screen === 'app' || screen === 'keys'}
-    <Card flush>
+    {#snippet directions()}
       <ol class="sec steps">
         {#if screen === 'app'}
           <li class="step open">
@@ -114,13 +119,18 @@
           </Field>
         </form>
       {/if}
-    </Card>
+    {/snippet}
+    {#if onboarding}
+      <Card flush>{@render directions()}</Card>
+    {:else}
+      <div class="instructions">{@render directions()}</div>
+    {/if}
   {/if}
 
   {#if screen === 'app'}
     <div class="copies">
-      {@render copyRow(t('spotifySetup.appNameLabel'), t('spotifySetup.appNameValue'))}
-      {@render copyRow(t('spotifySetup.descriptionLabel'), t('spotifySetup.descriptionValue'))}
+      {@render copyRow(t('spotifySetup.appNameLabel'), overlayStyle ? 'ItsBagelBot' : t('spotifySetup.appNameValue'))}
+      {@render copyRow(t('spotifySetup.descriptionLabel'), t(overlayStyle ? 'overlays.songsBanner.line' : 'spotifySetup.descriptionValue'))}
       {#if setup.redirectUri}
         {@render copyRow(t('spotifySetup.redirectLabel'), setup.redirectUri)}
       {:else}
@@ -129,11 +139,16 @@
     </div>
   {:else if screen === 'signin' && handoff}
     <div class="copies">{@render copyRow(t('spotifySetup.handoffLabel'), setup.handoffUrl)}</div>
-  {:else if screen === 'done'}
+  {:else if screen === 'signin' && setup.redirectUri}
+    <div class="copies">
+      <div class="help"><Text size="sm" tone="muted">{t('spotifySetup.signInHelp')}</Text></div>
+      {@render copyRow(t('spotifySetup.redirectLabel'), setup.redirectUri)}
+    </div>
+  {:else if screen === 'done' && !overlayStyle}
     <div class="solo"><CopySurface variant="well" text={SAMPLE} hint={t('common.copy')} copiedLabel={t('common.copied')} /></div>
   {/if}
 
-  <div class="bb-setup-actions">
+  <SetupActions>
     {#if index === 0}
       <Button variant="ghost" onclick={onskip}>{t(onboarding ? 'spotifySetup.later' : 'spotifySetup.notNow')}</Button>
     {:else if screen !== 'done'}
@@ -151,12 +166,14 @@
       <Button onclick={() => invalidateAll()}>{t('spotifySetup.handoffDone')}</Button>
     {:else if screen === 'signin'}
       <ButtonLink href={connectHref} data-sveltekit-reload>{t('spotifySetup.signInCta')}</ButtonLink>
+    {:else if overlayStyle}
+      <Button {busy} onclick={onfinish}>{t('overlays.addToLibrary')}</Button>
     {:else if onboarding}
       <Button onclick={onfinish}>{t('spotifySetup.continue')}</Button>
     {:else}
       <ButtonLink href="/songqueue" data-sveltekit-reload>{t('spotifySetup.settingsCta')}</ButtonLink>
     {/if}
-  </div>
+  </SetupActions>
 
   {#snippet status()}
     {#if statusText || screen === 'keys'}
@@ -167,13 +184,14 @@
           <CrossfadeLine states={[{ on: saved, content: keysSaved }, { on: connect.busy, content: keysChecking }]} />
         {/if}
       </div>
-    {:else if screen === 'done' && setup.warning}
-      <AlertBanner tone="warning" flush>{setup.warning}</AlertBanner>
     {/if}
   {/snippet}
 </SetupStep>
 
 <style>
+  .instructions { min-width: 0; text-align: start; }
+  .instructions .sec { padding-inline: 0; padding-block: 6px; border: 0; }
+  .instructions .n { background: transparent; color: var(--bb-tan-light); font-family: var(--bb-font-mono); }
   .sec { margin: 0; }
   .sec + .sec { border-top: 1px solid rgba(var(--bb-tan-rgb), 0.08); }
   .steps { display: grid; gap: 10px; padding: 18px 24px; list-style: none; }
@@ -182,6 +200,7 @@
   .n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: var(--bb-radius-pill); corner-shape: round; background: var(--bb-elev-2); font-size: 11px; color: var(--bb-muted); }
   .keys { --field-mb: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 18px 24px; }
   .copies { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 8px 12px; }
+  .help { grid-column: 1 / -1; }
   .solo { display: grid; justify-items: center; }
   .key-status { min-height: 78px; }
   @container setup-stage (max-width: 580px) {

@@ -2,14 +2,17 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
+  import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
+  import Divider from '@bagel/ui/svelte/Divider.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import Skeleton from '@bagel/ui/svelte/Skeleton.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { deferred } from '@bagel/kit/inertia';
-  import StatusStrip from '#lib/components/deploys/StatusStrip.svelte';
-  import RunHistory from '#lib/components/deploys/RunHistory.svelte';
+  import ActiveRun from '#lib/components/deploys/ActiveRun.svelte';
   import FluxPanel from '#lib/components/deploys/FluxPanel.svelte';
+  import RunHistory from '#lib/components/deploys/RunHistory.svelte';
+  import StatusStrip from '#lib/components/deploys/StatusStrip.svelte';
 
   let data = $props();
   const { t } = getI18n();
@@ -18,40 +21,23 @@
 <section class="screen active">
   <PageHead compact description={t('admin.deploys.description')}>
     {t('admin.deploys.titlePre')}<em>{t('admin.deploys.titleEm')}</em>
+    {#snippet trailing()}
+      <ButtonLink variant="primary" href="/deploys/new">{t('admin.deploys.start.cta')}</ButtonLink>
+    {/snippet}
   </PageHead>
 
-  <Stack gap={4}>
+  <Stack gap={6}>
     <StatusStrip planned={deferred(data.planned)} runs={deferred(data.runs)} />
+    <ActiveRun result={deferred(data.runs)} />
     <RunHistory result={deferred(data.runs)} />
 
-    <div class="cluster-slot">
-      {#await deferred(data.flux)}
-        <div class="cluster-loading" aria-busy="true" aria-label={t('admin.deploys.flux.title')} role="region">
-          <Skeleton variant="block" height="100%" />
-        </div>
-      {:then flux}
-        <FluxPanel {flux} />
-      {:catch}
-        <AlertBanner tone="danger">{t('admin.deploys.flux.unavailable')}</AlertBanner>
-      {/await}
-    </div>
+    <Divider flush />
+    {#await deferred(data.flux)}
+      <Skeleton variant="block" height="20rem" />
+    {:then flux}
+      <FluxPanel {flux} />
+    {:catch}
+      <AlertBanner tone="danger">{t('admin.deploys.flux.unavailable')}</AlertBanner>
+    {/await}
   </Stack>
 </section>
-
-<style>
-  .cluster-slot {
-    display: grid;
-    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-    min-block-size: 35rem;
-  }
-
-  .cluster-loading {
-    display: grid;
-  }
-
-  @media (max-width: 42rem) {
-    .cluster-slot {
-      min-block-size: 30rem;
-    }
-  }
-</style>

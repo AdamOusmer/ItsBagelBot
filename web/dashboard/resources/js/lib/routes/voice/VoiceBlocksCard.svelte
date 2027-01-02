@@ -2,11 +2,11 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
+  import Collapse from '@bagel/ui/svelte/Collapse.svelte';
   import { enhance, type SubmitFunction } from '$app/forms';
-  import '@bagel/ui/styles/elements/collapse.css';
   import { getI18n } from '@bagel/kit/i18n/context';
   import Button from '@bagel/ui/svelte/Button.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
+  import Section from '@bagel/ui/svelte/Section.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Input from '@bagel/ui/svelte/Input.svelte';
   import Tag from '@bagel/ui/svelte/Tag.svelte';
@@ -38,9 +38,9 @@
   };
 </script>
 
-<Card as="section" aria-labelledby="voice-blocks-title">
+<Section class="voice-section" size="flush" aria-labelledby="voice-blocks-title">
   <div class="blocks">
-    <Heading level={6} as="h2" id="voice-blocks-title">
+    <Heading level={5} as="h2" id="voice-blocks-title">
       <bb-fit><span data-fit="">{t('voice.blocks.title')}</span></bb-fit>
     </Heading>
     <Text as="div" size="sm" tone="muted"><bb-fit mode="block">{t('voice.blocks.hint')}</bb-fit></Text>
@@ -52,11 +52,11 @@
         <bb-fit class="label"><span data-fit="">{t('voice.blocks.add')}</span></bb-fit>
       </Button>
     </form>
-    <div class="bb-collapse" class:is-open={!!error} aria-hidden={!error} role="status">
+    <Collapse open={!!error} inert={false} role="status">
       <div>
         <Text as="div" size="sm" tone="danger"><bb-fit mode="block">{error ?? ''}</bb-fit></Text>
       </div>
-    </div>
+    </Collapse>
     <ul class="rows" aria-labelledby="voice-blocks-title">
       {#each rows as row (row.id)}
         <li class="row">
@@ -80,7 +80,7 @@
       {/each}
     </ul>
   </div>
-</Card>
+</Section>
 
 <style>
   .blocks {

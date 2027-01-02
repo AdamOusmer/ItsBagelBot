@@ -108,7 +108,7 @@ spec:
             - {name: pid, mountPath: /var/run/nats}
           resources:
             # Keep nats-server.conf max_mem under this limit: JetStream cannot see the container limit.
-            requests: {cpu: 250m, memory: 2560Mi}
+            requests: {cpu: 250m, memory: 1024Mi}
             limits: {cpu: "5", memory: 5Gi}
           securityContext:
             allowPrivilegeEscalation: false

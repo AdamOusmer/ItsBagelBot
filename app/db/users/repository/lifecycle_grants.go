@@ -2,6 +2,7 @@ package repository
 
 import (
 	"ItsBagelBot/internal/domain/lifecycle"
+	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 )
 
 func (t *lifecycleTransition) loseGrant() (bool, error) {
@@ -16,7 +17,7 @@ func (t *lifecycleTransition) loseGrant() (bool, error) {
 		return true, nil
 	}
 	s.GrantHealth = lifecycle.GrantMissing
-	t.incident("grant_missing")
+	t.incident(usersrpc.ReasonGrantMissing)
 	t.restrict()
 	t.bump()
 	return true, nil

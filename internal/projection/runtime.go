@@ -8,7 +8,6 @@ import (
 
 	"ItsBagelBot/internal/domain/lifecycle"
 	"ItsBagelBot/internal/utils"
-	"ItsBagelBot/internal/watchtime"
 	"ItsBagelBot/pkg/cache"
 	"ItsBagelBot/pkg/codec"
 	pkg_valkey "ItsBagelBot/pkg/valkey"
@@ -18,22 +17,56 @@ func (v *Store) ClaimUnknownLive(ctx context.Context, id uint64) (bool, error) {
 	return pkg_valkey.ClaimOnce(ctx, v.primary, "live:cold:"+strconv.FormatUint(id, 10), 30*time.Second)
 }
 
-// GetUserRuntime reads admission from the primary: a replica must not reopen
-// execution after a restriction was written. Ordinary settings readers may cache it.
+var runtimeFields = [...]string{"status", "banned", "account_created_at", "lifecycle", "active", "locale", "commands_page_hidden", "leaderboard_page_hidden", "creator_code", "songqueue_page_hidden", "voice_plan", "alpha"}
+var admissionFields = runtimeFields[:4]
+
+func (v *Store) GetAdmission(ctx context.Context, id uint64) (User, bool, error) {
+	return v.readRuntime(ctx, id, admissionFields)
+}
+
 func (v *Store) GetUserRuntime(ctx context.Context, id uint64) (User, bool, error) {
-	fields, err := pkg_valkey.Exec1(ctx, v.primary, pkg_valkey.HMGetCmd(v.primary, cache.UserKey(settingsKeyPrefix, id), "status", "active", "banned", "locale", "commands_page_hidden", "account_created_at", "lifecycle", "leaderboard_page_hidden", "creator_code", "songqueue_page_hidden", "voice_plan", "alpha")).AsStrSlice()
+	return v.readRuntime(ctx, id, runtimeFields[:])
+}
+
+func (v *Store) readRuntime(ctx context.Context, id uint64, names []string) (User, bool, error) {
+	// A replica could reopen execution after a restriction was written.
+	cmd := pkg_valkey.HMGetCmd(v.primary, cache.UserKey(settingsKeyPrefix, id), names...)
+	fields, err := pkg_valkey.Exec1(ctx, v.primary, cmd).AsStrSlice()
 	if err != nil {
 		return User{}, false, err
 	}
-	if len(fields) < 12 || fields[0] == "" {
+	return parseRuntime(fields, len(names))
+}
+
+func userFromSettings(values map[string]string) (User, bool, error) {
+	var fields [len(runtimeFields)]string
+	for i, name := range runtimeFields {
+		fields[i] = values[name]
+	}
+	return parseRuntime(fields[:], len(fields))
+}
+
+func parseRuntime(fields []string, required int) (User, bool, error) {
+	if len(fields) < required || fields[0] == "" {
 		return User{}, false, nil
 	}
-	u := User{VoicePlan: fields[10], Status: fields[0], IsActive: fields[1] == "1", Banned: fields[2] == "1", Locale: fields[3], CommandsPageHidden: fields[4] == "1", LeaderboardPageHidden: fields[7] == "1", CreatorCode: fields[8], SongQueuePageHidden: fields[9] == "1", Alpha: fields[11] == "1"}
-	u.AccountCreatedAt, _ = strconv.ParseInt(fields[5], 10, 64)
-	if fields[6] != "" && fields[6] != "null" {
-		if err := codec.Unmarshal([]byte(fields[6]), &u.Lifecycle); err != nil {
-			return User{}, false, err
-		}
+	u := User{Status: fields[0], Banned: fields[1] == "1"}
+	u.AccountCreatedAt, _ = strconv.ParseInt(fields[2], 10, 64)
+	if len(fields) == len(runtimeFields) {
+		u.IsActive = fields[4] == "1"
+		u.Locale = fields[5]
+		u.CommandsPageHidden = fields[6] == "1"
+		u.LeaderboardPageHidden = fields[7] == "1"
+		u.CreatorCode = fields[8]
+		u.SongQueuePageHidden = fields[9] == "1"
+		u.VoicePlan = fields[10]
+		u.Alpha = fields[11] == "1"
+	}
+	if fields[3] == "" || fields[3] == "null" {
+		return u, true, nil
+	}
+	if err := codec.Unmarshal([]byte(fields[3]), &u.Lifecycle); err != nil {
+		return User{}, false, err
 	}
 	return u, true, nil
 }
@@ -51,7 +84,7 @@ func (v *Store) SetLifecycle(ctx context.Context, id uint64, update LifecyclePro
 	if err != nil {
 		return err
 	}
-	keys := []string{cache.UserKey(settingsKeyPrefix, id), watchtime.AdmissionKey(id)}
 	args := []string{strconv.FormatInt(update.AccountCreatedAt, 10), strconv.FormatInt(update.StateRevision, 10), string(body), utils.BoolField(update.State.AllowsRuntime()), utils.BoolField(update.State.AllowsBackground())}
+	keys, args := userGate(id, args)
 	return pkg_valkey.RunHashRevisionGateRuntime(ctx, v.primary, keys, args).Error()
 }

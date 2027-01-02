@@ -1,0 +1,20 @@
+{
+  "description": "Copia un prompt su questo passaggio. Incollalo in ChatGPT, Claude o Gemini.",
+  "copy": "Chiedi aiuto alla tua AI",
+  "copied": "Copiato. Incollalo nella tua AI.",
+  "copyFailed": "Impossibile copiare. Riprova.",
+  "genericError": "La dashboard ha mostrato un errore in questo passaggio.",
+  "featureSpotify": "richieste musicali di Spotify",
+  "featureGovee": "luci Govee",
+  "promptIntro": "Sto configurando {feature} nella dashboard di ItsBagelBot, un bot per la chat di Twitch.",
+  "promptStep": "Sono al passaggio di configurazione chiamato \"{step}\".",
+  "promptError": "La dashboard mostra questo messaggio: \"{error}\". Leggi anche questa pagina di errore: {url}",
+  "promptRedirect": "La dashboard mi fornisce questo Redirect URI per la mia app Spotify: {uri}",
+  "promptGuide": "Leggi prima questa pagina di configurazione e basa la tua risposta su di essa: {url}\nSe ti serve un'altra pagina, usa https://ai.itsbagelbot.com/llms.txt.",
+  "promptRules": "Non indovinare i nomi di pulsanti o menu. Se qualcosa non è nella guida, dillo. Aiutami un passaggio alla volta e aspetta che confermi prima di passare al successivo.",
+  "promptPrivate": "Non chiedermi mai di incollare un client secret, una chiave API o una password in questa chat.",
+  "guideControls": "Le etichette della dashboard potrebbero essere tradotte. Descrivi ogni controllo in base alla sua posizione e al suo ruolo invece che al testo inglese. Non indovinare i nomi di pulsanti, campi o menu. Se la pagina non copre qualcosa, dillo.",
+  "guideLanguage": "Rispondi nella lingua dell'utente. I messaggi della dashboard potrebbero essere tradotti, quindi abbinali per significato.",
+  "guideStep": "Trova il passaggio attuale usando l'ancora `#step-n` nel link di configurazione dell'utente. Controlla i passaggi precedenti se l'utente non è sicuro di averli completati.",
+  "guideGenericError": "Chiedi all'utente di leggere il messaggio sullo schermo omettendo ID, chiavi e segreti. Poi confrontalo con le sezioni qui sotto e con l'elenco \"Problemi comuni\" all'ancora `#step-n` attuale nella pagina di configurazione."
+}

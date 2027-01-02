@@ -143,7 +143,7 @@ func (x *actionExec) clip(_ step, p automation.ClipAction) error {
 	}
 	o := x.out(outgress.TypeClip)
 	o.Text = utils.TruncateRunes(strings.TrimSpace(x.expand(p.Title)), automation.MaxClipTitleRunes)
-	o.Duration, o.Template, o.Quiet = p.Seconds, x.expand(p.Reply), p.Quiet
+	o.Duration, o.Template, o.Quiet = p.Seconds, x.expandForOutgress(strings.TrimSpace(p.Reply)), p.Quiet
 	o.To = x.viewerName()
 	return x.queue(o)
 }
@@ -193,14 +193,9 @@ func (x *actionExec) commercial(_ step, p automation.CommercialAction) error {
 	return x.queue(o)
 }
 
-var redemptionStatuses = map[string]string{
-	"fulfill": outgress.RedemptionFulfilled,
-	"cancel":  outgress.RedemptionCanceled,
-}
-
 func (x *actionExec) redemption(_ step, p automation.RedemptionAction) error {
 	rewardID, redemptionID := x.redemptionIDs()
-	status, known := redemptionStatuses[p.Status]
+	status, known := outgress.RedeemStatus(p.Status)
 	if rewardID == "" || redemptionID == "" {
 		return failure("no_redemption")
 	}

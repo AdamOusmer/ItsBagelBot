@@ -5,6 +5,7 @@ package valkey
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -29,26 +30,51 @@ func TestSeededCounterRealValkey(t *testing.T) {
 	field := SeededCounter{Key: "test:seeded:field:" + t.Name(), Field: "viewer", TTL: time.Minute}
 	cleanKeys(t, client, key.Key, field.Key)
 
-	seeded, err := key.Bump(ctx, client, 2, func() int64 { return 40 })
+	seeded, err := key.Bump(ctx, client, 2, func() (int64, error) { return 40, nil })
 	require.NoError(t, err)
 	require.EqualValues(t, 42, seeded)
 
-	warm, err := key.Bump(ctx, client, 3, func() int64 {
+	warm, err := key.Bump(ctx, client, 3, func() (int64, error) {
 		t.Fatal("seed must not be called once warm")
-		return 0
+		return 0, nil
 	})
 	require.NoError(t, err)
 	require.EqualValues(t, 45, warm)
 
-	seededField, err := field.Bump(ctx, client, 1, func() int64 { return 9 })
+	seededField, err := field.Bump(ctx, client, 1, func() (int64, error) { return 9, nil })
 	require.NoError(t, err)
 	require.EqualValues(t, 10, seededField)
-	warmField, err := field.Bump(ctx, client, 4, func() int64 {
+	warmField, err := field.Bump(ctx, client, 4, func() (int64, error) {
 		t.Fatal("seed must not be called once warm")
-		return 0
+		return 0, nil
 	})
 	require.NoError(t, err)
 	require.EqualValues(t, 14, warmField)
+}
+
+func TestSeededCounterStartsOnlyFromAnAnsweredSeedRealValkey(t *testing.T) {
+	client := valkeytest.Real(t)
+	ctx := context.Background()
+	unanswered := errors.New("owner did not answer")
+
+	for name, counter := range map[string]SeededCounter{
+		"key":   {Key: "test:seeded:retry:key", TTL: time.Minute},
+		"field": {Key: "test:seeded:retry:field", Field: "viewer", TTL: time.Minute},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cleanKeys(t, client, counter.Key)
+
+			_, err := counter.Bump(ctx, client, 1, func() (int64, error) { return 0, unanswered })
+			require.ErrorIs(t, err, unanswered)
+			ttl, err := TTLSeconds(ctx, client, counter.Key)
+			require.NoError(t, err)
+			require.EqualValues(t, -2, ttl, "the key does not exist")
+
+			value, err := counter.Bump(ctx, client, 1, func() (int64, error) { return 480, nil })
+			require.NoError(t, err)
+			require.EqualValues(t, 481, value)
+		})
+	}
 }
 
 func TestFreshMemberSetRealValkey(t *testing.T) {

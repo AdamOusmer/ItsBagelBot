@@ -10,7 +10,7 @@ This guide prepares contributors to run checks and a development server. For cha
 
 ## Prerequisites
 
-Install the versions specified in `go.mod`, `web/package.json` and, for Twitch ingress, `app/twitch/ingress/mix.exs`. Some integration tests require NATS, Valkey, MySQL or service-specific environment variables; read the test and service `context.md` for their setup.
+Install the versions specified in `go.mod`, `web/package.json` and, for Twitch ingress, `app/twitch/ingress/mix.exs`. The dashboard and Admin have their own `go.mod` files and npm dependencies. Some integration tests require NATS, Valkey, MySQL or service-specific environment variables; read the test and service `context.md` for their setup.
 
 ## 1. Check Go services
 
@@ -20,30 +20,39 @@ From the **repository root**, run:
 go test ./...
 ```
 
-The command exits successfully when the selected tests pass. Inspect skipped tests before assuming an integration path was exercised.
+The command exits successfully when the selected tests pass. Inspect skipped tests before assuming an integration path was exercised. This command covers the root Go module only; the dashboard, Admin, `web/console/` and the desktop app are separate modules.
 
 ## 2. Check and run the web workspace
 
-In a separate terminal, start from the **repository root**:
+The Bun workspace contains Kit, Marketing, Docs and AI. In a separate terminal, start from the **repository root**:
 
 ```sh
 cd web
 bun install --frozen-lockfile
 bun run check
 bun run test
-bun run dev:dashboard
-```
-
-The checks should exit successfully. The final command stays running and prints a local address; stop it with Ctrl+C. To run the documentation site instead, start from the **repository root** in a separate terminal:
-
-```sh
-cd web/docs
+cd docs
 bun run dev
 ```
 
-The docs server prints its local address and stays running until stopped.
+The checks should exit successfully. The final command starts the documentation site, prints its local address and stays running; stop it with Ctrl+C.
 
-## 3. Check Twitch ingress
+## 3. Check the dashboard
+
+The dashboard and Admin are Go servers with Svelte pages built by npm. In a separate terminal, start from the **repository root**:
+
+```sh
+cd web/dashboard
+npm ci
+npm run check
+npm test
+npm run build
+go test ./...
+```
+
+Some tests skip unless `VALKEY_TEST_ADDR` points to a Valkey instance. Run the same commands from `web/admin` when working on Admin. To start the dashboard with local fixtures, follow its [README](https://github.com/AdamOusmer/ItsBagelBot/blob/main/web/dashboard/README.md).
+
+## 4. Check Twitch ingress
 
 In a separate terminal, start from the **repository root**:
 

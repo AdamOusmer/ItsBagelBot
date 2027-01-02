@@ -1,0 +1,145 @@
+{
+  "touch": {
+    "id": "pat",
+    "act": { "act": "pat" },
+    "wait": 2,
+    "effect": "hearts",
+    "line": {
+      "en": "{name} liked that.",
+      "de": "Das gefällt {name}.",
+      "es": "A {name} le ha gustado.",
+      "fr": "{name} a aimé ça.",
+      "it": "A {name} è piaciuto.",
+      "pt-br": "{name} gostou.",
+      "ru": "{name} радуется."
+    }
+  },
+  "acts": [
+    {
+      "id": "ball",
+      "act": { "act": "ball" },
+      "wait": 20,
+      "effect": "drop",
+      "label": {
+        "en": "Ball",
+        "de": "Ball",
+        "es": "Pelota",
+        "fr": "Balle",
+        "it": "Palla",
+        "pt-br": "Bola",
+        "ru": "Мяч"
+      },
+      "line": {
+        "en": "{name} is running after the ball.",
+        "de": "{name} jagt den Ball.",
+        "es": "{name} corre tras la pelota.",
+        "fr": "{name} court après la balle.",
+        "it": "{name} rincorre la palla.",
+        "pt-br": "{name} está correndo atrás da bola.",
+        "ru": "{name} бежит за мячом."
+      }
+    },
+    {
+      "id": "trick",
+      "act": { "act": "trick" },
+      "wait": 30,
+      "effect": "hearts",
+      "label": {
+        "en": "Trick",
+        "de": "Trick",
+        "es": "Truco",
+        "fr": "Tour",
+        "it": "Trucco",
+        "pt-br": "Truque",
+        "ru": "Трюк"
+      },
+      "line": {
+        "en": "{name} is doing a trick.",
+        "de": "{name} zeigt einen Trick.",
+        "es": "{name} hace un truco.",
+        "fr": "{name} fait un tour.",
+        "it": "{name} fa un numero.",
+        "pt-br": "{name} está fazendo um truque.",
+        "ru": "{name} показывает трюк."
+      }
+    },
+    {
+      "id": "bagel",
+      "act": { "act": "snack", "snack": "bagel" },
+      "wait": 60,
+      "effect": "drop",
+      "label": {
+        "en": "Bagel",
+        "de": "Bagel",
+        "es": "Bagel",
+        "fr": "Bagel",
+        "it": "Bagel",
+        "pt-br": "Bagel",
+        "ru": "Бейгл"
+      },
+      "line": {
+        "en": "A bagel for {name}.",
+        "de": "Ein Bagel für {name}.",
+        "es": "Un bagel para {name}.",
+        "fr": "Un bagel pour {name}.",
+        "it": "Un bagel per {name}.",
+        "pt-br": "Um bagel para {name}.",
+        "ru": "Бейгл для {name}."
+      }
+    }
+  ],
+  "snacks": [
+    {
+      "id": "cookie",
+      "bits": 50,
+      "label": {
+        "en": "Cookie",
+        "de": "Keks",
+        "es": "Galleta",
+        "fr": "Cookie",
+        "it": "Biscotto",
+        "pt-br": "Biscoito",
+        "ru": "Печенье"
+      }
+    },
+    {
+      "id": "cupcake",
+      "bits": 100,
+      "label": {
+        "en": "Cupcake",
+        "de": "Cupcake",
+        "es": "Cupcake",
+        "fr": "Cupcake",
+        "it": "Cupcake",
+        "pt-br": "Cupcake",
+        "ru": "Капкейк"
+      }
+    },
+    {
+      "id": "pizza",
+      "bits": 300,
+      "label": {
+        "en": "Pizza",
+        "de": "Pizza",
+        "es": "Pizza",
+        "fr": "Pizza",
+        "it": "Pizza",
+        "pt-br": "Pizza",
+        "ru": "Пицца"
+      }
+    },
+    {
+      "id": "feast",
+      "bits": 1000,
+      "label": {
+        "en": "Feast",
+        "de": "Festmahl",
+        "es": "Festín",
+        "fr": "Festin",
+        "it": "Banchetto",
+        "pt-br": "Banquete",
+        "ru": "Пир"
+      }
+    }
+  ]
+}

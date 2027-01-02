@@ -80,5 +80,12 @@
   "month": "Mes",
   "via": "Origen",
   "started": "Inicios de sesión",
-  "signup": "Cuentas nuevas"
+  "signup": "Cuentas nuevas",
+  "overlay": "Overlay",
+  "minutes": "Minutos",
+  "opens": "Aperturas",
+  "shows": "Apariciones de la insignia",
+  "adds": "Añadidos",
+  "removes": "Eliminados",
+  "restyles": "Cambios de estilo"
 }

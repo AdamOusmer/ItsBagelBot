@@ -27,6 +27,7 @@
   "connect": "Подключить",
   "signInTitle": "Войдите в Spotify",
   "signInBody": "Войдите, затем нажмите «Принять».",
+  "signInHelp": "Если Spotify показывает ошибку, вставьте этот Redirect URI в Settings приложения, сохраните и войдите снова.",
   "signInCta": "Войти в Spotify",
   "handoffTitle": "Отправьте стримеру эту ссылку",
   "handoffLabel": "Ссылка",

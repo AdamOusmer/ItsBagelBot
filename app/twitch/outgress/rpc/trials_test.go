@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -84,6 +85,14 @@ func TestTrialSubscriptionOwnershipScripts(t *testing.T) {
 	cli("HSET", "trial:channel:42", "state", "disabled", "enabled", "1", "subscription_id", "sub-3")
 	expectTrialResult(t, release("9", "3", "sub-3"), "1", "rapid re-enable release")
 	expectTrialResult(t, cli("HGET", "trial:channel:42", "state"), "pending", "ready to recreate")
+}
+
+func TestTrialSocketLimitMatchesIngress(t *testing.T) {
+	source, err := os.ReadFile("../../ingress/lib/ingress/trial_conduit.ex")
+	if err != nil {
+		t.Fatal(err)
+	}
+	assert.Contains(t, string(source), "@max_sockets "+strconv.Itoa(trialSockets)+"\n")
 }
 
 func TestTrialSocketKeyContract(t *testing.T) {

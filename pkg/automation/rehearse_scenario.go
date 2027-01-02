@@ -9,15 +9,15 @@ import (
 	"strings"
 
 	domain "ItsBagelBot/internal/domain/automation"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/pkg/codec"
 )
 
 const (
 	broadcasterRole   = "broadcaster"
 	broadcasterUserID = "40000000"
-	rewardKind        = domain.RewardRedemptionKind
 	countdownKind     = "countdown.finished"
-	streamOnlineKind  = "stream.online"
+	streamOnlineKind  = eventsub.StreamOnline
 )
 
 type ScenarioField struct {
@@ -94,21 +94,22 @@ func ScenarioFields(kind string) ([]ScenarioField, bool) {
 }
 
 var eventScenarios = map[string]string{
-	"channel.follow":               "twitch.follow",
-	"channel.subscribe":            "twitch.sub.new",
-	"channel.subscription.message": "twitch.sub.resub",
-	"channel.subscription.gift":    "twitch.sub.gift",
-	"channel.cheer":                "twitch.cheer",
-	"channel.raid":                 "twitch.raid",
-	"channel.unban_request.create": "twitch.unban_request",
-	"channel.update":               "twitch.channel_update",
-	"channel.ad_break.begin":       "twitch.ad_break",
-	streamOnlineKind:               "twitch.stream.online",
-	"stream.offline":               "twitch.stream.offline",
+	eventsub.ChannelFollow:       "twitch.follow",
+	eventsub.ChannelSubscribe:    "twitch.sub.new",
+	eventsub.ChannelSubMessage:   "twitch.sub.resub",
+	eventsub.ChannelSubGift:      "twitch.sub.gift",
+	eventsub.ChannelCheer:        "twitch.cheer",
+	eventsub.ChannelRaid:         "twitch.raid",
+	eventsub.ChannelUnbanRequest: "twitch.unban_request",
+	eventsub.ChannelUpdate:       "twitch.channel_update",
+	eventsub.ChannelAdBreakBegin: "twitch.ad_break",
+	streamOnlineKind:             "twitch.stream.online",
+	eventsub.StreamOffline:       "twitch.stream.offline",
 }
 
-var directScenarios = map[string]string{
-	"reward": "twitch.reward", "countdown": countdownKind, "timer": "schedule.timer", "manual": "schedule.manual",
+var directScenarios = map[domain.TriggerType]string{
+	domain.TriggerReward: "twitch.reward", domain.TriggerCountdown: countdownKind,
+	domain.TriggerTimer: "schedule.timer", domain.TriggerManual: "schedule.manual",
 }
 
 func triggerParams[T any](def Definition) T {
@@ -117,7 +118,7 @@ func triggerParams[T any](def Definition) T {
 }
 
 func ScenarioKind(def Definition) string {
-	if def.Trigger.Type == "command" {
+	if def.Trigger.Type == domain.TriggerCommand {
 		return commandScenarioKind(triggerParams[domain.CommandTrigger](def))
 	}
 	if kind, ok := directScenarios[def.Trigger.Type]; ok {
@@ -291,7 +292,7 @@ var dynamicDefaults = map[string]func(Definition, *Scenario){
 }
 
 func scenarioArgs(def Definition, s Scenario) string {
-	if def.Trigger.Type != "command" {
+	if def.Trigger.Type != domain.TriggerCommand {
 		return s.Args
 	}
 	args, _ := commandMatch(triggerParams[domain.CommandTrigger](def), s.Message)
@@ -305,7 +306,7 @@ func commandMatch(t domain.CommandTrigger, message string) (string, bool) {
 		return "", false
 	}
 	automation := domain.Automation{ID: "rehearsal", Enabled: true, Definition: Definition{
-		Version: domain.Version, Trigger: domain.Trigger{Type: "command", Params: params},
+		Version: domain.Version, Trigger: domain.Trigger{Type: domain.TriggerCommand, Params: params},
 	}}
 	triggers := domain.CompileIndex([]domain.Automation{automation}).SubMessage()
 	if len(triggers) == 0 {
@@ -351,7 +352,7 @@ func scenarioEvent(s Scenario, kind string) map[string]string {
 		value, ok := fmtFlag(source)
 		set(key, value, ok)
 	}
-	if kind == "channel.unban_request.create" {
+	if kind == eventsub.ChannelUnbanRequest {
 		set("id", "unban-request-1", true)
 	}
 	return event
@@ -383,9 +384,9 @@ func scenarioNumbers(s Scenario, kind string) map[string]*float64 {
 		"months": s.Months, "viewers": s.Viewers, "streak": s.Streak, "total": s.Total, "cost": s.Cost, "seconds": s.Seconds,
 	}
 	switch kind {
-	case "channel.cheer":
+	case eventsub.ChannelCheer:
 		numbers["amount"] = s.Bits
-	case "channel.subscription.gift":
+	case eventsub.ChannelSubGift:
 		numbers["amount"] = s.GiftCount
 	}
 	return numbers
@@ -393,13 +394,13 @@ func scenarioNumbers(s Scenario, kind string) map[string]*float64 {
 
 func matchTrigger(def Definition, s Scenario) (bool, *Reason) {
 	switch def.Trigger.Type {
-	case "reward":
+	case domain.TriggerReward:
 		return matchIdentity("reward_id", triggerParams[domain.RewardTrigger](def).RewardID, s.RewardID)
-	case "countdown":
+	case domain.TriggerCountdown:
 		return matchIdentity("name", triggerParams[domain.CountdownTrigger](def).Name, s.Name)
-	case "command":
+	case domain.TriggerCommand:
 		return matchCommand(triggerParams[domain.CommandTrigger](def), s)
-	case "timer":
+	case domain.TriggerTimer:
 		if !s.Live && !triggerParams[domain.TimerTrigger](def).OfflineOK {
 			return false, &Reason{Reason: "trigger_offline", Values: map[string]string{}}
 		}
@@ -438,9 +439,9 @@ func matchEvent(def Definition, s Scenario) (bool, *Reason) {
 
 func scenarioIdentity(def Definition, s Scenario) Scenario {
 	switch def.Trigger.Type {
-	case "command":
+	case domain.TriggerCommand:
 		return s
-	case "countdown", "timer", "manual":
+	case domain.TriggerCountdown, domain.TriggerTimer, domain.TriggerManual:
 		s.Role, s.UserID, s.User = broadcasterRole, broadcasterUserID, ""
 		return s
 	}
@@ -458,6 +459,6 @@ func hidesViewer(def Definition, s Scenario) bool {
 		viewer = viewer || field.Key == "user"
 	}
 	kind := triggerParams[domain.EventTrigger](def).Kind
-	anonymousKind := kind == "channel.cheer" || kind == "channel.subscription.gift"
+	anonymousKind := kind == eventsub.ChannelCheer || kind == eventsub.ChannelSubGift
 	return (anonymousKind && s.Anonymous != nil && *s.Anonymous) || !viewer
 }

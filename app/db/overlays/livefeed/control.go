@@ -77,7 +77,7 @@ func (s *Service) setControl(ctx context.Context, c channel, change func(*feed.C
 	if err != nil {
 		return err
 	}
-	return s.publishState(ctx, c, feed.FrameControl, next)
+	return s.publishState(ctx, c, next)
 }
 
 // clear forgets the session's logged events and tells the overlay to drop what it is showing.
@@ -143,7 +143,7 @@ func (s *Service) setClock(ctx context.Context, c channel, req overlaysrpc.FeedC
 	if err != nil {
 		return err
 	}
-	return s.publishState(ctx, c, feed.FrameSubathon, clock)
+	return s.publishState(ctx, c, clock)
 }
 
 func clockChange(req overlaysrpc.FeedControlRequest, rules feed.SubathonRules, current feed.Subathon, now time.Time) feed.Subathon {

@@ -6,10 +6,11 @@ defmodule ControlsGateway.Metrics do
 
   @table __MODULE__
   @prefix "Custom/ControlsGateway/"
-  @pull_events Enum.map(
-                 [:attach, :detach, :pause, :paused_nak, :status],
-                 &[:platform, :nats, :pull, &1]
-               )
+  @pull_events [[:platform, :nats, :subscription_denied]] ++
+                 Enum.map(
+                   [:attach, :detach, :pause, :paused_nak, :status],
+                   &[:platform, :nats, :pull, &1]
+                 )
   @cache_events Enum.map([:hit, :miss, :stale, :invalidated, :gap], &[:platform, :cache, &1])
 
   def child_spec(_opts) do
@@ -23,6 +24,10 @@ defmodule ControlsGateway.Metrics do
 
   @spec count(String.t(), integer()) :: :ok
   def count(name, value \\ 1), do: Platform.Metrics.count(@table, name, value)
+
+  def measure(stage, fun)
+      when stage in [:rpc, :offer, :stream_write, :snapshot, :ack, :progress, :clip],
+      do: Platform.Metrics.measure(@table, stage, fun)
 
   def attach_pull do
     :telemetry.attach_many("controls-gateway-pull", @pull_events, &__MODULE__.pull_event/4, nil)
@@ -42,6 +47,9 @@ defmodule ControlsGateway.Metrics do
     do: count("Cache/#{Macro.camelize(Atom.to_string(event))}/#{name}")
 
   @doc false
+  def pull_event([:platform, :nats, :subscription_denied], _, _, _),
+    do: count("Nats/SubscriptionDenied")
+
   def pull_event([:platform, :nats, :pull, event], _measurements, metadata, _config),
     do: count(pull_metric(event, metadata))
 

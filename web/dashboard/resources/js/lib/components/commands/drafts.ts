@@ -1,9 +1,12 @@
 // Copyright (c) 2026 Adam Ousmer. All rights reserved.
 // Proprietary. No license granted. See LICENSE.md.
 
-import type { Perm } from '@bagel/kit';
+import type { CommandView, Perm } from '@bagel/kit/types';
+import { boardKey, type BoardId } from '../../board-storage.ts';
 
 export interface CommandDraft {
+  command_id?: number;
+  revision?: number;
   edit: boolean;
   name: string;
   originalName: string;
@@ -19,7 +22,28 @@ export interface CommandDraft {
   builtin?: boolean;
 }
 
-export type BoardId = string;
+type CommandVersion = Required<Pick<CommandView, 'command_id' | 'revision'>>;
+
+function validVersion(value: number | undefined): value is number {
+  return Number.isSafeInteger(value) && (value ?? 0) > 0;
+}
+
+export function draftSavePlan(draft: CommandDraft, live?: CommandView): 'save' | 'unavailable' | CommandVersion {
+  if (!draft.edit) return 'save';
+  if (validVersion(draft.command_id) && validVersion(draft.revision)) return 'save';
+  if (!live || live.builtin) return 'unavailable';
+  if (!validVersion(live.command_id) || !validVersion(live.revision)) return 'unavailable';
+  return { command_id: live.command_id, revision: live.revision };
+}
+
+export function rebaseDraft(current: CommandDraft, saved: CommandView): CommandDraft {
+  return { ...current, edit: true, originalName: saved.name, command_id: saved.command_id, revision: saved.revision };
+}
+
+export function removedAsNew(draft: CommandDraft, live?: CommandView): CommandDraft | null {
+  if (!draft.edit || live) return null;
+  return { ...draft, edit: false, originalName: '', command_id: undefined, revision: undefined };
+}
 
 export interface DraftRef {
   board: BoardId;
@@ -27,7 +51,7 @@ export interface DraftRef {
   edit: boolean;
 }
 
-const PREFIX = 'bb-cmd-draft@';
+const DRAFT_NAME = 'bb-cmd-draft';
 const LEGACY_PREFIX = 'bb-cmd-draft:';
 
 export function draftRef(board: BoardId, draft: Pick<CommandDraft, 'originalName' | 'edit'>): DraftRef {
@@ -35,7 +59,7 @@ export function draftRef(board: BoardId, draft: Pick<CommandDraft, 'originalName
 }
 
 export function draftKey(ref: DraftRef): string {
-  return `${PREFIX}${ref.board}:${ref.edit ? ref.name : 'new'}`;
+  return `${boardKey(DRAFT_NAME, ref.board)}:${ref.edit ? ref.name : 'new'}`;
 }
 
 export function discardLegacyDrafts(): void {
@@ -56,6 +80,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 
 const STORED_FIELDS: Record<string, (value: unknown) => boolean> = {
+  command_id: isFiniteNumber,
+  revision: isFiniteNumber,
   name: isString,
   aliases: isStringArray,
   response: isString,
@@ -173,7 +199,7 @@ export function hasDraft(ref: DraftRef): boolean {
 
 export function draftedNames(board: BoardId): Set<string> {
   flushDrafts();
-  const prefix = `${PREFIX}${board}:`;
+  const prefix = `${boardKey(DRAFT_NAME, board)}:`;
   const names = new Set<string>();
   try {
     for (let i = 0; i < sessionStorage.length; i++) {

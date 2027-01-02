@@ -1,0 +1,15 @@
+{
+  "summary": "Media {average} al giorno, picco {peak}",
+  "gainLossSummary": "Acquisiti {gained}, persi {lost}, saldo {net}",
+  "gained": "Acquisiti",
+  "lost": "Persi",
+  "lossDays": "Giorni con più perdite che acquisizioni: {days}",
+  "stopped": "Fermati",
+  "restarted": "Tornati",
+  "banned": "Bannati",
+  "revoked": "Revocati",
+  "disabled": "Disattivati",
+  "other": "Altro",
+  "showData": "Mostra dati",
+  "date": "Data"
+}

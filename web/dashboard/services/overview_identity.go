@@ -10,8 +10,8 @@ import (
 
 	outgressrpc "ItsBagelBot/internal/domain/rpc/outgress"
 
+	"ItsBagelBot/web/console/platform/rpc"
 	"ItsBagelBot/web/dashboard/platform/loginresolver"
-	"ItsBagelBot/web/dashboard/platform/rpc"
 )
 
 const accountAgeTimeout = 4 * time.Second

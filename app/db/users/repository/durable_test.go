@@ -100,14 +100,13 @@ func preferencesVisible(t *testing.T, mysql bool) {
 	require.NoError(t, repo.Register(t.Context(), repository.Registration{ID: 1001, Username: "viewer", DisplayName: "Viewer", Email: "viewer@example.com"}))
 	for _, write := range []func() error{
 		func() error { return repo.SetLocale(t.Context(), 1001, "fr") },
-		func() error { return repo.SetCustomCursor(t.Context(), 1001, false) },
 		func() error { return repo.SetOnboarded(t.Context(), 1001, true) },
 		func() error { return repo.SetCreatorCode(t.Context(), 1001, "fresh") },
 	} {
 		require.NoError(t, write())
 	}
 	row := client.User.GetX(t.Context(), 1001)
-	assert.Equal(t, []any{"fr", false, true, "fresh"}, []any{row.Locale, row.CustomCursor, row.Onboarded, *row.CreatorCode})
+	assert.Equal(t, []any{"fr", true, "fresh"}, []any{row.Locale, row.Onboarded, *row.CreatorCode})
 	view, err := repo.Get(t.Context(), 1001)
 	require.NoError(t, err)
 	assert.Equal(t, "fr", view.Locale)
@@ -131,11 +130,12 @@ func preferencesPoison(t *testing.T, mysql bool) {
 	var wg sync.WaitGroup
 	wg.Go(func() { assert.Error(t, repo.SetLocale(t.Context(), 1001, "invalid-locale")) })
 	wg.Go(func() { assert.NoError(t, repo.SetLocale(t.Context(), 1002, "fr")) })
-	wg.Go(func() { assert.NoError(t, repo.SetCustomCursor(t.Context(), 1001, false)) })
+	wg.Go(func() { assert.NoError(t, repo.SetCreatorCode(t.Context(), 1001, "fresh")) })
 	wg.Go(func() { assert.Error(t, repo.SetLocale(t.Context(), 9999, "de")) })
 	wg.Wait()
 	row := client.User.GetX(t.Context(), 1001)
-	assert.False(t, row.CustomCursor)
+	require.NotNil(t, row.CreatorCode)
+	assert.Equal(t, "fresh", *row.CreatorCode)
 	assert.Equal(t, "fr", client.User.GetX(t.Context(), 1002).Locale)
 }
 

@@ -10,7 +10,7 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
-	"ItsBagelBot/web/dashboard/kit"
+	"ItsBagelBot/web/console/kit"
 )
 
 func staticFile(file, name string) *web.Response {

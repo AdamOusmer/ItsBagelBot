@@ -1,0 +1,5 @@
+{
+  "name": "Statistiche Valorant",
+  "hint": "Richiede il modulo Statistiche Valorant attivo.",
+  "desc": "Usa {valorant:variable} in un comando personalizzato per leggere i valori pubblici di questo modulo. Richiede il modulo Statistiche Valorant attivo. Aggiungere una variabile non attiva il modulo. I moduli disattivati lasciano la variabile visibile in chat. I valori disponibili solo negli eventi sono vuoti quando il comando non ha un evento corrispondente; usa |fallback per i valori vuoti. L'anteprima usa dati di esempio e non conferma che il modulo sia attivo."
+}

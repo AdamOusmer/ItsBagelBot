@@ -29,7 +29,7 @@ type store interface {
 	GetHydrationState(context.Context, uint64) (projection.HydrationState, error)
 	SetUserWithTTL(context.Context, uint64, projection.UserProjection, time.Duration) error
 	SetModulesWithTTL(context.Context, uint64, []projection.ModuleView, time.Duration) error
-	SetCommandsWithTTL(context.Context, uint64, []projection.CommandView, time.Duration) error
+	SetCommandsWithTTL(context.Context, uint64, rpcprojection.CommandsReply, time.Duration) error
 }
 
 type fetchers struct {
@@ -39,18 +39,18 @@ type fetchers struct {
 }
 
 type Seed struct {
-	CommandsKnown bool
-	Commands      []projection.CommandView
-	ModulesKnown  bool
-	Modules       []projection.ModuleView
-}
-
-func CommandsSeed(commands []projection.CommandView) Seed {
-	return Seed{CommandsKnown: true, Commands: append([]projection.CommandView(nil), commands...)}
+	RefreshCommands bool
+	ModulesKnown    bool
+	Modules         []projection.ModuleView
 }
 
 func ModulesSeed(modules []projection.ModuleView) Seed {
 	return Seed{ModulesKnown: true, Modules: append([]projection.ModuleView(nil), modules...)}
+}
+
+type queryKey struct {
+	userID       uint64
+	commandsOnly bool
 }
 
 type job struct {
@@ -75,7 +75,7 @@ type Hydrator struct {
 	log      *zap.Logger
 
 	mu            sync.Mutex
-	queryInFlight map[uint64]struct{}
+	queryInFlight map[queryKey]struct{}
 	userGates     map[uint64]*userGate
 }
 
@@ -110,18 +110,19 @@ func newHydrator(store store, fetch fetchers, queryTTL, liveTTL time.Duration, c
 		liveTTL:       liveTTL,
 		gate:          make(chan struct{}, concurrency),
 		log:           log,
-		queryInFlight: make(map[uint64]struct{}),
+		queryInFlight: make(map[queryKey]struct{}),
 		userGates:     make(map[uint64]*userGate),
 	}
 }
 
 func (h *Hydrator) EnsureAsync(ctx context.Context, userID uint64, seed Seed) {
-	if userID == 0 || !h.startQuery(userID) {
+	key := queryKey{userID, seed.RefreshCommands}
+	if userID == 0 || !h.startQuery(key) {
 		return
 	}
 	link := monitor.LinkFrom(ctx)
 	go func() {
-		defer h.finishQuery(userID)
+		defer h.finishQuery(key)
 		h.run(job{userID: userID, ttl: h.queryTTL, seed: seed, link: link})
 	}()
 }
@@ -133,19 +134,19 @@ func (h *Hydrator) RefreshAsync(ctx context.Context, userID uint64) {
 	go h.run(job{userID: userID, force: true, ttl: h.liveTTL, link: monitor.LinkFrom(ctx)})
 }
 
-func (h *Hydrator) startQuery(userID uint64) bool {
+func (h *Hydrator) startQuery(key queryKey) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if _, exists := h.queryInFlight[userID]; exists {
+	if _, exists := h.queryInFlight[key]; exists {
 		return false
 	}
-	h.queryInFlight[userID] = struct{}{}
+	h.queryInFlight[key] = struct{}{}
 	return true
 }
 
-func (h *Hydrator) finishQuery(userID uint64) {
+func (h *Hydrator) finishQuery(key queryKey) {
 	h.mu.Lock()
-	delete(h.queryInFlight, userID)
+	delete(h.queryInFlight, key)
 	h.mu.Unlock()
 }
 
@@ -161,6 +162,10 @@ func (h *Hydrator) run(j job) {
 	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
 	defer cancel()
 
+	if j.seed.RefreshCommands {
+		h.fillCommands(ctx, j)
+		return
+	}
 	state := projection.HydrationState{}
 	if !j.force {
 		var err error
@@ -280,22 +285,20 @@ func (h *Hydrator) fillModules(ctx context.Context, j job) {
 	})
 }
 
+func (h *Hydrator) PrimeCommands(ctx context.Context, userID uint64, snapshot rpcprojection.CommandsReply) error {
+	if snapshot.Error != "" {
+		return errors.New(snapshot.Error)
+	}
+	return h.store.SetCommandsWithTTL(ctx, userID, snapshot, h.queryTTL)
+}
+
 func (h *Hydrator) fillCommands(ctx context.Context, j job) {
-	write := func(ctx context.Context, cmds []projection.CommandView) error {
-		return h.store.SetCommandsWithTTL(ctx, j.userID, cmds, j.ttl)
-	}
-	if j.seed.CommandsKnown {
-		if err := write(ctx, j.seed.Commands); err != nil {
-			h.logFailure("commands write", j.userID, err)
-		}
-		return
-	}
 	fillSection(ctx, h, j, section[rpcprojection.CommandsReply]{
 		name:     "commands",
 		fetch:    h.fetch.commands,
 		replyErr: func(r rpcprojection.CommandsReply) string { return r.Error },
 		write: func(ctx context.Context, r rpcprojection.CommandsReply) error {
-			return write(ctx, r.Commands)
+			return h.store.SetCommandsWithTTL(ctx, j.userID, r, j.ttl)
 		},
 	})
 }

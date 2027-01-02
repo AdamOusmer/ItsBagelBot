@@ -33,6 +33,11 @@ defmodule Ingress.FakeGnat do
   def handle_call({:pub, _topic, _message, _opts}, _from, %{mode: :stalled} = state),
     do: {:noreply, state}
 
+  def handle_call({:pub, topic, body, opts}, _from, %{mode: {:stall, body}} = state) do
+    send(state.test, {:pub, topic, body, opts})
+    {:noreply, state}
+  end
+
   def handle_call({:pub, _topic, "oversized", _opts}, _from, %{mode: :limited} = state),
     do: {:reply, {:error, :max_payload_exceeded}, state}
 

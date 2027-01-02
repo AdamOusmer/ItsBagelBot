@@ -3,7 +3,7 @@
   // Proprietary. No license granted. See LICENSE.md.
   import { onDestroy } from 'svelte';
   import AvatarPlate from './AvatarPlate.svelte';
-  import { viewBoxOf } from '../lib/bolota-box';
+  import { bolotaPalette, viewBoxOf, type BolotaTone } from '../lib/bolota-box';
   import { prefersReducedMotion as reducedMotion } from '../lib/motion-query';
   import { parts, type Expression, type Palette } from '@luzir/bolota';
   import type { EngineHandle } from '@luzir/bolota/engine';
@@ -30,7 +30,7 @@
   }: {
     name: string;
     size?: number;
-    palette?: Palette;
+    palette?: Palette | BolotaTone;
     active?: boolean;
     cycle?: boolean;
     motionState?: string;
@@ -54,7 +54,8 @@
   const label = $derived(title || name);
   const PLATE_MAX = 48;
   const plated = $derived(plate && size <= PLATE_MAX);
-  const pose = $derived(parts(name, { size, palette, background: false, title: label, expression: staticExpression }));
+  const colors = $derived(bolotaPalette(palette));
+  const pose = $derived(parts(name, { size, palette: colors, background: false, title: label, expression: staticExpression }));
   const viewBox = $derived(frame ?? viewBoxOf(pose.inner));
   const styleVars = $derived(
     pose.vars
@@ -120,7 +121,7 @@
       mounting = false;
       return;
     }
-    const h = mountEngine(el, name, { size, palette, background: false });
+    const h = mountEngine(el, name, { size, palette: colors, background: false });
     mountedName = name;
     h.loop(motionState);
     if (follow) h.follow('window');

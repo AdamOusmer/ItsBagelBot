@@ -11,7 +11,9 @@ import (
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/engine/draw"
 	"ItsBagelBot/internal/analytics/analyticstest"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/pkg/bus"
+
 	"github.com/stretchr/testify/require"
 )
 
@@ -27,9 +29,9 @@ func TestGambleAnalyticsOnlyCountsAppliedSettlements(t *testing.T) {
 		{"limit", 1, fakeLoyalty{wagerLimit: true}, ""},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			pinRoll(t, row.roll)
 			capture := analyticstest.New(t)
 			d := gambleDeps(&row.fake, &fakeCooldown{}, nil)
+			d.GambleRoll = pinnedRoll(row.roll)
 			d.Analytics = capture.Recorder
 			runChat(t, Gamble(d), chatCtx("42", "alice"), "!gamble 10")
 			want := map[string]int64{}
@@ -55,7 +57,7 @@ func TestRewardAnalyticsOnlyCountsMatchedRedemptions(t *testing.T) {
 		t.Run(row.name, func(t *testing.T) {
 			capture := analyticstest.New(t)
 			d := engine.Deps{Analytics: capture.Recorder, Loyalty: &fakeLoyalty{}, Live: row.live.store()}
-			c := eventCtx(eventInput{engine.RedemptionAddType, redemptionPayload(row.viewer, ""), rewardConfig(row.binding)})
+			c := eventCtx(eventInput{eventsub.RewardRedemption, redemptionPayload(row.viewer, ""), rewardConfig(row.binding)})
 			runEvent(t, ChannelPoints(d), c)
 			require.Equal(t, row.want, capture.Counters())
 		})
@@ -77,7 +79,7 @@ func TestGoveeAnalyticsUsesClosedResults(t *testing.T) {
 		t.Run(row.result, func(t *testing.T) {
 			capture := analyticstest.New(t)
 			d := engine.Deps{Analytics: capture.Recorder, Live: row.live.store(), Gossip: goveeGossip(row.err)}
-			runGovee(t, d, eventCtx(eventInput{engine.RedemptionAddType, goveePayload("rw-1", row.input), goveeCfg}))
+			runGovee(t, d, eventCtx(eventInput{eventsub.RewardRedemption, goveePayload("rw-1", row.input), goveeCfg}))
 			require.Equal(t, map[string]int64{"rewards.redeems|govee|" + row.result: 1}, capture.Counters())
 		})
 	}

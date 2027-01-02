@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"ItsBagelBot/app/twitch/sesame/automod"
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/engine/draw"
 	"ItsBagelBot/internal/domain/rpc"
@@ -18,6 +17,7 @@ import (
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/internal/testnats"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 
 	"github.com/stretchr/testify/require"
@@ -36,7 +36,7 @@ func (giveawayRPCProjection) User(context.Context, uint64) (projection.User, err
 
 func (giveawayRPCProjection) Module(context.Context, uint64, string) (projection.ModuleView, bool, error) {
 	config := codec.RawMessage(`{"openedEnabled":false,"presets":[{"name":"regulars","rules":{"min_watch_seconds":300}},{"name":"frozen","rules":{"min_points":10},"freezeWhileOpen":false}]}`)
-	return projection.ModuleView{Name: engine.GiveawayModuleName, IsEnabled: true, Configs: config}, true, nil
+	return projection.ModuleView{Name: catalog.ModGiveaway, IsEnabled: true, Configs: config}, true, nil
 }
 
 type giveawayRPCClock struct{ engine.LoyaltyTicker }
@@ -163,7 +163,7 @@ func TestGiveawayRPC(t *testing.T) {
 	log := zap.NewNop()
 	d := giveawayRPCCalls{calls: make(chan any, 1)}
 	server := engine.GiveawayRPC{Deps: engine.Deps{
-		Draw: d, LoyaltyTick: giveawayRPCClock{}, GiveawayWinners: d, StandingsSnapshots: d, Proj: giveawayRPCProjection{}, Automod: automod.New(), Log: log,
+		Draw: d, LoyaltyTick: giveawayRPCClock{}, GiveawayWinners: d, StandingsSnapshots: d, Proj: giveawayRPCProjection{}, Log: log,
 	}, Standings: d}
 	require.NoError(t, server.Subscribe(bus.RPCWiring{NC: nc, Log: log}))
 	for _, tc := range giveawayRPCCases() {

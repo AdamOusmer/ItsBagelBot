@@ -69,6 +69,15 @@ func NewProfiles(invalidations cache.Feed) *cache.Cache[repository.FeedProfile] 
 
 func (s *Service) store() store { return store{client: s.Client} }
 
+func (s *Service) Forget(ctx context.Context, userID uint64) error {
+	profile, err := s.Channels.FeedProfile(ctx, userID)
+	if err != nil || profile.Owned {
+		return err
+	}
+	c := channel(strconv.FormatUint(userID, 10))
+	return valkey.ScanUnlink{Match: c.prefix() + "*", Count: 500}.Run(ctx, valkey.Primary(s.Client))
+}
+
 func cached[T any](ctx context.Context, client valkey_go.Client, key string, load func() (T, error)) (T, error) {
 	kv := valkey.NewKV(client)
 	if value, found := valkey.GetJSON[T](ctx, kv, key); found {
@@ -155,8 +164,8 @@ func (s *Service) publishAlert(ctx context.Context, c channel, id string, delive
 	return s.Alerts.Publish(ctx, bus.OverlayMessage{Tier: tier, Kind: bus.OverlayKindCustom, UserID: string(c), EventID: id, Value: value})
 }
 
-func (s *Service) publishState(ctx context.Context, c channel, frame feed.Frame, data any) error {
-	payload, err := codec.Marshal(overlaysrpc.StateFrame{Type: frame, Data: data})
+func (s *Service) publishState(ctx context.Context, c channel, data feed.FrameData) error {
+	payload, err := codec.Marshal(feed.NewFrame(data))
 	if err != nil {
 		return err
 	}
@@ -176,5 +185,5 @@ func (s *Service) publishStats(ctx context.Context, c channel) error {
 	if err != nil {
 		return err
 	}
-	return s.publishState(ctx, c, feed.FrameStats, stats)
+	return s.publishState(ctx, c, stats)
 }

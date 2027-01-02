@@ -20,12 +20,12 @@ import (
 
 	"ItsBagelBot/web/admin/bootstrap"
 	"ItsBagelBot/web/admin/services"
-	"ItsBagelBot/web/dashboard/kit"
-	"ItsBagelBot/web/dashboard/tests"
+	"ItsBagelBot/web/console/consoletest"
+	"ItsBagelBot/web/console/kit"
 )
 
 func adminEnv(natsURL, valkeyAddr string) map[string]string {
-	env := maps.Clone(tests.BaseEnv())
+	env := maps.Clone(consoletest.BaseEnv())
 	maps.Copy(env, map[string]string{
 		"NATS_URL":                natsURL,
 		"VALKEY_ADDR":             valkeyAddr,
@@ -57,7 +57,7 @@ func NewWithNATS(t *testing.T, with ...laraveltest.Option) (*laraveltest.Client,
 		if err != nil {
 			t.Fatalf("valkey: %v", err)
 		}
-		catalog, err := kit.LoadCatalog(tests.LocalesDir)
+		catalog, err := kit.LoadCatalog(consoletest.LocalesDir)
 		if err != nil {
 			t.Fatalf("locales: %v", err)
 		}

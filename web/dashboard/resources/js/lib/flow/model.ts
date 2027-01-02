@@ -6,6 +6,7 @@ import type { ChoiceSource } from './choices';
 import type { FlowIconName as IconName } from './icons';
 import { activeRandomPaths, apiPorts as actionPorts, CMP_OPS, COMPARE_OPS, cooldownWindows, RANDOM_PATH_COUNTS, RANDOM_PATH_DEFAULT_WEIGHT, RANDOM_PATHS, TEXT_COMPARE_OPS, TEXT_OPERAND_OPS, TEXT_OPS, triggerAmountUnit, VAR_OPS, VAR_OPS_WITH_VALUE } from '@bagel/kit/automations';
 import { MAX_AGE_DAYS, MAX_COOLDOWN_SECONDS, MAX_DELAY_MS, MAX_LIGHTS_BRIGHTNESS, MAX_LIGHTS_HOLD_S, MAX_LIGHTS_KELVIN, MAX_POINTS_AMOUNT, MAX_REWARD_COOLDOWN, MAX_REWARD_COST, MIN_LIGHTS_BRIGHTNESS, MIN_LIGHTS_KELVIN } from '@bagel/kit/automations/limits';
+import { PERMS } from '@bagel/kit/types';
 import { ARGS_SAMPLE, GAME_SAMPLE, TITLE_SAMPLE, TOUSER_SAMPLE, USERID_SAMPLE, USER_SAMPLE } from '@bagel/kit/variables/preview-values';
 
 export const MAX_WAIT_SECONDS = MAX_DELAY_MS / 1000;
@@ -368,7 +369,7 @@ const STEP_DEFINITIONS: readonly StepDefinition[] = [
     type: 'cond.role',
     slug: 'role',
     icon: 'moderation',
-    fields: [{ key: 'level', type: 'select', options: ['everyone', 'sub', 'vip', 'mod', 'lead_mod', 'broadcaster'], initial: 'mod' }],
+    fields: [{ key: 'level', type: 'select', options: PERMS, initial: 'mod' }],
     outputs: yesNo
   },
   {

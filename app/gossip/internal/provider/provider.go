@@ -10,6 +10,7 @@ import (
 	"ItsBagelBot/app/gossip/internal/core"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/pkg/ratelimit"
+	"ItsBagelBot/pkg/songqueue"
 
 	"go.uber.org/zap"
 )
@@ -17,9 +18,10 @@ import (
 type HandlerFunc func(ctx context.Context, req gossiprpc.Request) any
 
 type Endpoint struct {
-	Name    string
-	Timeout time.Duration
-	Handle  HandlerFunc
+	BatchWidth int
+	Name       string
+	Timeout    time.Duration
+	Handle     HandlerFunc
 }
 
 type Provider interface {
@@ -44,6 +46,7 @@ type DefSource interface {
 }
 
 type Deps struct {
+	Songs       *songqueue.SpotifyQueueObserver
 	Cache       *core.Cache
 	Limiter     *ratelimit.Limiter
 	Log         *zap.Logger
@@ -51,6 +54,7 @@ type Deps struct {
 	SpotifyKeys SpotifyCredResolver
 	FetchKeys   FetchKeyResolver
 	FetchDefs   DefSource
+	Egress      core.Egress
 }
 
 func (d Deps) Logger() *zap.Logger {

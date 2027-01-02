@@ -78,3 +78,15 @@ func TestNormalizeZeroAllocASCII(t *testing.T) {
 		t.Fatalf("unexpected skeleton %q", buf)
 	}
 }
+
+func TestNormalizeAllocatesOnceForColdASCII(t *testing.T) {
+	var buf []byte
+	line := "Hello    this is a longer chat message with spaces"
+	allocs := testing.AllocsPerRun(200, func() { buf = Normalize(nil, line) })
+	if allocs > 1 {
+		t.Fatalf("cold ASCII normalization allocated %.1f times", allocs)
+	}
+	if string(buf) != "hello this is a longer chat message with spaces" {
+		t.Fatalf("unexpected skeleton %q", buf)
+	}
+}

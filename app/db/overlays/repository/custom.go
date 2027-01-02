@@ -11,6 +11,7 @@ import (
 	"slices"
 
 	entoverlay "ItsBagelBot/app/db/overlays/ent/overlay"
+	catalog "ItsBagelBot/internal/domain/analytics"
 	"ItsBagelBot/internal/domain/event/data"
 	"ItsBagelBot/internal/domain/overlays"
 	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
@@ -50,6 +51,7 @@ func (r *Overlays) CreateCustom(ctx context.Context, userID uint64, doc overlays
 		return overlaysrpc.Overlay{}, "", err
 	}
 	created := cloudOverlayOf(row)
+	r.recordInstall(catalog.OverlayAdds, created.Document)
 	return created, token, r.announceOverlay(ctx, data.OverlayChangedDTO{Overlay: created})
 }
 

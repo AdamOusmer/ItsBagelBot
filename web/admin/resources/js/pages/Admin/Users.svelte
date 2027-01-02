@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
   import Field from '@bagel/ui/svelte/Field.svelte';
   import Input from '@bagel/ui/svelte/Input.svelte';
   import Checkbox from '@bagel/ui/svelte/Checkbox.svelte';
@@ -9,8 +10,8 @@
   import { enhance, type SubmitFunction } from '$app/forms';
   import { goto } from '$app/navigation';
   import { deferred } from '@bagel/kit/inertia';
+  import ListToolbar from '@bagel/ui/svelte/ListToolbar.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
-  import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
   import SearchInput from '@bagel/ui/svelte/SearchInput.svelte';
   import Select from '@bagel/ui/svelte/Select.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
@@ -42,7 +43,7 @@
   import { EMPTY_HISTORY, inspectAudit, inspectPrizes } from '#lib/components/users/user-history';
   import { downloadCsv } from '@bagel/ui/lib/csv';
   import { USER_STATES, USER_STATE_LABEL, type UserStateFilter } from '#lib/components/users/user-state';
-  import { USER_ACTIONS, type UserActionDef } from '#lib/components/users/user-actions';
+  import { subscriptionLeftBy, USER_ACTIONS, type UserActionDef } from '#lib/components/users/user-actions';
 
   let data = $props();
 
@@ -60,11 +61,12 @@
   type DirectoryParams = Pick<typeof data, 'state' | 'order' | 'live' | 'page'> & { q: string };
   type DirectoryRefresh = { directory: UserDirectory | null; liveCount: number | null };
 
+  const directoryRead = $derived(deferred<UserDirectory>(data.directory));
   let dir = $state<UserDirectory | null>(null);
   $effect(() => {
     let alive = true;
     dir = null;
-    deferred<UserDirectory>(data.directory).then((d) => {
+    directoryRead.then((d) => {
       if (alive) dir = d;
     });
     return () => {
@@ -86,15 +88,16 @@
     });
   });
 
-  let search = $state(untrack(() => data.search));
+  const submittedSearch = $derived(data.search);
+  let search = $state(untrack(() => submittedSearch));
   $effect(() => {
-    search = data.search;
+    search = submittedSearch;
   });
 
   const stateFilter = $derived(data.state || 'all');
   const stateOptions = $derived(USER_STATES.map((state) => {
     const count = state === 'all' ? stats?.total_users : stats?.directory_counts?.[state];
-    return { value: state, label: t(USER_STATE_LABEL[state]), count: count == null ? '' : numberFormat.format(count) };
+    return { value: state, label: t(USER_STATE_LABEL[state]), count: count == null ? undefined : numberFormat.format(count) };
   }));
 
   const orderOptions = $derived([
@@ -248,22 +251,28 @@
       if (!res.ok) throw new Error(`directory fetch failed (${res.status})`);
       const next = (await res.json()) as DirectoryRefresh;
       if (signal.aborted) return false;
-      liveCounter.update(request, next.liveCount);
+      if (next.liveCount != null) liveCounter.update(request, next.liveCount);
       if (next.directory && !next.directory.degraded) replaceDirectory(next.directory);
     } catch {
-      if (!signal.aborted) liveCounter.update(request, null);
+      return false;
     }
     return false;
   }
 
+  const refreshInterval = $derived(data.live ? LIVE_REFRESH_MS : 15_000);
+  const directoryUrl = $derived(href({ page: data.page }, '/users/directory'));
+  const countRead = $derived(deferred<number | null>(data.liveCount));
   $effect(() => {
-    if (busy || !data.live) return;
-    const url = href({ page: data.page }, '/users/directory');
-    const request = deferred<number | null>(data.liveCount);
+    if (busy) return;
+    const interval = refreshInterval;
+    const url = directoryUrl;
+    const request = countRead;
     const abort = new AbortController();
     const stop = livePoll(() => pollDirectory(url, abort.signal, request), {
-      firstDelayMs: LIVE_REFRESH_MS,
-      delayMs: () => LIVE_REFRESH_MS,
+      refreshOn: liveCounter.updates,
+      firstDelayMs: interval,
+      delayMs: () => liveCounter.updates.connected ? 60_000 : interval,
+      hiddenDelayMs: 60_000,
       timeoutMs: Number.POSITIVE_INFINITY,
       refreshOnVisible: true
     });
@@ -274,6 +283,7 @@
   });
   let forms = $state<Record<string, HTMLFormElement | null>>({});
   let pending = $state<UserActionDef | null>(null);
+  const subscriptionLeft = $derived(pending && selected ? subscriptionLeftBy(pending, selected) : null);
   let voicePercent = $state<string | number | null>('');
 
   function applied(p: ActionPayload) {
@@ -380,9 +390,9 @@
     busy = 'message';
     return async ({ result }) => {
       busy = null;
-      msgOpen = false;
       const p = actionPayload<ActionPayload>(result);
       if (result.type === 'success' && p?.action?.ok) {
+        msgOpen = false;
         toast('success', p.action.notice);
         return;
       }
@@ -396,71 +406,69 @@
 </script>
 
 <section class="screen active users-directory">
-  <PageHead eyebrow={t('admin.users.eyebrow')} description={t('admin.users.description')}>
+  <PageHead compact description={t('admin.users.description')}>
     {t('admin.users.titlePre')}<em>{t('admin.users.titleEm')}</em>
+    {#snippet trailing()}
+      <Button variant="secondary" onclick={exportCsv} disabled={rows.length === 0}>{t('admin.users.exportCsv')}</Button>
+    {/snippet}
   </PageHead>
 
-  <Stack gap={3}>
-    <FilterTabs
-      options={stateOptions}
-      value={stateFilter}
-      label={t('admin.users.stateFilter')}
-      countWidth="6ch"
-      onValueChange={(state) => toggleState(state as UserStateFilter)}
-    />
-    <PageToolbar>
-      {#snippet leading()}
-        <Cluster gap={2} style="min-inline-size: 0;">
-          <form class="searchbar" onsubmit={submitSearch}>
-            <SearchInput
-              fill
-              tall
-              bind:value={search}
-              placeholder={t('admin.users.searchPlaceholder')}
-              aria-label={t('admin.users.searchPlaceholder')}
-            />
-          </form>
-          <Cluster gap={2} nowrap>
-            <Switch
-              label={liveLabel}
-              checked={data.live}
-              onCheckedChange={(live) => navigate({ live })}
-            />
-            <Text as="span" size="sm" aria-hidden="true" style="inline-size: 9rem;">
-              <bb-fit>{liveLabel}</bb-fit>
-            </Text>
-          </Cluster>
-          <div style="--input-w: 8rem;">
-            <Select
-              options={orderOptions}
-              label={t('admin.users.orderFilter')}
-              aria-label={t('admin.users.orderFilter')}
-              value={data.order}
-              onchange={({ currentTarget }) => navigate({ order: currentTarget.value === 'oldest' ? 'oldest' : 'newest' })}
-            />
-          </div>
-        </Cluster>
-      {/snippet}
-      {#snippet trailing()}
-        <Button variant="secondary" onclick={exportCsv} disabled={rows.length === 0} style="--btn-w: 9rem; --btn-justify: center;">
-          <bb-fit>{t('admin.users.exportCsv')}</bb-fit>
-        </Button>
-      {/snippet}
-    </PageToolbar>
-  </Stack>
+  <ListToolbar>
+    {#snippet searchField()}
+      <form onsubmit={submitSearch}>
+        <SearchInput
+          fill
+          bind:value={search}
+          placeholder={t('admin.users.searchPlaceholder')}
+          clearLabel={t('common.searchClear')}
+          aria-label={t('admin.users.searchPlaceholder')}
+        />
+      </form>
+    {/snippet}
+    {#snippet filters()}
+      <Cluster gap={2} nowrap>
+        <Switch
+          label={liveLabel}
+          checked={data.live}
+          onCheckedChange={(live) => navigate({ live })}
+        />
+        <Text as="span" size="sm" aria-hidden="true">
+          <bb-fit>{liveLabel}</bb-fit>
+        </Text>
+      </Cluster>
+      <Select
+        fill
+        options={orderOptions}
+        label={t('admin.users.orderFilter')}
+        aria-label={t('admin.users.orderFilter')}
+        value={data.order}
+        onchange={({ currentTarget }) => navigate({ order: currentTarget.value === 'oldest' ? 'oldest' : 'newest' })}
+      />
+    {/snippet}
+    <div class="directory-states">
+      <FilterTabs
+        even
+        options={stateOptions}
+        value={stateFilter}
+        label={t('admin.users.stateFilter')}
+        onValueChange={(state) => toggleState(state as UserStateFilter)}
+      />
+    </div>
+  </ListToolbar>
 
   {#if dir?.degraded}
     <AlertBanner>{t('admin.users.degraded')}</AlertBanner>
   {/if}
 
-  <DeckLayout inspecting={selected !== null} width="380px">
-    <DeckList aria-busy={dir === null}>
+  <DeckLayout easeOpen inspecting={selected !== null} width="380px">
+    <DeckList plain aria-busy={dir === null}>
+      <CardHead variant="list" headingLevel={2} title={t('admin.users.listLabel')} count={dir?.degraded ? undefined : dir?.total ?? undefined} />
       {#if dir === null}
-        <SkeletonStack rows={6} height="48px" />
+        <SkeletonStack rows={6} height="calc(4rem - 10px)" />
       {:else if rows.length}
         <ul class="bb-list" aria-label={t('admin.users.listLabel')}>
           {#each rows as u (u.id)}
-            <li>
+            <li class="directory-row">
               <UserRow
                 user={u}
                 selected={selectedId === String(u.id)}
@@ -480,39 +488,40 @@
         <EmptyState title={t('admin.users.empty')} />
       {/if}
 
-      <Pager
-        fixed fit
-        label={pagerLabel}
-        aria-busy={dir === null}
-        prevHref={href({ page: currentPage - 1 })}
-        nextHref={href({ page: currentPage + 1 })}
-        hasPrev={currentPage > 1}
-        hasNext={currentPage < maxPages}
-        prevLabel={t('admin.users.pagerPrev')}
-        nextLabel={t('admin.users.pagerNext')}
-      />
-      <Cluster class="pager-detail" justify="center">
-        <Text class="match-count" as="span" size="xs" tone="muted" mono>
-          <bb-fit>{dir?.total != null ? t('admin.users.pagerTotal', { total: numberFormat.format(dir.total) }) : ''}</bb-fit>
-        </Text>
-        <form class="pager-jump" class:unavailable={!showJump} inert={!showJump} onsubmit={submitJump}>
-          <Input
-            class="jump-input"
-            type="number"
-            min={1}
-            max={maxPages}
-            step={1}
-            required
-            mono
-            name="page"
-            value={currentPage}
-            aria-label={t('admin.users.pagerJump')}
+      {#if maxPages > 1}
+        <div class="directory-pages">
+          <Pager
+            fixed fit
+            label={pagerLabel}
+            aria-busy={dir === null}
+            prevHref={href({ page: currentPage - 1 })}
+            nextHref={href({ page: currentPage + 1 })}
+            hasPrev={currentPage > 1}
+            hasNext={currentPage < maxPages}
+            prevLabel={t('admin.users.pagerPrev')}
+            nextLabel={t('admin.users.pagerNext')}
           />
-          <Button class="jump-button" variant="secondary" type="submit">
-            <bb-fit>{t('admin.users.pagerGo')}</bb-fit>
-          </Button>
-        </form>
-      </Cluster>
+          {#if showJump}
+            <form class="pager-jump" onsubmit={submitJump}>
+              <Input
+                class="jump-input"
+                type="number"
+                min={1}
+                max={maxPages}
+                step={1}
+                required
+                mono
+                name="page"
+                value={currentPage}
+                aria-label={t('admin.users.pagerJump')}
+              />
+              <Button class="jump-button" variant="secondary" type="submit">
+                <bb-fit>{t('admin.users.pagerGo')}</bb-fit>
+              </Button>
+            </form>
+          {/if}
+        </div>
+      {/if}
     </DeckList>
 
     {#if selected}
@@ -525,6 +534,7 @@
       >
         <UserInspector
           user={selected}
+          isBot={String(selected.id) === data.botUserId}
           {tokenStatus}
           {subState}
           {viewAsUrl}
@@ -619,6 +629,8 @@
         {/each}
       </Cluster>
     </Stack>
+  {:else if subscriptionLeft}
+    <AlertBanner tone="warning">{t('admin.users.confirmSubscriptionRunning', subscriptionLeft)}</AlertBanner>
   {/if}
 </ConfirmDialog>
 
@@ -654,43 +666,38 @@
 {/if}
 
 <style>
-  .searchbar {
-    inline-size: 15rem;
-    max-inline-size: 100%;
+  @media (pointer: coarse) {
+    .directory-row { --btn-icon-min-size: 40px; }
   }
 
-  .pager-jump {
-    transition: opacity var(--bb-dur-base) var(--bb-ease-out-expo);
+  .directory-row { container-type: inline-size; }
+
+  .directory-states { max-inline-size: 44rem; }
+
+  @container (max-width: 40rem) {
+    .directory-states {
+      --tab-columns: repeat(3, minmax(0, 1fr));
+      --tab-flow: row;
+    }
   }
 
-  .unavailable {
-    opacity: 0;
-  }
-
-  .users-directory :global(.pager-detail) {
-    padding: 0 var(--bb-space-3) var(--bb-space-3);
-  }
-
-  .users-directory :global(.match-count) {
-    inline-size: 16ch;
-    text-align: end;
-  }
-
+  .directory-pages,
   .pager-jump {
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: var(--bb-space-1);
+  }
+
+  .directory-pages {
+    flex-wrap: wrap;
+    border-top: var(--deck-divider);
+    padding-bottom: var(--bb-space-3);
   }
 
   .pager-jump :global(.jump-input),
   .pager-jump :global(.jump-button) {
     inline-size: 4rem;
     justify-content: center;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .pager-jump {
-      transition: none;
-    }
   }
 </style>

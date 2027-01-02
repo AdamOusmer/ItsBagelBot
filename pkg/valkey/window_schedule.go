@@ -70,11 +70,8 @@ redis.call('HSET',KEYS[1],'version',ARGV[2],'active','0','stop_reason','offline'
 redis.call('HDEL',KEYS[1],'window','cursor','pending','pending_cursor','pending_complete')
 redis.call('PEXPIRE',KEYS[1],ARGV[3]);redis.call('ZREM',KEYS[2],ARGV[1]);redis.call('DEL',KEYS[3],KEYS[4]);return 1`)
 
-// DueWindows lists members due at or before ARGV[1], up to ARGV[2].
-var DueWindows = NewScript(`return redis.call('ZRANGEBYSCORE',KEYS[1],'-inf',ARGV[1],'LIMIT',0,ARGV[2])`)
-
-// ClaimWindow claims an owner's exclusive turn to process a due window.
-var ClaimWindow = NewScript(`
+const claimWindow = `
+local function claim(KEYS,ARGV)
 if redis.call('HGET',KEYS[1],'active')~='1' then redis.call('ZREM',KEYS[2],ARGV[1]);return 0 end
 local due=tonumber(redis.call('ZSCORE',KEYS[2],ARGV[1]) or '')
 if not due or due>tonumber(ARGV[3]) then return 0 end
@@ -86,7 +83,25 @@ if not redis.call('HGET',KEYS[1],'window') then
  local generation=redis.call('HGET',KEYS[1],'generation')
  redis.call('HSET',KEYS[1],'window',ARGV[1]..':'..generation..':'..session..':'..original,'window_started_at',ARGV[3],'cursor','','chunk','0')
 end
-redis.call('ZADD',KEYS[2],tonumber(ARGV[3])+tonumber(ARGV[4]),ARGV[1]);return 1`)
+redis.call('ZADD',KEYS[2],tonumber(ARGV[3])+tonumber(ARGV[4]),ARGV[1]);return 1
+end
+`
+
+var ClaimWindow = NewScript(claimWindow + `return claim(KEYS,ARGV)`)
+
+var ClaimDueWindow = NewScript(claimWindow + `
+local due=KEYS[1]
+local ids=redis.call('ZRANGEBYSCORE',due,'-inf',ARGV[2],'LIMIT',0,ARGV[6])
+for _,id in ipairs(ids) do
+ if not string.match(id,'^[1-9]%d*$') or #id>20 or (#id==20 and id>'18446744073709551615') then
+  redis.call('ZREM',due,id)
+ elseif claim({ARGV[4]..id,due,ARGV[5]..id},{id,ARGV[1],ARGV[2],ARGV[3]})==1 then
+  return id
+ else
+  redis.call('ZADD',due,'XX',tonumber(ARGV[2])+1,id)
+ end
+end
+return '0'`)
 
 // SaveWindowPage stages one page of work under the current claim, refusing a page already seen when cursor retries are disabled.
 var SaveWindowPage = NewScript(`

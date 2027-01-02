@@ -5,8 +5,8 @@ defmodule ControlsGateway.Overlay.Http do
   require Logger
 
   alias ControlsGateway.Http
-  alias ControlsGateway.Overlay.{Nats, Runtime, Sandbox, Session}
-  alias ControlsGateway.Overlays.Acks
+  alias ControlsGateway.Overlay.{Nats, Session}
+  alias ControlsGateway.Overlays.{Acks, Usage}
   alias ControlsGateway.Powered.Page
 
   @headers %{
@@ -14,24 +14,19 @@ defmodule ControlsGateway.Overlay.Http do
     "referrer-policy" => "no-referrer",
     "x-content-type-options" => "nosniff"
   }
+  @posts [:ack, :progress, :shown]
 
   def handle(%{method: "GET"} = conn, :page), do: Page.reply_overlay(conn)
 
-  def handle(%{method: "GET"} = conn, :runtime),
-    do: Runtime.reply(conn, conn.path_params["name"])
-
-  def handle(%{method: "GET"} = conn, :sandbox),
-    do: Sandbox.reply(conn, conn.path_params["widget"])
-
   def handle(%{method: "GET"} = conn, :doc), do: authorized(conn, :doc)
 
-  def handle(%{method: "POST"} = conn, route) when route in [:ack, :progress],
+  def handle(%{method: "POST"} = conn, route) when route in @posts,
     do: authorized(conn, route)
 
   def handle(conn, route),
     do: Http.reply(conn, 405, Map.put(@headers, "allow", allowed(route)))
 
-  defp allowed(route) when route in [:ack, :progress], do: "POST"
+  defp allowed(route) when route in @posts, do: "POST"
   defp allowed(_route), do: "GET"
 
   defp authorized(conn, route) do
@@ -47,7 +42,7 @@ defmodule ControlsGateway.Overlay.Http do
         reply(route, conn, overlay)
 
       {:denied, reason} ->
-        Logger.info("Overlay request refused", overlay_ref: session.ref, reason: reason)
+        Logger.info("Overlay request refused", reason: Platform.LogFormatter.reason(reason))
         Http.json(conn, 403, @headers, %{reason: reason})
 
       :unavailable ->
@@ -65,4 +60,9 @@ defmodule ControlsGateway.Overlay.Http do
 
   defp reply(:ack, conn, overlay), do: Acks.ack(conn, overlay, @headers)
   defp reply(:progress, conn, overlay), do: Acks.progress(conn, overlay, @headers)
+
+  defp reply(:shown, conn, overlay) do
+    Usage.shown(overlay)
+    Http.reply(conn, 204, @headers)
+  end
 end

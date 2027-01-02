@@ -1,5 +1,7 @@
 # Short-lived Valkey counter receipts
 
+Status: superseded, kept as history. Loyalty now deduplicates counters by a stream offset committed with the counter writes. See the [Loyalty context](../../app/db/loyalty/context.md).
+
 This change implements best-effort deduplication for `data.loyalty.counters` in the current source tree. Completed counter receipts expire after 70 minutes: Sesame's one-hour republish window plus ten minutes. Valkey operations and SQL writes are batched. It has not been deployed by this task, and no production storage has been reclaimed.
 
 The September 27 storage audit observed production writing the SQL `bagel_loyalty.counter_batches` ledger with eight-day retention. This change was rebased onto current upstream source, preserving its stable counter IDs, confirmed publications, signed-delta limits and system counter guards. Reconcile running image digests and source versions before rollout. This document describes the new local implementation, not verified production behavior.

@@ -27,6 +27,7 @@
   "connect": "Conectar",
   "signInTitle": "Entre no Spotify",
   "signInBody": "Entre e pressione Concordo.",
+  "signInHelp": "Se o Spotify mostrar um erro, cole este Redirect URI nas Settings do seu app, salve e entre de novo.",
   "signInCta": "Entrar no Spotify",
   "handoffTitle": "Envie este link ao streamer",
   "handoffLabel": "Link",

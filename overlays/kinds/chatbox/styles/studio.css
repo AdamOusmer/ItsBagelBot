@@ -1,0 +1,10 @@
+/* Copyright (c) 2026 Adam Ousmer. All rights reserved. Proprietary. No license granted. See LICENSE.md. */
+.obs-chat-studio {
+  --chat-surface: #141516ed;
+  width: fit-content;
+  padding: 0.46em 0.72em 0.52em;
+  border-radius: 8px;
+  line-height: 1.28;
+}
+.obs-chat-author { display: flex; align-items: center; flex-wrap: wrap; margin-bottom: 0.18em; font-size: 0.78em; text-shadow: none; }
+.obs-chat-author .obs-chat-name { font-weight: 720; }

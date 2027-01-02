@@ -54,6 +54,15 @@ func (f invalidationFixture) nextID(t *testing.T) string {
 	return dto.BroadcasterID
 }
 
+func (f invalidationFixture) serveUser(t *testing.T) {
+	t.Helper()
+	require.NoError(t, bus.Serve(f.wiring.RPCWiring, "test.users", func(context.Context, usersrpc.AdminRequest) usersrpc.AdminReply {
+		return usersrpc.AdminReply{User: &usersrpc.AdminUserView{ID: 42, CreatedAt: time.Now().Add(-time.Hour)}}
+	}))
+	require.NoError(t, rpc.SubscribeUser(f.wiring, rpc.UserConfig{Prefix: "test.notifications", UserGetSubject: "test.users", FullReadTTL: time.Hour, PeekTTL: time.Hour}))
+	require.NoError(t, f.wiring.NC.Flush())
+}
+
 func TestNotificationDeletionInvalidatesAudience(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -105,11 +114,7 @@ func TestPartialPeekFailureInvalidatesCommittedReads(t *testing.T) {
 			return next.Mutate(ctx, m)
 		})
 	})
-	require.NoError(t, bus.Serve(f.wiring.RPCWiring, "test.users", func(context.Context, usersrpc.AdminRequest) usersrpc.AdminReply {
-		return usersrpc.AdminReply{User: &usersrpc.AdminUserView{ID: 42, CreatedAt: time.Now().Add(-time.Hour)}}
-	}))
-	require.NoError(t, rpc.SubscribeUser(f.wiring, rpc.UserConfig{Prefix: "test.notifications", UserGetSubject: "test.users", PeekTTL: time.Hour}))
-	require.NoError(t, f.wiring.NC.Flush())
+	f.serveUser(t)
 	_, err := bus.RequestJSONTimeout[notificationsrpc.MarkPeekedReply](t.Context(), f.wiring.NC, "test.notifications.mark_peeked", notificationsrpc.MarkPeekedRequest{UserID: "42"}, time.Second)
 	require.ErrorContains(t, err, "second acknowledgement failed")
 	committed := f.client.NotificationRead.Query().CountX(t.Context())

@@ -12,7 +12,6 @@ import (
 	"ItsBagelBot/app/db/modules/repository"
 	spotifyrpc "ItsBagelBot/internal/domain/rpc/spotify"
 	"ItsBagelBot/pkg/bus"
-	"ItsBagelBot/pkg/env"
 	"ItsBagelBot/pkg/env/conf"
 )
 
@@ -21,7 +20,7 @@ func wireSpotify(w bus.RPCWiring, creds *repository.SpotifyCreds) error {
 	if creds == nil {
 		return nil
 	}
-	dash := env.Get("NATS_MODULES_SPOTIFY_SUBJECT_PREFIX", "rpc.modules.spotify")
+	dash := conf.SpotifySettingsPrefix.Get()
 	internal := conf.SpotifyKeyPrefix.Get()
 	s := &spotifyRPC{creds: creds, log: w.Log}
 

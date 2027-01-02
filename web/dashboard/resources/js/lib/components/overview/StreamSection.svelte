@@ -1,21 +1,23 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
-  import Card from '@bagel/ui/svelte/Card.svelte';
+  import Fact from '@bagel/ui/svelte/Fact.svelte';
+  import FactList from '@bagel/ui/svelte/FactList.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
-  import Label from '@bagel/ui/svelte/Label.svelte';
   import StatTile from '@bagel/ui/svelte/StatTile.svelte';
-  import Tag from '@bagel/ui/svelte/Tag.svelte';
+  import StatusDot from '@bagel/ui/svelte/StatusDot.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { formatCounterValue } from '@bagel/kit/validation';
-  import Divider from '@bagel/ui/svelte/Divider.svelte';
   import ChatVolumeChart from './ChatVolumeChart.svelte';
   import {
     formatDuration,
     minutesSince,
-    clockFace,
+    momentFace,
+    streamLength,
+    streamSpan,
     type StreamMeta,
+    type StreamHistory,
     type StreamCounters,
     type ChatVolume
   } from '#lib/overview-live';
@@ -24,6 +26,7 @@
 
   let {
     meta,
+    history,
     counters,
     volume,
     now,
@@ -31,6 +34,7 @@
     slim = false
   }: {
     meta: StreamMeta;
+    history: StreamHistory;
     counters: StreamCounters;
     volume: ChatVolume;
     now: number;
@@ -38,186 +42,117 @@
     slim?: boolean;
   } = $props();
 
-  const elapsed = $derived(formatDuration(minutesSince(meta.startedAt, now)));
-  const sinceEnd = $derived(formatDuration(minutesSince(meta.endedAt, now)));
+  const last = $derived(meta.ok && !meta.live ? history.recent[0] : undefined);
+  const startedAt = $derived(meta.startedAt ?? history.currentStartedAt);
+  const started = $derived.by(() => {
+    const time = momentFace(startedAt, now, locale);
+    if (!time) return '';
+    return meta.viewers === null
+      ? t('overview.streamStarted', { time })
+      : t('overview.streamStartedAt', { time, n: meta.viewers.toLocaleString(locale) });
+  });
 
-  type Stat = { id: string; value: string; label: string; tone?: 'success' | 'accent' };
+  type Stat = { id: string; value: string; label: string };
 
-  const stats = $derived.by<Stat[]>(() => [
-    {
-      id: 'messages',
-      value: formatCounterValue(counters.messages, locale),
-      label: t('overview.statMessagesSeen')
-    },
-    {
-      id: 'answered',
-      value: formatCounterValue(counters.answered, locale),
-      label: t('overview.statAnswered'),
-      tone: 'success'
-    },
-    {
-      id: 'mod',
-      value: formatCounterValue(counters.modActions, locale),
-      label: t('overview.statModActions'),
-      tone: 'accent'
-    }
-  ]);
+  const stats = $derived.by<Stat[]>(() => {
+    const from = last ?? (counters.ok ? counters : null);
+    if (!from) return [];
+    return [
+      { id: 'messages', value: formatCounterValue(String(from.messages), locale), label: t('overview.statMessagesSeen') },
+      { id: 'answered', value: formatCounterValue(String(from.answered), locale), label: t('overview.statAnswered') },
+      { id: 'rewards', value: formatCounterValue(String(from.redemptions), locale), label: t('overview.statRewards') }
+    ];
+  });
 </script>
 
-<section class="ov-stream" class:ov-stream--slim={slim} class:ov-stream--stale={stale} aria-labelledby="ov-stream-h">
-  <Card flush raised>
-    <div class="ov-stream__grid">
-      <div class="ov-stream__main">
-        <div class="ov-stream__eyebrow">
-          <Heading level={6} as="h2" variant="label" id="ov-stream-h">{t('overview.thisStream')}</Heading>
+<section class="ov-stream" aria-labelledby="ov-stream-h">
+  <div class="ov-stream__grid">
+    <div class="ov-stream__main">
+      <Heading level={6} as="h2" variant="title" id="ov-stream-h">
+        {meta.live ? meta.title || t('overview.thisStream') : t('overview.lastStream')}
+      </Heading>
+      {#if meta.live}
+        <div class="ov-stream__meta">
+          <span class="ov-stream__live">
+            <StatusDot flat tone={stale ? 'warning' : 'success'} />
+            {stale ? t('overview.feedReconnecting') : t('overview.streamLive')}{#if startedAt}&nbsp;· {formatDuration(minutesSince(startedAt, now))}{/if}
+          </span>
+          {#if started}<Text size="sm" tone="muted" as="span">{started}</Text>{/if}
         </div>
-
-        {#if !meta.ok}
-          <div class="ov-stream__notice"><Text size="sm" tone="muted">{t('overview.streamUnavailable')}</Text></div>
-        {:else if !meta.known}
-          <div class="ov-stream__notice"><Text size="sm" tone="muted">{t('overview.streamNeverSeen')}</Text></div>
-        {:else if meta.live}
-          {#if stale}
-            <Tag tone="quiet" mark="hollow">{t('overview.feedReconnecting')}</Tag>
-          {:else}
-            <Tag tone="live" mark="solid" sweep>{t('overview.streamLive')}</Tag>
-          {/if}
-          <div class="ov-stream__big">{elapsed}</div>
-          {#if meta.title}<p class="ov-stream__title">{meta.title}</p>{/if}
-          <div class="ov-stream__meta">
-            <Label mono as="span">
-              {t('overview.streamStartedAt', {
-                time: clockFace(meta.startedAt, locale),
-                n: meta.viewers.toLocaleString(locale)
-              })}
-            </Label>
-          </div>
+      {:else if last}
+        <Text size="sm">{streamSpan(last, locale)}</Text>
+        <Text size="sm" tone="muted">{t('overview.streamRan', { d: streamLength(last) })}</Text>
+      {:else}
+        <Text size="sm" tone="muted">
+          {meta.ok && history.ok ? t('overview.streamNeverSeen') : t('overview.streamUnavailable')}
+        </Text>
+      {/if}
+    </div>
+    {#if !slim && (meta.live || last)}
+      <div class="ov-stream__stats" class:stale={stale && !last}>
+        {#each stats as s (s.id)}
+          <StatTile inline static label={s.label} value={s.value} />
         {:else}
-          <Tag tone="quiet" mark="hollow">{t('overview.streamOffline')}</Tag>
-          <div class="ov-stream__big">{sinceEnd}</div>
-          <p class="ov-stream__title">
-            {t('overview.streamLastRan', { d: formatDuration(meta.lastDurationMin) })}
-          </p>
-          <div class="ov-stream__meta">
-            <Label mono as="span">
-              {t('overview.streamEndedAt', {
-                time: clockFace(meta.endedAt, locale),
-                n: meta.peakViewers.toLocaleString(locale)
-              })}
-            </Label>
-          </div>
-        {/if}
-
-        <div class="ov-stream__spacer"></div>
-
-        {#if !slim && counters.ok}
-          <Divider />
-          <div class="ov-stream__stats">
-            {#each stats as s (s.id)}
-              <StatTile inline static tone={s.tone} label={s.label} value={s.value} />
-            {/each}
-          </div>
-        {:else if !slim}
-          <Divider />
-          <div class="ov-stream__notice">
-            <Text size="sm" tone="muted">{t('overview.countersUnavailable')}</Text>
+          <Text size="sm" tone="muted">{t('overview.countersUnavailable')}</Text>
+        {/each}
+      </div>
+      <div class="ov-stream__plot">
+        {#if meta.live}
+          <ChatVolumeChart {now} {volume} />
+        {:else if history.month.streams}
+          <div class="ov-stream__month">
+            <Text as="span" size="sm">{t('overview.streams.last30Days')}</Text>
+            <FactList>
+              <Fact fit term={t('overview.streams.count')}>{history.month.streams.toLocaleString(locale)}</Fact>
+              <Fact fit term={t('overview.streams.timeLive')}>{formatDuration(history.month.minutes)}</Fact>
+              <Fact fit term={t('overview.streams.messages')}>{history.month.messages.toLocaleString(locale)}</Fact>
+              <Fact fit term={t('overview.streams.answered')}>{history.month.answered.toLocaleString(locale)}</Fact>
+              <Fact fit term={t('overview.streams.rewards')}>{history.month.redemptions.toLocaleString(locale)}</Fact>
+              <Fact fit term={t('overview.streams.points')}>{history.month.points.toLocaleString(locale)}</Fact>
+            </FactList>
           </div>
         {/if}
       </div>
-
-      {#if !slim}
-        <div class="ov-stream__side">
-          <ChatVolumeChart {volume} />
-        </div>
-      {/if}
-    </div>
-  </Card>
+    {/if}
+  </div>
 </section>
 
 <style>
   .ov-stream {
-    margin-bottom: var(--row-gap);
+    border-bottom:1px solid rgba(var(--bb-white-rgb),.1);
+    margin-bottom:calc(var(--overview-space) - 12px);
+    padding-block:calc(var(--overview-space) + 8px);
+    container-type:inline-size;
   }
   .ov-stream__grid {
-    position: relative;
-    display: grid;
-    grid-template-columns: 420px 1fr;
-    gap: 32px;
-    padding: 24px;
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto minmax(0,32%);
+    gap:clamp(28px,4cqw,60px);
+    align-items:center;
   }
-  .ov-stream__main,
-  .ov-stream__side {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
+  .ov-stream__main {
+    display:grid;
+    gap:9px;
+    min-width:0;
+    overflow-wrap:anywhere;
   }
-  .ov-stream__eyebrow {
-    margin-bottom: 16px;
+  .ov-stream__meta,.ov-stream__live,.ov-stream__stats {
+    display:flex;
+    align-items:center;
   }
-  .ov-stream__big {
-    font-family: var(--bb-font-display);
-    font-weight: 500;
-    font-size: 68px;
-    line-height: 1;
-    letter-spacing: -0.03em;
-    color: var(--bb-white);
-    margin: 16px 0 0;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
+  .ov-stream__meta {gap:6px 16px; flex-wrap:wrap}
+  .ov-stream__live {gap:8px; font-size:14px; font-weight:550}
+  .ov-stream__stats {gap:clamp(18px,2.5cqw,40px); align-items:flex-start}
+  .ov-stream__stats.stale {opacity:.6}
+  .ov-stream__plot {min-width:0}
+  .ov-stream__month {display:grid; gap:10px; max-width:420px}
+  @container (max-width:980px) {
+    .ov-stream__grid {grid-template-columns:minmax(0,1fr) minmax(0,40%); gap:26px 36px}
+    .ov-stream__stats {grid-area:2/1;justify-content:space-between;max-width:420px;gap:12px}
+    .ov-stream__plot {grid-area:1/2/3}
   }
-  .ov-stream__title {
-    margin: 12px 0 0;
-    font-family: var(--bb-font-body);
-    font-size: 14px;
-    line-height: 1.45;
-    color: var(--bb-white);
-    max-width: 34ch;
-    text-wrap: pretty;
-  }
-  .ov-stream__meta {
-    margin-top: 6px;
-  }
-  .ov-stream__notice {
-    max-width: 40ch;
-  }
-  .ov-stream__spacer {
-    flex: 1;
-  }
-  .ov-stream__stats {
-    display: flex;
-    gap: 24px;
-  }
-
-  .ov-stream--slim .ov-stream__grid {
-    grid-template-columns: 1fr;
-    gap: 0;
-    padding: 16px 24px;
-  }
-  .ov-stream--slim .ov-stream__eyebrow {
-    margin-bottom: 8px;
-  }
-  .ov-stream--stale .ov-stream__big,
-  .ov-stream--stale .ov-stream__stats {
-    opacity: 0.55;
-  }
-  .ov-stream__big,
-  .ov-stream__stats {
-    transition: opacity var(--bb-dur-fast) var(--bb-ease-out-expo);
-  }
-
-  @media (max-width: 900px) {
-    .ov-stream__grid {
-      grid-template-columns: 1fr;
-      gap: 24px;
-    }
-    .ov-stream__big {
-      font-size: 52px;
-    }
-  }
-  @media (max-width: 560px) {
-    .ov-stream__stats {
-      flex-wrap: wrap;
-      gap: 16px 24px;
-    }
+  @container (max-width:670px) {
+    .ov-stream__grid {grid-template-columns:minmax(0,1fr);gap:28px}
+    .ov-stream__plot {grid-area:auto}
   }
 </style>

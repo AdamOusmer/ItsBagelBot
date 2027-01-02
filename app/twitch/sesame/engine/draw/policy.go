@@ -40,15 +40,17 @@ type PolicyPins struct {
 
 func limitSeconds(n int) time.Duration { return time.Duration(n) * time.Second }
 
+var limits = catalog.GiveawayLimits()
+
 var Pins = PolicyPins{
-	EntryWeight: 100, MaxWinners: catalog.GiveawayLimits.MaxWinners, GiveawayDefaultWinners: catalog.GiveawayLimits.GiveawayDefaultWinners, RaffleDefaultWinners: 1,
-	GiveawayEntryWindow: limitSeconds(catalog.GiveawayLimits.GiveawayEntryWindow), GiveawayMinEntryWindow: limitSeconds(catalog.GiveawayLimits.GiveawayMinEntryWindow), GiveawayMaxEntryWindow: 2 * time.Hour,
-	GiveawayMaxPresets: catalog.GiveawayLimits.GiveawayMaxPresets, GiveawayPresetNameMax: catalog.GiveawayLimits.GiveawayPresetNameMax,
-	MultiRaffleDefaultWinners: catalog.GiveawayLimits.SplitRaffleDefaultWinners, AutoDivisor: 10,
-	ClaimWindowMin: limitSeconds(catalog.GiveawayLimits.ClaimWindowMin), ClaimWindowMax: limitSeconds(catalog.GiveawayLimits.ClaimWindowMax), ClaimWindowDefault: limitSeconds(catalog.GiveawayLimits.ClaimWindowDefault),
+	EntryWeight: 100, MaxWinners: limits.MaxWinners, GiveawayDefaultWinners: limits.GiveawayDefaultWinners, RaffleDefaultWinners: 1,
+	GiveawayEntryWindow: limitSeconds(limits.GiveawayEntryWindow), GiveawayMinEntryWindow: limitSeconds(limits.GiveawayMinEntryWindow), GiveawayMaxEntryWindow: 2 * time.Hour,
+	GiveawayMaxPresets: limits.GiveawayMaxPresets, GiveawayPresetNameMax: limits.GiveawayPresetNameMax,
+	MultiRaffleDefaultWinners: limits.SplitRaffleDefaultWinners, AutoDivisor: 10,
+	ClaimWindowMin: limitSeconds(limits.ClaimWindowMin), ClaimWindowMax: limitSeconds(limits.ClaimWindowMax), ClaimWindowDefault: limitSeconds(limits.ClaimWindowDefault),
 	PayoutHorizon: 24 * time.Hour, VerifyingNotice: 10 * time.Second, VerifyStuck: 2 * time.Minute,
-	ModActionTimeout: 30 * time.Minute, GiveawayHorizon: 24 * time.Hour, RemindInterval: 5 * time.Minute, RefusalInterval: 10 * time.Second, MidCountDefault: catalog.GiveawayLimits.RaffleMidCountEnabled,
-	MaxOpen: limitSeconds(catalog.GiveawayLimits.MaxOpen), WinnerCooldown: catalog.DrawWinnerCooldown, GiveawayStatusCooldown: 5 * time.Second,
+	ModActionTimeout: 30 * time.Minute, GiveawayHorizon: 24 * time.Hour, RemindInterval: 5 * time.Minute, RefusalInterval: 10 * time.Second, MidCountDefault: limits.RaffleMidCountEnabled,
+	MaxOpen: limitSeconds(limits.MaxOpen), WinnerCooldown: catalog.DrawWinnerCooldown, GiveawayStatusCooldown: 5 * time.Second,
 }
 
 func ResolveWinners(p WinnerPolicy, entrants int, prize Prize) int {

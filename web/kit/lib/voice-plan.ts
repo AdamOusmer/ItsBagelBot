@@ -42,7 +42,8 @@ export const CLOUD_VOICE_CATALOG = [
   ['Sulafat', 'Warm'],
 ] as const;
 
-export const CLOUD_VOICES: ReadonlyArray<(typeof CLOUD_VOICE_CATALOG)[number][0]> =
+export type CloudVoice = (typeof CLOUD_VOICE_CATALOG)[number][0];
+export const CLOUD_VOICES: ReadonlyArray<CloudVoice> =
   CLOUD_VOICE_CATALOG.map(([name]) => name);
 
 export const VOICE_GROUPS = {
@@ -142,7 +143,7 @@ export const TTS_COMMAND_CONFIG_DEFAULTS = {
 
 export const TTS_COMMAND_CONFIG_KEYS = Object.keys(TTS_COMMAND_CONFIG_DEFAULTS) as readonly string[];
 
-export const DEFAULT_VOICE = 'Kore' satisfies (typeof CLOUD_VOICES)[number];
+export const DEFAULT_VOICE = 'Kore' satisfies CloudVoice;
 export const VOICE_TOKENS_PER_SECOND = 25;
 export const MIN_CLIP_SECONDS = 5;
 export const MAX_CLIP_SECONDS = 120;

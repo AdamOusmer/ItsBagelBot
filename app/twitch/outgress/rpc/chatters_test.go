@@ -107,7 +107,7 @@ func TestChattersRefuseBeforeSpendingAnything(t *testing.T) {
 
 			reply := c.handleGet(t.Context(), req)
 
-			require.Equal(t, tt.wantCode, reply.ErrorCode)
+			require.EqualValues(t, tt.wantCode, reply.ErrorCode)
 			require.Equal(t, tt.wantAdmits, admits)
 			require.Zero(t, api.calls+api.liveCalls, "refused work never calls Twitch")
 		})
@@ -144,7 +144,7 @@ func TestChattersPreservesFreshLiveCheckWhenPageFails(t *testing.T) {
 	require.Equal(t, "stream-1", r.StreamID)
 	require.Equal(t, time.Unix(100, 0).UnixMilli(), r.StreamStartedAtUnixMilli)
 	require.Equal(t, now.UnixMilli(), r.CheckedAtUnixMilli)
-	require.Equal(t, "rate_limited", r.ErrorCode)
+	require.EqualValues(t, "rate_limited", r.ErrorCode)
 	require.Equal(t, retry.UnixMilli(), r.RetryAtUnixMilli)
 }
 func TestChattersFreshOfflineCheckSkipsAttendance(t *testing.T) {
@@ -226,7 +226,7 @@ func TestChattersRateAdmissionStopsBeforeSharedSpend(t *testing.T) {
 
 			reply := c.handleGet(t.Context(), chatterReq(now))
 
-			require.Equal(t, "rate_limited", reply.ErrorCode)
+			require.EqualValues(t, "rate_limited", reply.ErrorCode)
 			require.Greater(t, reply.RetryAtUnixMilli, now.UnixMilli())
 			require.Equal(t, tt.wantPairs, len(tt.limiter.pairs))
 			require.Zero(t, httpCalls, "a quota denial never reaches HTTP")
@@ -261,7 +261,7 @@ func TestChattersRevocationStopsNextPageAnd401Retry(t *testing.T) {
 			req := chatterReq(now)
 			req.CheckLive = mode == "live check"
 			reply := c.handleGet(t.Context(), req)
-			require.Equal(t, "inactive", reply.ErrorCode)
+			require.EqualValues(t, "inactive", reply.ErrorCode)
 			require.Equal(t, 1, calls)
 			require.Equal(t, 1, len(limiter.pairs))
 			require.False(t, req.CheckLive && (!reply.Live || reply.CheckedAtUnixMilli == 0),
@@ -311,11 +311,11 @@ func TestChattersProviderResetIsSharedAcrossTenantsAndReplicas(t *testing.T) {
 	f := newChatterCooldownFixture(time.Now())
 	req := chatterReq(f.now)
 	first := f.replica().handleGet(t.Context(), req)
-	require.Equal(t, "rate_limited", first.ErrorCode)
+	require.EqualValues(t, "rate_limited", first.ErrorCode)
 	require.False(t, f.resets["helix:bot:456"].IsZero())
 	req.BroadcasterID = "789"
 	second := f.replica().handleGet(t.Context(), req)
-	require.Equal(t, "rate_limited", second.ErrorCode)
+	require.EqualValues(t, "rate_limited", second.ErrorCode)
 	require.Equal(t, first.RetryAtUnixMilli, second.RetryAtUnixMilli)
 	require.Equal(t, 1, f.calls)
 	// An app-token live probe remains available during the bot-token cooldown.
@@ -349,7 +349,7 @@ func TestChattersProviderCooldownErrorsFailClosed(t *testing.T) {
 			}, ObserveProviderReset: func(context.Context, string, time.Time) error { return errors.New("down") }}
 			c := &chatters{twitch: api, botID: "456", log: zap.NewNop(), now: func() time.Time { return now }, opts: opts}
 			reply := c.handleGet(t.Context(), chatterReq(now))
-			require.Equal(t, "unavailable", reply.ErrorCode)
+			require.EqualValues(t, "unavailable", reply.ErrorCode)
 			require.False(t, mode == "read" && (calls != 0 || len(quota.requests) != 0),
 				"cooldown read failure spent quota or HTTP")
 			require.False(t, mode == "write" && calls != 1,
@@ -378,14 +378,14 @@ func TestChattersAppCooldownDoesNotBlockBotAndLocalQuotaDoesNotPersist(t *testin
 	live := chatterReq(now)
 	live.CheckLive = true
 
-	require.Equal(t, "rate_limited", c.handleGet(t.Context(), live).ErrorCode, "the app cooldown stops the live probe")
+	require.EqualValues(t, "rate_limited", c.handleGet(t.Context(), live).ErrorCode, "the app cooldown stops the live probe")
 	require.Zero(t, httpCalls)
 
 	require.Empty(t, c.handleGet(t.Context(), chatterReq(now)).ErrorCode, "the bot token is not blocked by the app cooldown")
 	require.Equal(t, 1, httpCalls)
 
 	limiter.allow = false
-	require.Equal(t, "rate_limited", c.handleGet(t.Context(), chatterReq(now)).ErrorCode)
+	require.EqualValues(t, "rate_limited", c.handleGet(t.Context(), chatterReq(now)).ErrorCode)
 	require.Zero(t, writes, "a local quota denial is not a provider observation")
 }
 
@@ -410,7 +410,7 @@ func TestChattersProviderResetSurvivesCallerCancellation(t *testing.T) {
 	reply := c.handleGet(ctx, chatterReq(now))
 
 	require.True(t, observed)
-	require.Equal(t, "rate_limited", reply.ErrorCode)
+	require.EqualValues(t, "rate_limited", reply.ErrorCode)
 	require.Equal(t, now.Add(time.Minute).UnixMilli(), reply.RetryAtUnixMilli)
 }
 
@@ -470,9 +470,9 @@ func TestChatters429HeadersPublishSharedResetBeforeBodyDrain(t *testing.T) {
 	mu.Unlock()
 	close(body.release)
 	first := <-done
-	require.Equal(t, "rate_limited", second.ErrorCode)
+	require.EqualValues(t, "rate_limited", second.ErrorCode)
 	require.Equal(t, 1, n)
-	require.Equal(t, "rate_limited", first.ErrorCode)
+	require.EqualValues(t, "rate_limited", first.ErrorCode)
 	require.Equal(t, first.RetryAtUnixMilli, second.RetryAtUnixMilli)
 }
 
@@ -492,7 +492,7 @@ func TestChattersProviderAuthorityOwnsCooldownExpiry(t *testing.T) {
 
 	reply := c.handleGet(t.Context(), chatterReq(podClock))
 
-	require.Equal(t, "rate_limited", reply.ErrorCode, "a cooldown the authority still reports is live whatever this pod's clock says")
+	require.EqualValues(t, "rate_limited", reply.ErrorCode, "a cooldown the authority still reports is live whatever this pod's clock says")
 	require.Empty(t, limiter.requests)
 	require.Zero(t, httpCalls)
 }
@@ -571,7 +571,7 @@ func TestLegacyViewerCooldownAndRevocationStopHTTP(t *testing.T) {
 			if mode == "deadline" {
 				wantCode = "expired"
 			}
-			require.Equal(t, wantCode, reply.ErrorCode)
+			require.EqualValues(t, wantCode, reply.ErrorCode)
 			require.Equal(t, wantCalls, calls)
 			require.Equal(t, 0, len(reply.Chatters))
 			require.Equal(t, wantCalls, len(quota.pairs))
@@ -583,7 +583,7 @@ func TestChattersRPCReportsMissingBotScope(t *testing.T) {
 	now := time.Now()
 	api := &chatterFakeAPI{err: &twitch.ChatterAuthorizationError{Status: http.StatusUnauthorized, MissingScope: "moderator:read:chatters"}}
 	reply := chatterHandler(api, now).handleGet(t.Context(), chatterReq(now))
-	require.Equal(t, "authorization", reply.ErrorCode)
+	require.EqualValues(t, "authorization", reply.ErrorCode)
 	require.True(t, reply.MissingScope)
 	require.Contains(t, reply.Error, "moderator:read:chatters")
 	require.Contains(t, reply.Error, "reauthorize the bot")

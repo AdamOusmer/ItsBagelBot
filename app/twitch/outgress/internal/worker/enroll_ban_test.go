@@ -15,8 +15,10 @@ import (
 
 	"ItsBagelBot/app/twitch/outgress/internal/twitch"
 	"ItsBagelBot/internal/channelruntime"
+	"ItsBagelBot/internal/domain/event/eventsub"
 	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/internal/domain/lifecycle"
+	"ItsBagelBot/internal/domain/rpc/manage"
 	notificationsrpc "ItsBagelBot/internal/domain/rpc/notifications"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"ItsBagelBot/internal/testnats"
@@ -32,7 +34,7 @@ import (
 
 const missingScopeBody = `{"error":"Unauthorized","status":401,"message":"Missing scope: moderation:read or moderator:manage:banned_users"}`
 
-const missingAuthorizationBody =`{"error":"Forbidden","status":403,"message":"subscription missing proper authorization"}`
+const missingAuthorizationBody = `{"error":"Forbidden","status":403,"message":"subscription missing proper authorization"}`
 
 type forbiddenEnroll struct {
 	forbidType string
@@ -118,7 +120,11 @@ func (a *statefulAuthority) apply(r usersrpc.LifecycleRequest) bool {
 		return a.backOff(r)
 	case "scope_missing":
 		a.state.IncidentID, a.state.IncidentReason = "incident-1", lifecycle.ReasonScopeMissing
-		a.actions = append(a.actions, r.Action)
+		a.actions = append(a.actions, string(r.Action))
+		return true
+	case "grant_missing":
+		a.state.GrantHealth = lifecycle.GrantMissing
+		a.actions = append(a.actions, string(r.Action))
 		return true
 	case "notice_claim":
 		return !a.state.IncidentAnnounced
@@ -126,7 +132,7 @@ func (a *statefulAuthority) apply(r usersrpc.LifecycleRequest) bool {
 		a.state.IncidentAnnounced = true
 		return true
 	}
-	restriction, moderation := map[string]string{"ban": lifecycle.RestrictionBanned, "timeout": lifecycle.RestrictionTimeout}[r.Action]
+	restriction, moderation := map[usersrpc.LifecycleAction]string{"ban": lifecycle.RestrictionBanned, "timeout": lifecycle.RestrictionTimeout}[r.Action]
 	if !moderation {
 		return r.Action == "grant_restored"
 	}
@@ -135,7 +141,7 @@ func (a *statefulAuthority) apply(r usersrpc.LifecycleRequest) bool {
 	}
 	a.state.ChatRestriction = restriction
 	a.state.AdmissionGeneration++
-	a.actions = append(a.actions, r.Action)
+	a.actions = append(a.actions, string(r.Action))
 	return true
 }
 
@@ -145,14 +151,14 @@ func (a *statefulAuthority) backOff(r usersrpc.LifecycleRequest) bool {
 	}
 	a.state.RuntimeState = lifecycle.Recovering
 	a.state.AdmissionGeneration++
-	a.actions = append(a.actions, r.Action)
+	a.actions = append(a.actions, string(r.Action))
 	return true
 }
 
-func (a *statefulAuthority) serve(t *testing.T) *nats.Conn {
+func serveLifecycle(t *testing.T, handle func(context.Context, usersrpc.LifecycleRequest) usersrpc.LifecycleReply) *nats.Conn {
 	t.Helper()
 	nc := testnats.Connect(t)
-	require.NoError(t, bus.Serve(bus.RPCWiring{NC: nc, Log: zap.NewNop(), Queue: "users"}, usersrpc.LifecycleSubject, a.handle))
+	require.NoError(t, bus.Serve(bus.RPCWiring{NC: nc, Log: zap.NewNop(), Queue: "users"}, usersrpc.LifecycleSubject, handle))
 	require.NoError(t, nc.Flush())
 	return nc
 }
@@ -164,7 +170,7 @@ func (a *statefulAuthority) applied() string {
 }
 
 type enrollBanOutcome struct {
-	state      string
+	state      manage.SubState
 	moderation string
 	admitted   bool
 }
@@ -172,8 +178,8 @@ type enrollBanOutcome struct {
 func TestChatEnrollForbiddenRecordsOnlyAConfirmedRestriction(t *testing.T) {
 	permanent := `{"data":[{"user_id":"` + testBot + `","expires_at":""}]}`
 	timedOut := `{"data":[{"user_id":"` + testBot + `","expires_at":"` + time.Now().Add(time.Hour).UTC().Format(time.RFC3339) + `"}]}`
-	stillFailing := enrollBanOutcome{state: subStateFailing, admitted: true}
-	backedOff := enrollBanOutcome{state: subStateFailing, moderation: "enroll_retry"}
+	stillFailing := enrollBanOutcome{state: manage.SubFailing, admitted: true}
+	backedOff := enrollBanOutcome{state: manage.SubFailing, moderation: "enroll_retry"}
 	cases := []struct {
 		name      string
 		enroll    forbiddenEnroll
@@ -182,12 +188,12 @@ func TestChatEnrollForbiddenRecordsOnlyAConfirmedRestriction(t *testing.T) {
 		want      enrollBanOutcome
 	}{
 		{name: "permanent ban stops admission", enroll: forbiddenEnroll{banList: permanent},
-			want: enrollBanOutcome{state: subStateBanned, moderation: "ban"}},
+			want: enrollBanOutcome{state: manage.SubChatBanned, moderation: "ban"}},
 		{name: "timeout takes the expiring timeout path", enroll: forbiddenEnroll{banList: timedOut},
-			want: enrollBanOutcome{state: subStateBanned, moderation: "timeout"}},
+			want: enrollBanOutcome{state: manage.SubChatBanned, moderation: "timeout"}},
 		{name: "bot absent from the ban list backs off into recovery", enroll: forbiddenEnroll{banList: `{"data":[]}`}, want: backedOff},
 		{name: "ban list refused for a missing scope backs off and asks for the scope", enroll: forbiddenEnroll{banStatus: http.StatusUnauthorized, banList: missingScopeBody},
-			want: enrollBanOutcome{state: subStateFailing, moderation: "enroll_retry,scope_missing"}},
+			want: enrollBanOutcome{state: manage.SubFailing, moderation: "enroll_retry,scope_missing"}},
 		{name: "ban list refused without a scope message only backs off", enroll: forbiddenEnroll{banStatus: http.StatusUnauthorized, banList: `{"message":"Invalid OAuth token"}`}, want: backedOff},
 		{name: "authorization 403 on a non-chat type stays failing", enroll: forbiddenEnroll{forbidType: "channel.follow", banList: permanent}, want: stillFailing},
 		{name: "generic 403 on chat stays failing", enroll: forbiddenEnroll{body: `{"error":"Forbidden","status":403,"message":"Forbidden"}`, banList: permanent}, want: stillFailing},
@@ -209,7 +215,7 @@ func TestChatEnrollForbiddenRecordsOnlyAConfirmedRestriction(t *testing.T) {
 			}
 			w := verifyWorker(t, enroll.transport(t), valkeytest.Spawn(t))
 			w.runtime = &statefulRuntime{snap: serving}
-			w.lifecycleNC = authority.serve(t)
+			w.lifecycleNC = serveLifecycle(t, authority.handle)
 
 			require.NoError(t, w.HandleAuthzGranted(grantEvent(t)))
 
@@ -220,14 +226,21 @@ func TestChatEnrollForbiddenRecordsOnlyAConfirmedRestriction(t *testing.T) {
 	}
 }
 
-func chatBanRevocation(t *testing.T) *bus.Message {
+func revocationOutcome(t *testing.T, serving channelruntime.Snapshot, transport http.RoundTripper, ev authzSubRevoked) enrollBanOutcome {
 	t.Helper()
-	body, err := codec.Marshal(authzSubRevoked{
-		BroadcasterID: testBroadcaster, Type: twitch.ChatMessageType, Status: statusChatUserBanned,
-		SubscriptionID: "legacy-chat-sub", UserID: testBot, EventID: "revoke-1", ObservedAt: time.Now().UTC(),
-	})
+	authority := &statefulAuthority{incarnation: serving.AccountCreatedAt, state: serving.State}
+	w := verifyWorker(t, transport, valkeytest.Spawn(t))
+	w.runtime = &statefulRuntime{snap: serving}
+	w.lifecycleNC = serveLifecycle(t, authority.handle)
+	require.NoError(t, w.registry.SetSubState(t.Context(), testBroadcaster, manage.SubOK, ""))
+	ev.BroadcasterID, ev.EventID, ev.ObservedAt = testBroadcaster, "revoke-1", time.Now().UTC()
+	body, err := codec.Marshal(ev)
 	require.NoError(t, err)
-	return &bus.Message{Payload: body}
+
+	require.NoError(t, w.HandleAuthzSubRevoked(&bus.Message{Payload: body}))
+
+	state, _ := storedSubState(t, w)
+	return enrollBanOutcome{state: state, moderation: authority.applied(), admitted: w.BackgroundAllowed(t.Context(), testBroadcaster)}
 }
 
 func TestChatBanRevocationOnAChannelWithoutRecordedOwnership(t *testing.T) {
@@ -247,15 +260,33 @@ func TestChatBanRevocationOnAChannelWithoutRecordedOwnership(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			serving := servingSnapshot()
 			serving.State.ChatSubscriptionID = tc.chatSubID
-			authority := &statefulAuthority{incarnation: serving.AccountCreatedAt, state: serving.State}
 			enroll := forbiddenEnroll{body: missingAuthorizationBody, banStatus: tc.banStatus, banList: tc.banList, onBanCheck: func() {}}
-			w := verifyWorker(t, enroll.transport(t), valkeytest.Spawn(t))
-			w.runtime = &statefulRuntime{snap: serving}
-			w.lifecycleNC = authority.serve(t)
+			ev := authzSubRevoked{Type: eventsub.ChatMessage, Status: statusChatUserBanned, SubscriptionID: "legacy-chat-sub", UserID: testBot}
 
-			require.NoError(t, w.HandleAuthzSubRevoked(chatBanRevocation(t)))
+			assert.Equal(t, tc.want, revocationOutcome(t, serving, enroll.transport(t), ev).moderation)
+		})
+	}
+}
 
-			assert.Equal(t, tc.want, authority.applied())
+func TestOnlyTheStreamersOwnRevocationMarksTheirGrantMissing(t *testing.T) {
+	serving := servingSnapshot()
+	serving.State.OwnedSubscriptions = []string{"owned-sub"}
+	dropped := enrollBanOutcome{state: manage.SubFailing, admitted: true}
+	grantMissing := enrollBanOutcome{state: manage.SubOK, moderation: "grant_missing"}
+	cases := []struct {
+		name string
+		ev   authzSubRevoked
+		want enrollBanOutcome
+	}{
+		{name: "bot withdrew its authorization", ev: authzSubRevoked{Type: eventsub.ChatMessage, Status: "authorization_revoked", UserID: testBot}, want: dropped},
+		{name: "bot account was removed", ev: authzSubRevoked{Type: eventsub.ChatMessage, Status: "user_removed", UserID: testBot}, want: dropped},
+		{name: "streamer withdrew their authorization", ev: authzSubRevoked{Type: eventsub.ChannelFollow, Status: "authorization_revoked"}, want: grantMissing},
+		{name: "streamer withdrew their account updates", ev: authzSubRevoked{Type: eventsub.UserUpdate, Status: "authorization_revoked", UserID: testBroadcaster}, want: grantMissing},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.ev.SubscriptionID = "owned-sub"
+			assert.Equal(t, tc.want, revocationOutcome(t, serving, &verifyTransport{}, tc.ev))
 		})
 	}
 }
@@ -266,11 +297,13 @@ func TestMissingScopeAsksTheOwnerToApproveTheNewPermission(t *testing.T) {
 	enroll := forbiddenEnroll{body: missingAuthorizationBody, banStatus: http.StatusUnauthorized, banList: missingScopeBody, onBanCheck: func() {}}
 	w := verifyWorker(t, enroll.transport(t), valkeytest.Spawn(t))
 	w.runtime = &statefulRuntime{snap: serving}
-	nc := authority.serve(t)
+	nc := serveLifecycle(t, authority.handle)
 	w.lifecycleNC = nc
 	w.reauth = NewReauthNotifier(nc, ReauthConfig{StateSubject: "test.users.state"}, zap.NewNop())
 	require.NoError(t, bus.Serve(bus.RPCWiring{NC: nc, Log: zap.NewNop(), Queue: "users"}, "test.users.state",
-		func(context.Context, usersrpc.StateGetRequest) usersrpc.StateGetReply { return usersrpc.StateGetReply{Locale: "en"} }))
+		func(context.Context, usersrpc.StateGetRequest) usersrpc.StateGetReply {
+			return usersrpc.StateGetReply{Locale: "en"}
+		}))
 	sent := make(chan notificationsrpc.ConnectionRequest, 1)
 	require.NoError(t, bus.Serve(bus.RPCWiring{NC: nc, Log: zap.NewNop(), Queue: "notifications"}, notificationsrpc.ConnectionSubject+".send",
 		func(_ context.Context, r notificationsrpc.ConnectionRequest) notificationsrpc.ConnectionReply {

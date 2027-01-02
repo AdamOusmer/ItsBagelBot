@@ -4,7 +4,7 @@
 package catalog
 
 var giveawayModule = ModuleDef{
-	ID:             "giveaway",
+	ID:             ModGiveaway,
 	Label:          "Giveaways",
 	Tagline:        "Draw item prizes for your viewers.",
 	Description:    "Open entries in chat, draw winners and track claims and prize delivery.",
@@ -20,7 +20,7 @@ var giveawayModule = ModuleDef{
 		{Key: "openedEnabled", Label: "Opening line", Type: FieldToggle, DefaultOn: true},
 		{Key: "wonEnabled", Label: "Winner line", Type: FieldToggle, DefaultOn: true},
 		{Key: "noShowEnabled", Label: "No-show line", Type: FieldToggle, DefaultOn: true},
-		{Key: "refusalEnabled", Label: "Entry refusal line", Type: FieldToggle, DefaultOn: GiveawayLimits.RefusalEnabled},
+		{Key: "refusalEnabled", Label: "Entry refusal line", Type: FieldToggle, DefaultOn: giveawayLimits.RefusalEnabled},
 		{Key: "openedMessage", Label: "Opening message", Type: FieldTextarea, Placeholder: "Giveaway: {giveaway:prize} | Winners: {giveaway:count} | Time: {giveaway:left}. Type !join."},
 		{Key: "wonMessage", Label: "Winner message", Type: FieldTextarea, Placeholder: "{giveaway:targets} won {giveaway:prize}!"},
 		{Key: "defaultPreset", Label: "Default preset", Type: FieldSelect, Hidden: true},

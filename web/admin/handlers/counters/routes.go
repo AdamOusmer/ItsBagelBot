@@ -16,17 +16,15 @@ import (
 
 	"ItsBagelBot/pkg/importer"
 
-	"ItsBagelBot/web/dashboard/kit"
-	"ItsBagelBot/web/dashboard/platform/forms"
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/rpc"
 
 	"ItsBagelBot/web/admin/access"
 	"ItsBagelBot/web/admin/actions"
 	"ItsBagelBot/web/admin/handlers/engagement"
 	"ItsBagelBot/web/admin/services"
 )
-
-const nameMax = 64
 
 var counterDigits = regexp.MustCompile(`^[0-9]{1,19}$`)
 
@@ -75,7 +73,7 @@ func refuseCounter(r *web.Request) *web.Response {
 }
 
 func counterName(raw string) (string, bool) {
-	name := kit.UTF16Prefix(strings.ToLower(strings.TrimPrefix(importer.TrimJS(raw), "!")), nameMax)
+	name := kit.CounterName(importer.TrimJS(raw))
 	return name, name != "" && !strings.Contains(name, ":")
 }
 

@@ -6,6 +6,8 @@ package catalog
 import (
 	"slices"
 	"strings"
+
+	"ItsBagelBot/internal/domain/voiceplan"
 )
 
 const (
@@ -20,13 +22,11 @@ const (
 	ModTime          = "time"
 	ModEmoteplay     = "emoteplay"
 	ModPersonality   = "personality"
-	ModAutomod       = "automod"
 	ModShoutout      = "shoutout"
 	ModAlerts        = "alerts"
 	ModUrchin        = "urchin"
 	ModMcsr          = "mcsr"
 	ModFortnite      = "fortnite"
-	ModCodm          = "codm"
 	ModClashroyale   = "clashroyale"
 	ModValorant      = "valorant"
 	ModQueue         = "queue"
@@ -37,6 +37,24 @@ const (
 	ModSongqueue     = "songqueue"
 	ModStream        = "stream"
 	ModCmd           = "cmd"
+)
+
+const (
+	ModCore          = "core"
+	ModDraw          = "draw"
+	ModUptime        = "uptime"
+	ModFollowage     = "followage"
+	ModAccountAge    = "accountage"
+	ModClip          = "clip"
+	ModTTS           = voiceplan.ChatCommand
+	ModStreamEditors = "streameditors"
+	ModTitle         = "title"
+	ModGame          = "game"
+	ModLive          = "live"
+	ModTrial         = "trial"
+	ModModeration    = "moderation"
+	ModChannelfeed   = "channelfeed"
+	ModAlertvoice    = "alertvoice"
 )
 
 var moduleCatalog = func() []ModuleDef {
@@ -55,13 +73,11 @@ var moduleCatalog = func() []ModuleDef {
 		timeModule,
 		emoteplayModule,
 		personalityModule,
-		automodModule,
 		shoutoutModule,
 		alertsModule,
 		urchinModule,
 		mcsrModule,
 		fortniteModule,
-		codmModule,
 		clashroyaleModule,
 		valorantModule,
 		queueModule,
@@ -78,21 +94,34 @@ var moduleCatalog = func() []ModuleDef {
 	return out
 }()
 
-func Modules() []ModuleDef { return slices.Clone(moduleCatalog) }
+func Modules() []ModuleDef { return cloneEach(moduleCatalog, ModuleDef.clone) }
+
+func moduleIndex(id string) int {
+	return slices.IndexFunc(moduleCatalog, func(d ModuleDef) bool { return d.ID == id })
+}
 
 func Module(id string) (ModuleDef, bool) {
-	i := slices.IndexFunc(moduleCatalog, func(d ModuleDef) bool { return d.ID == id })
+	i := moduleIndex(id)
 	if i < 0 {
 		return ModuleDef{}, false
 	}
-	return moduleCatalog[i], true
+	return moduleCatalog[i].clone(), true
+}
+
+func ParentOf(id string) (string, bool) {
+	i := moduleIndex(id)
+	if i < 0 {
+		return "", false
+	}
+	parent := moduleCatalog[i].Parent
+	return parent, parent != ""
 }
 
 func Children(parentID string) []ModuleDef {
 	var out []ModuleDef
 	for _, def := range moduleCatalog {
 		if def.Parent == parentID {
-			out = append(out, def)
+			out = append(out, def.clone())
 		}
 	}
 	return out
@@ -105,7 +134,7 @@ func BetaModuleAt(pathname string) (ModuleDef, bool) {
 	if i < 0 {
 		return ModuleDef{}, false
 	}
-	return moduleCatalog[i], true
+	return moduleCatalog[i].clone(), true
 }
 
 var categoryOrder = []string{"Moderation", "Chat", "Channel", "Points", "Play", "Gear", "Stats"}

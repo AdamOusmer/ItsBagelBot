@@ -5,14 +5,20 @@
 The Elixir/Cowboy gateway serves the OBS browser sources on
 `https://overlay.itsbagelbot.com`. The TTS beta at `/tts#<token>` exchanges the
 fragment token for a signed session, delivers clip notifications over SSE and
-streams audio from JetStream Object Store. Users owns token issuance and
-revocation. Overlays at `/o#<token>` (and the `/powered#<token>` alias) exchange the
-token for a signed session, fetch the overlay document from Projector and follow
-it over SSE. Overlays owns its tokens.
+streams audio from JetStream Object Store. Visual overlays at `/o#<token>` (and the
+`/powered#<token>` alias) send the token as a bearer credential on each request,
+fetch the overlay document from Projector and follow it over SSE. The Overlays
+service owns token issuance and revocation for both. Chatbox overlays also receive
+live chat copied by Twitch Ingress.
 
-The gateway mounts `/tts`, `/tts/session`, `/tts/events`, `/tts/clip/<event_id>`,
-`/o`, `/o/doc`, `/o/events`, `/powered`, `/powered/assets/<file>`, `/healthz` and
-`/readyz`. The desktop WebSocket handler is unmounted.
+The gateway mounts:
+
+- `/tts`, `/tts/session`, `/tts/events`, `/tts/ack`, `/tts/progress` and `/tts/clip/<event_id>`
+- `/o`, `/o/doc`, `/o/events`, `/o/ack`, `/o/progress` and `/o/shown`
+- `/powered` and `/powered/<path>`
+- `/healthz` and `/readyz`
+
+The desktop WebSocket handler is unmounted.
 
 See [context.md](context.md) for the protocol, JetStream resources and deployment
 dependencies.

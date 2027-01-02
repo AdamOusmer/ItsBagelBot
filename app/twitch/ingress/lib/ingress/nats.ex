@@ -2,10 +2,10 @@
 # Proprietary. No license granted. See LICENSE.md.
 
 defmodule Ingress.Nats do
-  alias Ingress.{Metrics, Nats.Publisher, Trace}
+  alias Ingress.{Metrics, Nats.Connections, Nats.Publisher, Trace}
   alias Platform.Sift
 
-  @connection :gnat_bus
+  @connection Connections.bus()
 
   @spec publish(String.t(), map()) :: :ok | {:error, term()}
   def publish(subject, payload) do
@@ -29,8 +29,12 @@ defmodule Ingress.Nats do
   @spec publish_acked(String.t(), map(), [{String.t(), String.t()}] | nil) ::
           :ok | {:error, term()}
   def publish_acked(subject, payload, headers \\ nil) do
-    headers = Trace.headers_for(subject, headers)
+    Metrics.measure(:publish_enqueue, fn ->
+      enqueue(subject, payload, Trace.headers_for(subject, headers))
+    end)
+  end
 
+  defp enqueue(subject, payload, headers) do
     case Publisher.enqueue(subject, Sift.encode!(payload), headers) do
       :ok ->
         :ok

@@ -10416,7 +10416,6 @@ type UserMutation struct {
 	banned                       *bool
 	status                       *user.Status
 	locale                       *string
-	custom_cursor                *bool
 	commands_page_hidden         *bool
 	leaderboard_page_hidden      *bool
 	songqueue_page_hidden        *bool
@@ -10426,6 +10425,7 @@ type UserMutation struct {
 	subscription_ref             *string
 	subscription_cancel_pending  *bool
 	subscription_payment_failed  *bool
+	staff_paid_until             *time.Time
 	billing_event_at             *time.Time
 	billing_event_id             *string
 	gifts_sent                   *uint32
@@ -11237,42 +11237,6 @@ func (m *UserMutation) ResetLocale() {
 	m.locale = nil
 }
 
-// SetCustomCursor sets the "custom_cursor" field.
-func (m *UserMutation) SetCustomCursor(b bool) {
-	m.custom_cursor = &b
-}
-
-// CustomCursor returns the value of the "custom_cursor" field in the mutation.
-func (m *UserMutation) CustomCursor() (r bool, exists bool) {
-	v := m.custom_cursor
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldCustomCursor returns the old "custom_cursor" field's value of the User entity.
-// If the User object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UserMutation) OldCustomCursor(ctx context.Context) (v bool, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldCustomCursor is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldCustomCursor requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldCustomCursor: %w", err)
-	}
-	return oldValue.CustomCursor, nil
-}
-
-// ResetCustomCursor resets all changes to the "custom_cursor" field.
-func (m *UserMutation) ResetCustomCursor() {
-	m.custom_cursor = nil
-}
-
 // SetCommandsPageHidden sets the "commands_page_hidden" field.
 func (m *UserMutation) SetCommandsPageHidden(b bool) {
 	m.commands_page_hidden = &b
@@ -11634,6 +11598,55 @@ func (m *UserMutation) OldSubscriptionPaymentFailed(ctx context.Context) (v bool
 // ResetSubscriptionPaymentFailed resets all changes to the "subscription_payment_failed" field.
 func (m *UserMutation) ResetSubscriptionPaymentFailed() {
 	m.subscription_payment_failed = nil
+}
+
+// SetStaffPaidUntil sets the "staff_paid_until" field.
+func (m *UserMutation) SetStaffPaidUntil(t time.Time) {
+	m.staff_paid_until = &t
+}
+
+// StaffPaidUntil returns the value of the "staff_paid_until" field in the mutation.
+func (m *UserMutation) StaffPaidUntil() (r time.Time, exists bool) {
+	v := m.staff_paid_until
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStaffPaidUntil returns the old "staff_paid_until" field's value of the User entity.
+// If the User object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UserMutation) OldStaffPaidUntil(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStaffPaidUntil is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStaffPaidUntil requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStaffPaidUntil: %w", err)
+	}
+	return oldValue.StaffPaidUntil, nil
+}
+
+// ClearStaffPaidUntil clears the value of the "staff_paid_until" field.
+func (m *UserMutation) ClearStaffPaidUntil() {
+	m.staff_paid_until = nil
+	m.clearedFields[user.FieldStaffPaidUntil] = struct{}{}
+}
+
+// StaffPaidUntilCleared returns if the "staff_paid_until" field was cleared in this mutation.
+func (m *UserMutation) StaffPaidUntilCleared() bool {
+	_, ok := m.clearedFields[user.FieldStaffPaidUntil]
+	return ok
+}
+
+// ResetStaffPaidUntil resets all changes to the "staff_paid_until" field.
+func (m *UserMutation) ResetStaffPaidUntil() {
+	m.staff_paid_until = nil
+	delete(m.clearedFields, user.FieldStaffPaidUntil)
 }
 
 // SetBillingEventAt sets the "billing_event_at" field.
@@ -12709,9 +12722,6 @@ func (m *UserMutation) Fields() []string {
 	if m.locale != nil {
 		fields = append(fields, user.FieldLocale)
 	}
-	if m.custom_cursor != nil {
-		fields = append(fields, user.FieldCustomCursor)
-	}
 	if m.commands_page_hidden != nil {
 		fields = append(fields, user.FieldCommandsPageHidden)
 	}
@@ -12738,6 +12748,9 @@ func (m *UserMutation) Fields() []string {
 	}
 	if m.subscription_payment_failed != nil {
 		fields = append(fields, user.FieldSubscriptionPaymentFailed)
+	}
+	if m.staff_paid_until != nil {
+		fields = append(fields, user.FieldStaffPaidUntil)
 	}
 	if m.billing_event_at != nil {
 		fields = append(fields, user.FieldBillingEventAt)
@@ -12815,8 +12828,6 @@ func (m *UserMutation) Field(name string) (ent.Value, bool) {
 		return m.Status()
 	case user.FieldLocale:
 		return m.Locale()
-	case user.FieldCustomCursor:
-		return m.CustomCursor()
 	case user.FieldCommandsPageHidden:
 		return m.CommandsPageHidden()
 	case user.FieldLeaderboardPageHidden:
@@ -12835,6 +12846,8 @@ func (m *UserMutation) Field(name string) (ent.Value, bool) {
 		return m.SubscriptionCancelPending()
 	case user.FieldSubscriptionPaymentFailed:
 		return m.SubscriptionPaymentFailed()
+	case user.FieldStaffPaidUntil:
+		return m.StaffPaidUntil()
 	case user.FieldBillingEventAt:
 		return m.BillingEventAt()
 	case user.FieldBillingEventID:
@@ -12900,8 +12913,6 @@ func (m *UserMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldStatus(ctx)
 	case user.FieldLocale:
 		return m.OldLocale(ctx)
-	case user.FieldCustomCursor:
-		return m.OldCustomCursor(ctx)
 	case user.FieldCommandsPageHidden:
 		return m.OldCommandsPageHidden(ctx)
 	case user.FieldLeaderboardPageHidden:
@@ -12920,6 +12931,8 @@ func (m *UserMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldSubscriptionCancelPending(ctx)
 	case user.FieldSubscriptionPaymentFailed:
 		return m.OldSubscriptionPaymentFailed(ctx)
+	case user.FieldStaffPaidUntil:
+		return m.OldStaffPaidUntil(ctx)
 	case user.FieldBillingEventAt:
 		return m.OldBillingEventAt(ctx)
 	case user.FieldBillingEventID:
@@ -13065,13 +13078,6 @@ func (m *UserMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetLocale(v)
 		return nil
-	case user.FieldCustomCursor:
-		v, ok := value.(bool)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetCustomCursor(v)
-		return nil
 	case user.FieldCommandsPageHidden:
 		v, ok := value.(bool)
 		if !ok {
@@ -13134,6 +13140,13 @@ func (m *UserMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetSubscriptionPaymentFailed(v)
+		return nil
+	case user.FieldStaffPaidUntil:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStaffPaidUntil(v)
 		return nil
 	case user.FieldBillingEventAt:
 		v, ok := value.(time.Time)
@@ -13300,6 +13313,9 @@ func (m *UserMutation) ClearedFields() []string {
 	if m.FieldCleared(user.FieldSubscriptionRef) {
 		fields = append(fields, user.FieldSubscriptionRef)
 	}
+	if m.FieldCleared(user.FieldStaffPaidUntil) {
+		fields = append(fields, user.FieldStaffPaidUntil)
+	}
 	if m.FieldCleared(user.FieldBillingEventAt) {
 		fields = append(fields, user.FieldBillingEventAt)
 	}
@@ -13349,6 +13365,9 @@ func (m *UserMutation) ClearField(name string) error {
 		return nil
 	case user.FieldSubscriptionRef:
 		m.ClearSubscriptionRef()
+		return nil
+	case user.FieldStaffPaidUntil:
+		m.ClearStaffPaidUntil()
 		return nil
 	case user.FieldBillingEventAt:
 		m.ClearBillingEventAt()
@@ -13418,9 +13437,6 @@ func (m *UserMutation) ResetField(name string) error {
 	case user.FieldLocale:
 		m.ResetLocale()
 		return nil
-	case user.FieldCustomCursor:
-		m.ResetCustomCursor()
-		return nil
 	case user.FieldCommandsPageHidden:
 		m.ResetCommandsPageHidden()
 		return nil
@@ -13447,6 +13463,9 @@ func (m *UserMutation) ResetField(name string) error {
 		return nil
 	case user.FieldSubscriptionPaymentFailed:
 		m.ResetSubscriptionPaymentFailed()
+		return nil
+	case user.FieldStaffPaidUntil:
+		m.ResetStaffPaidUntil()
 		return nil
 	case user.FieldBillingEventAt:
 		m.ResetBillingEventAt()

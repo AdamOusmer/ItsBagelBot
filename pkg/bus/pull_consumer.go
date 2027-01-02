@@ -29,7 +29,7 @@ const (
 	defaultPullMaxAckPending = -1
 	defaultPullNakDelay      = time.Second
 
-	defaultPullReplicas = 3
+	defaultPullReplicas = streamReplicas
 
 	laneUnhealthyAfter = 30 * time.Second
 	fetchErrorLogEvery = time.Minute
@@ -273,7 +273,7 @@ func (s *pullSubscriber) startSource(cfg flowLaneConfig) error {
 
 func (s *pullSubscriber) start() {
 	s.workers.Add(s.loops)
-	go s.heartbeat()
+	go s.heartbeat(s.nc.StatusChanged(nats.CONNECTED))
 	for i := range s.loops {
 		go s.pump(i)
 	}

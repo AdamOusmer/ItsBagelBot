@@ -6,6 +6,7 @@ package overview
 import (
 	"cmp"
 	"context"
+	"errors"
 	"maps"
 	"net/http"
 	"slices"
@@ -19,11 +20,12 @@ import (
 	projectionrpc "ItsBagelBot/internal/domain/rpc/projection"
 	"ItsBagelBot/pkg/catalog"
 
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/handlers/overview/live"
-	"ItsBagelBot/web/dashboard/kit"
-	"ItsBagelBot/web/dashboard/platform/forms"
+	"ItsBagelBot/web/dashboard/middleware"
 	"ItsBagelBot/web/dashboard/platform/gate"
-	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -154,6 +156,7 @@ func liveProps(svc *services.Services, uid string) inertia.Props {
 	lanes := func(ctx context.Context) *services.OverviewLanes { return svc.OverviewLanes(ctx, uid) }
 	return inertia.Props{
 		"stream":   inertia.Defer(func(ctx context.Context) (services.StreamMeta, error) { return lanes(ctx).Stream.Await(ctx) }, "live"),
+		"history":  inertia.Defer(func(ctx context.Context) (services.StreamHistory, error) { return lanes(ctx).History.Await(ctx) }, "live"),
 		"counters": inertia.Defer(func(ctx context.Context) (services.StreamCounters, error) { return lanes(ctx).Counters.Await(ctx) }, "live"),
 		"volume":   inertia.Defer(func(ctx context.Context) (services.ChatVolume, error) { return lanes(ctx).Volume.Await(ctx) }, "live"),
 		"feed":     inertia.Defer(func(ctx context.Context) (services.ActivityFeed, error) { return lanes(ctx).Feed.Await(ctx) }, "live"),
@@ -180,6 +183,21 @@ func show(r *web.Request) *web.Response {
 
 type ownerStep func(ctx context.Context, svc *services.Services, uid string) error
 
+var errTermsPending = errors.New("terms not accepted")
+
+func afterTerms(step ownerStep) ownerStep {
+	return func(ctx context.Context, svc *services.Services, uid string) error {
+		account, err := svc.AccountState(ctx, uid)
+		if err != nil {
+			return err
+		}
+		if gate.NeedsTerms(account) {
+			return errTermsPending
+		}
+		return step(ctx, svc, uid)
+	}
+}
+
 func enable(ctx context.Context, svc *services.Services, uid string) error {
 	if err := svc.SetActive(ctx, uid, true); err != nil {
 		return err
@@ -202,15 +220,25 @@ func disconnect(ctx context.Context, svc *services.Services, uid string) error {
 }
 
 var ownerActions = map[string]ownerStep{
-	"retry": func(ctx context.Context, svc *services.Services, uid string) error {
+	"retry": afterTerms(func(ctx context.Context, svc *services.Services, uid string) error {
 		return svc.RetryLifecycle(ctx, uid)
-	},
-	"enableAndVerify": enableAndVerify,
-	"enable":          enable,
-	"restart": func(ctx context.Context, svc *services.Services, uid string) error {
+	}),
+	"enableAndVerify": afterTerms(enableAndVerify),
+	"enable":          afterTerms(enable),
+	"restart": afterTerms(func(ctx context.Context, svc *services.Services, uid string) error {
 		return svc.PublishEventSubReconnect(ctx, uid)
-	},
+	}),
 	"disconnect": disconnect,
+	"testChat": afterTerms(func(ctx context.Context, svc *services.Services, uid string) error {
+		return svc.SendTestChat(ctx, uid)
+	}),
+}
+
+func stepFailed(r *web.Request, name string, err error) *web.Response {
+	if errors.Is(err, errTermsPending) {
+		return forms.Fail(r, http.StatusBadRequest, map[string]any{"error": middleware.Translate(r, "serverErrors.acceptAgreement")})
+	}
+	return forms.Fail(r, http.StatusBadGateway, map[string]any{"error": name + " failed"})
 }
 
 func action(r *web.Request) *web.Response {
@@ -228,7 +256,7 @@ func action(r *web.Request) *web.Response {
 	}
 	svc := services.From(r.Context())
 	if err := run(r.Context(), svc, cur.UserID); err != nil {
-		return forms.Fail(r, http.StatusBadGateway, map[string]any{"error": name + " failed"})
+		return stepFailed(r, name, err)
 	}
 	go svc.AuditImpersonation(context.WithoutCancel(r.Context()), cur, name, "")
 	return forms.Ok(r, map[string]any{"ok": true, "action": name})

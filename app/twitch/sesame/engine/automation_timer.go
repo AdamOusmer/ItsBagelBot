@@ -13,22 +13,28 @@ import (
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/automation"
 	"ItsBagelBot/internal/utils"
+	"ItsBagelBot/pkg/catalog"
+	"ItsBagelBot/pkg/idempotency"
 
 	"go.uber.org/zap"
 )
 
-const autoTimerPrefix = "auto:"
-
 func (p *Pipeline) automationsEnabled(ctx context.Context, broadcasterID uint64) bool {
-	_, state, err := ModuleLookup{Proj: p.proj, BroadcasterID: broadcasterID, Name: AutomationsModuleName, Absent: ModuleOff}.Resolve(ctx)
+	_, state, err := ModuleLookup{Proj: p.proj, BroadcasterID: broadcasterID, Name: catalog.ModAutomations, Absent: ModuleOff}.Resolve(ctx)
 	if err != nil {
+		idempotency.Fail(ctx, err)
 		p.log.Warn("automations: module state read failed", module.BIDField(broadcasterID), zap.Error(err))
 	}
 	return state == ModuleOn
 }
 
 func (p *Pipeline) timerAutomations(ctx context.Context, broadcasterID uint64) []automation.Automation {
-	if p.automations.Source == nil || p.automationsLockedFor(ctx, broadcasterID) {
+	if p.automations.Source == nil {
+		return nil
+	}
+	locked, err := p.automationLock(ctx, broadcasterID)
+	if locked {
+		idempotency.Fail(ctx, err)
 		return nil
 	}
 	if !p.automationsEnabled(ctx, broadcasterID) {
@@ -36,12 +42,13 @@ func (p *Pipeline) timerAutomations(ctx context.Context, broadcasterID uint64) [
 	}
 	list, err := p.automations.Source.Automations(ctx, broadcasterID)
 	if err != nil {
+		idempotency.Fail(ctx, err)
 		p.log.Warn("automations: timer load failed", module.BIDField(broadcasterID), zap.Error(err))
 		return nil
 	}
 	var timers []automation.Automation
 	for _, a := range list {
-		if a.Enabled && a.Definition.Trigger.Type == "timer" {
+		if a.Enabled && a.Definition.Trigger.Type == automation.TriggerTimer {
 			timers = append(timers, a)
 		}
 	}
@@ -65,7 +72,7 @@ func (s *ValkeyTimerStore) automationTimers(ctx context.Context, broadcasterID u
 
 func automationTimerDef(automationID string, p automation.TimerTrigger) timerDef {
 	return timerDef{
-		ID:           autoTimerPrefix + automationID,
+		ID:           automation.TimerIDPrefix + automationID,
 		Interval:     p.IntervalS,
 		Enabled:      true,
 		MinChatLines: p.MinChatLines,
@@ -75,7 +82,7 @@ func automationTimerDef(automationID string, p automation.TimerTrigger) timerDef
 }
 
 func (r timerRef) automation() bool {
-	return strings.HasPrefix(r.id, autoTimerPrefix)
+	return strings.HasPrefix(r.id, automation.TimerIDPrefix)
 }
 
 func armJitter(td timerDef) time.Duration {
@@ -90,7 +97,7 @@ func (s *ValkeyTimerStore) fireAutomation(ctx context.Context, at armedTimer) {
 	if s.pipeline == nil {
 		return
 	}
-	autoID := strings.TrimPrefix(at.ref.id, autoTimerPrefix)
+	autoID := strings.TrimPrefix(at.ref.id, automation.TimerIDPrefix)
 	s.pipeline.runTimerAutomation(ctx, at.ref.broadcasterID, autoID, s.now())
 }
 
@@ -127,6 +134,7 @@ func (p *Pipeline) timerPlan(ctx context.Context, broadcasterID uint64, automati
 		}
 		index, err := p.automations.Source.AutomationIndex(ctx, broadcasterID)
 		if err != nil {
+			idempotency.Fail(ctx, err)
 			p.log.Warn("automations: timer load failed", module.BIDField(broadcasterID), zap.Error(err))
 			return nil, false
 		}

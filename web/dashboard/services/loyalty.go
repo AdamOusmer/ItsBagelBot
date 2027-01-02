@@ -11,13 +11,14 @@ import (
 	"strings"
 	"time"
 
+	domainrpc "ItsBagelBot/internal/domain/rpc"
 	drawrpc "ItsBagelBot/internal/domain/rpc/draw"
 	giveawaysrpc "ItsBagelBot/internal/domain/rpc/giveaways"
 	loyaltyrpc "ItsBagelBot/internal/domain/rpc/loyalty"
 	modulesrpc "ItsBagelBot/internal/domain/rpc/modules"
 
-	"ItsBagelBot/web/dashboard/kit"
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/rpc"
 
 	"go.uber.org/zap"
 )
@@ -96,8 +97,13 @@ type PrizeAward struct {
 	RetryCount     uint64     `json:"retryCount"`
 }
 
-func callLoyalty[T any](ctx context.Context, s *Services, verb string, call rpc.Call) (T, error) {
-	call.Subject = s.Config.Subjects.Loyalty + "." + verb
+const loyaltyTimeout = 4 * time.Second
+
+func callLoyalty[T any](ctx context.Context, s *Services, verb loyaltyrpc.Verb, call rpc.Call) (T, error) {
+	if call.Timeout == 0 {
+		call.Timeout = loyaltyTimeout
+	}
+	call.Subject = s.Config.Subjects.Loyalty + "." + string(verb)
 	return rpc.Request[T](ctx, s.RPC, call)
 }
 
@@ -149,12 +155,12 @@ func freezeStamp(stamp loyaltyrpc.FreezeStamp) *FreezeStamp {
 }
 
 func (s *Services) ResetPoints(ctx context.Context, userID string) (int64, error) {
-	reply, err := callLoyalty[loyaltyrpc.Reply](ctx, s, "balance.reset", rpc.Call{Body: loyaltyrpc.Request{UserID: userID}, Timeout: loyaltyTimeout})
+	reply, err := callLoyalty[loyaltyrpc.Reply](ctx, s, loyaltyrpc.VerbBalanceReset, rpc.Call{Body: loyaltyrpc.Request{UserID: userID}})
 	return reply.Total, err
 }
 
 func (s *Services) ReadFreeze(ctx context.Context, userID string) (*FreezeView, error) {
-	reply, err := callLoyalty[loyaltyrpc.FreezeView](ctx, s, loyaltyrpc.VerbFreezeGet, rpc.Call{Body: loyaltyrpc.FreezeGetRequest{UserID: userID}, Timeout: loyaltyTimeout})
+	reply, err := callLoyalty[loyaltyrpc.FreezeView](ctx, s, loyaltyrpc.VerbFreezeGet, rpc.Call{Body: loyaltyrpc.FreezeGetRequest{UserID: userID}})
 	if err != nil || !reply.Active {
 		return nil, err
 	}
@@ -185,12 +191,12 @@ func (s *Services) FreezeStandings(ctx context.Context, actor GiveawayActor, min
 
 func (s *Services) UnfreezeStandings(ctx context.Context, actor GiveawayActor) error {
 	req := freezeRelease{FreezeReleaseRequest: loyaltyrpc.FreezeReleaseRequest{UserID: actor.UserID}, ActorID: actor.ActorID}
-	_, err := callLoyalty[loyaltyrpc.FreezeReleased](ctx, s, loyaltyrpc.VerbFreezeRelease, rpc.Call{Body: req, Timeout: loyaltyTimeout})
+	_, err := callLoyalty[loyaltyrpc.FreezeReleased](ctx, s, loyaltyrpc.VerbFreezeRelease, rpc.Call{Body: req})
 	return err
 }
 
 func (s *Services) TopStandings(ctx context.Context, userID string) (StandingsPage, error) {
-	reply, err := callLoyalty[loyaltyrpc.Reply](ctx, s, "top.get", rpc.Call{Body: loyaltyrpc.Request{UserID: userID, Limit: topStandings}, Timeout: loyaltyTimeout})
+	reply, err := callLoyalty[loyaltyrpc.Reply](ctx, s, loyaltyrpc.VerbTopGet, rpc.Call{Body: loyaltyrpc.Request{UserID: userID, Limit: topStandings}})
 	if err != nil {
 		return StandingsPage{}, err
 	}
@@ -241,11 +247,15 @@ func (s *Services) MutateGiveaway(ctx context.Context, verb DrawVerb, actor Give
 	if err != nil {
 		return err
 	}
-	if reply.Error != "" {
-		return &DrawRefusal{Refusal: rpc.Refusal(reply.Error, rpc.Code(reply.Code)), Reason: reply.Reason}
+	return settleDraw(reply.Refusal, reply.Reason, reply.Done)
+}
+
+func settleDraw(refused domainrpc.Refusal, reason string, done bool) error {
+	if refused.Error != "" {
+		return &DrawRefusal{Refusal: rpc.Refusal(refused.Error, rpc.Code(refused.Code)), Reason: reason}
 	}
-	if !reply.Done {
-		return errors.New("giveaway mutation returned no completion")
+	if !done {
+		return errors.New("draw mutation returned no completion")
 	}
 	return nil
 }

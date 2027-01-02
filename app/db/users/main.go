@@ -5,7 +5,6 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"encoding/base64"
 	"strings"
 	"time"
@@ -20,6 +19,7 @@ import (
 	"ItsBagelBot/internal/analytics"
 	catalog "ItsBagelBot/internal/domain/analytics"
 	"ItsBagelBot/internal/domain/event/data"
+	"ItsBagelBot/internal/domain/rpc/giveaways"
 	usersrpc "ItsBagelBot/internal/domain/rpc/users"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/crypto"
@@ -57,10 +57,13 @@ func main() {
 	defer done()
 	log, ctx := core.Log, core.Ctx
 
-	client, dbPool, packer := openStore(ctx, core)
-	defer func() { _ = client.Close() }()
+	packer := crypto.MustFromEnv(log)
+	client, store := databoot.MustOpen(core, ent.NewClient, ent.Driver, func(ctx context.Context, client *ent.Client, _ string) error {
+		return client.Schema.Create(ctx)
+	})
+	defer store.Close()
 
-	svcboot.FatalIf(log, bus.EnsureStreams(ctx, core.NATSURL, []bus.StreamSpec{bus.DataStream, bus.DataDeadLetterStream}, log),
+	svcboot.FatalIf(log, bus.EnsureStreams(ctx, core.NATSURL, bus.DataOwnerStreams(), log),
 		"failed to provision DATA streams")
 	n, closeIntake := svcboot.MustNATS(core)
 	defer func() { _ = n.Pub.Close() }()
@@ -73,9 +76,10 @@ func main() {
 	marketingMAC := crypto.OptionalMACFromEnv(marketingMACKeysetEnv, "marketing address HMAC", log)
 	repo := repository.NewUsers(repository.UsersConfig{
 		Client: client, Packer: packer, MarketingMAC: marketingMAC, Pub: h.Publisher(n.Pub), App: core.NR, Log: log,
+		BotUserID: conf.BotUserID(),
 	})
 	repo.SetAnalytics(recorder)
-	repo.SetAdminAuth(adminauth.New(n.RPC, adminauth.Config{AuthPrefix: env.Get("NATS_ADMIN_AUTH_SUBJECT_PREFIX", adminauth.DefaultAuthPrefix), AuditPrefix: env.Get("NATS_ADMIN_AUDIT_SUBJECT_PREFIX", adminauth.DefaultAuditPrefix)}))
+	repo.SetAdminAuth(adminauth.New(n.RPC, adminauth.Config{}))
 	repo.SetDeviceAuthSigner(loadDeviceAuthSigner(log))
 	levels := analytics.NewLevelSource(analytics.Owner{Service: serviceName, Owned: ownedAccountLevels(), Seed: repo.AnalyticsSeed})
 	repo.SetInvalidationConn(n.RPC)
@@ -93,8 +97,9 @@ func main() {
 
 	go expireSubscriptions(ctx, repo, log)
 	go expirePremiumGrants(ctx, repo, log)
-	go cleanupDeviceAuth(ctx, repo, log)
-	go cleanupVoiceUsageReceipts(ctx, repo, log)
+	for _, spec := range cleanupSweeps(repo) {
+		go runPeriodicSweep(ctx, log, spec)
+	}
 	go deliverAdminAudits(ctx, repo, log)
 	campaigns := newCampaignService(repo, log)
 	if campaigns != nil {
@@ -112,12 +117,7 @@ func main() {
 		wiring.Campaigns = campaigns
 	}
 	subjects := subscribeRPCs(wiring, log)
-	databoot.ServeHealth(databoot.Health{
-		Health: svcboot.Health{
-			Log: log, NC: n.RPC, Service: serviceName, QueueGroup: queueGroup, ListenAddr: core.ListenAddr,
-		},
-		Pool: dbPool,
-	})
+	store.ServeHealth(n.RPC, queueGroup)
 	subjects.logReady(log)
 
 	core.Await()
@@ -149,17 +149,6 @@ func loadDeviceAuthSigner(log *zap.Logger) *tokensign.Signer {
 		return nil
 	}
 	return signer
-}
-
-func openStore(ctx context.Context, core svcboot.Core) (*ent.Client, *sql.DB, *crypto.Crypto) {
-	log := core.Log
-
-	packer := crypto.MustFromEnv(log)
-
-	driver := databoot.MustEntDriver(core)
-	client := ent.NewClient(ent.Driver(driver))
-	databoot.AutoMigrate(ctx, log, func(ctx context.Context) error { return client.Schema.Create(ctx) })
-	return client, driver.DB(), packer
 }
 
 func startConsumers(core svcboot.Core, n svcboot.NATS, repo *repository.Users) {
@@ -194,26 +183,26 @@ func (s rpcSubjects) logReady(log *zap.Logger) {
 func subscribeRPCs(wiring rpc.Wiring, log *zap.Logger) rpcSubjects {
 
 	s := rpcSubjects{
-		dashboard:  env.Get("NATS_DASHBOARD_SUBJECT_PREFIX", "rpc.dashboard"),
-		admin:      env.Get("NATS_ADMIN_USER_SUBJECT_PREFIX", "rpc.admin.user"),
+		dashboard:  conf.DashboardPrefix.Get(),
+		admin:      conf.AdminUserPrefix.Get(),
 		billing:    conf.BillingApplySubject.Get(),
 		projection: conf.ProjectionUsersSubject.Get(),
-		giveaway:   env.Get("NATS_INTERNAL_USERS_GIVEAWAY_SUBJECT_PREFIX", "rpc.internal.users.giveaway"),
+		giveaway:   giveaways.UsersPrefix,
 		device:     env.Get("NATS_DASHBOARD_DEVICE_SUBJECT_PREFIX", "rpc.dashboard.device"),
-		marketing:  env.Get("NATS_INTERNAL_USERS_MARKETING_SUBJECT_PREFIX", usersrpc.MarketingSubjectPrefix),
-		campaigns:  env.Get("NATS_ADMIN_MARKETING_SUBJECT_PREFIX", usersrpc.CampaignSubjectPrefix),
+		marketing:  conf.UsersMarketingPrefix.Get(),
+		campaigns:  conf.AdminMarketingPrefix.Get(),
 	}
 
 	svcboot.FatalIf(log, rpc.SubscribeDashboard(wiring, s.dashboard), "failed to subscribe dashboard rpc")
 	adminCfg := rpc.AdminConfig{
-		AuthPrefix:         env.Get("NATS_ADMIN_AUTH_SUBJECT_PREFIX", adminauth.DefaultAuthPrefix),
-		BotUserID:          strings.TrimSpace(env.Get("TWITCH_BOT_USER_ID", "")),
+		AuthPrefix:         conf.AdminAuthPrefix.Get(),
+		BotUserID:          conf.BotUserID(),
 		Prefix:             s.admin,
 		InternalGetSubject: conf.UsersGetSubject.Get(),
 	}
 	svcboot.FatalIf(log, rpc.SubscribeAdmin(wiring, adminCfg), "failed to subscribe admin rpc")
 	svcboot.FatalIf(log, rpc.SubscribeBilling(wiring, s.billing), "failed to subscribe billing rpc")
-	svcboot.FatalIf(log, rpc.SubscribeGiveaways(wiring, s.giveaway), "failed to subscribe giveaway rpc")
+	svcboot.FatalIf(log, rpc.SubscribeGiveaways(wiring), "failed to subscribe giveaway rpc")
 	svcboot.FatalIf(log, rpc.SubscribeMarketing(wiring, s.marketing), "failed to subscribe marketing rpc")
 	campaignCfg := rpc.CampaignConfig{AuthPrefix: adminCfg.AuthPrefix, Prefix: s.campaigns}
 	svcboot.FatalIf(log, rpc.SubscribeCampaigns(wiring, campaignCfg), "failed to subscribe campaign rpc")
@@ -226,7 +215,7 @@ func subscribeRPCs(wiring rpc.Wiring, log *zap.Logger) rpcSubjects {
 		"failed to subscribe tokens rpc")
 	svcboot.FatalIf(log, rpc.SubscribeCounts(wiring, env.Get("NATS_INTERNAL_USERS_COUNTS_SUBJECT", "rpc.internal.users.counts.get")),
 		"failed to subscribe counts rpc")
-	svcboot.FatalIf(log, rpc.SubscribeDelegation(wiring, env.Get("NATS_DELEGATION_SUBJECT_PREFIX", "rpc.delegation")),
+	svcboot.FatalIf(log, rpc.SubscribeDelegation(wiring, conf.DelegationPrefix.Get()),
 		"failed to subscribe delegation rpc")
 	svcboot.FatalIf(log, rpc.SubscribeAlpha(wiring, usersrpc.AlphaCheckSubject), "failed to subscribe alpha rpc")
 	svcboot.FatalIf(log, rpc.SubscribeVoice(wiring, usersrpc.VoiceCheckSubject, usersrpc.VoiceRecordSubject), "failed to subscribe voice rpc")
@@ -283,24 +272,30 @@ func deliverAdminAudits(ctx context.Context, repo *repository.Users, log *zap.Lo
 	runPeriodicSweep(ctx, log, spec)
 }
 
-func cleanupDeviceAuth(ctx context.Context, repo *repository.Users, log *zap.Logger) {
-	runPeriodicSweep(ctx, log, sweepSpec{
-		interval:       env.GetDuration("USERS_DEVICE_AUTH_SWEEP_INTERVAL", 5*time.Minute),
-		timeout:        10 * time.Second,
-		errorMessage:   "failed to clean up device authorization",
-		successMessage: "cleaned up device authorization",
-		run:            repo.CleanupDeviceAuth,
-	})
-}
-
-func cleanupVoiceUsageReceipts(ctx context.Context, repo *repository.Users, log *zap.Logger) {
-	runPeriodicSweep(ctx, log, sweepSpec{
-		interval:       5 * time.Minute,
-		timeout:        10 * time.Second,
-		errorMessage:   "failed to clean up voice usage receipts",
-		successMessage: "cleaned up voice usage receipts",
-		run:            repo.CleanupVoiceUsageReceipts,
-	})
+func cleanupSweeps(repo *repository.Users) []sweepSpec {
+	return []sweepSpec{
+		{
+			interval:       env.GetDuration("USERS_DEVICE_AUTH_SWEEP_INTERVAL", 5*time.Minute),
+			timeout:        10 * time.Second,
+			errorMessage:   "failed to clean up device authorization",
+			successMessage: "cleaned up device authorization",
+			run:            repo.CleanupDeviceAuth,
+		},
+		{
+			interval:       5 * time.Minute,
+			timeout:        10 * time.Second,
+			errorMessage:   "failed to clean up voice usage receipts",
+			successMessage: "cleaned up voice usage receipts",
+			run:            repo.CleanupVoiceUsageReceipts,
+		},
+		{
+			interval:       5 * time.Minute,
+			timeout:        10 * time.Second,
+			errorMessage:   "failed to clean up delegations",
+			successMessage: "cleaned up delegations",
+			run:            repo.CleanupDelegations,
+		},
+	}
 }
 
 type sweepSpec struct {

@@ -23,7 +23,7 @@
 </script>
 
 <Stack as="section" gap={2} aria-label={t('admin.users.voice.title')}>
-  <Heading level={3} variant="label">{t('admin.users.voice.title')}</Heading>
+  <Heading level={6} as="h3" variant="title">{t('admin.users.voice.title')}</Heading>
   <Text size="sm"><bb-fit><span data-fit>{usage}</span></bb-fit></Text>
   <ProgressBar
     inset

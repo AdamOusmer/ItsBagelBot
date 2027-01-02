@@ -13,6 +13,7 @@ var versionFoldApplyScript = valkey_go.NewLuaScript(`local cur = tonumber(redis.
 if cur and cur > tonumber(ARGV[2]) then return -1 end
 local was = redis.call('HGET', KEYS[1], 'live')
 if ARGV[1]=='1' then
+ if redis.call('HGET',KEYS[1],'active')=='0' then return -1 end
  if was~='1' or redis.call('HEXISTS',KEYS[1],'stream_baseline_pending_ver')==1 then redis.call('HSET',KEYS[1],'stream_baseline_pending_ver',ARGV[2]) end
 else redis.call('HDEL',KEYS[1],'stream_baseline_pending_ver') end
 redis.call('HSET', KEYS[1], 'live', ARGV[1], 'live_ver', ARGV[2])
@@ -26,7 +27,7 @@ var versionFoldDiscardPendingScript = valkey_go.NewLuaScript(`if redis.call('HGE
 var versionFoldCommitPendingScript = valkey_go.NewLuaScript(`local confirmed=tonumber(redis.call('GET',KEYS[2]) or '0')
  if confirmed>tonumber(ARGV[1]) then return 0 end
  if redis.call('HGET',KEYS[1],'live')~='1' or redis.call('HGET',KEYS[1],'live_ver')~=ARGV[1] or redis.call('HGET',KEYS[1],'stream_baseline_pending_ver')~=ARGV[1] then return 0 end
- redis.call('HSET',KEYS[1],'streamctr:messages',ARGV[2],'streamctr:answered',ARGV[3],'streamctr:mod_actions',ARGV[4])
+ redis.call('HSET',KEYS[1],'streamctr:messages',ARGV[2],'streamctr:answered',ARGV[3],'streamctr:redemptions',ARGV[4])
  redis.call('HDEL',KEYS[1],'stream_baseline_pending_ver') return 1`)
 
 // RunVersionFoldApply runs the monotonic live-version fold script.

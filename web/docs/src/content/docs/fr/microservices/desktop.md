@@ -6,7 +6,7 @@ description: Implémentation et périmètre actuel du client de bureau.
 docType: reference
 ---
 
-L’application de bureau dans `app/desktop/` utilise Wails et une interface Svelte. La version de production affiche l’écran de connexion. Une prévisualisation de l’interface est accessible en développement avec `?screen=shell` ; elle utilise des données d’exemple. L’appairage des appareils et la conservation des identifiants ne sont pas implémentés dans ce client, même si la [passerelle de contrôle](/fr/microservices/controls-gateway/) possède un contrat de connexion côté serveur.
+L’application de bureau dans `app/desktop/` utilise Wails et une interface Svelte. La version de production affiche l’écran de connexion. Une prévisualisation de l’interface est accessible en développement avec `?screen=shell` ; elle utilise des données d’exemple. L’appairage des appareils et la conservation des identifiants ne sont pas implémentés dans ce client, et la [passerelle de contrôle](/fr/microservices/controls-gateway/) n’expose pas actuellement sa route WebSocket pour le bureau.
 
 ## Responsabilités
 

@@ -6,7 +6,7 @@ description: Desktop client implementation and current scope.
 docType: reference
 ---
 
-The desktop app in `app/desktop/` is a Wails application with a Svelte frontend. Its production build shows the sign-in screen. The shell can be previewed in development with `?screen=shell`; it uses sample data. Device pairing and persisted credentials are not implemented in this client, even though the [controls gateway](/microservices/controls-gateway/) has a server-side connection contract.
+The desktop app in `app/desktop/` is a Wails application with a Svelte frontend. Its production build shows the sign-in screen. The shell can be previewed in development with `?screen=shell`; it uses sample data. Device pairing and persisted credentials are not implemented in this client, and the [controls gateway](/microservices/controls-gateway/) currently leaves its desktop WebSocket route unmounted.
 
 ## Responsibilities
 

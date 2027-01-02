@@ -35,7 +35,7 @@ defmodule Ingress.BroadcasterCache do
     )
   end
 
-  @spec lane(String.t(), GenServer.server()) :: :premium | :standard | :drop
+  @spec lane(String.t(), GenServer.server()) :: Ingress.Config.admission()
   def lane(broadcaster_id, server \\ __MODULE__) do
     loader = :persistent_term.get({__MODULE__, server})
 
@@ -60,7 +60,10 @@ defmodule Ingress.BroadcasterCache do
         loaded
 
       {:error, reason} = failed ->
-        Logger.warning("broadcaster status lookup failed for #{id}: #{inspect(reason)}")
+        Logger.warning(
+          "broadcaster status lookup failed: #{Platform.LogFormatter.reason(reason)}"
+        )
+
         Ingress.Metrics.count("Cache/LoadErrors")
         failed
     end

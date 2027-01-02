@@ -23,7 +23,7 @@
 
 <button class="start" class:touch bind:this={el} type="button" aria-label={t('flows.board.addTrigger')} title={t('flows.board.addTrigger')} style:transform="translate({x}px, {y}px)" style:width="{START_W}px" style:height="{START_H}px" onclick={(e) => onadd?.(e.detail === 0)}>
   <Icon name="play" size={12} />
-  <span>{t('flows.board.start')}</span>
+  <span class="copy bb-fit-box"><bb-fit>{t('flows.board.start')}</bb-fit></span>
   <span class="plus"><Icon name="plus" size={12} /></span>
 </button>
 
@@ -38,7 +38,7 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
-    padding: 0;
+    padding: 0 10px;
     border: 0;
     border-radius: var(--bb-radius-pill);
     corner-shape: round;
@@ -51,6 +51,7 @@
     cursor: pointer;
     user-select: none;
   }
+  .copy { min-width: 0; }
   .plus {
     display: flex;
     color: rgba(var(--bb-white-rgb), 0.5);

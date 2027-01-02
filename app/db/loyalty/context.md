@@ -19,7 +19,7 @@ RPC reads and synchronous balance/counter management.
 | `user_id` | Channel owner (Twitch broadcaster), except reserved counter namespace 0. |
 | `viewer_id` | Twitch chatter; registration as a bot account is not required. |
 | Balance / standing | Spendable `points` plus lifetime `watch_seconds` for one channel/viewer. |
-| Earned delta | Legacy loss-tolerant summed additions received via `data.loyalty.earned`. |
+| Earned delta | Point and watch-second additions received on `data.loyalty.earned` and its ordered partitions. |
 | Watch award | Durable window posting delivered from the Valkey watchtime outbox. |
 | Account instance | Users' creation timestamp (`AccountCreatedAt`), separating recreation from stale work. |
 | Fence | SQL lifecycle state preventing retired-account events from restoring rows. |
@@ -27,7 +27,7 @@ RPC reads and synchronous balance/counter management.
 | Counter entry | Bucket value addressed by owner/name/command/viewer. |
 | Scope | `bot`, `channel`, `viewer`, `command`, or `viewer_command`; shared constants are authoritative. |
 | `BatchID` | Stable counter-delivery identity, reused on retry. |
-| Offset | `last_seq` per counter subject in `loyalty_counter_offsets`, advanced in the same transaction as the counter writes. |
+| Offset | `last_seq` per counter or earned subject in `loyalty_counter_offsets`, advanced in the same transaction as the writes. |
 | Trial promotion | One-time carry of observed decoded/answered totals into registered channel counters. |
 | Wager | Atomic settlement adding/removing a stake according to a caller-supplied outcome. |
 
@@ -35,10 +35,13 @@ RPC reads and synchronous balance/counter management.
 
 | File | Role |
 | --- | --- |
-| [main.go](main.go) | Earned and lifecycle consumers, the ordered counter lane, Valkey watchtime consumer and drain order. |
-| [repository/loyalty.go](repository/loyalty.go) | Earned and counter aggregation and receipt maintenance. |
+| [main.go](main.go) | Lifecycle consumers, the ordered counter and earned lane, Valkey watchtime consumer and drain order. |
+| [repository/loyalty.go](repository/loyalty.go) | Shared earned and counter aggregation helpers and receipt maintenance. |
+| [repository/earned_ordered.go](repository/earned_ordered.go), [earned_persist.go](repository/earned_persist.go) | `ApplyEarnings`: ordered earned batches, account fences and standings writes. |
+| [repository/counter_import.go](repository/counter_import.go) | `counter.import`: preview and insert-if-absent of viewer counter values. |
 | [repository/queries.go](repository/queries.go) | Balance read/set/add/top and counter management/read APIs. |
 | [repository/balance_credit.go](repository/balance_credit.go) | `balance.credit` and `balance.debit`: keyed mutations and replay receipts under the account fence. |
+| [repository/counter_entries_page.go](repository/counter_entries_page.go) | `counter.entries`: one page of buckets by value, with the total and a viewer or command search. |
 | [repository/transfer.go](repository/transfer.go) | Transactional guarded debit and recipient credit/create. |
 | [repository/balance_adjust.go](repository/balance_adjust.go), [wager.go](repository/wager.go) | Resolved-viewer balance adjustment and atomic wager settlement. |
 | [repository/balance_reset.go](repository/balance_reset.go) | `balance.reset`: one bulk UPDATE zeroing a channel's points, watch seconds kept. |
@@ -48,6 +51,7 @@ RPC reads and synchronous balance/counter management.
 | [repository/counter_persist.go](repository/counter_persist.go) | Trial redirect and recheck, deterministic lock order, retry wrapper. |
 | [repository/counter_transaction.go](repository/counter_transaction.go) | Counter transaction: fence locks, offset lock, effects, offset advance. |
 | [repository/counter_retention.go](repository/counter_retention.go) | Bounded balance-credit and freeze receipt pruning on `MaintainReceipts`. |
+| [repository/stream_sessions.go](repository/stream_sessions.go) | `stream.record` and `stream.list`: one row per stream with bot-measured totals, kept until the account is deleted. Listing returns the newest 200. |
 | [repository/counter_fences.go](repository/counter_fences.go), [counter_rows.go](repository/counter_rows.go) | Ent owner fence locks and counter and bucket reads, inserts and bulk upserts in chunks of 500 rows. |
 | [repository/watchtime.go](repository/watchtime.go), [watchtime_commit.go](repository/watchtime_commit.go) | Ent operation and viewer receipts, per-chunk award commits and account deletion/recreation. |
 | [repository/watchtime_retention.go](repository/watchtime_retention.go) | Monotonic retirement barrier and bounded replay-history pruning. |
@@ -67,8 +71,16 @@ Generated Ent code is not the schema source.
 - `balance.credit` and `balance.debit` require a caller-prefixed key and account
   instance. Debit requires sufficient available points and records the outcome
   for replays, including refusals for missing balances or insufficient points.
-- Grouped earned events accumulate in memory and bulk-add standings. Reads hit
-  Ent directly; a just-accepted legacy delta may not yet appear in an RPC read.
+- Earned events arrive on the same ordered consumer as counters: the legacy subject
+  `data.loyalty.earned` plus the partitions from `data.EarnedSubject`.
+  `ApplyEarnings` writes the standings and advances the subject's offset in one
+  transaction, then the batch is acknowledged. Deleted or replaced account
+  instances are skipped under the account fence. RPC reads hit Ent directly, so a
+  published delta appears once its batch commits.
+- `counter.import` previews or applies imported `viewer` and `viewer_command`
+  values. It inserts missing buckets and returns existing values without
+  overwriting them. The dashboard requires
+  `session.HasOwnerAccess`, which excludes delegates.
 - Counters arrive on ordered lanes (`bus.ConsumeOrdered`): the legacy subject
   `data.loyalty.counters` plus eight partitions `data.loyalty.counters.<user_id % 8>`
   (`data.CounterSubject`). A pinned consumer group hands one pod each partition, one
@@ -101,26 +113,32 @@ Generated Ent code is not the schema source.
   operation row with the payload hash; every chunk checks it under the account
   fence, and the last chunk marks it complete. Viewer receipts make retries of
   partially committed awards idempotent; errors leave delivery pending.
-- Loyalty watch-award consumers and watch-history pruning must not overlap
-  versions that write incomplete operations with older versions that treat every
-  operation row as complete. Stop and drain every old loyalty replica, including
-  in-flight watch-award handlers and pruning, before starting any new replica;
-  keep unpaid outbox deliveries pending for the new consumers. A rolling update
-  with old and new loyalty replicas active together is unsafe. The older code
-  can acknowledge a matching incomplete operation without paying its remaining
-  viewers and can prune its operation and viewer receipts. Hiding progress in a
-  separate table cannot fix the older closed-window path, which acknowledges
-  without checking for unpaid chunks. Before rollback, finish every incomplete
-  operation with the new version, then stop and drain every new replica before
-  starting any old replica.
+- Rolling updates require both versions to recognize incomplete watch awards
+  and preserve their viewer receipts during pruning. A pre-chunking consumer can
+  acknowledge an incomplete award before all viewers have been paid. When
+  crossing that format boundary, stop and drain all handlers and pruning before
+  starting the replacement version. Keep unpaid deliveries pending in the outbox.
+  Before rolling back across the boundary, finish every incomplete operation
+  with the chunk-aware version.
+- Sesame calls `stream.record` after it accepts a live-state change. The start row
+  keeps the channel counter values of that moment and the end row stores the
+  difference. Rows live as long as the account, so never add viewer identity or
+  data read from Twitch (title, category, viewer count) to this table.
+- An end closes the newest open stream. Twitch can deliver a restarted stream's old
+  end after the new start, so an end within three minutes of the newest start closes
+  the stream before it when that one is still open and started at most 48 hours and
+  three minutes earlier (the longest broadcast plus the same delay). An end never
+  reopens or extends a finished stream.
+- Redemption counters cover rewards that Bagel runs. Sesame counts each one once
+  when it arrives, so a redemption refunded later stays in the total.
 - User change/delete events restore or retire account instances using source
   timestamps. Watchtime health and the grouped event lane are readiness checks.
 
 ## Invariants and pitfalls
 
-- Keep the three durability paths distinct: legacy earned accumulation is
-  loss-tolerant, counters acknowledge committed SQL and dedup by stream offset,
-  watch awards use durable SQL posting and lifecycle fences.
+- Keep the two durability paths distinct: earned and counter batches acknowledge
+  committed SQL and dedup by stream offset, while watch awards use durable SQL
+  posting from the Valkey outbox with lifecycle fences.
 - Spend/transfer guards require `points >= amount` in the actual debit statement.
   Transfer credits only in the same transaction. A resolved TargetViewerID allows
   creating the recipient's first balance; legacy login-only calls need an existing

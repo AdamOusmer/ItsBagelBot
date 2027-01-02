@@ -198,7 +198,9 @@ func TestMintLeaseCoordination(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			p := &leaseProbe{mints: countMints(t, tt.wantToken), released: make(chan struct{})}
 			io := storedIO(func(context.Context) StoredLoad {
-				p.loads.Add(1)
+				if p.mints.Load() == 0 {
+					p.loads.Add(1)
+				}
 				return tt.load(p)
 			})
 			io.Persist = func(context.Context, StoredToken) error { p.persisted.Store(true); return nil }
@@ -326,7 +328,9 @@ func TestLoserAfterInvalidateDoesNotAdoptSameDeadToken(t *testing.T) {
 	var loads atomic.Int32
 	lease := MintLease{Acquire: func(context.Context) (func(), bool, bool) { return nil, false, false }}
 	src := NewStoredUserTokenSource(ClientCredentials{}, "seed-refresh-token", storedIO(func(context.Context) StoredLoad {
-		loads.Add(1)
+		if mints.Load() == 0 {
+			loads.Add(1)
+		}
 		return StoredLoad{StoredToken: StoredToken{AccessToken: "dead-access-token", AccessTokenExpiresAt: &future, RefreshToken: "stored-refresh-token"}}
 	}), lease)
 

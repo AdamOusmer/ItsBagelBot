@@ -13363,21 +13363,24 @@ func (m *TebexAgreementMutation) ResetEdge(name string) error {
 // TebexWebhookEventsMutation represents an operation that mutates the TebexWebhookEvents nodes in the graph.
 type TebexWebhookEventsMutation struct {
 	config
-	op             Op
-	typ            string
-	id             *string
-	event_type     *string
-	status         *tebexwebhookevents.Status
-	transaction_id *string
-	user_id        *uint64
-	adduser_id     *int64
-	error          *string
-	created_at     *time.Time
-	updated_at     *time.Time
-	clearedFields  map[string]struct{}
-	done           bool
-	oldValue       func(context.Context) (*TebexWebhookEvents, error)
-	predicates     []predicate.TebexWebhookEvents
+	op                  Op
+	typ                 string
+	id                  *string
+	event_type          *string
+	status              *tebexwebhookevents.Status
+	transaction_id      *string
+	user_id             *uint64
+	adduser_id          *int64
+	covers_until        *time.Time
+	recurring_reference *string
+	occurred_at         *time.Time
+	error               *string
+	created_at          *time.Time
+	updated_at          *time.Time
+	clearedFields       map[string]struct{}
+	done                bool
+	oldValue            func(context.Context) (*TebexWebhookEvents, error)
+	predicates          []predicate.TebexWebhookEvents
 }
 
 var _ ent.Mutation = (*TebexWebhookEventsMutation)(nil)
@@ -13675,6 +13678,153 @@ func (m *TebexWebhookEventsMutation) ResetUserID() {
 	delete(m.clearedFields, tebexwebhookevents.FieldUserID)
 }
 
+// SetCoversUntil sets the "covers_until" field.
+func (m *TebexWebhookEventsMutation) SetCoversUntil(t time.Time) {
+	m.covers_until = &t
+}
+
+// CoversUntil returns the value of the "covers_until" field in the mutation.
+func (m *TebexWebhookEventsMutation) CoversUntil() (r time.Time, exists bool) {
+	v := m.covers_until
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCoversUntil returns the old "covers_until" field's value of the TebexWebhookEvents entity.
+// If the TebexWebhookEvents object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TebexWebhookEventsMutation) OldCoversUntil(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCoversUntil is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCoversUntil requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCoversUntil: %w", err)
+	}
+	return oldValue.CoversUntil, nil
+}
+
+// ClearCoversUntil clears the value of the "covers_until" field.
+func (m *TebexWebhookEventsMutation) ClearCoversUntil() {
+	m.covers_until = nil
+	m.clearedFields[tebexwebhookevents.FieldCoversUntil] = struct{}{}
+}
+
+// CoversUntilCleared returns if the "covers_until" field was cleared in this mutation.
+func (m *TebexWebhookEventsMutation) CoversUntilCleared() bool {
+	_, ok := m.clearedFields[tebexwebhookevents.FieldCoversUntil]
+	return ok
+}
+
+// ResetCoversUntil resets all changes to the "covers_until" field.
+func (m *TebexWebhookEventsMutation) ResetCoversUntil() {
+	m.covers_until = nil
+	delete(m.clearedFields, tebexwebhookevents.FieldCoversUntil)
+}
+
+// SetRecurringReference sets the "recurring_reference" field.
+func (m *TebexWebhookEventsMutation) SetRecurringReference(s string) {
+	m.recurring_reference = &s
+}
+
+// RecurringReference returns the value of the "recurring_reference" field in the mutation.
+func (m *TebexWebhookEventsMutation) RecurringReference() (r string, exists bool) {
+	v := m.recurring_reference
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRecurringReference returns the old "recurring_reference" field's value of the TebexWebhookEvents entity.
+// If the TebexWebhookEvents object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TebexWebhookEventsMutation) OldRecurringReference(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRecurringReference is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRecurringReference requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRecurringReference: %w", err)
+	}
+	return oldValue.RecurringReference, nil
+}
+
+// ClearRecurringReference clears the value of the "recurring_reference" field.
+func (m *TebexWebhookEventsMutation) ClearRecurringReference() {
+	m.recurring_reference = nil
+	m.clearedFields[tebexwebhookevents.FieldRecurringReference] = struct{}{}
+}
+
+// RecurringReferenceCleared returns if the "recurring_reference" field was cleared in this mutation.
+func (m *TebexWebhookEventsMutation) RecurringReferenceCleared() bool {
+	_, ok := m.clearedFields[tebexwebhookevents.FieldRecurringReference]
+	return ok
+}
+
+// ResetRecurringReference resets all changes to the "recurring_reference" field.
+func (m *TebexWebhookEventsMutation) ResetRecurringReference() {
+	m.recurring_reference = nil
+	delete(m.clearedFields, tebexwebhookevents.FieldRecurringReference)
+}
+
+// SetOccurredAt sets the "occurred_at" field.
+func (m *TebexWebhookEventsMutation) SetOccurredAt(t time.Time) {
+	m.occurred_at = &t
+}
+
+// OccurredAt returns the value of the "occurred_at" field in the mutation.
+func (m *TebexWebhookEventsMutation) OccurredAt() (r time.Time, exists bool) {
+	v := m.occurred_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOccurredAt returns the old "occurred_at" field's value of the TebexWebhookEvents entity.
+// If the TebexWebhookEvents object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TebexWebhookEventsMutation) OldOccurredAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOccurredAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOccurredAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOccurredAt: %w", err)
+	}
+	return oldValue.OccurredAt, nil
+}
+
+// ClearOccurredAt clears the value of the "occurred_at" field.
+func (m *TebexWebhookEventsMutation) ClearOccurredAt() {
+	m.occurred_at = nil
+	m.clearedFields[tebexwebhookevents.FieldOccurredAt] = struct{}{}
+}
+
+// OccurredAtCleared returns if the "occurred_at" field was cleared in this mutation.
+func (m *TebexWebhookEventsMutation) OccurredAtCleared() bool {
+	_, ok := m.clearedFields[tebexwebhookevents.FieldOccurredAt]
+	return ok
+}
+
+// ResetOccurredAt resets all changes to the "occurred_at" field.
+func (m *TebexWebhookEventsMutation) ResetOccurredAt() {
+	m.occurred_at = nil
+	delete(m.clearedFields, tebexwebhookevents.FieldOccurredAt)
+}
+
 // SetError sets the "error" field.
 func (m *TebexWebhookEventsMutation) SetError(s string) {
 	m.error = &s
@@ -13830,7 +13980,7 @@ func (m *TebexWebhookEventsMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *TebexWebhookEventsMutation) Fields() []string {
-	fields := make([]string, 0, 7)
+	fields := make([]string, 0, 10)
 	if m.event_type != nil {
 		fields = append(fields, tebexwebhookevents.FieldEventType)
 	}
@@ -13842,6 +13992,15 @@ func (m *TebexWebhookEventsMutation) Fields() []string {
 	}
 	if m.user_id != nil {
 		fields = append(fields, tebexwebhookevents.FieldUserID)
+	}
+	if m.covers_until != nil {
+		fields = append(fields, tebexwebhookevents.FieldCoversUntil)
+	}
+	if m.recurring_reference != nil {
+		fields = append(fields, tebexwebhookevents.FieldRecurringReference)
+	}
+	if m.occurred_at != nil {
+		fields = append(fields, tebexwebhookevents.FieldOccurredAt)
 	}
 	if m.error != nil {
 		fields = append(fields, tebexwebhookevents.FieldError)
@@ -13868,6 +14027,12 @@ func (m *TebexWebhookEventsMutation) Field(name string) (ent.Value, bool) {
 		return m.TransactionID()
 	case tebexwebhookevents.FieldUserID:
 		return m.UserID()
+	case tebexwebhookevents.FieldCoversUntil:
+		return m.CoversUntil()
+	case tebexwebhookevents.FieldRecurringReference:
+		return m.RecurringReference()
+	case tebexwebhookevents.FieldOccurredAt:
+		return m.OccurredAt()
 	case tebexwebhookevents.FieldError:
 		return m.Error()
 	case tebexwebhookevents.FieldCreatedAt:
@@ -13891,6 +14056,12 @@ func (m *TebexWebhookEventsMutation) OldField(ctx context.Context, name string) 
 		return m.OldTransactionID(ctx)
 	case tebexwebhookevents.FieldUserID:
 		return m.OldUserID(ctx)
+	case tebexwebhookevents.FieldCoversUntil:
+		return m.OldCoversUntil(ctx)
+	case tebexwebhookevents.FieldRecurringReference:
+		return m.OldRecurringReference(ctx)
+	case tebexwebhookevents.FieldOccurredAt:
+		return m.OldOccurredAt(ctx)
 	case tebexwebhookevents.FieldError:
 		return m.OldError(ctx)
 	case tebexwebhookevents.FieldCreatedAt:
@@ -13933,6 +14104,27 @@ func (m *TebexWebhookEventsMutation) SetField(name string, value ent.Value) erro
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetUserID(v)
+		return nil
+	case tebexwebhookevents.FieldCoversUntil:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCoversUntil(v)
+		return nil
+	case tebexwebhookevents.FieldRecurringReference:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRecurringReference(v)
+		return nil
+	case tebexwebhookevents.FieldOccurredAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOccurredAt(v)
 		return nil
 	case tebexwebhookevents.FieldError:
 		v, ok := value.(string)
@@ -14006,6 +14198,15 @@ func (m *TebexWebhookEventsMutation) ClearedFields() []string {
 	if m.FieldCleared(tebexwebhookevents.FieldUserID) {
 		fields = append(fields, tebexwebhookevents.FieldUserID)
 	}
+	if m.FieldCleared(tebexwebhookevents.FieldCoversUntil) {
+		fields = append(fields, tebexwebhookevents.FieldCoversUntil)
+	}
+	if m.FieldCleared(tebexwebhookevents.FieldRecurringReference) {
+		fields = append(fields, tebexwebhookevents.FieldRecurringReference)
+	}
+	if m.FieldCleared(tebexwebhookevents.FieldOccurredAt) {
+		fields = append(fields, tebexwebhookevents.FieldOccurredAt)
+	}
 	if m.FieldCleared(tebexwebhookevents.FieldError) {
 		fields = append(fields, tebexwebhookevents.FieldError)
 	}
@@ -14029,6 +14230,15 @@ func (m *TebexWebhookEventsMutation) ClearField(name string) error {
 	case tebexwebhookevents.FieldUserID:
 		m.ClearUserID()
 		return nil
+	case tebexwebhookevents.FieldCoversUntil:
+		m.ClearCoversUntil()
+		return nil
+	case tebexwebhookevents.FieldRecurringReference:
+		m.ClearRecurringReference()
+		return nil
+	case tebexwebhookevents.FieldOccurredAt:
+		m.ClearOccurredAt()
+		return nil
 	case tebexwebhookevents.FieldError:
 		m.ClearError()
 		return nil
@@ -14051,6 +14261,15 @@ func (m *TebexWebhookEventsMutation) ResetField(name string) error {
 		return nil
 	case tebexwebhookevents.FieldUserID:
 		m.ResetUserID()
+		return nil
+	case tebexwebhookevents.FieldCoversUntil:
+		m.ResetCoversUntil()
+		return nil
+	case tebexwebhookevents.FieldRecurringReference:
+		m.ResetRecurringReference()
+		return nil
+	case tebexwebhookevents.FieldOccurredAt:
+		m.ResetOccurredAt()
 		return nil
 	case tebexwebhookevents.FieldError:
 		m.ResetError()

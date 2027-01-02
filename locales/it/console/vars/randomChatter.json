@@ -1,0 +1,5 @@
+{
+  "name": "Un utente casuale in chat",
+  "hint": "uno di loro, scelto a caso (mai tu, mai il bot)",
+  "desc": "Il nome di una persona che ha scritto di recente, scelto a caso. Mai tu e mai il bot. Due nella stessa risposta sono due estrazioni separate, e un canale silenzioso restituisce vuoto."
+}

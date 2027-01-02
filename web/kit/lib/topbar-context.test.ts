@@ -2,7 +2,7 @@
 // Proprietary. No license granted. See LICENSE.md.
 
 import { describe, expect, test } from 'bun:test';
-import { staticText } from './i18n/static';
+import { STATIC_LOCALES, staticText } from './i18n/static';
 import { buildConsoleContext, consoleAccountRole, type ConsoleContextInput, type ConsoleRoleInput } from './topbar-context';
 
 function t(key: string, params?: Record<string, string | number>): string {
@@ -16,14 +16,27 @@ describe('buildConsoleContext', () => {
     expect(buildConsoleContext(t, { login: 'mavey_tv' })).toBeUndefined();
   });
 
+  test.each(STATIC_LOCALES)('keeps the shared board and the acting account distinct in %s', (locale) => {
+    const translate: typeof t = (key, params) => staticText(locale, key).replace(/\{(\w+)\}/g, (_, k) => String(params?.[k] ?? ''));
+    const context = buildConsoleContext(translate, {
+      login: 'alex_mod', delegateLogin: 'mavey_tv', impersonatorLogin: 'staff', sectionLabels: ['Commands'],
+    })!;
+    expect(context.subjectPre + context.subject! + context.subjectPost).toBe(translate('banner.sharedOwner', { owner: 'mavey_tv' }));
+    expect(context.actingLabel).toContain('alex_mod');
+    expect(context.statusText).toContain('staff');
+    expect(new Set(context.actions.map(item => item.label)).size).toBe(2);
+  });
+
   test.each([
     [
       'shared access builds a warm context with a leave link',
-      { delegateLogin: 'mavey_tv', sectionLabels: ['Commands', 'Timers', 'Quotes'] } satisfies ConsoleContextInput,
+      { login: 'alex_mod', delegateLogin: 'mavey_tv', sectionLabels: ['Commands', 'Timers', 'Quotes'] } satisfies ConsoleContextInput,
       {
         tone: 'warm',
         subject: 'mavey_tv',
         subjectPost: "'s dashboard",
+        sharedLabel: 'Shared access',
+        signedInLabel: 'Signed in as alex_mod',
         scopesTitle: 'Commands, Timers, Quotes',
         actions: [{ label: 'Leave shared', compactLabel: 'Exit', href: '/delegate/exit' }],
       },
@@ -34,7 +47,9 @@ describe('buildConsoleContext', () => {
       {
         tone: 'danger',
         subject: 'mavey_tv',
-        subjectPost: ' (admin itsmavey)',
+        subjectPost: "'s dashboard",
+        actingLabel: 'Impersonating mavey_tv',
+        statusText: 'Viewing as mavey_tv (admin itsmavey)',
         actions: [{ label: 'End view', compactLabel: 'Exit', formAction: '/auth/logout' }],
       },
     ],
@@ -49,6 +64,8 @@ describe('buildConsoleContext', () => {
       {
         tone: 'danger',
         subject: 'mavey_tv',
+        sharedLabel: 'Shared access',
+        actingLabel: 'Impersonating alex_mod',
         actions: [
           { label: 'Leave shared', compactLabel: 'Exit', href: '/delegate/exit', subtle: true },
           { label: 'End view', compactLabel: 'Exit', formAction: '/auth/logout' },

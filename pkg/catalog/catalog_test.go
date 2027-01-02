@@ -17,8 +17,8 @@ import (
 var modIDs = []string{
 	catalog.ModChannelpoints, catalog.ModTimers, catalog.ModAutomations, catalog.ModLoyalty, catalog.ModCounters,
 	catalog.ModGamble, catalog.ModDuel, catalog.ModTriggers, catalog.ModTime, catalog.ModEmoteplay,
-	catalog.ModPersonality, catalog.ModAutomod, catalog.ModShoutout, catalog.ModAlerts, catalog.ModUrchin,
-	catalog.ModMcsr, catalog.ModFortnite, catalog.ModCodm, catalog.ModClashroyale, catalog.ModValorant,
+	catalog.ModPersonality, catalog.ModShoutout, catalog.ModAlerts, catalog.ModUrchin,
+	catalog.ModMcsr, catalog.ModFortnite, catalog.ModClashroyale, catalog.ModValorant,
 	catalog.ModQueue, catalog.ModRaffle, catalog.ModQuotes, catalog.ModGovee, catalog.ModGiveaway,
 	catalog.ModSongqueue, catalog.ModStream, catalog.ModCmd,
 }
@@ -85,6 +85,7 @@ var policyRows = []policyRow{
 		return [2]bool{d.Toggleable(), d.DefaultEnabled}
 	}), [2]bool{false, true}},
 	{"stream management delegates to commands", "stream", field(catalog.ModuleDef.Delegates), []string{"commands"}},
+	{"recipes are the owner's page", "automations", field(catalog.ModuleDef.Delegates), []string(nil)},
 	{"stream management ships the Nightbot command set", "stream", field(triggersOf), []string{"!title", "!game", "!tags", "!commercial", "!marker"}},
 	{"title ships at lead_mod with its alias", "stream", field(func(d catalog.ModuleDef) []any {
 		return []any{d.Commands[0].Perm, d.Commands[0].Aliases}
@@ -104,37 +105,12 @@ var policyRows = []policyRow{
 	{"personality owns !bagels and !bagelboard with aliases", "personality", field(func(d catalog.ModuleDef) [][]string {
 		return [][]string{append([]string{d.Commands[0].Trigger}, d.Commands[0].Aliases...), append([]string{d.Commands[1].Trigger}, d.Commands[1].Aliases...)}
 	}), [][]string{{"!bagels", "!fed", "!bagelcount"}, {"!bagelboard", "!feedboard", "!bagellb"}}},
-	{"CODM is a Stats profile module", "codm", field(func(d catalog.ModuleDef) []any {
-		return []any{d.Label, d.Category, d.DefaultEnabled}
-	}), []any{"CODM Profile", "Stats", false}},
-	{"CODM profile reply is namespaced", "codm", field(func(d catalog.ModuleDef) []any {
-		r := d.Replies[0]
-		return []any{r.Key, r.Label, r.Command, r.Event, r.EnableKey, r.MessageKey, r.PreviewArgs, r.DefaultMessage}
-	}), []any{"profile", "!codm", "codm", "!codm [UID/exact nickname]", "profileEnabled", "profileMessage", "iFerg",
-		"{codm:player} · level {codm:level} · MP {codm:rank} · {codm:rating} rating · {codm:country}"}},
-	{"CODM tokens", "codm", field(func(d catalog.ModuleDef) []catalog.ReplyToken {
-		out := slices.Clone(d.Replies[0].Tokens)
-		for i := range out {
-			out[i].HintKey = ""
-		}
-		return out
-	}), []catalog.ReplyToken{
-		{Name: "codm:player", Sample: "iFerg"}, {Name: "codm:level", Sample: "414"}, {Name: "codm:rank", Sample: "Master I"},
-		{Name: "codm:rankclass", Sample: "21"}, {Name: "codm:rating", Sample: "4590"}, {Name: "codm:country", Sample: "US"},
-		{Name: "codm:shortid", Sample: "IFERG"},
-	}},
-	{"CODM settings are the account and linkedOnly fields", "codm", field(func(d catalog.ModuleDef) []string {
-		return []string{d.Settings[0].Key, d.Settings[0].Help, d.Settings[1].Key}
-	}), []string{"account", "Default profile for the command. If blank, enter a CODM UID or exact nickname after !codm.", "linkedOnly"}},
 	{"govee shares Gear with Song Requests", "govee", field(func(d catalog.ModuleDef) string { return d.Category }), "Gear"},
 	{"songqueue is a bespoke href Gear module", "songqueue", field(func(d catalog.ModuleDef) []string {
 		return []string{d.Category, d.Href}
 	}), []string{"Gear", "/songqueue"}},
 	{"songqueue lists its commands", "songqueue", field(triggersOf), []string{"!sr", "!remove", "!skip", "!clear", "!srlist", "!current"}},
 	{"songqueue opens for modules and channel-points delegates", "songqueue", field(catalog.ModuleDef.Delegates), []string{"modules", "channelpoints"}},
-	{"AutoMod stays a visible Moderation row", "automod", field(func(d catalog.ModuleDef) []any {
-		return []any{d.Hidden, d.Category}
-	}), []any{false, "Moderation"}},
 	{"loyalty owns the /loyalty page", "loyalty", field(func(d catalog.ModuleDef) string { return d.Href }), "/loyalty"},
 }
 
@@ -184,10 +160,10 @@ func TestChildrenAndBetaModuleAt(t *testing.T) {
 		children = append(children, def.ID)
 	}
 	assert.ElementsMatch(t, []string{"gamble", "duel", "raffle"}, children)
-	def, ok := catalog.BetaModuleAt("/automations/anything")
-	if ok {
-		assert.True(t, def.Beta)
-	}
+	def, ok := catalog.BetaModuleAt("/flows/new")
+	assert.True(t, ok)
+	assert.Equal(t, catalog.ModAutomations, def.ID)
+	assert.False(t, def.Indexable())
 	_, ok = catalog.BetaModuleAt("/no-such-page")
 	assert.False(t, ok)
 }

@@ -8,14 +8,15 @@ interface Props {
     block?: boolean;
     wrap?: boolean;
     maxHeight?: string;
+    lines?: number;
     tone?: CodeTone;
     class?: string;
 }
 
-const { block = false, wrap = false, maxHeight, tone, class: className = '', ...rest } = Astro.props;
+const { block = false, wrap = false, maxHeight, lines, tone, class: className = '', ...rest } = Astro.props;
 const classes = ['bb-code', tone && `bb-code--${tone}`, className].filter(Boolean).join(' ');
-const blockClasses = wrap ? 'bb-code-block bb-code-block--wrap' : 'bb-code-block';
-const blockStyle = maxHeight ? `max-height:${maxHeight}` : undefined;
+const blockClasses = ['bb-code-block', wrap && 'bb-code-block--wrap', lines && 'bb-code-block--lines'].filter(Boolean).join(' ');
+const blockStyle = [maxHeight && `max-height:${maxHeight}`, lines && `--code-lines:${lines}`].filter(Boolean).join(';') || undefined;
 ---
 
 {block ? (<pre class={blockClasses} style={blockStyle} {...rest}><code class={classes}><slot /></code></pre>) : (<code class={classes} {...rest}><slot /></code>)}

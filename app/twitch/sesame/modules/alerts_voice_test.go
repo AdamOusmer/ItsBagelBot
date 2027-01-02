@@ -24,8 +24,13 @@ import (
 
 type capturedVoice struct {
 	enabled bool
+	listErr error
 	checks  int
 	jobs    []voiceplan.AlertJob
+}
+
+func (v *capturedVoice) BlockedViewers(context.Context, string) ([]string, error) {
+	return nil, v.listErr
 }
 
 func (v *capturedVoice) Enabled(context.Context, string) (bool, error) {
@@ -51,10 +56,9 @@ type alertVoiceCase struct {
 	chatOff    bool
 	trial      bool
 	missingID  bool
+	listErr    error
 	wantSkip   speechSkipReason
 	offline    bool
-	blocked    string
-	automodOff bool
 	wantChat   bool
 	wantChecks int
 	wantSpeech speechExpectation
@@ -85,17 +89,14 @@ func TestProcessAlertVoiceOutputs(t *testing.T) {
 		{name: "cheer strips cheermotes and skips bits amount", event: eventInput{"channel.cheer", cheerWithViewerText, `{"__rev":10,"cheerTtsVoice":"Zephyr","cheerTtsStyle":"calm"}`},
 			wantChat: true, wantChecks: 1, wantSpeech: speechExpectation{"Cool laugh Viewer said: whispers {user}!", "calm, gentle, relaxed", "Zephyr"}},
 		{name: "cheer with only cheermotes skips speech without checking allowance", wantSkip: speechEmpty, event: eventInput{"channel.cheer", cheerOnlyBits, ""}, wantChat: true},
-		{name: "blocked cheer message drops speech completely", wantSkip: speechBlocked, blocked: `{"block_terms":"whispers"}`, event: eventInput{"channel.cheer", cheerWithViewerText, ""}, wantChat: true},
-		{name: "blocked resub message drops speech completely", wantSkip: speechBlocked, blocked: `{"block_terms":"months"}`, event: eventInput{"channel.subscription.message", resubJSON, ""}, wantChat: true},
 		{name: "control characters in username and message", event: eventInput{
 			"channel.cheer", `{"user_name":"Cool\u0001Viewer","broadcaster_user_id":"2","bits":100,"message":"Great\tstream!"}`, "",
 		}, wantChat: true, wantChecks: 1, wantSpeech: speechExpectation{"CoolViewer said: Great stream!", "playful, light, amused", ""}},
-		{name: "blocked viewer name drops speech completely", wantSkip: speechBlocked, blocked: `{"block_terms":"coolviewer"}`, event: eventInput{"channel.subscription.message", resubJSON, ""}, wantChat: true},
-		{name: "floor applies with automod disabled", wantSkip: speechBlocked, automodOff: true, wantChat: true,
+		{name: "blocked viewer name drops speech completely", wantSkip: speechBlocked, wantChat: true,
+			event: eventInput{"channel.cheer", `{"user_name":"kys","broadcaster_user_id":"2","bits":100,"message":"hello"}`, ""}},
+		{name: "floor applies", wantSkip: speechBlocked, wantChat: true,
 			event: eventInput{"channel.cheer", `{"user_name":"Viewer","broadcaster_user_id":"2","bits":100,"message":"kys"}`, ""}},
-		{name: "allow term cannot unblock the floor", wantSkip: speechBlocked, blocked: `{"allow_terms":"kys"}`, wantChat: true,
-			event: eventInput{"channel.cheer", `{"user_name":"Viewer","broadcaster_user_id":"2","bits":100,"message":"kys"}`, ""}},
-		{name: "banter passes the floor", automodOff: true, wantChat: true, wantChecks: 1,
+		{name: "banter passes the floor", wantChat: true, wantChecks: 1,
 			event:      eventInput{"channel.cheer", `{"user_name":"Viewer","broadcaster_user_id":"2","bits":100,"message":"headshot, you are trash"}`, ""},
 			wantSpeech: speechExpectation{"Viewer said: headshot, you are trash", "playful, light, amused", ""}},
 		{name: "offline only drops speech", wantSkip: speechOffline, event: eventInput{"channel.subscription.message", resubJSON, ""}, offline: true, wantChat: true},
@@ -114,6 +115,10 @@ func TestProcessAlertVoiceOutputs(t *testing.T) {
 			wantChat: true, wantChecks: 1, wantSpeech: speechExpectation{"CoolViewer said: 7 months!", "excited, energetic, celebratory", ""}},
 		{name: "opt out is read from a disabled row", chatOff: true, wantSkip: speechToggleOff, event: eventInput{"channel.subscription.message", resubJSON, `{"subTts":"false"}`}},
 		{name: "missing identity skips speech", missingID: true, wantSkip: speechNoIdentity, event: eventInput{"channel.subscription.message", resubJSON, ""}, wantChat: true},
+		{name: "cheer keeps its chat line when blocked viewers cannot be read", listErr: context.DeadlineExceeded, wantSkip: speechUnavailable, wantChat: true,
+			event: eventInput{"channel.cheer", `{"user_id":"7","user_name":"Viewer","broadcaster_user_id":"2","bits":100,"message":"great stream"}`, ""}},
+		{name: "offline is decided before blocked viewers are read", listErr: context.DeadlineExceeded, offline: true, wantSkip: speechOffline, wantChat: true,
+			event: eventInput{"channel.subscription.message", resubJSON, ""}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, tc.run)
@@ -124,7 +129,7 @@ func (tc alertVoiceCase) run(t *testing.T) {
 	t.Helper()
 	core, logs := observer.New(zap.InfoLevel)
 	log := zap.New(core)
-	voice := &capturedVoice{enabled: !tc.masterOff}
+	voice := &capturedVoice{enabled: !tc.masterOff, listErr: tc.listErr}
 	pub := bustest.NewPublisher()
 	d := engine.Deps{
 		AlertVoice: voice, Live: &fakeLive{live: !tc.offline}, Pub: pub, Log: log,
@@ -132,7 +137,6 @@ func (tc alertVoiceCase) run(t *testing.T) {
 			user: projection.User{Locale: tc.locale},
 			modules: []projection.ModuleView{
 				{Name: "alerts", IsEnabled: !tc.chatOff, Configs: []byte(tc.event.cfg)},
-				{Name: "automod", IsEnabled: !tc.automodOff, Configs: []byte(tc.blocked)},
 			},
 		},
 	}
@@ -216,5 +220,5 @@ func alertEnvelopeMessage(t *testing.T, env lane.Envelope) *bus.Message {
 }
 
 func alertTestRegistry(d engine.Deps) *engine.Registry {
-	return engine.NewRegistry(d.Log, Alerts(d), AlertVoice(d), Automod(d))
+	return engine.NewRegistry(d.Log, Alerts(d), AlertVoice(d))
 }

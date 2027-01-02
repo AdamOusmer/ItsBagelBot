@@ -5,6 +5,7 @@ package core
 
 import (
 	"context"
+	"math"
 	"net/http"
 	"os"
 	"testing"
@@ -128,4 +129,8 @@ func TestBucketsAdmitOnlyTheirLaneBurstBeforeDenying(t *testing.T) {
 			assert.Equal(t, UpstreamError{Status: http.StatusTooManyRequests, Message: tc.wantDenial, LocalDeny: true}, *upstream)
 		})
 	}
+}
+
+func strictBucket(limit, windowSeconds float64) (burst, refillPerSecond float64) {
+	return pacedBucket(limit, windowSeconds, math.Floor(limit/2))
 }

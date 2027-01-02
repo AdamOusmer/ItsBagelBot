@@ -13,6 +13,7 @@ import (
 	"ItsBagelBot/internal/domain/event/lane"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/idempotency"
+
 	"github.com/google/uuid"
 
 	"go.uber.org/zap"
@@ -20,6 +21,7 @@ import (
 
 const (
 	effectUse           = "use"
+	effectRedeem        = "redeem"
 	EffectEarn          = "earn"
 	EffectPointsAdjust  = "padjust"
 	EffectLoyaltyFreeze = "freeze"

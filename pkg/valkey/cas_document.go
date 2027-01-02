@@ -49,8 +49,19 @@ func (d CASDocument) Read(ctx context.Context, client valkey_go.Client) (string,
 
 // Update runs change on the current raw value ("" when absent) and swaps in its result, rereading and retrying while another writer wins.
 func (d CASDocument) Update(ctx context.Context, client valkey_go.Client, change func(raw string) (string, error)) error {
+	return updateDocument(ctx, client, change, documentIO{d.Read, d.Swap})
+}
+
+type documentWriter func(context.Context, valkey_go.Client, string, string) (bool, error)
+
+type documentIO struct {
+	read  func(context.Context, valkey_go.Client) (string, error)
+	write documentWriter
+}
+
+func updateDocument(ctx context.Context, client valkey_go.Client, change func(string) (string, error), io documentIO) error {
 	for {
-		raw, err := d.Read(ctx, client)
+		raw, err := io.read(ctx, client)
 		if err != nil {
 			return err
 		}
@@ -58,7 +69,7 @@ func (d CASDocument) Update(ctx context.Context, client valkey_go.Client, change
 		if err != nil {
 			return err
 		}
-		swapped, err := d.Swap(ctx, client, raw, next)
+		swapped, err := io.write(ctx, client, raw, next)
 		if err != nil || swapped {
 			return err
 		}
@@ -100,4 +111,10 @@ func (d CASDocument) Swap(ctx context.Context, client valkey_go.Client, expected
 		return false, err
 	}
 	return n == 1, nil
+}
+
+func (d CASDocument) DeleteIfUnchanged(ctx context.Context, client valkey_go.Client, expected string) (bool, error) {
+	call := ScriptCall{Script: releaseIfOwnerCall, Key: d.Key, Args: []string{expected}}
+	deleted, err := RunScripts(ctx, client, []ScriptCall{call})[0].AsInt64()
+	return deleted == 1, err
 }

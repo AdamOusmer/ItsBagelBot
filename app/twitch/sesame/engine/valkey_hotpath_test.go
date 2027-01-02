@@ -97,7 +97,7 @@ func (f hotPathFixture) testBump(t *testing.T, test bumpCase) string {
 	key := f.prefix + test.keySuffix
 	f.cleanupKeys(t, key)
 	test.counter.Key = key
-	seeded, err := test.counter.Bump(f.ctx, f.client, test.seedDelta, func() int64 { return test.seed })
+	seeded, err := test.counter.Bump(f.ctx, f.client, test.seedDelta, func() (int64, error) { return test.seed, nil })
 	require.NoError(t, err)
 	require.EqualValues(t, test.seedValue, seeded)
 	warm, err := test.counter.Bump(f.ctx, f.client, test.warmDelta, mustNotSeed(t))
@@ -107,10 +107,10 @@ func (f hotPathFixture) testBump(t *testing.T, test bumpCase) string {
 	return key
 }
 
-func mustNotSeed(t require.TestingT) func() int64 {
-	return func() int64 {
+func mustNotSeed(t require.TestingT) func() (int64, error) {
+	return func() (int64, error) {
 		require.Fail(t, "seed must not be called once a counter is warm")
-		return 0
+		return 0, nil
 	}
 }
 
@@ -182,7 +182,7 @@ func newHotPathBenchmark(b *testing.B) hotPathBenchmark {
 
 func (f hotPathBenchmark) benchmarkLoyalty(b *testing.B) {
 	counter := pkg_valkey.SeededCounter{Key: f.counter, TTL: 60 * time.Second}
-	noSeed := func() int64 { b.Fatal("seed must not be called once a counter is warm"); return 0 }
+	noSeed := mustNotSeed(b)
 	b.ReportAllocs()
 	for b.Loop() {
 		if _, err := counter.Bump(f.ctx, f.client, 1, noSeed); err != nil {

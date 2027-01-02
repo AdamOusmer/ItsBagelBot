@@ -12,6 +12,9 @@ type Automation func(*sql.Selector)
 // ChannelFeedCounter is the predicate function for channelfeedcounter builders.
 type ChannelFeedCounter func(*sql.Selector)
 
+// CommandCursor is the predicate function for commandcursor builders.
+type CommandCursor func(*sql.Selector)
+
 // CooldownClaim is the predicate function for cooldownclaim builders.
 type CooldownClaim func(*sql.Selector)
 

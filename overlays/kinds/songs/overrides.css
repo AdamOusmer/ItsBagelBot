@@ -1,0 +1,7 @@
+#songs[data-style].has-progress-color :is(.g-fill-green, .k-fill, .s-fill) { background: var(--progress-color); }
+@media (prefers-reduced-motion: reduce) {
+  #songs[data-style] .n-widget { --n-out: 0px; --n-in: 0px; --n-tray-shift: 0px; }
+  #songs .n-art i { animation: none !important; }
+  #songs .is-scroll > .mq { animation: songs-scroll-step 8s linear infinite; }
+}
+#songs.requests-off .songs-hint { visibility: hidden; }

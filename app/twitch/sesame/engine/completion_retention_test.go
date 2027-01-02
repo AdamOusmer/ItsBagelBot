@@ -32,11 +32,12 @@ func TestReporterExpiryReleasesTicketsAndPreservesAggregates(t *testing.T) {
 }
 
 func testReporterExpiry(t *testing.T, backend string, overlap bool) {
-	b := newCompletionBroker(t, 120*time.Millisecond, 600*time.Millisecond)
+	const retention = time.Second
+	b := newCompletionBroker(t, retention, retention)
 	client := valkeytest.Spawn(t)
 	recorder := analytics.New(client, zap.NewNop(), nil, analytics.WithoutTicker())
 	t.Cleanup(recorder.Close)
-	reporter := &LoyaltyReporter{pub: b.pub, log: zap.NewNop(), earn: map[earnKey]*earnAgg{}, bumps: map[counterAgg]*bumpAgg{}}
+	reporter := &LoyaltyReporter{pub: b.pub, log: zap.NewNop()}
 	p := NewPipeline(Deps{Proj: fakeReader{}, Live: liveAlways{}, Cooldown: NoopCooldown{}, Pub: b.pub, Log: zap.NewNop(), Analytics: recorder, Stats: reporter}, NewRegistry(zap.NewNop(), silentCore()), Config{})
 	t.Cleanup(p.Close)
 	key := catalog.CounterKey(time.Now())
@@ -53,7 +54,7 @@ func testReporterExpiry(t *testing.T, backend string, overlap bool) {
 	}
 	p.Finish(expiredCompletionContext(t))
 	if overlap {
-		time.Sleep(300 * time.Millisecond)
+		time.Sleep(retention / 2)
 	} else {
 		require.Eventually(t, func() bool { return p.completions.remaining() == 0 }, 2*time.Second, time.Millisecond)
 	}
@@ -61,7 +62,8 @@ func testReporterExpiry(t *testing.T, backend string, overlap bool) {
 	live := b.receive(t)
 	require.NoError(t, p.Process(live))
 	if overlap {
-		require.Eventually(t, func() bool { return p.completions.remaining() == 1 }, time.Second, time.Millisecond)
+		require.Eventually(t, func() bool { return p.completions.remaining() == 1 }, 2*retention, time.Millisecond)
+		require.False(t, bus.DeliverySourceExpired(live.Context()))
 	}
 	b.pub.failAll.Store(false)
 	if backend == "analytics" {

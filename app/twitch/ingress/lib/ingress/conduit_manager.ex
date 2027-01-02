@@ -94,7 +94,7 @@ defmodule Ingress.ConduitManager do
         converge_with_scaler(state)
 
       {:error, reason} ->
-        Logger.error("conduit reconcile failed: #{inspect(reason)}")
+        Logger.error("conduit reconcile failed: #{Platform.LogFormatter.reason(reason)}")
         Process.send_after(self(), :reconcile, @retry_interval_ms)
         state
     end
@@ -157,7 +157,7 @@ defmodule Ingress.ConduitManager do
         {:ok, shards}
 
       {:error, reason} ->
-        Logger.warning("shard snapshot failed: #{inspect(reason)}")
+        Logger.warning("shard snapshot failed: #{Platform.LogFormatter.reason(reason)}")
         :error
     end
   end
@@ -180,7 +180,10 @@ defmodule Ingress.ConduitManager do
         desired
 
       {:error, reason} ->
-        Logger.warning("conduit resize to #{desired} failed: #{inspect(reason)}")
+        Logger.warning(
+          "conduit resize to #{desired} failed: #{Platform.LogFormatter.reason(reason)}"
+        )
+
         applied
     end
   end
@@ -212,15 +215,23 @@ defmodule Ingress.ConduitManager do
   end
 
   def sweep_unmanaged_shards({:error, reason}, _desired) do
-    Logger.warning("unmanaged shard sweep skipped, inventory unknown: #{inspect(reason)}")
+    Logger.warning(
+      "unmanaged shard sweep skipped, inventory unknown: #{Platform.LogFormatter.reason(reason)}"
+    )
+
     :skipped
   end
 
   defp terminate_shard(shard_id, pid) do
     case Ingress.HordeSupervisor.terminate_child(Ingress.ShardSupervisor, pid) do
-      :ok -> :ok
-      {:error, :not_found} -> stop_orphan_shard(shard_id, pid)
-      {:error, reason} -> Logger.warning("stop shard #{shard_id} failed: #{inspect(reason)}")
+      :ok ->
+        :ok
+
+      {:error, :not_found} ->
+        stop_orphan_shard(shard_id, pid)
+
+      {:error, reason} ->
+        Logger.warning("stop shard #{shard_id} failed: #{Platform.LogFormatter.reason(reason)}")
     end
   end
 
@@ -231,7 +242,9 @@ defmodule Ingress.ConduitManager do
       GenServer.stop(pid, :normal, @orphan_stop_timeout_ms)
     catch
       :exit, reason ->
-        Logger.warning("orphan shard #{shard_id} stop failed: #{inspect(reason)}")
+        Logger.warning(
+          "orphan shard #{shard_id} stop failed: #{Platform.LogFormatter.reason(reason)}"
+        )
     end
   end
 
@@ -257,7 +270,7 @@ defmodule Ingress.ConduitManager do
         :blocked
 
       {:error, reason} ->
-        Logger.warning("shard #{shard_id} start failed: #{inspect(reason)}")
+        Logger.warning("shard #{shard_id} start failed: #{Platform.LogFormatter.reason(reason)}")
         :blocked
     end
   end
@@ -271,8 +284,8 @@ defmodule Ingress.ConduitManager do
         nil ->
           state
 
-        {shard_id, pid, target} ->
-          rebalance_shard(state.conduit_id, shard_id, pid, target)
+        {shard_id, pid, _target} ->
+          rebalance_shard(state.conduit_id, shard_id, pid)
           state
       end
     else
@@ -330,8 +343,8 @@ defmodule Ingress.ConduitManager do
     end
   end
 
-  defp rebalance_shard(conduit_id, shard_id, pid, target) do
-    Logger.info("rebalancing shard #{shard_id} #{node(pid)} → #{target} after stable membership")
+  defp rebalance_shard(conduit_id, shard_id, pid) do
+    Logger.info("rebalancing shard #{shard_id} after stable membership")
 
     with :ok <- release_shard_name(pid),
          {:started, successor} <- start_successor(conduit_id, shard_id),
@@ -341,12 +354,18 @@ defmodule Ingress.ConduitManager do
       :ok
     else
       failure ->
-        Logger.warning("shard #{shard_id} rebalance failed: #{inspect(failure)}; rolling back")
+        Logger.warning(
+          "shard #{shard_id} rebalance failed: #{Platform.LogFormatter.reason(failure)}; rolling back"
+        )
+
         rollback_rebalance(shard_id, pid)
     end
   catch
     :exit, reason ->
-      Logger.warning("shard #{shard_id} rebalance exited: #{inspect(reason)}; rolling back")
+      Logger.warning(
+        "shard #{shard_id} rebalance exited: #{Platform.LogFormatter.reason(reason)}; rolling back"
+      )
+
       rollback_rebalance(shard_id, pid)
   end
 
@@ -576,7 +595,10 @@ defmodule Ingress.ConduitManager do
         Map.put(rescues, shard_id, {pid, seen})
 
       other ->
-        Logger.warning("rescue for shard #{shard_id} failed to start: #{inspect(other)}")
+        Logger.warning(
+          "rescue for shard #{shard_id} failed to start: #{Platform.LogFormatter.reason(other)}"
+        )
+
         rescues
     end
   end

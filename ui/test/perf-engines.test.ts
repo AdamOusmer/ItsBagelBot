@@ -29,13 +29,9 @@ const media = (feature: string) => {
 };
 
 const win = Object.assign(target(), { innerWidth: 1000, innerHeight: 500, matchMedia: media });
-let cursorEnabled = false;
 const doc = Object.assign(target(), {
   hidden: false,
-  documentElement: { classList: {
-    toggle(_name: string, enabled: boolean) { cursorEnabled = enabled; },
-    remove() { cursorEnabled = false; },
-  } },
+  documentElement: {},
   createElement: (tag: string) => {
     if (tag === 'div') return { style: {} as Record<string, string>, className: '', append() {}, remove: () => removed.push('div') };
     const canvas: StubCanvas = {
@@ -136,12 +132,6 @@ function flush(now = 0): void {
   for (const fn of due) fn(now);
 }
 
-function settle(from = 1000, limit = 200): number {
-  let now = from;
-  for (let i = 0; i < limit && frames.length > 0; i++, now += 16) flush(now);
-  return now;
-}
-
 function fireTimers(): void {
   const due = [...timers.values()];
   timers = new Map();
@@ -152,12 +142,9 @@ const lib = isolatedLib('perf', [
   'motion-query.ts',
   'raf-loop.ts',
   'rect-cache.ts',
-  'cursor-engine.ts',
-  'cursor-prop.ts',
   'light-field.ts',
   'count-up.ts',
 ]);
-const { mountCursor } = await lib.load<typeof import('../lib/cursor-engine')>('cursor-engine.ts');
 const { field } = await lib.load<typeof import('../lib/light-field')>('light-field.ts');
 const { countUp } = await lib.load<typeof import('../lib/count-up')>('count-up.ts');
 const { isRunning, wake } = await lib.load<typeof import('../lib/raf-loop')>('raf-loop.ts');
@@ -176,194 +163,6 @@ beforeEach(() => {
   observers.intersection = [];
   observers.resize = [];
   for (const [feature, query] of queries) query.matches = !feature.includes('reduced-motion');
-});
-
-describe('cursor', () => {
-  function stage(top = (_read: number) => 100) {
-    let rects = 0;
-    const operations: string[] = [];
-    const link = {
-      isConnected: true,
-      parentElement: null,
-      matches: (selector: string) => selector === 'a, button, .bb-input, .bb-check__box',
-      closest: () => link,
-      getBoundingClientRect: () => {
-        operations.push('measure');
-        rects += 1;
-        return { left: 100, top: top(rects), width: 80, height: 20 };
-      },
-    };
-    const paint = () => ({
-      style: new Proxy({} as Record<string, string>, {
-        set(styles, name: string, value: string) {
-          // Browsers skip style invalidation for an unchanged declaration.
-          if (styles[name] !== value) operations.push(name);
-          styles[name] = value;
-          return true;
-        },
-      }),
-      classList: { toggle() {} },
-    });
-    computed = { borderRadius: '8px', getPropertyValue: () => '' };
-    const ring = paint();
-    const dot = paint();
-    const fill = paint();
-    const dispose = mountCursor({ dot: dot as never, ring: ring as never, fill: fill as never });
-    return { link, ring, dot, dispose, operations, rects: () => rects };
-  }
-
-  test('a hovered element that moves mid-hover is tracked, then the loop sleeps on the settled ring', () => {
-    const { link, ring, dispose } = stage((read) => (read < 3 ? 100 : 97));
-    doc.dispatch('pointerover', { target: link });
-    settle();
-    expect(styleReads).toBe(1);
-    expect(frames).toHaveLength(0);
-    expect([ring.style.transform, ring.style.width, ring.style.height]).toEqual([
-      'translate(94.000px, 91.000px) scale(1, 1)',
-      '92px',
-      '32px',
-    ]);
-    dispose();
-  });
-
-  test('measures before writing styles and keeps layout dimensions fixed while edges warp', () => {
-    const { link, dispose, operations } = stage();
-    doc.dispatch('pointerover', { target: link });
-    flush(1000);
-    expect(operations[0]).toBe('measure');
-    settle();
-    for (const property of ['width', 'height']) {
-      expect(operations.filter((op) => op === property)).toHaveLength(2);
-    }
-    operations.length = 0;
-    win.dispatch('pointermove', { clientX: 120, clientY: 110 });
-    settle(2000);
-    expect(operations[0]).toBe('measure');
-    expect(operations.filter((op) => ['width', 'height'].includes(op))).toEqual([]);
-    expect(frames).toHaveLength(0);
-    dispose();
-  });
-
-  test('free movement batches pointer events into one frame and sleeps as soon as it settles', () => {
-    const { dot, dispose } = stage();
-    settle();
-    for (let i = 0; i < 100; i++) win.dispatch('pointermove', { clientX: i, clientY: i });
-    expect(frames).toHaveLength(1);
-    const start = performance.now();
-    const end = settle(start);
-    expect(dot.style.transform).toBe('translate(99px, 99px)');
-    expect(end - start).toBeLessThan(500);
-    expect(frames).toHaveLength(0);
-    dispose();
-  });
-
-  test('easing covers the same distance in the same time at 30 and 60 Hz', () => {
-    const position = (interval: number) => {
-      const { ring, dispose } = stage();
-      win.dispatch('pointermove', { clientX: 500, clientY: 250 });
-      settle();
-      win.dispatch('pointermove', { clientX: 900, clientY: 450 });
-      flush(1000);
-      for (let elapsed = interval; elapsed <= 100 + 0.001; elapsed += interval) flush(1000 + elapsed);
-      const transform = ring.style.transform;
-      dispose();
-      return transform;
-    };
-    expect(position(1000 / 30)).toBe(position(1000 / 60));
-  });
-
-  test('media changes restore the native cursor and resume when eligible again', () => {
-    const { link, dispose, rects } = stage();
-    settle();
-    const pointer = queries.get('(min-width: 901px) and (hover: hover) and (pointer: fine)')!;
-    const motion = queries.get('(prefers-reduced-motion: reduce)')!;
-    expect(cursorEnabled).toBe(true);
-    for (const [query, disabled] of [[pointer, false], [motion, true]] as const) {
-      query.matches = disabled;
-      query.dispatch('change');
-      expect(cursorEnabled).toBe(false);
-      win.dispatch('pointermove', { clientX: 10, clientY: 20 });
-      doc.dispatch('pointerover', { target: link });
-      expect(frames).toHaveLength(0);
-      expect(rects()).toBe(0);
-      query.matches = !disabled;
-      query.dispatch('change');
-      expect(cursorEnabled).toBe(true);
-      settle();
-    }
-    dispose();
-    expect([pointer.count('change'), motion.count('change')]).toEqual([0, 0]);
-  });
-
-  test('scroll and resize remeasure the hovered element and settle again', () => {
-    const { link, dispose, rects } = stage();
-    doc.dispatch('pointerover', { target: link });
-    settle();
-    const hovered = rects();
-    win.dispatch('scroll');
-    expect(frames.length).toBeGreaterThan(0);
-    settle();
-    const scrolled = rects();
-    win.dispatch('resize');
-    settle();
-    expect([scrolled > hovered, rects() > scrolled]).toEqual([true, true]);
-    expect(styleReads).toBe(1);
-    expect(frames).toHaveLength(0);
-    dispose();
-    expect([win.count('scroll'), win.count('resize')]).toEqual([0, 0]);
-  });
-
-  test('scroll with nothing hovered does not measure or wake the loop', () => {
-    const { dispose, rects } = stage();
-    settle();
-    win.dispatch('scroll');
-    expect(frames).toHaveLength(0);
-    expect(rects()).toBe(0);
-    dispose();
-  });
-
-  test('the cursor re-enters the top layer above any popover that opens', async () => {
-    const shown: string[] = [];
-    const layer = (name: string) => {
-      let open = false;
-      const el = {
-        name,
-        popover: null as string | null,
-        style: {} as Record<string, string>,
-        classList: { toggle() {} },
-        matches: () => open,
-        showPopover: () => {
-          open = true;
-          shown.push(name);
-        },
-        hidePopover: () => {
-          open = false;
-        },
-        removeAttribute: (attr: string) => {
-          if (attr === 'popover') el.popover = null;
-          open = false;
-        },
-      };
-      return el;
-    };
-    const dot = layer('dot');
-    const ring = layer('ring');
-    const fill = layer('fill');
-    const dispose = mountCursor({ dot: dot as never, ring: ring as never, fill: fill as never });
-    expect([dot.popover, ring.popover, fill.popover, shown]).toEqual(['manual', 'manual', 'manual', ['fill', 'ring', 'dot']]);
-
-    doc.dispatch('beforetoggle', { newState: 'open', target: {} });
-    expect(shown).toHaveLength(3);
-    await Promise.resolve();
-    expect(shown).toEqual(['fill', 'ring', 'dot', 'fill', 'ring', 'dot']);
-    doc.dispatch('beforetoggle', { newState: 'closed', target: {} });
-    doc.dispatch('beforetoggle', { newState: 'open', target: dot });
-    await Promise.resolve();
-    expect(shown).toHaveLength(6);
-
-    dispose();
-    expect([dot.popover, ring.popover, fill.popover, doc.count('beforetoggle')]).toEqual([null, null, null, 0]);
-  });
 });
 
 describe('light field', () => {

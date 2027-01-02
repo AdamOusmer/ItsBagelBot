@@ -87,3 +87,9 @@ func newPipelineWith(pub bus.Publisher, reader projection.Reader, mods ...module
 	d := Deps{Proj: reader, Live: liveAlways{}, Cooldown: NoopCooldown{}, Pub: pub, Log: zap.NewNop()}
 	return NewPipeline(d, reg, Config{OutgressPremium: premiumSubj, OutgressStandard: standardSubj})
 }
+
+func commandIntentForTest(p *Pipeline, c *module.Context) commandIntent {
+	intent := p.registry.commandIntent(c)
+	intent.plan = p.registry.compileChat(nil)
+	return intent
+}

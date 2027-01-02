@@ -30,10 +30,10 @@ See the [shared vocabulary](../../CONTEXT.md) and [context map](../../CONTEXT-MA
 | [hydration/hydrator.go](hydration/hydrator.go) | Background section filling/refreshing with bounded concurrency, per-user gates, and fetch retries. |
 | [rpc/dashboard.go](rpc/dashboard.go) | Commands/modules projection reads and replacements; cold reads call owners and seed hydration. |
 | [overlays.go](overlays.go) | Powered-by overlay fold: revision-gated link writes, previous-token removal on rotate, tombstone on delete, `overlays` invalidation keyed by token. |
-| [rpc/overlays.go](rpc/overlays.go) | `rpc.internal.projector.overlays.powered.resolve`: token to config plus premium flag. Process cache, then Valkey, then the Overlays owner by token with write-back. Premium reads only the projected user, never Users. |
+| [rpc/overlays.go](rpc/overlays.go) | `rpc.internal.projector.overlays.powered.resolve`: token to config plus premium flag. Process cache, then Valkey, then the Overlays owner by token with write-back. Premium and alpha read the projected user and ask Users when it is missing ([rpc/users.go](rpc/users.go)). |
 | [rpc/status.go](rpc/status.go) | Broadcaster account-status read with cache and Users fallback. A Users not-found reply reads as standard; any other fallback failure replies standard with a `status unavailable` error. |
 | [rpc/live.go](rpc/live.go) | Live reads and cold-read escalation to Twitch Outgress's system lane. |
-| [rpc/streaminfo.go](rpc/streaminfo.go) | Stream metadata projection reads. |
+| [rpc/streaminfo.go](rpc/streaminfo.go) | Live flag for the dashboard, without the cold-read escalation of `rpc/live.go`. |
 | [shared projection storage/client](../../internal/projection/) | Actual key layout, serialization, revision checks, TTLs, read-client caches, and fetch definitions. |
 | [projection contracts](../../internal/domain/rpc/projection/projection.go), [Projector contracts](../../internal/domain/rpc/projector/) | Owner snapshot and Projector-facing RPC shapes. |
 
@@ -45,6 +45,8 @@ a token hash index ([overlay.go](overlay.go), [rpc/overlay.go](rpc/overlay.go)).
 `{user_id, overlay_id, kind, template, revision, generation, allowed, document}`
 where `allowed` comes from `overlays.Allowed(kind, premium)`; the document is
 withheld when not allowed. Cold reads call `rpc.internal.overlays.powered.by_token` with `token_hash`.
+A request with `user_id` and `template` instead finds that channel's system overlay. It skips Valkey:
+the process cache keeps it under `owner:<user_id>:<template>`, which every overlay change invalidates.
 
 ## TTS overlay
 
@@ -77,11 +79,13 @@ rotation, ban revocation or deletion.
 - A projected empty commands/modules list differs from an absent section. Preserve marker/seed semantics so empty configurations do not trigger repeated owner reads.
 - `EnsureAsync` fills missing sections; `RefreshAsync` forces refresh. Waiting for hydration gates belongs in background work, not an RPC handler.
 - Hydration fetch retries are bounded and stop at once on an owner not-found reply, which logs at debug; store failures do not replay stale snapshots blindly. Protect newer events from older hydration responses.
+- Recipe rows are revision gated in the shared store, for single changes and for hydration alike. A deleted recipe leaves an empty row that refuses every later save, since recipe ids are never reused; readers treat an empty row as absent.
+- An applied account deletion also clears the channel's recipe run log, reward snapshot and results, follow alert claims, scope notices, game session snapshots, ranked preview frames and the ranked watch marker (`DeleteChannelRecords`). A deletion older than the projected account clears nothing. A new per-channel key family that lives longer than 48 hours needs a clearing path here or in its owner.
 - Emit invalidations after successful shared-store mutation. Core NATS broadcasts evict every process cache; a queue subscription would notify only one replica.
 - Stream lifecycle writes must remain synchronous before acknowledging the source event. Go-live side effects are best effort and must not turn into lifecycle redelivery requirements.
 - This service aggregates Users, Commands, Modules, Loyalty, Notifications and Overlays health. Transactions has its separate billing endpoint.
 - Live counter seeding stamps after owner reads so an already-included batch is not counted again. Keep dedup, source-storage-time and seed-barrier behavior in the shared projection implementation.
-- Incoming AutoMod currently lives in [Sesame](../twitch/sesame/context.md). This service has no AutoMod journal RPC or Rust enforcement role in the merged source.
+- This service has no moderation role and no moderation journal RPC.
 
 ## Focused validation
 

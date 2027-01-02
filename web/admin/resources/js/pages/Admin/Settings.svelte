@@ -1,20 +1,22 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import type { Snippet } from 'svelte';
+  import Heading from '@bagel/ui/svelte/Heading.svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { csrfHeaders } from '@bagel/kit/inertia';
-  import { customCursor } from '@bagel/kit/cursor';
+  import { csrfHeaders, deferred } from '@bagel/kit/inertia';
   import { ensureCatalog, isLocale, localeName, LOCALES, type Locale } from '@bagel/kit/i18n';
   import { getI18n } from '@bagel/kit/i18n/context';
   import { localeFlag } from '@bagel/kit/site-links';
-  import Card from '@bagel/ui/svelte/Card.svelte';
   import LanguageSwitcher from '@bagel/ui/svelte/LanguageSwitcher.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import Stack from '@bagel/ui/svelte/Stack.svelte';
-  import Switch from '@bagel/ui/svelte/Switch.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { toast } from '@bagel/ui/svelte/toast';
+  import BotAccount from '#lib/components/BotAccount.svelte';
+
+  let data = $props();
 
   const { t, locale } = getI18n();
   const options = LOCALES.map((code) => ({
@@ -30,7 +32,7 @@
     return url.pathname + url.search + url.hash;
   });
 
-  let pending = $state<'language' | 'cursor' | null>(null);
+  let pending = $state(false);
 
   async function postLanguage(action: string, body: FormData, choice: Locale) {
     if (!(await ensureCatalog(choice))) throw new Error();
@@ -47,7 +49,7 @@
     if (!isLocale(choice)) return;
     const returnTo = next;
     const pathname = page.url.pathname;
-    pending = 'language';
+    pending = true;
     try {
       await postLanguage(form.action, body, choice);
       if (page.url.pathname !== pathname) return;
@@ -56,92 +58,69 @@
     } catch {
       toast('danger', t('admin.settings.languageSaveError'));
     } finally {
-      pending = null;
-    }
-  }
-
-  async function saveCursor(enabled: boolean) {
-    pending = 'cursor';
-    try {
-      const response = await fetch('/cursor', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', ...csrfHeaders() },
-        body: JSON.stringify({ enabled })
-      });
-      if (response.status !== 204) throw new Error();
-    } catch {
-      customCursor.set(!enabled);
-      toast('danger', t('admin.settings.cursorSaveError'));
-    } finally {
-      pending = null;
+      pending = false;
     }
   }
 </script>
 
-<section class="screen active">
-  <PageHead title={t('admin.settings.title')} />
+{#snippet setting(id: string, title: string, hint: string, control: Snippet)}
+  <section {id} tabindex="-1" aria-labelledby="{id}-title">
+    <Stack gap={1} style="min-inline-size: 0">
+      <Heading id="{id}-title" level={5} as="h2"><bb-fit>{title}</bb-fit></Heading>
+      <Text size="sm" tone="muted"><bb-fit><span data-fit>{hint}</span></bb-fit></Text>
+    </Stack>
+    <div class="control">{@render control()}</div>
+  </section>
+{/snippet}
 
-  <div class="preferences">
-    <Card>
-      <div class="setting-row language-row">
-        <Stack gap={1} style="justify-self: stretch">
-          <Text size="sm"><bb-fit><span data-fit>{t('admin.settings.language')}</span></bb-fit></Text>
-          <Text size="sm" tone="muted"><bb-fit><span data-fit>{t('admin.settings.languageHint')}</span></bb-fit></Text>
-        </Stack>
-        <LanguageSwitcher
-          action="/lang"
-          name="to"
-          fields={{ next }}
-          {options}
-          label={t('admin.settings.language')}
-          variant="field"
-          aria-busy={pending === 'language'}
-          inert={pending === 'cursor'}
-          onsubmit={saveLanguage}
-        />
-      </div>
-      <div class="setting-row">
-        <Stack gap={1}>
-          <Text size="sm"><bb-fit><span data-fit>{t('admin.settings.customCursor')}</span></bb-fit></Text>
-          <Text size="sm" tone="muted" id="cursor-hint"><bb-fit><span data-fit>{t('admin.settings.customCursorHint')}</span></bb-fit></Text>
-        </Stack>
-        <Switch
-          bind:checked={$customCursor}
-          label={t('admin.settings.customCursor')}
-          describedby="cursor-hint"
-          busy={pending === 'cursor'}
-          disabled={pending === 'language'}
-          onCheckedChange={saveCursor}
-        />
-      </div>
-    </Card>
-  </div>
+{#snippet languageControl()}
+  <LanguageSwitcher
+    action="/lang"
+    name="to"
+    fields={{ next }}
+    {options}
+    label={t('admin.settings.language')}
+    variant="field"
+    aria-busy={pending}
+    onsubmit={saveLanguage}
+  />
+{/snippet}
+
+{#snippet botControl()}
+  <BotAccount connected={deferred<boolean | null>(data.botConnected)} link={data.botLink} />
+{/snippet}
+
+<section class="screen active">
+  <PageHead compact title={t('admin.settings.title')} />
+
+  {@render setting('language', t('admin.settings.language'), t('admin.settings.languageHint'), languageControl)}
+  {#if data.botLink}
+    {@render setting('bot', t('admin.overview.system.bot'), t('admin.settings.botHint'), botControl)}
+  {/if}
 </section>
 
 <style>
-  .preferences {
-    max-inline-size: 48rem;
-  }
-
-  .setting-row {
+  section > section {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
+    gap: var(--bb-space-5);
+    max-inline-size: 60rem;
+    padding-block: var(--bb-space-5);
+    border-block-end: 1px solid rgba(var(--bb-white-rgb), .1);
+  }
+
+  .control {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: var(--bb-space-3);
-    min-block-size: var(--btn-min-h);
   }
 
-  .setting-row + .setting-row {
-    border-block-start: 1px solid var(--bb-border);
-    margin-block-start: var(--bb-space-4);
-    padding-block-start: var(--bb-space-4);
-    box-sizing: content-box;
-  }
-
-  @media (max-width: 600px) {
-    .language-row {
+  @media (max-width: 1200px) {
+    section > section {
       grid-template-columns: minmax(0, 1fr);
-      justify-items: start;
+      gap: var(--bb-space-3);
     }
   }
 </style>

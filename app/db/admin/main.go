@@ -17,6 +17,7 @@ import (
 	"ItsBagelBot/internal/analytics"
 	"ItsBagelBot/pkg/bus"
 	"ItsBagelBot/pkg/env"
+	"ItsBagelBot/pkg/env/conf"
 	"ItsBagelBot/pkg/svcboot"
 	"ItsBagelBot/pkg/svcboot/databoot"
 
@@ -31,10 +32,10 @@ const (
 func main() {
 	core, done := svcboot.NewCore(serviceName)
 	defer done()
-	driver := databoot.MustEntDriver(core)
-	client := ent.NewClient(ent.Driver(driver))
-	defer func() { _ = client.Close() }()
-	databoot.AutoMigrate(core.Ctx, core.Log, func(ctx context.Context) error { return client.Schema.Create(ctx) })
+	client, store := databoot.MustOpen(core, ent.NewClient, ent.Driver, func(ctx context.Context, client *ent.Client, _ string) error {
+		return client.Schema.Create(ctx)
+	})
+	defer store.Close()
 
 	nc := svcboot.MustRPCConn(core, core.NATSRPCURL)
 	defer nc.Close()
@@ -45,24 +46,16 @@ func main() {
 	seedStaff(core, client)
 	go rollupAnalytics(core.Ctx, rollup.New(vc, repo, analytics.RequestLevels(nc)), core.Log)
 
-	databoot.ServeHealth(databoot.Health{
-		Health: svcboot.Health{Log: core.Log, NC: nc, Service: serviceName, QueueGroup: queueGroup, ListenAddr: core.ListenAddr},
-		Pool:   driver.DB(),
-	})
+	store.ServeHealth(nc, queueGroup)
 	core.Log.Info("admin service ready")
 	core.Await()
 }
 
 func subscribe(w rpc.Wiring, client *ent.Client) {
-	auth := env.Get("NATS_ADMIN_AUTH_SUBJECT_PREFIX", "rpc.admin.user.auth")
-	audit := env.Get("NATS_ADMIN_AUDIT_SUBJECT_PREFIX", "rpc.admin.user.audit")
-	svcboot.FatalIf(w.Log, rpc.SubscribeAdminAuth(w, client, auth, audit), "failed to subscribe staff and audit rpc")
-	subject := env.Get("NATS_ADMIN_ANALYTICS_SUBJECT", "rpc.admin.analytics")
-	svcboot.FatalIf(w.Log, rpc.SubscribeAnalytics(w, client, subject), "failed to subscribe analytics rpc")
-	active := env.Get("NATS_INTERNAL_ADMIN_ACTIVE_STAFF_SUBJECT", "rpc.internal.admin.staff.active")
-	svcboot.FatalIf(w.Log, rpc.SubscribeActiveStaff(w, client, active), "failed to subscribe active staff rpc")
-	delivery := env.Get("NATS_INTERNAL_ADMIN_AUDIT_SUBJECT", "rpc.internal.admin.audit.append")
-	svcboot.FatalIf(w.Log, rpc.SubscribeAuditDelivery(w, client, delivery), "failed to subscribe audit delivery rpc")
+	svcboot.FatalIf(w.Log, rpc.SubscribeAdminAuth(w, client, conf.AdminAuthPrefix.Get(), conf.AdminAuditPrefix.Get()), "failed to subscribe staff and audit rpc")
+	svcboot.FatalIf(w.Log, rpc.SubscribeAnalytics(w, client, conf.AdminAnalyticsSubject.Get()), "failed to subscribe analytics rpc")
+	svcboot.FatalIf(w.Log, rpc.SubscribeActiveStaff(w, client, conf.AdminActiveStaffSubject.Get()), "failed to subscribe active staff rpc")
+	svcboot.FatalIf(w.Log, rpc.SubscribeAuditDelivery(w, client, conf.AdminAuditAppendSubject.Get()), "failed to subscribe audit delivery rpc")
 }
 
 func seedStaff(core svcboot.Core, client *ent.Client) {

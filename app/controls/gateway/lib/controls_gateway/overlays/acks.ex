@@ -3,7 +3,7 @@
 
 defmodule ControlsGateway.Overlays.Acks do
   alias ControlsGateway.{Http, Metrics, OverlayRequest}
-  alias ControlsGateway.Overlays.Handle
+  alias ControlsGateway.Overlays.{Handle, Pending}
   alias Platform.Nats.Ack
 
   @max_body 8_192
@@ -20,9 +20,11 @@ defmodule ControlsGateway.Overlays.Acks do
   def progress(conn, session, headers), do: run(conn, session, headers, :progress)
 
   defp run(conn, session, headers, action) do
-    {json, conn} = read_json(conn)
-    status = status(action, request(action, json), session.user_id)
-    Http.reply(conn, status, headers)
+    Metrics.measure(action, fn ->
+      {json, conn} = read_json(conn)
+      status = status(action, request(action, json), session.user_id)
+      Http.reply(conn, status, headers)
+    end)
   end
 
   defp read_json(conn) do
@@ -60,14 +62,14 @@ defmodule ControlsGateway.Overlays.Acks do
     results = Enum.map(handles, &Handle.verify(user_id, &1))
 
     if Enum.all?(results, &match?({:ok, _}, &1)) do
-      publish(action, Enum.map(results, &elem(&1, 1)), reason)
+      publish(action, Enum.map(results, &elem(&1, 1)), reason, user_id)
     else
       404
     end
   end
 
-  defp publish(action, subjects, reason) do
-    if subjects |> Enum.map(&send_ack(action, &1)) |> Enum.all?(&(&1 == :ok)) do
+  defp publish(action, subjects, reason, user_id) do
+    if subjects |> Enum.map(&send_ack(action, user_id, &1)) |> Enum.all?(&(&1 == :ok)) do
       Metrics.count(Map.fetch!(@ack_metrics, action), length(subjects))
       count_reason(reason)
       204
@@ -84,6 +86,6 @@ defmodule ControlsGateway.Overlays.Acks do
     end
   end
 
-  defp send_ack(:ack, subject), do: Ack.ack(:jetstream, subject)
-  defp send_ack(:progress, subject), do: Ack.progress(:jetstream, subject)
+  defp send_ack(:ack, user_id, subject), do: Pending.acknowledge(user_id, subject)
+  defp send_ack(:progress, _user_id, subject), do: Ack.progress(:jetstream, subject)
 end

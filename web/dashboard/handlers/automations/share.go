@@ -18,8 +18,8 @@ import (
 	contract "ItsBagelBot/internal/domain/rpc/projection"
 	flow "ItsBagelBot/pkg/automation"
 
-	"ItsBagelBot/web/dashboard/kit"
-	"ItsBagelBot/web/dashboard/platform/forms"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/forms"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -255,7 +255,7 @@ func writeRefusal(result services.FlowResult) []domain.Issue {
 }
 
 func (a actor) writeFlow(input flow.FlowWrite) flow.FlowWriteResult {
-	save := services.SaveFlowInput{Name: input.Name, Definition: input.Definition, Preview: input.Preview}
+	save := services.SaveFlowInput{Name: input.Name, Definition: input.Definition, Preview: input.Preview, Imported: true}
 	if input.ID != "" {
 		save.Ref = &flow.FlowRef{Layer: "automation", ID: input.ID}
 		save.ExpectedRev, save.HasExpectedRev = strconv.FormatInt(input.ExpectedRevision, 10), true

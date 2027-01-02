@@ -5,9 +5,24 @@ package transactionsrpc
 
 import "ItsBagelBot/internal/domain/rpc"
 
+const (
+	VerbTrialOffer = "trial_offer"
+
+	// Must match the trial length set on the Tebex trial package, or customers are promised the wrong charge date.
+	TrialDays = 14
+)
+
+type TrialOfferRequest struct {
+	UserID string `json:"user_id"`
+}
+
+type TrialOfferReply struct {
+	TrialDays int `json:"trial_days"`
+	rpc.Refusal
+}
+
 type BasketCreateRequest struct {
 	UserID            string `json:"user_id"`
-	Username          string `json:"username,omitempty"`
 	RecipientUsername string `json:"recipient_username,omitempty"`
 	IPAddress         string `json:"ip_address,omitempty"`
 	PackageType       string `json:"package_type,omitempty"`

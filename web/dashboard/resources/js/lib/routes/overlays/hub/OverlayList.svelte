@@ -2,76 +2,56 @@
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
 
-  import { tick } from 'svelte';
   import { enhance, type SubmitFunction } from '$app/forms';
   import { getI18n } from '@bagel/kit/i18n/context';
-  import Badge from '@bagel/ui/svelte/Badge.svelte';
+  import hills from '@bagel/ui/assets/hills.svg';
+  import lake from '@bagel/kit/components/billing/lake.svg?url';
+  import WidgetArt from '@bagel/ui/drawings/WidgetArt.svelte';
   import ButtonLink from '@bagel/ui/svelte/ButtonLink.svelte';
-  import Card from '@bagel/ui/svelte/Card.svelte';
   import ConfirmDialog from '@bagel/ui/svelte/ConfirmDialog.svelte';
-  import CopySurface from '@bagel/ui/svelte/CopySurface.svelte';
   import Heading from '@bagel/ui/svelte/Heading.svelte';
   import Icon from '@bagel/ui/svelte/Icon.svelte';
   import IconButton from '@bagel/ui/svelte/IconButton.svelte';
-  import IconTile from '@bagel/ui/svelte/IconTile.svelte';
-  import PickerOption from '@bagel/ui/svelte/PickerOption.svelte';
-  import PickerPanel from '@bagel/ui/svelte/PickerPanel.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
+  import SystemLink from '../SystemLink.svelte';
+  import { editorUrl, getOverlayLinks } from '../links';
   import type { OverlayView } from '#lib/wire/overlays';
+  import OverlayPreview from '../OverlayPreview.svelte';
+  import PreviewDialog from '../PreviewDialog.svelte';
 
-  let { overlays, busy = $bindable(false), onCreate }: {
+  let { overlays, previewOrigin, premium = false }: {
     overlays: OverlayView[];
-    busy?: boolean;
-    onCreate: () => void;
+    premium?: boolean;
+    previewOrigin: string;
   } = $props();
 
   const { t } = getI18n();
 
-  let links = $state<Record<number, string>>({});
+  const links = getOverlayLinks();
+  const sourceSizes: Partial<Record<OverlayView['template'], { sourceWidth: number; sourceHeight: number }>> = {
+    mcsr: { sourceWidth: 640, sourceHeight: 300 },
+    pet: { sourceWidth: 1920, sourceHeight: 1080 }
+  };
   let busyId = $state<number | null>(null);
   let error = $state('');
-  let copyFailedId = $state<number | null>(null);
+  let preview = $state<OverlayView | null>(null);
   let deleteTarget = $state<OverlayView | null>(null);
   let deleteForm = $state<HTMLFormElement>();
-  let rotateForm = $state<HTMLFormElement>();
-  let rotateId = $state<number | ''>('');
-  let menuTarget = $state<OverlayView | null>(null);
-  let menuAnchor = $state<HTMLElement>();
 
-  const status = $derived(error || (copyFailedId === null ? '' : t('overlays.copyFailed')));
+  const ordered = $derived([...overlays].sort((a, b) => b.id - a.id));
 
-  $effect(() => {
-    busy = busyId !== null;
-  });
-
-  function toggleMenu(overlay: OverlayView, event: MouseEvent) {
-    if (menuTarget?.id === overlay.id) {
-      menuTarget = null;
-      return;
+  function nameOf(overlay: OverlayView) {
+    if (overlay.widget?.kind === 'mcsr') {
+      return 'MCSR Ranked · ' + t('overlays.mcsr.' + (overlay.widget.settings.layout ?? 'detailed')) + ' #' + overlay.id;
     }
-    menuAnchor = event.currentTarget as HTMLElement;
-    menuTarget = overlay;
+    if (overlay.template === 'pet') return t('overlays.pet.title');
+    const style = overlay.songs?.style ?? overlay.config?.style;
+    if (style) return t(`overlays.songStyleOption.${style}`) + ' #' + overlay.id;
+    if (overlay.template === 'powered') return t('overlays.banner.title') + ' #' + overlay.id;
+    return overlay.name;
   }
 
-  async function replaceLink() {
-    if (!menuTarget) return;
-    rotateId = menuTarget.id;
-    menuTarget = null;
-    await tick();
-    rotateForm?.requestSubmit();
-  }
-
-  function askDelete() {
-    deleteTarget = menuTarget;
-    menuTarget = null;
-  }
-
-  function record(result: { type: string; data?: Record<string, unknown> }) {
-    if (result.type === 'success' && typeof result.data?.url === 'string') {
-      links = { ...links, [Number(result.data.id)]: result.data.url };
-    }
-    if (result.type === 'failure' && typeof result.data?.listError === 'string') error = result.data.listError;
-  }
+  const busy = $derived(busyId !== null);
 
   const submit: SubmitFunction = async ({ cancel, formData }) => {
     if (busy) return cancel();
@@ -79,8 +59,12 @@
     error = '';
     return async ({ update, result }) => {
       try {
-        record(result);
-        if (result.type === 'success' && result.data?.deleted) deleteTarget = null;
+        if (result.type === 'success' && result.data?.deleted) {
+          links()?.delete(Number(formData.get('id')));
+          deleteTarget = null;
+        } else {
+          error = result.type === 'failure' && typeof result.data?.listError === 'string' ? result.data.listError : t('overlays.listFailed');
+        }
         await update({ reset: false });
       } finally {
         busyId = null;
@@ -90,75 +74,56 @@
 </script>
 
 <section class="list" aria-label={t('overlays.yours')}>
-  <Heading level={5} as="h2"><bb-fit><span data-fit="">{t('overlays.yours')}</span></bb-fit></Heading>
-  <div class="feedback bb-fit-box" class:visible={!!status} role="status">
-    <Text as="div" size="xs" tone="danger"><bb-fit mode="block">{status}</bb-fit></Text>
-  </div>
-  <ul class="cards">
-    {#each overlays as overlay (overlay.id)}
-      {@const url = links[overlay.id]}
-      <li>
-        <Card as="section" flush class="item" aria-labelledby="overlay-{overlay.id}" aria-busy={busyId === overlay.id}>
-          <div class="thumb" aria-hidden="true">
-            <span class="thumb-icon"><Icon name="overlay" size={32} /></span>
+  <ul class="gallery">
+    {#each ordered as overlay (overlay.id)}
+      {@const name = nameOf(overlay)}
+      {@const config = overlay.widget ?? overlay.songs ?? overlay.config}
+      {@const editor = editorUrl(overlay.template, overlay.id)}
+      <li class="item" aria-busy={busyId === overlay.id}>
+        <div class="thumb" class:music={overlay.template === 'songqueue'}>
+          <img class="landscape" src={overlay.template === 'songqueue' ? hills : lake} alt="" />
+          {#if config}
+            <OverlayPreview mode="landscape" {config} {name} {previewOrigin} {premium} />
+            <div class="expand">
+              <IconButton label={t('overlays.libraryPreview') + ' · ' + name} aria-haspopup="dialog"
+                onclick={() => preview = overlay}><Icon name="expand" size={16} /></IconButton>
+            </div>
+          {:else}
+            <Icon name="overlay" size={32} />
+          {/if}
+        </div>
+        <div class="caption">
+          <div class="name">
+            <Heading level={5} as="h2"><bb-fit><span data-fit="">{name}</span></bb-fit></Heading>
           </div>
-          <div class="body">
-            <div class="name">
-              <Heading level={6} as="h3" id="overlay-{overlay.id}">
-                <bb-fit><span data-fit="">{overlay.name}</span></bb-fit>
-              </Heading>
-              <Badge tone="paid">{t('overlays.kind.custom')}</Badge>
-            </div>
-            <div class="link">
-              <div class="layer" class:visible={!url} aria-hidden={!!url}>
-                <Text as="div" size="xs" tone="muted"><bb-fit mode="block">{t('overlays.linkHidden')}</bb-fit></Text>
-              </div>
-              <div class="layer nr-block" class:visible={!!url} inert={!url}>
-                {#if url}
-                  <CopySurface variant="well" text={url} aria-label={t('overlays.link')} legacyFallback
-                    onCopy={(copied) => (copyFailedId = copied ? null : overlay.id)} />
-                {/if}
-              </div>
-            </div>
-            <div class="item-actions">
-              <IconButton
-                label={t('overlays.menuFor', { name: overlay.name })}
-                aria-haspopup="dialog"
-                aria-expanded={menuTarget?.id === overlay.id}
-                disabled={busy}
-                onclick={(event) => toggleMenu(overlay, event)}
-              >
-                <span aria-hidden="true">…</span>
-              </IconButton>
-              <div class="edit">
-                <ButtonLink variant="secondary" href="/overlays/custom?id={overlay.id}" aria-label={t('overlays.editNamed', { name: overlay.name })}>
-                  <bb-fit class="action-label"><span data-fit="">{t('overlays.edit')}</span></bb-fit>
-                </ButtonLink>
-              </div>
-            </div>
+          <div class="actions">
+            <SystemLink compact id={overlay.id} disabled={busy} {...sourceSizes[overlay.template]} />
+            <ButtonLink size="sm" variant="secondary" href={editor} aria-label={t('overlays.editNamed', { name })}>
+              {t('overlays.edit')}
+            </ButtonLink>
+            <IconButton size="sm" label={t('common.delete')} tone="danger" tooltip disabled={busy} onclick={() => deleteTarget = overlay}>
+              <Icon name="trash" size={16} />
+            </IconButton>
           </div>
-        </Card>
+        </div>
       </li>
     {:else}
-      <li>
-        <Card as="button" type="button" dashed hover class="tile-card" style="--bb-cursor: quiet" onclick={onCreate}>
-          <IconTile size="lg"><Icon name="plus" size={20} /></IconTile>
-          <span class="tile-title"><bb-fit><span data-fit="">{t('overlays.emptyTitle')}</span></bb-fit></span>
-          <span class="tile-body bb-fit-box"><Text as="span" size="xs" tone="muted"><bb-fit mode="block">{t('overlays.emptyBody')}</bb-fit></Text></span>
-        </Card>
+      <li class="empty">
+        <WidgetArt music />
+        <Heading level={5} as="h2">{t('overlays.emptyTitle')}</Heading>
+        <Text tone="muted" size="sm">{t('overlays.emptyBody')}</Text>
+        <ButtonLink href="/overlays/browse" variant="secondary">{t('overlays.songBrowse')}</ButtonLink>
       </li>
     {/each}
   </ul>
 </section>
 
-<PickerPanel open={menuTarget !== null} anchor={menuAnchor} label={t('overlays.menuTitle')} width={220} maxHeight={140} placement="below" onClose={() => (menuTarget = null)}>
-  <PickerOption label={t('overlays.replace')} onclick={replaceLink} />
-  <PickerOption label={t('common.delete')} onclick={askDelete} />
-</PickerPanel>
-
-<form class="hidden-form" method="POST" action="?/rotate" use:enhance={submit} bind:this={rotateForm}>
-  <input type="hidden" name="id" value={rotateId} />
-</form>
+{#if preview}
+  {@const config = preview.widget ?? preview.songs ?? preview.config}
+  {#if config}
+    <PreviewDialog bind:open={() => !!preview, value => { if (!value) preview = null; }} name={nameOf(preview)} {config} {previewOrigin} {premium} />
+  {/if}
+{/if}
 
 <form class="hidden-form" method="POST" action="?/delete" use:enhance={submit} bind:this={deleteForm}>
   <input type="hidden" name="id" value={deleteTarget?.id ?? ''} />
@@ -166,78 +131,50 @@
 
 <ConfirmDialog
   open={deleteTarget !== null}
-  title={t('overlays.deleteTitle', { name: deleteTarget?.name ?? '' })}
+  title={t('overlays.deleteTitle', { name: deleteTarget ? nameOf(deleteTarget) : '' })}
   body={t('overlays.deleteBody')}
   confirmLabel={t('common.delete')}
   cancelLabel={t('common.cancel')}
   tone="danger"
   busy={busy}
   onConfirm={() => deleteForm?.requestSubmit()}
-  onCancel={() => (deleteTarget = null)}
-/>
+  onCancel={() => { deleteTarget = null; error = ''; }}
+>
+  {#if error}<Text as="div" size="sm" tone="danger" role="alert">{error}</Text>{/if}
+</ConfirmDialog>
 
 <style>
-  .list { display: grid; gap: var(--bb-space-3); margin-block-end: var(--bb-space-5); }
-  .action-label { line-height: 1.4; }
-  .feedback {
-    block-size: 1.25rem;
-    min-inline-size: 0;
-    align-content: center;
-    white-space: nowrap;
-    opacity: 0;
-  }
-  .feedback.visible { opacity: 1; }
-  .cards {
+  .gallery {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--bb-space-4);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--bb-space-7) clamp(20px, 2.5vw, 36px);
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  .cards > li { display: grid; min-inline-size: 0; }
-  .list :global(.item) { display: grid; grid-template-rows: auto 1fr; block-size: 100%; }
+  .item { min-width: 0; container: overlay-item / inline-size; }
   .thumb {
+    position: relative;
     display: grid;
     place-items: center;
+    overflow: hidden;
     aspect-ratio: 16 / 9;
-    background: linear-gradient(150deg, var(--bb-elev-2), var(--bb-bg-1));
-    color: var(--bb-white);
+    border-radius: var(--bb-radius-md);
+    background: radial-gradient(ellipse at 65% 52%, #538579, transparent 65%), linear-gradient(155deg, #101923, #28445a);
   }
-  .thumb-icon { display: grid; opacity: 0.55; }
-  .body { display: grid; grid-template-rows: auto 2.75rem auto; gap: var(--bb-space-3); padding: var(--bb-space-4); }
-  .name { display: flex; align-items: center; justify-content: space-between; gap: var(--bb-space-3); min-inline-size: 0; }
-  .link { display: grid; min-inline-size: 0; }
-  .layer { grid-area: 1 / 1; align-content: center; min-inline-size: 0; opacity: 0; }
-  .layer.visible { opacity: 1; }
-  .item-actions { display: flex; align-items: center; justify-content: space-between; gap: var(--bb-space-3); }
-  .edit { min-inline-size: 5.5rem; }
-  .list :global(.tile-card) {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: var(--bb-space-2);
-    inline-size: 100%;
-    block-size: 100%;
-    min-block-size: 12rem;
-    padding: var(--bb-space-4);
-    color: inherit;
-    font: inherit;
-    text-align: center;
-    cursor: pointer;
-  }
-  .list :global(.tile-card:disabled) { cursor: default; }
-  .tile-title { display: block; inline-size: 100%; min-inline-size: 0; font-weight: 700; line-height: 1.4; }
-  .tile-body { display: block; inline-size: 100%; min-inline-size: 0; block-size: 2.5em; line-height: 1.25; }
+  .thumb.music { background: linear-gradient(165deg, #181b28, #34414a 55%, #26242a); }
+  .landscape { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: .82; }
+  .expand { position: absolute; top: 8px; right: 8px; }
+  .caption, .actions { display: flex; align-items: center; gap: var(--bb-space-2); }
+  .caption { padding-top: var(--bb-space-4); justify-content: space-between; gap: var(--bb-space-3); }
+  .name { min-width: 0; flex: 1; }
+  .empty { grid-column: 1 / -1; display: grid; justify-items: center; gap: var(--bb-space-4); text-align: center; }
   .hidden-form { display: none; }
-  @media (prefers-reduced-motion: no-preference) {
-    .feedback, .layer { transition: opacity var(--bb-dur-fast) var(--bb-ease-out-expo); }
+  @container overlay-item (width < 32rem) {
+    .caption { flex-direction: column; align-items: stretch; }
+    .actions { flex-wrap: wrap; }
   }
-  @media (max-width: 1100px) {
-    .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
-  @media (max-width: 640px) {
-    .cards { grid-template-columns: minmax(0, 1fr); }
+  @media (max-width: 970px) {
+    .gallery { grid-template-columns: minmax(0, 1fr); }
   }
 </style>

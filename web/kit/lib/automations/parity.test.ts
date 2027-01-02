@@ -8,7 +8,8 @@ import { comparePasses } from './compare';
 import { eventKinds } from './event-kinds';
 import { compilesAsRe2 } from './regex';
 import { MAX_DEFINITION_BYTES } from './limits';
-import type { Action, Issue, PermLevel, Trigger } from './types';
+import type { Action, Issue, Trigger } from './types';
+import type { Perm } from '../types';
 import { parseDefinition, validateDefinition, validateName } from './validate';
 
 const TESTDATA = join(import.meta.dir, '../../../../internal/domain/automation/testdata');
@@ -51,7 +52,7 @@ describe('logic validation', () => {
 });
 
 describe('stream action roles', () => {
-  const policy: { actions: Action[]; callers: { level: PermLevel; permRequired: boolean }[] } =
+  const policy: { actions: Action[]; callers: { level: Perm; permRequired: boolean }[] } =
     JSON.parse(read('stream_action_roles.json'));
   for (const { level, permRequired } of policy.callers) {
     const want = permRequired ? [{ path: 'actions[0].type', code: 'perm_required' }] : [];

@@ -3,23 +3,27 @@
 	// Proprietary. No license granted. See LICENSE.md.
   import { formatCounterValue } from '@bagel/kit/validation';
   import { onDestroy, onMount, tick, untrack } from 'svelte';
+  import { router } from '@inertiajs/svelte';
   import { postAction as postActionShared, reseedOnChange } from '#lib/client-actions.svelte';
-  import { invalidate, replaceState } from '$app/navigation';
+  import { invalidate } from '$app/navigation';
   import { expectEcho } from '#lib/local-write';
   import type { SubmitFunction } from '$app/forms';
   import { createDiscardGuard } from '@bagel/ui/svelte/discard-guard';
   import { isShortcut } from '@bagel/ui/lib/hotkeys';
   import DeckLayout from '@bagel/ui/svelte/DeckLayout.svelte';
-  import Eyebrow from '@bagel/ui/svelte/Eyebrow.svelte';
+  import CardHead from '@bagel/ui/svelte/CardHead.svelte';
+  import Code from '@bagel/ui/svelte/Code.svelte';
   import Kbd from '@bagel/ui/svelte/Kbd.svelte';
-  import Divider from '@bagel/ui/svelte/Divider.svelte';
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
   import Label from '@bagel/ui/svelte/Label.svelte';
   import SearchInput from '@bagel/ui/svelte/SearchInput.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
   import '@bagel/ui/styles/elements/collapse.css';
   import Scroller from '@bagel/ui/svelte/Scroller.svelte';
-  import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
+  import Stack from '@bagel/ui/svelte/Stack.svelte';
+  import StatRow from '@bagel/ui/svelte/StatRow.svelte';
+  import ListToolbar from '@bagel/ui/svelte/ListToolbar.svelte';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import Select from '@bagel/ui/svelte/Select.svelte';
@@ -31,6 +35,7 @@
   import { toast } from '@bagel/ui/svelte/toast';
   import {
     normName,
+    normalizeCommandResponse,
     getI18n,
     tPerm,
     toastFailure,
@@ -56,12 +61,14 @@
   import { rovingList } from '#lib/components/commands/roving';
   import { COMPOSE_PARAMS, parseComposeLink, type ComposeLink } from '#lib/components/commands/compose-link';
   import { STATE_FILTERS, bulkOutcome, indexCommands, listCommands, type BulkResult, type PermFilter, type SortKey, type StateFilter } from '#lib/components/commands/list-model';
-  import { saveFailureErrors, isUnavailable, type SaveFailure } from '#lib/components/commands/save-errors';
+  import { saveFailureErrors, saveFailureText, type SaveFailure } from '#lib/components/commands/save-errors';
   import type { Starter } from '#lib/components/commands/starters';
-  import { loadDraft, clearDraft, draftedNames, draftsMatch, discardLegacyDrafts, draftRef, type CommandDraft } from '#lib/components/commands/drafts';
+  import { loadDraft, draftSavePlan, rebaseDraft, removedAsNew, clearDraft, saveDraft, draftedNames, draftsMatch, discardLegacyDrafts, draftRef, type CommandDraft, type DraftRef } from '#lib/components/commands/drafts';
   import { warmOnIntent } from '#lib/warm-on-intent';
-  const loadCommandEditor = () => import('#lib/components/commands/CommandEditor.svelte');
-  const loadBuiltinInspector = () => import('#lib/components/commands/BuiltinInspector.svelte');
+  const loadInspectors = () => Promise.all([
+    import('#lib/components/commands/CommandEditor.svelte'),
+    import('#lib/components/commands/BuiltinInspector.svelte')
+  ]);
   const loadChatPreview = () => import('#lib/components/commands/ChatPreview.svelte');
 
   let data = $props();
@@ -117,8 +124,16 @@
   const rowEls = $state<Record<string, HTMLElement | null>>({});
   const statusTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
+  function showRows(next: CommandView[]) {
+    const committed = committedDraft;
+    const unsaved = isDirty;
+    items = next;
+    unlistedDraft = committed && !matchingCustom(committed.originalName) ? committed : null;
+    if (unsaved) keepRemovedEdit();
+  }
+
   reseedOnChange(() => data.commands, (next) => {
-    items = next ?? [];
+    showRows(next ?? []);
     for (const name of Object.keys(rowStatus)) {
       if (rowStatus[name] === 'saving') delete rowStatus[name];
     }
@@ -247,6 +262,8 @@
   function fromView(c: CommandView): CommandDraft {
     return {
       edit: true,
+      command_id: c.command_id,
+      revision: c.revision,
       name: c.name,
       originalName: c.name,
       aliases: [...(c.aliases ?? [])],
@@ -263,12 +280,13 @@
   }
 
   let editorGen = $state(0);
+  let unlistedDraft = $state.raw<CommandDraft | null>(null);
 
   const committedDraft = $derived.by<CommandDraft | null>(() => {
     if (!editorDraft || editorDraft.builtin) return null;
     if (editorDraft.edit) {
       const cmd = model.byName.get(editorDraft.originalName);
-      return cmd ? fromView(cmd) : null;
+      return cmd ? fromView(cmd) : unlistedDraft;
     }
     return blankDraft();
   });
@@ -373,18 +391,43 @@
     editorGen++;
   }
 
+  function keepRemovedEdit() {
+    const d = editorDraft;
+    if (!d || busy) return;
+    const kept = data.degraded ? null : removedAsNew(d, matchingCustom(d.originalName));
+    if (!kept) return;
+    const alreadyTold = d.revision === undefined;
+    clearDraft(draftRef(data.board, d));
+    draftVersion++;
+    composeCancel();
+    showNewEditor(serverErrors, kept);
+    if (!alreadyTold) toast('danger', t('commands.errChanged'));
+  }
+
   let composeDraft = $state<CommandDraft | null>(null);
+  let confirmDraftSave = $state<(() => void) | null>(null);
   let composeBusy = $state(false);
-  const composeReplaces = $derived(composeDraft !== null && !!matchingCustom(composeDraft.name));
+  const composeName = $derived(composeDraft?.edit ? composeDraft.originalName : composeDraft?.name ?? '');
+  const composeReplaces = $derived(!!confirmDraftSave || !!matchingCustom(composeName));
 
   onMount(() => {
     discardLegacyDrafts();
     const url = new URL(window.location.href);
+    if (url.hash === '#' + NEW_BUTTON_ID) {
+      openNew();
+      url.hash = '';
+      replaceAddress(url);
+      return;
+    }
     if (url.searchParams.get('compose') !== '1') return;
     stageComposeLink(parseComposeLink(url.searchParams));
     for (const key of COMPOSE_PARAMS) url.searchParams.delete(key);
-    setTimeout(() => replaceState(url, {}), 0);
+    replaceAddress(url);
   });
+
+  function replaceAddress(url: URL) {
+    router.replace({ url: url.pathname + url.search + url.hash, preserveState: true, preserveScroll: true });
+  }
 
   function stageComposeLink(link: ComposeLink) {
     const draft: CommandDraft = { ...blankDraft(), ...link };
@@ -404,12 +447,19 @@
 
   function composeCancel() {
     if (composeBusy) return;
+    confirmDraftSave = null;
     composeDraft = null;
   }
 
   async function composeConfirm() {
     const d = composeDraft;
     if (!d || composeBusy) return;
+    if (confirmDraftSave) {
+      const submit = confirmDraftSave;
+      composeCancel();
+      submit();
+      return;
+    }
     composeBusy = true;
     const existing = matchingCustom(d.name);
     const view = optimisticView(d, d.name, existing?.is_active ?? true, existing);
@@ -417,18 +467,26 @@
     if (existing) {
       body.set('edit', '1');
       body.set('original_name', d.name);
+      setCommandGuard(body, existing);
     }
     setStatus(d.name, 'saving');
     const payload = await postAction('save', body);
     composeBusy = false;
+    if (!payload?.ok) return reportComposeFailure(d, payload);
     composeDraft = null;
-    if (payload?.ok) {
-      landCompose(view, payload);
+    landCompose(view, payload);
+  }
+
+  function reportComposeFailure(d: CommandDraft, payload: ActionResult | null) {
+    if (payload?.code === 'conflict') {
+      delete rowStatus[d.name];
+      reportSaveFailure(payload, false);
       return;
     }
+    composeDraft = null;
     setStatus(d.name, 'error');
     showNewEditor(saveFailureErrors(payload, t), d);
-    if (!serverErrors) failed(payload, t('commands.toastSaveFailed'));
+    if (!serverErrors) failed(payload, saveFailureText(payload, t));
   }
 
   function landCompose(view: CommandView, payload: ActionResult) {
@@ -452,18 +510,40 @@
     return draftedNames(data.board);
   });
 
-  const saveSubmit: SubmitFunction = ({ formData }) => {
-    expectEcho(data.board);
+  function canSubmitDraft(draft: CommandDraft, live: CommandView | undefined, form: HTMLFormElement) {
+    const plan = draftSavePlan(draft, live);
+    if (plan === 'save') return true;
+    if (plan === 'unavailable') {
+      toast('danger', t('commands.errUnavailable'));
+      return false;
+    }
+    const generation = editorGen;
+    composeDraft = draft;
+    confirmDraftSave = () => {
+      if (editorGen !== generation || !editorDraft) return;
+      Object.assign(editorDraft, plan);
+      form.requestSubmit();
+    };
+    return false;
+  }
+
+  const saveSubmit: SubmitFunction = ({ formData, formElement, cancel }) => {
     const d = editorDraft;
-    if (!d) return;
+    if (!d) return cancel();
     const key = normName(d.name);
     const currentName = d.edit ? normName(d.originalName) : key;
     const submittedGen = editorGen;
     const live = model.byName.get(currentName);
+    if (!canSubmitDraft(d, live, formElement)) return cancel();
+    const submitted = $state.snapshot(d) as CommandDraft;
+    expectEcho(data.board);
     const isActive = persistCommandActive(d.edit, d.is_active, live?.is_active);
     formData.set('is_active', isActive ? 'on' : '');
+    if (d.edit) setCommandGuard(formData, d);
 
-    const prevRows = replaceRows(key, currentName, [optimisticView(d, key, isActive, live)]);
+    const committed = committedDraft;
+    const next = optimisticView(d, key, isActive, live);
+    const prevRows = replaceRows(key, currentName, [next]);
     busy = true;
     setStatus(key, 'saving');
 
@@ -473,20 +553,25 @@
       const stillOpen = editorGen === submittedGen;
 
       if (result.type === 'success' && payload?.ok) {
-        landSave(d, key, payload, stillOpen);
+        landSave(submitted, key, payload, stillOpen);
         return;
       }
 
-      replaceRows(key, currentName, prevRows);
+      if (model.byName.get(key) === next) replaceRows(key, currentName, prevRows);
       delete rowStatus[key];
-      setStatus(currentName, 'error');
+      if (payload?.code !== 'conflict') setStatus(currentName, 'error');
       reportSaveFailure(payload, stillOpen);
+      if (!stillOpen) return;
+      unlistedDraft = committed;
+      keepRemovedEdit();
     };
   };
 
   function optimisticView(d: CommandDraft, key: string, isActive: boolean, live: CommandView | undefined): CommandView {
     return {
       name: key,
+      command_id: live?.command_id,
+      revision: live?.revision,
       aliases: d.aliases.map(normName).filter(Boolean),
       response: d.response,
       is_active: isActive,
@@ -501,19 +586,22 @@
     };
   }
 
-  function landSave(d: CommandDraft, key: string, payload: ActionResult, stillOpen: boolean) {
+  function landSave(submitted: CommandDraft, key: string, payload: ActionResult, stillOpen: boolean) {
     applyResult({ ...payload, silent: true });
-    clearDraft(draftRef(data.board, d));
     setStatus(key, 'saved');
+    const ref = draftRef(data.board, submitted);
+    const current = stillOpen ? editorDraft : loadDraft(ref);
+    const saved = payload.command;
+    if (!saved) return;
+    const editedSince = current && !draftsMatch(current, submitted, submitted.edit);
+    const next = editedSince ? rebaseDraft(current, saved) : fromView(saved);
+    clearDraft(ref);
+    if (editedSince) saveDraft(draftRef(data.board, next), next);
+    draftVersion++;
     if (!stillOpen) return;
-    const saved = model.byName.get(key);
-    if (!saved) {
-      doCloseEditor();
-      return;
-    }
-    editorDraft = fromView(saved);
-    expanded = key;
-    openerKey = key;
+    editorDraft = next;
+    expanded = saved.name;
+    openerKey = saved.name;
     serverErrors = null;
     editorGen++;
   }
@@ -522,7 +610,10 @@
     const errs = saveFailureErrors(payload, t);
     if (stillOpen) serverErrors = errs;
     if (errs && stillOpen) return;
-    failed(payload, t(isUnavailable(payload) ? 'commands.errUnavailable' : 'commands.toastSaveFailed'));
+    failed(payload, saveFailureText(payload, t));
+    if (payload?.code !== 'conflict') return;
+    if (stillOpen && editorDraft) editorDraft.revision = undefined;
+    void invalidate('app:commands');
   }
 
   function linger(names: Iterable<string>) {
@@ -537,7 +628,7 @@
   }
 
   function removeMissing(row: CommandView) {
-    items = items.filter((x) => x !== row);
+    showRows(items.filter((x) => x !== row));
     forgetMissing(row.name);
     if (selected.has(row.name)) toggleSelect(row.name);
   }
@@ -556,6 +647,12 @@
     const { name } = next;
     if (model.byName.get(name) !== next) return;
     if (payload?.ok) {
+      const saved = payload.command;
+      const draft = editorDraft;
+      const editingSaved = saved?.command_id && saved.command_id === draft?.command_id;
+      if (editingSaved && draft.revision === before.revision) {
+        draft.revision = saved.revision;
+      }
       applyResult(payload);
       setStatus(name, 'saved');
       return;
@@ -572,6 +669,7 @@
   const rowSubmit =
     (c: CommandView, patch: (formData: FormData, row: CommandView) => Partial<CommandView>, failKey: FailKey): SubmitFunction =>
     ({ formData }) => {
+      setCommandGuard(formData, c);
       const settle = patchRow(c, patch(formData, c), failKey);
       return ({ result }) => settle(actionPayload<ActionResult>(result));
     };
@@ -586,6 +684,12 @@
   function postAction(action: string, body: FormData): Promise<ActionResult | null> {
     expectEcho(data.board);
     return postActionShared<ActionResult>(action, body);
+  }
+
+  function setCommandGuard(body: FormData, row: Pick<CommandView, 'command_id' | 'revision'>, suffix = '') {
+    if (!row.command_id || !row.revision) return;
+    body.set('expected_id' + suffix, String(row.command_id));
+    body.set('expected_rev' + suffix, String(row.revision));
   }
 
   function formDataFor(c: CommandView): FormData {
@@ -603,7 +707,11 @@
     return body;
   }
 
-  async function restore(snapshot: CommandView) {
+  function editRef(name: string): DraftRef {
+    return { board: data.board, name, edit: true };
+  }
+
+  async function restore(snapshot: CommandView, draft: CommandDraft | null) {
     if (model.byName.has(snapshot.name)) {
       toast('danger', t('commands.errNameTaken', { name: snapshot.name }));
       return;
@@ -619,6 +727,10 @@
       const key = payload?.code === 'name_taken' ? 'commands.errNameTaken' : 'commands.toastCouldNotRestore';
       toast('danger', t(key, { name: snapshot.name }));
       return;
+    }
+    if (draft && payload.command) {
+      saveDraft(editRef(snapshot.name), rebaseDraft(draft, payload.command));
+      draftVersion++;
     }
     landRestore(snapshot, payload);
   }
@@ -637,25 +749,29 @@
     const snapshot = { ...c, aliases: [...(c.aliases ?? [])] };
     items = items.filter((x) => x.name !== c.name);
     if (expanded === c.name) doCloseEditor();
-    clearDraft({ board: data.board, name: c.name, edit: true });
-    draftVersion++;
 
     const body = new FormData();
     body.set('name', c.name);
+    setCommandGuard(body, c);
     const deletion = postAction('delete', body);
+    let recovered: CommandDraft | null = null;
     toast('success', t('commands.toastDeletedShort', { name: c.name }), {
       ttlMs: UNDO_TTL_MS,
       undoLabel: t('commands.undo'),
       onUndo: async () => {
-        if ((await deletion)?.ok) await restore(snapshot);
+        if ((await deletion)?.ok) await restore(snapshot, recovered);
       }
     });
 
     const payload = await deletion;
-    if (!payload?.ok) {
-      if (!model.byName.has(c.name)) items = [...items, snapshot];
-      toast('danger', payload?.error ?? t('commands.toastDeleteFailed', { name: c.name }));
+    draftVersion++;
+    if (payload?.ok) {
+      recovered = loadDraft(editRef(c.name));
+      clearDraft(editRef(c.name));
+      return;
     }
+    if (!model.byName.has(c.name)) items = [...items, snapshot];
+    toast('danger', payload?.error ?? t('commands.toastDeleteFailed', { name: c.name }));
   }
 
   let selecting = $state(false);
@@ -706,7 +822,13 @@
     const results = payload?.ok ? payload.results : undefined;
     const outcome = bulkOutcome(before, pending, model.byName, results);
     const { saved, retry, missing } = outcome;
-    saved.forEach((name) => setStatus(name, 'saved'));
+    const revisions = new Map(results?.map((result) => [result.name, result.revision]));
+    saved.forEach((name) => {
+      const row = model.byName.get(name);
+      const revision = revisions.get(name);
+      if (row && revision) row.revision = revision;
+      setStatus(name, 'saved');
+    });
     retry.forEach((row) => setStatus(row.name, 'error'));
     missing.forEach(forgetMissing);
     if (retry.size || missing.size) {
@@ -735,6 +857,7 @@
     const body = new FormData();
     body.set('op', op);
     for (const n of names) body.append('name', n);
+    for (const row of before) setCommandGuard(body, row, '_' + row.name);
     const payload = await postAction('bulk', body);
     settleBulk(op, before, pending, payload);
     bulkBusy = false;
@@ -772,6 +895,7 @@
     const body = new FormData();
     body.set('name', c.name);
     body.set('is_active', next ? 'on' : '');
+    setCommandGuard(body, c);
     void postAction('toggle', body).then(settle);
   }
 
@@ -814,97 +938,79 @@
   }
 </script>
 
-<section class="screen active" use:warmOnIntent={[loadCommandEditor, loadBuiltinInspector, loadChatPreview]}>
-  <PageHead eyebrow={t('commands.eyebrow')} description={t('commands.description')}>
+<section class="screen active" aria-label={t('commands.eyebrow')} use:warmOnIntent={[loadInspectors, loadChatPreview]}>
+  <PageHead compact description={items.length ? undefined : t('commands.description')}>
     {t('commands.titlePre')}<em>{t('commands.titleEm')}</em>
     {#snippet trailing()}
-      <div class="deck-stat-block">
-      <Divider flush />
-      <dl class="deck-stats">
-        <div class="ds-cell">
-          <dt><Label mono as="span">{t('commands.statActive')}</Label></dt>
-          <dd><span class="big">{model.activeCount}</span><Text as="span" size="xs" mono tone="muted">/{items.length}</Text></dd>
-        </div>
-        <Divider vertical flush />
-        <div class="ds-cell">
-          <dt><Label mono as="span">{t('commands.statFires')}</Label></dt>
-          <dd><span class="big">{formatCounterValue(model.fires.toString())}</span></dd>
-        </div>
-        <Divider vertical flush />
-        <div class="ds-cell">
-          <dt><Label mono as="span">{t('commands.statBusiest')}</Label></dt>
-          <dd><Text as="span" mono tone="accent">{model.busiest ? `!${model.busiest.name}` : t('commands.statNone')}</Text></dd>
-        </div>
-      </dl>
-      <Divider flush />
+      <div class="deck-actions">
+        <Button variant="secondary" aria-pressed={selecting} onclick={toggleSelecting}>
+          <bb-fit>{selecting ? t('commands.selectDone') : t('commands.selectMode')}</bb-fit>
+        </Button>
+        <Button variant="primary" id={NEW_BUTTON_ID} onclick={openNew} disabled={expanded === NEW}>
+          <Icon name="plus" size={16} />
+          <bb-fit>{t('commands.newCommand')}</bb-fit>
+        </Button>
       </div>
-      {#if data.publicPage}
-        <div class="public-page"><PublicPageChip on={data.publicPage.on} url={data.publicPage.url} /></div>
-      {/if}
     {/snippet}
   </PageHead>
+
+  <StatRow
+    stats={[
+      { label: t('commands.statActive'), value: String(model.activeCount), unit: `/${items.length}` },
+      { label: t('commands.statFires'), value: formatCounterValue(model.fires.toString()) },
+      {
+        label: t('commands.statBusiest'),
+        value: model.busiest ? `!${model.busiest.name}` : t('commands.statNone'),
+        code: Boolean(model.busiest)
+      }
+    ]}
+  >
+    {#snippet trailing()}
+      {#if data.publicPage}
+        <PublicPageChip on={data.publicPage.on} url={data.publicPage.url} />
+      {/if}
+    {/snippet}
+  </StatRow>
 
   {#if data.degraded}
     <AlertBanner>{t('commands.degraded')}</AlertBanner>
   {/if}
 
-  <div class="tb-wrap">
-  <PageToolbar class="cmd-toolbar">
-    {#snippet leading()}
-      <div class="tb-lead">
-        <div class="tb-tabs">
-          <SegmentedControl options={stateOptions} bind:value={stateValue.get, stateValue.set} label={t('commands.filterLabel')} />
-        </div>
-        <div class="tb-select">
-          <Select fill bind:value={permFilter} options={permOptions} label={t('commands.permLabel')} />
-        </div>
-        <div class="tb-select">
-          <Select fill bind:value={sortKey} options={sortOptions} label={t('commands.sortLabel')} />
-        </div>
-      </div>
+  <ListToolbar>
+    {#snippet searchField()}
+      <SearchInput placeholder={t('commands.searchPlaceholder')} clearLabel={t('quotes.searchClear')}
+        aria-label={t('commands.searchPlaceholder')} bind:value={search} bind:element={searchInput} onkeydown={onSearchKey} fill />
     {/snippet}
-    {#snippet trailing()}
+    {#snippet filters()}
+      <Select fill bind:value={permFilter} options={permOptions} label={t('commands.permLabel')} />
+      <Select fill bind:value={sortKey} options={sortOptions} label={t('commands.sortLabel')} />
+    {/snippet}
+    <div class="toolbar-states">
+      <SegmentedControl even plain options={stateOptions} bind:value={stateValue.get, stateValue.set} label={t('commands.filterLabel')} />
       <span class="keys" aria-hidden="true"><Kbd>/</Kbd> {t('commands.keysSearch')} <Kbd>N</Kbd> {t('commands.keysNew')} <Kbd>Esc</Kbd> {t('commands.keysClear')}</span>
-      <div class="toolbar-search">
-        <SearchInput placeholder={t('commands.searchPlaceholder')} clearLabel={t('quotes.searchClear')}
-          aria-label={t('commands.searchPlaceholder')} bind:value={search} bind:element={searchInput} onkeydown={onSearchKey} fill />
-      </div>
-      <Button variant="secondary" aria-pressed={selecting} onclick={toggleSelecting}>
-        {selecting ? t('commands.selectDone') : t('commands.selectMode')}
-      </Button>
-      <Button variant="primary" id={NEW_BUTTON_ID} onclick={openNew} disabled={expanded === NEW}>
-        {t('commands.newCommand')}
-      </Button>
-    {/snippet}
-  </PageToolbar>
-  </div>
+    </div>
+  </ListToolbar>
 
-  <DeckLayout inspecting={!!editorDraft}>
+  <DeckLayout easeOpen inspecting={!!editorDraft}>
     <div class="main-col">
-      <DeckList>
+      <DeckList plain>
         <div class="list" use:rovingList={rovingHandlers}>
           {#if showStarters}
             <div class="group">
-              <div class="group-head">
-                <Eyebrow>{t('commands.groupYours')}</Eyebrow>
-                <span class="g-rule" aria-hidden="true"></span>
-                <Label mono as="span">{t('commands.groupYoursNote')}</Label>
-              </div>
+              <CardHead variant="list" headingLevel={2} title={t('commands.groupYours')}>
+                {#snippet actions()}<Label as="span">{t('commands.groupYoursNote')}</Label>{/snippet}
+              </CardHead>
               <StarterCommands onNew={openNew} onPick={openStarter} />
             </div>
           {/if}
           {#each groups as g (g.key)}
             <div class="group">
-              <div class="group-head">
-                <Eyebrow>{g.label}</Eyebrow>
-                <Text as="span" size="xs" mono tone="muted">{g.rows.length}</Text>
-                <span class="g-rule" aria-hidden="true"></span>
-                <Label mono as="span">{g.note}</Label>
-              </div>
-              {#each g.rows as c, i (c.name)}
+              <CardHead variant="list" headingLevel={2} title={g.label} count={g.rows.length}>
+                {#snippet actions()}<Label as="span">{g.note}</Label>{/snippet}
+              </CardHead>
+              {#each g.rows as c (c.name)}
                 <CommandRow
                   command={c}
-                  index={i + 1}
                   {usesMax}
                   status={rowStatus[c.name] ?? 'idle'}
                   unsaved={draftedRows.has(c.name) && expanded !== c.name}
@@ -958,28 +1064,27 @@
             ? t('commands.editing', { name: editorDraft.originalName })
             : t('commands.newCommand')}
         controls="command-editor"
+        style="--bb-chat-entry: none"
         closeLabel={t('commands.closeEditor')}
         onClose={closeEditor}
       >
-        {#if editorDraft.builtin && selectedCmd}
-          {@const def = builtinDef(selectedCmd.name)}
-          {#if def}
-            <Scroller fill padding="16px" smooth>
-              {#await loadBuiltinInspector() then { default: BuiltinInspector }}
-                <BuiltinInspector
-                  command={selectedCmd}
-                  {def}
-                  toggleSubmit={toggleSubmit(selectedCmd)}
-                  replySubmit={replySubmit(selectedCmd)}
-                  accessSubmit={accessSubmit(selectedCmd)}
-                  {busy}
-                />
-              {/await}
-            </Scroller>
-          {/if}
-        {:else}
+        {#await loadInspectors() then [{ default: CommandEditor }, { default: BuiltinInspector }]}
           {#key expanded + '#' + editorGen}
-            {#await loadCommandEditor() then { default: CommandEditor }}
+            {#if editorDraft.builtin && selectedCmd}
+              {@const def = builtinDef(selectedCmd.name)}
+              {#if def}
+                <Scroller fill padding="16px" smooth>
+                  <BuiltinInspector
+                    command={selectedCmd}
+                    {def}
+                    toggleSubmit={toggleSubmit(selectedCmd)}
+                    replySubmit={replySubmit(selectedCmd)}
+                    accessSubmit={accessSubmit(selectedCmd)}
+                    {busy}
+                  />
+                </Scroller>
+              {/if}
+            {:else}
               <CommandEditor
                 bind:draft={editorDraft}
                 board={data.board}
@@ -997,9 +1102,9 @@
                 customNames={model.customNames}
                 onOpenExisting={openExisting}
               />
-            {/await}
+            {/if}
           {/key}
-        {/if}
+        {/await}
       </InspectorSurface>
     {/if}
   </DeckLayout>
@@ -1007,8 +1112,8 @@
 
 <ConfirmDialog
   open={composeDraft !== null}
-  title={t('commands.composeTitle', { name: composeDraft?.name ?? '' })}
-  body={composeReplaces ? t('commands.composeReplace', { name: composeDraft?.name ?? '' }) : undefined}
+  title={composeDraft?.edit ? t('commands.editing', { name: composeName }) : t('commands.composeTitle', { name: composeName })}
+  body={composeReplaces ? t('commands.composeReplace', { name: composeName }) : undefined}
   confirmLabel={composeReplaces ? t('commandEditor.saveChanges') : t('commandEditor.create')}
   cancelLabel={t('common.cancel')}
   busy={composeBusy}
@@ -1023,6 +1128,10 @@
         <Text as="span" size="xs" mono tone="muted">{t('commandRow.also', { aliases: composeDraft.aliases.map((a) => '!' + a).join(' ') })}</Text>
       {/if}
     </div>
+    <Stack gap={1}>
+      <Label as="span">{t('commandEditor.response')}</Label>
+      <Code block wrap maxHeight="min(240px, 30vh)" role="region" aria-label={t('commandEditor.response')} tabindex={0}>{normalizeCommandResponse(composeDraft.response)}</Code>
+    </Stack>
     {#await loadChatPreview() then { default: ChatPreview }}
       <ChatPreview name={composeDraft.name} response={composeDraft.response} />
     {/await}
@@ -1061,35 +1170,19 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px 16px;
-    margin-bottom: 4px;
+    margin-bottom: 10px;
   }
 
-  .deck-stats {
-    display: flex;
-    gap: 24px;
-    margin: 0;
-    padding: 16px 0;
-  }
-  .ds-cell { white-space: nowrap; }
-  .deck-stats dt { margin-bottom: 8px; }
-  .deck-stats dd { margin: 0; display: flex; align-items: baseline; gap: 4px; }
-  .deck-stats .big {
-    font-family: var(--bb-font-display);
-    font-weight: 500;
-    font-size: 26px;
-    line-height: 1;
-    letter-spacing: -0.01em;
-    color: var(--bb-white);
-    font-variant-numeric: tabular-nums;
+  .deck-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 8px;
+    width: min(280px, 100vw - 2 * var(--gutter));
+    --btn-pad: 0 12px;
   }
 
   .list { container-type: inline-size; }
   .main-col { min-width: 0; }
-
-  .tb-lead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-  .tb-tabs { display: contents; }
-  .tb-select { width: 168px; }
-  .public-page { margin-top: 10px; }
 
   .create-hint {
     --btn-w: 100%;
@@ -1099,43 +1192,26 @@
   .create-hint-body { padding-block-start: 16px; }
   .ch-name { font-family: var(--bb-font-mono); }
 
-  .group + .group { margin-top: 24px; }
-  .group-head {
-    display: flex;
+  .group + .group { margin-top: 40px; }
+
+  .toolbar-states {
+    display: grid;
+    grid-template-columns: minmax(0, 490px);
+    --tab-columns: .72fr 1fr 1.2fr 1.1fr 1.08fr;
+    justify-content: space-between;
     align-items: center;
-    gap: 12px;
-    padding: 0 16px 8px;
+    gap: 18px;
   }
-  .g-rule { flex: 1; height: 1px; background: var(--bb-border); }
-
-  .toolbar-search { width: 220px; flex-shrink: 0; }
-
   .keys {
     display: none;
-    font-family: var(--bb-font-body);
-    font-weight: 500;
-    font-size: var(--bb-text-xs);
+    font: 500 var(--bb-text-xs)/1.4 var(--bb-font-body);
     color: var(--bb-muted);
     align-items: center;
     gap: 6px;
     white-space: nowrap;
   }
   @media (hover: hover) and (pointer: fine) and (min-width: 1440px) {
+    .toolbar-states { grid-template-columns: minmax(0, 490px) auto; }
     .keys { display: inline-flex; }
-  }
-
-  .tb-wrap { container-type: inline-size; }
-  .tb-wrap :global(.cmd-toolbar) { flex-wrap: wrap; }
-
-  @media (max-width: 760px) {
-    .deck-stats { gap: 16px; }
-    .deck-stats .big { font-size: 20px; }
-  }
-
-  @container (max-width: 760px) {
-    .tb-lead { flex: 1 1 100%; min-width: 0; }
-    .tb-tabs { display: block; flex: 1 1 100%; min-width: 0; }
-    .tb-select { flex: 1 1 0; width: auto; min-width: 0; }
-    .toolbar-search { width: 100%; order: 3; }
   }
 </style>

@@ -15,6 +15,7 @@ import (
 	transactionsrpc "ItsBagelBot/app/db/transactions/rpc"
 	"ItsBagelBot/app/db/transactions/tebex"
 	transactionsweb "ItsBagelBot/app/db/transactions/web"
+	"ItsBagelBot/internal/domain/rpc/giveaways"
 	"ItsBagelBot/pkg/env"
 	"go.uber.org/zap"
 )
@@ -38,7 +39,7 @@ func recordGiveawayBillingIncident(ctx context.Context, db *ent.Client, incident
 	if incident.UserID == 0 {
 		return nil
 	}
-	awards, err := db.GiveawayAward.Query().Where(giveawayaward.UserIDEQ(incident.UserID), giveawayaward.StateIn("selected", "preparing", "needs_review", "scheduled", "active", "completed")).All(ctx)
+	awards, err := db.GiveawayAward.Query().Where(giveawayaward.UserIDEQ(incident.UserID), giveawayaward.StateIn(append(giveaways.OpenAwardStates(), string(giveaways.AwardCompleted))...)).All(ctx)
 	if err != nil {
 		return err
 	}
@@ -62,15 +63,15 @@ func upsertBillingAlert(ctx context.Context, db *ent.Client, input billingAlertI
 	if err != nil {
 		return err
 	}
-	if alert.State == "resolved" {
+	if alert.State == string(giveawayengine.AlertResolved) {
 		return nil
 	}
-	_, err = alert.Update().SetOperationID(input.eventID).SetState("unresolved").SetMessage(input.message).SetLastSeenAt(time.Now().UTC()).Save(ctx)
+	_, err = alert.Update().SetOperationID(input.eventID).SetState(string(giveawayengine.AlertUnresolved)).SetMessage(input.message).SetLastSeenAt(time.Now().UTC()).Save(ctx)
 	return err
 }
 
 func createBillingAlert(ctx context.Context, db *ent.Client, input billingAlertInput) error {
-	builder := db.GiveawayAlert.Create().SetID(input.alertID).SetAwardID(input.award.ID).SetOperationID(input.eventID).SetCategory("billing-event:" + input.eventID).SetState("unresolved").SetMessage(input.message)
+	builder := db.GiveawayAlert.Create().SetID(input.alertID).SetAwardID(input.award.ID).SetOperationID(input.eventID).SetCategory("billing-event:" + input.eventID).SetState(string(giveawayengine.AlertUnresolved)).SetMessage(input.message)
 	if !input.award.PlannedStart.IsZero() {
 		builder.SetAffectedBoundary(input.award.PlannedStart)
 	}
@@ -82,7 +83,7 @@ func createBillingAlert(ctx context.Context, db *ent.Client, input billingAlertI
 }
 
 func billingIncidentAffectsAward(award *ent.GiveawayAward, occurredAt time.Time) bool {
-	if award.State != "completed" {
+	if award.State != string(giveaways.AwardCompleted) {
 		return true
 	}
 	return !occurredAt.IsZero() && !occurredAt.Before(award.ConfirmedStart) && occurredAt.Before(award.ConfirmedEnd)

@@ -1,0 +1,15 @@
+{
+  "titleRequired": "titolo obbligatorio",
+  "reasonRequired": "motivo interno obbligatorio",
+  "winnerCountPositive": "il numero di vincitori deve essere un intero positivo",
+  "prizeMonthsRange": "la durata del premio deve essere un intero da 1 a 12",
+  "idRequired": "id giveaway obbligatorio",
+  "operationRequired": "versione snapshot e chiave operazione obbligatorie",
+  "poolDigestRequired": "digest del pool obbligatorio",
+  "awardIdRequired": "id premio obbligatorio",
+  "draftCreated": "Bozza giveaway creata.",
+  "drawCommitted": "Estrazione confermata.",
+  "snapshotFrozen": "Snapshot idoneità congelato.",
+  "retryQueued": "Nuovo tentativo di assegnazione in coda.",
+  "userIdRequired": "id utente obbligatorio"
+}

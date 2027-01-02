@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"ItsBagelBot/internal/domain/event/lane"
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/internal/projection"
 	"ItsBagelBot/pkg/bus"
@@ -89,7 +90,7 @@ func fetchOK(values ...string) gossiprpc.CustomFetchReply {
 func TestCustomUrlFetchRequestShape(t *testing.T) {
 	cases := []struct {
 		name        string
-		lane        string
+		lane        lane.Name
 		wantPremium bool
 	}{
 		{"the standard lane rides the standard bucket", "standard", false},

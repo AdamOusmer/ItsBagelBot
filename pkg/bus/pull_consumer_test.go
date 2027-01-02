@@ -159,12 +159,12 @@ func TestPullConnectionsDefaultsToOne(t *testing.T) {
 func TestPullCreateStaggerIsBounded(t *testing.T) {
 	t.Setenv("NATS_PULL_CREATE_STAGGER", "0")
 	started := time.Now()
-	pullCreateStagger()
+	pullCreateStagger(2 * time.Second)
 	assert.LessOrEqual(t, time.Since(started), 50*time.Millisecond, "a zero stagger must not sleep")
 
 	t.Setenv("NATS_PULL_CREATE_STAGGER", "20ms")
 	started = time.Now()
-	pullCreateStagger()
+	pullCreateStagger(2 * time.Second)
 	assert.LessOrEqual(t, time.Since(started), 200*time.Millisecond, "a stagger of 20ms must not sleep longer")
 }
 

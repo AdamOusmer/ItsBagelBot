@@ -8,6 +8,8 @@ import { CODE, MAX_AUTOMATIONS_PER_CHANNEL, MAX_DEFINITION_BYTES, MAX_FLOWS_PER_
 import { byteLength, trimSpace } from './text';
 import { isSetupValue, LEGACY_SETUP_SCENE_VALUE, SETUP_FILTER_VALUE, SETUP_LOGIN, SETUP_REWARD_ID, SETUP_RUN_TARGET, SETUP_SCENE_VALUE, SETUP_TEXT, SETUP_URL } from './flow-setup';
 import { scrubSecrets, type ScrubKind } from './flow-share-scrub';
+import { comparedToOneViewer, namedTexts, namesReadByLogins, targetsAddedNumber, type KeptNames } from './flow-share-names';
+import { writesName, writesSlashCommand } from './flow-share-text';
 import type { Action, Condition, Definition, Issue, Params } from './types';
 import { leftCommandNames, normalizeCommandName, ownedCooldownNames, ownedCountdownNames, triggerCommandNames, validateDefinition, validateName } from './validate';
 
@@ -163,7 +165,15 @@ const SAFE_KEY = /^[a-z0-9_]+$/;
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const FILTERS_WITH_CHANNEL_VALUES = new Set(['user', 'login', 'user_id', 'reward', 'reward_id']);
 const LOGIN_TARGET_ACTIONS = new Set(['timeout', 'ban', 'unban', 'warn', 'shoutout', 'points_add', 'points_set', 'raid', 'mod', 'vip', 'whisper']);
-const CHAT_TEXT_ACTIONS = new Set(['chat', 'reply', 'announce']);
+const TIME_LEFT_REPLIES = ['left_reply', 'ready_reply'];
+const CHAT_TEXT_PARAMS = new Map<string, readonly string[]>([
+  ['chat', ['text']],
+  ['reply', ['text']],
+  ['announce', ['text']],
+  ['clip', ['reply']],
+  ['countdown_start', TIME_LEFT_REPLIES],
+  ['cooldown', TIME_LEFT_REPLIES]
+]);
 const PRIVILEGED_ACTIONS = new Set([
   'ban',
   'unban',
@@ -272,9 +282,7 @@ const REFERENCE_TOKENS: Record<string, SetupCode> = {
 };
 // The same check flow-store refuses on save: automations have no use counter.
 const USES_TOKEN = /\{(count|uses)\}/;
-const SLASH_TEXT = /^\s*\/|\{choice:[^}]*\//i;
 const SLASH_VERB = /\/[a-z]{1,32}/i;
-const LOGIN_DECORATION = /[@\s]/g;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -284,9 +292,9 @@ type Notes = SetupNote[];
 type ActionVisit = (action: Action, path: string) => Action | null;
 
 function mapBranches(params: Params, path: string, visit: ActionVisit): Params {
-  const branches = list<Record<string, unknown>>(params.branches).map((branch, i) => ({
+  const branches = list<Record<string, unknown> | null>(params.branches).map((branch, i) => ({
     ...branch,
-    actions: mapActions(list<Action>(branch.actions), `${path}.params.branches[${i}].actions`, visit)
+    actions: mapActions(list<Action>(branch?.actions), `${path}.params.branches[${i}].actions`, visit)
   }));
   return { ...params, branches };
 }
@@ -329,6 +337,17 @@ function mapDefinitionActions(definition: Definition, visit: ActionVisit): Defin
   return { ...definition, actions: mapActions(list<Action>(definition.actions), 'actions', visit) };
 }
 
+function stepsIn(definitions: readonly Definition[]): Action[] {
+  const steps: Action[] = [];
+  for (const definition of definitions) {
+    mapDefinitionActions(definition, (action) => {
+      steps.push(action);
+      return action;
+    });
+  }
+  return steps;
+}
+
 function neutralUsers(params: Params): Params {
   const hadAllow = list(params.allow).length + list(params.allow_ids).length > 0;
   return hadAllow ? { allow: [SETUP_LOGIN] } : { deny: [SETUP_LOGIN] };
@@ -341,8 +360,25 @@ function neutralCondition(condition: Condition, path: string, notes: Notes): Con
     notes.push({ code: 'users_list', path });
     return { ...condition, params: neutralUsers(params) };
   }
+  if (condition.type === 'cooldown') return neutralCooldown(condition, path, notes);
+  if (condition.type === 'compare') return neutralCompare(condition, path, notes);
   if (condition.type === 'counter') notes.push({ code: 'counter', path, detail: str(params.name) });
   return condition;
+}
+
+function neutralCompare(condition: Condition, path: string, notes: Notes): Condition {
+  const params: Params = { ...condition.params };
+  for (const side of comparedToOneViewer(params)) {
+    notes.push({ code: 'users_list', path });
+    params[side] = SETUP_LOGIN;
+  }
+  return { ...condition, params };
+}
+
+function neutralCooldown(condition: Condition, path: string, notes: Notes): Condition {
+  const params: Params = { ...condition.params };
+  for (const key of slashParams(condition, path, notes)) delete params[key];
+  return { ...condition, params };
 }
 
 function neutralFilters(filters: Record<string, string>, path: string, notes: Notes): Record<string, string> {
@@ -368,19 +404,23 @@ function neutralTrigger(definition: Definition, notes: Notes): Definition {
   return { ...definition, trigger: { ...trigger, params: { ...params, filters } } };
 }
 
-function hasLiteralLogin(login: string): boolean {
-  return lex(login)
-    .filter((token) => token.kind === 'literal')
-    .some((token) => (token.kind === 'literal' ? token.text.replace(LOGIN_DECORATION, '') !== '' : false));
-}
-
 const disabled = (action: Action, params: Params): Action => ({ ...action, enabled: false, params });
 
+const namesViewer = ({ who, login }: Params): boolean => who === 'user' || writesName(str(login));
+
 function neutralLogin(action: Action, path: string, notes: Notes): Action {
-  const params = action.params ?? {};
-  if (!LOGIN_TARGET_ACTIONS.has(action.type) || !hasLiteralLogin(str(params.login))) return action;
+  if (!LOGIN_TARGET_ACTIONS.has(action.type)) return action;
+  const params: Params = { ...action.params };
+  delete params.user_id;
+  const withoutId = { ...action, params };
+  return namesViewer(params) ? awaitingTarget(withoutId, path, notes) : withoutId;
+}
+
+function awaitingTarget(action: Action, path: string, notes: Notes): Action {
   notes.push({ code: 'login_target', path: `${path}.params.login` });
-  return disabled(action, { ...params, login: SETUP_LOGIN });
+  const params: Params = { ...action.params, login: SETUP_LOGIN };
+  if (params.who !== undefined) params.who = 'login';
+  return disabled(action, params);
 }
 
 const LIGHTS_IDENTITY_FIELDS = ['device', 'sku', 'device_name'] as const;
@@ -436,12 +476,20 @@ function neutralExternal(action: Action, path: string, notes: Notes): Action {
   return disabled(action, rule.rewrite(params));
 }
 
-function neutralSlash(action: Action, path: string, notes: Notes): Action {
-  const text = str(action.params?.text);
-  if (!CHAT_TEXT_ACTIONS.has(action.type) || !SLASH_TEXT.test(text)) return action;
-  notes.push({ code: 'slash_command', path: `${path}.params.text`, detail: SLASH_VERB.exec(text)?.[0] });
-  return disabled(action, { ...action.params, text: SETUP_TEXT });
+function slashParams({ type, params }: Action | Condition, path: string, notes: Notes): string[] {
+  const keys = (CHAT_TEXT_PARAMS.get(type) ?? []).filter((key) => writesSlashCommand(str(params?.[key])));
+  for (const key of keys) notes.push({ code: 'slash_command', path: `${path}.params.${key}`, detail: SLASH_VERB.exec(str(params?.[key]))?.[0] });
+  return keys;
 }
+
+function awaitingSetup(action: Action, keys: readonly string[], marker: string): Action {
+  if (keys.length === 0) return action;
+  const params: Params = { ...action.params };
+  for (const key of keys) params[key] = marker;
+  return disabled(action, params);
+}
+
+const neutralSlash = (action: Action, path: string, notes: Notes): Action => awaitingSetup(action, slashParams(action, path, notes), SETUP_TEXT);
 
 const NAMED_PARAM_NOTES: Record<string, SetupCode> = {
   counter_add: 'counter',
@@ -492,6 +540,11 @@ function neutralIfCondition(action: Action, path: string, notes: Notes): Action 
 
 type RunRule = (action: Action, path: string, notes: Notes) => Action | null;
 
+interface NeutralRules {
+  run: RunRule;
+  names: KeptNames;
+}
+
 const USER_ID_KEY = 'allowed_user_id';
 
 const joinPath = (path: string, key: string) => (path ? `${path}.${key}` : key);
@@ -507,13 +560,19 @@ function withoutUserIds(value: unknown, path: string, notes: Notes): unknown {
   return out;
 }
 
-function neutralDefinition(source: Definition, run: RunRule): { definition: Definition; setup: Notes } {
+function neutralDefinition(source: Definition, { run, names }: NeutralRules): { definition: Definition; setup: Notes } {
   const notes: Notes = [];
+  const neutralNames = (action: Action, path: string): Action => {
+    if (targetsAddedNumber(action, names)) return awaitingTarget(action, path, notes);
+    const keys = namedTexts(action, names);
+    for (const key of keys) notes.push({ code: 'login_target', path: `${path}.params.${key}` });
+    return awaitingSetup(action, keys, SETUP_LOGIN);
+  };
   const definition = withoutUserIds(source, '', notes) as Definition;
   const triggered = neutralTrigger(definition, notes);
   const conditions = list<Condition>(triggered.conditions).map((c, i) => neutralCondition(c, `conditions[${i}]`, notes));
   const walked = mapDefinitionActions({ ...triggered, conditions }, (action, path) =>
-    action.type === 'run' ? run(action, path, notes) : neutralAction(action, path, notes)
+    action.type === 'run' ? run(action, path, notes) : neutralNames(neutralAction(action, path, notes), path)
   );
   return { definition: compactDefinition(walked), setup: dedupeNotes(notes) };
 }
@@ -592,17 +651,24 @@ function restrictedDefinition(row: FlowExportRow): Definition {
   return { ...row.definition, conditions: [...list<Condition>(row.definition.conditions), { type: 'users', params: { allow: [SETUP_LOGIN] } }] };
 }
 
-function exportRow(row: FlowExportRow, ref: string, refs: Map<string, string>): { entry: FlowFileEntry; setup: Notes; scrubbed: ScrubNote[] } {
+const exportRef = (i: number): string => `f${i + 1}`;
+
+function exportRules(rows: readonly FlowExportRow[]): NeutralRules {
+  const refs = new Map(rows.flatMap((row, i): [string, string][] => (row.id ? [[row.id, exportRef(i)]] : [])));
   const run: RunRule = (action, path, notes) => {
     const target = refs.get(str(action.params?.automation_id));
     if (target) return { ...action, params: { automation_id: target } };
     notes.push({ code: 'run_target', path });
     return disabled(action, { automation_id: SETUP_RUN_TARGET });
   };
+  return { run, names: namesReadByLogins(stepsIn(rows.map((row) => row.definition))) };
+}
+
+function exportRow(row: FlowExportRow, ref: string, rules: NeutralRules): { entry: FlowFileEntry; setup: Notes; scrubbed: ScrubNote[] } {
   const source = mapDefinitionActions(restrictedDefinition(row), (action) => isSetupRunPlaceholder(action)
     ? { type: 'run', params: { automation_id: SETUP_RUN_TARGET }, enabled: false }
     : action);
-  const neutral = neutralDefinition(source, run);
+  const neutral = neutralDefinition(source, rules);
   const { definition, scrubbed } = scrubDefinition(neutral.definition, neutral.setup);
   const nameAt: ScrubAt = { type: 'name', found: [] };
   const name = trimSpace(scrubString(row.name, 'name', nameAt));
@@ -615,16 +681,27 @@ function triggerGap(definition: Definition): Issue[] {
   return [...Object.values(params), ...filters].some(isSetupValue) ? [{ path: 'trigger', code: 'setup_required' }] : [];
 }
 
+function viewersIn({ type, params }: Condition): unknown[] {
+  if (type === 'users') return list(params?.allow);
+  return type === 'compare' ? [params?.left, params?.right] : [];
+}
+
 function conditionGaps(definition: Definition): Issue[] {
   return list<Condition>(definition.conditions).flatMap((condition, i) =>
-    condition.type === 'users' && list(condition.params?.allow).some(isSetupValue) ? [{ path: `conditions[${i}]`, code: 'setup_required' }] : []
+    viewersIn(condition).some(isSetupValue) ? [{ path: `conditions[${i}]`, code: 'setup_required' }] : []
   );
+}
+
+function actionHasGap(action: Action): boolean {
+  const params = action.params ?? {};
+  const viewers = viewersIn((params.condition ?? {}) as Condition);
+  return isSetupRunPlaceholder(action) || [...Object.values(params), ...viewers].some(isSetupValue);
 }
 
 function actionGaps(definition: Definition): Issue[] {
   const gaps: Issue[] = [];
   mapDefinitionActions(definition, (action, path) => {
-    if (isSetupRunPlaceholder(action) || Object.values(action.params ?? {}).some(isSetupValue)) gaps.push({ path, code: 'setup_required' });
+    if (actionHasGap(action)) gaps.push({ path, code: 'setup_required' });
     return action;
   });
   return gaps;
@@ -640,12 +717,11 @@ function exportIssues(entry: FlowFileEntry): Issue[] {
 }
 
 export function exportFlows(rows: FlowExportRow[]): FlowExport {
-  const refOf = (i: number) => `f${i + 1}`;
-  const refs = new Map(rows.flatMap((row, i): [string, string][] => (row.id ? [[row.id, refOf(i)]] : [])));
+  const rules = exportRules(rows);
   const report: FlowExportReport[] = [];
   const flows: FlowFileEntry[] = [];
   rows.forEach((row, i) => {
-    const { entry, setup, scrubbed } = exportRow(row, refOf(i), refs);
+    const { entry, setup, scrubbed } = exportRow(row, exportRef(i), rules);
     const issues = exportIssues(entry);
     report.push({ name: entry.name, setup: dedupeNotes(setup), scrubbed, issues });
     if (issues.length === 0) flows.push(entry);
@@ -737,10 +813,20 @@ function checkedEntry(raw: Record<string, unknown>, base: Omit<FlowImportEntry, 
   if (typeof raw.ref === 'string') seenRefs.add(raw.ref);
   const issues = [...shape, ...definitionIssues(raw.definition), ...(typeof raw.name === 'string' ? validateName(raw.name) : [])];
   if (issues.length > 0) return { ...base, status: 'invalid', issues };
-  const { definition, setup } = neutralDefinition(raw.definition as Definition, (action) => action);
+  return { ...base, status: 'ready', issues: [], ref: raw.ref as string, definition: raw.definition as Definition };
+}
+
+function neutralEntry(entry: FlowImportEntry, rules: NeutralRules): FlowImportEntry {
+  if (!entry.definition) return entry;
+  const { definition, setup } = neutralDefinition(entry.definition, rules);
   const after = validateDefinition(definition).map((issue) => ({ ...issue, path: `definition.${issue.path}` }));
-  if (after.length > 0) return { ...base, status: 'invalid', issues: after };
-  return { ...base, status: 'ready', issues: [], setup, ref: raw.ref as string, definition };
+  return after.length > 0 ? emptied(entry, 'invalid', after) : { ...entry, definition, setup };
+}
+
+function neutralEntries(entries: readonly FlowImportEntry[]): FlowImportEntry[] {
+  const definitions = entries.flatMap(({ definition }) => (definition ? [definition] : []));
+  const rules: NeutralRules = { run: (action) => action, names: namesReadByLogins(stepsIn(definitions)) };
+  return entries.map((entry) => neutralEntry(entry, rules));
 }
 
 function parseEntry(raw: unknown, index: number, seenRefs: Set<string>): FlowImportEntry {
@@ -932,7 +1018,7 @@ export function planFlowImport(text: string, context: FlowImportContext, selecte
   const fileIssues = fileLevelIssues(parsed.value);
   if (fileIssues.length > 0) return { ok: false, issues: fileIssues };
   const seenRefs = new Set<string>();
-  const rawEntries = (parsed.value as { flows: unknown[] }).flows.map((raw, i) => parseEntry(raw, i, seenRefs));
+  const rawEntries = neutralEntries((parsed.value as { flows: unknown[] }).flows.map((raw, i) => parseEntry(raw, i, seenRefs)));
   const wanted = (index: number) => selected === undefined || selected.includes(index);
   const candidates = rawEntries.map((entry) => (entry.status === 'ready' && !wanted(entry.index) ? emptied(entry, 'skipped') : entry));
   return { ok: true, entries: settleLandings(candidates, context), slots: Math.max(0, MAX_AUTOMATIONS_PER_CHANNEL - context.count) };

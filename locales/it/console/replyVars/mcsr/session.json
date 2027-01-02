@@ -1,0 +1,37 @@
+{
+  "player": {
+    "name": "Giocatore",
+    "hint": "Il giocatore collegato",
+    "desc": "Il giocatore collegato."
+  },
+  "elo": {
+    "name": "Elo attuale",
+    "hint": "Valutazione in questo momento",
+    "desc": "Valutazione in questo momento."
+  },
+  "elochange": {
+    "name": "Variazione elo",
+    "hint": "Variazione dall'inizio dello stream",
+    "desc": "Variazione dall'inizio dello stream."
+  },
+  "wins": {
+    "name": "Vittorie",
+    "hint": "Vittorie in questa live",
+    "desc": "Vittorie in questa live."
+  },
+  "losses": {
+    "name": "Sconfitte",
+    "hint": "Sconfitte in questa live",
+    "desc": "Sconfitte in questa live."
+  },
+  "draws": {
+    "name": "Pareggi",
+    "hint": "Partite in questa live finite senza vincitore",
+    "desc": "Partite in questa live finite senza vincitore."
+  },
+  "matches": {
+    "name": "Partite",
+    "hint": "Partite in questa live",
+    "desc": "Partite in questa live."
+  }
+}

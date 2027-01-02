@@ -26,13 +26,12 @@ type ingressStep struct {
 }
 
 type ingressTrace struct {
-	traceID   string
-	spanID    string
-	start     time.Time
-	duration  time.Duration
-	wait      time.Duration
-	messageID string
-	steps     []ingressStep
+	traceID  string
+	spanID   string
+	start    time.Time
+	duration time.Duration
+	wait     time.Duration
+	steps    []ingressStep
 }
 
 func parseIngressTrace(metadata Metadata) (ingressTrace, bool) {
@@ -44,7 +43,7 @@ func parseIngressTrace(metadata Metadata) (ingressTrace, bool) {
 	if len(fields) != 6 || fields[0] != ingressTraceVersion {
 		return ingressTrace{}, false
 	}
-	trace := ingressTrace{traceID: traceID, spanID: spanID, messageID: fields[4], steps: parseIngressSteps(fields[5])}
+	trace := ingressTrace{traceID: traceID, spanID: spanID, steps: parseIngressSteps(fields[5])}
 	startUS, endUS, waitUS := micros(fields[1]), micros(fields[2]), micros(fields[3])
 	trace.start = time.UnixMicro(startUS)
 	trace.duration = time.Duration(max(endUS-startUS, 0)) * time.Microsecond
@@ -61,7 +60,14 @@ func traceParentIDs(parent string) (string, string, bool) {
 }
 
 func wellFormedTraceParent(parts []string) bool {
-	return len(parts) == 4 && len(parts[1]) == 32 && len(parts[2]) == 16
+	if len(parts) != 4 || parts[0] != "00" {
+		return false
+	}
+	return validTraceID(parts[1], 32) && validTraceID(parts[2], 16)
+}
+
+func validTraceID(value string, size int) bool {
+	return len(value) == size && strings.Trim(value, "0123456789abcdef") == "" && strings.Trim(value, "0") != ""
 }
 
 func micros(field string) int64 {
@@ -69,11 +75,19 @@ func micros(field string) int64 {
 	return value
 }
 
+func knownIngressStep(name string) bool {
+	switch name {
+	case "route", "broadcaster_status.request", "squash":
+		return true
+	}
+	return false
+}
+
 func parseIngressSteps(field string) []ingressStep {
 	var steps []ingressStep
 	for raw := range strings.SplitSeq(field, "|") {
 		parts := strings.Split(raw, ",")
-		if len(parts) != 3 {
+		if len(parts) != 3 || !knownIngressStep(parts[0]) {
 			continue
 		}
 		steps = append(steps, ingressStep{
@@ -91,9 +105,8 @@ func (t ingressTrace) export(destination string) {
 		Start: t.start, Duration: t.duration,
 		Attributes: map[string]any{
 			"nr.entryPoint":         true,
-			"event.message_id":      t.messageID,
 			"dispatcher.wait_ms":    float64(t.wait.Microseconds()) / 1000,
-			"messaging.destination": destination,
+			"messaging.destination": normalizedDestination(destination),
 		},
 	})
 	for _, step := range t.steps {

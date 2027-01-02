@@ -11,10 +11,10 @@
   const { t } = getI18n();
 </script>
 
-<section {id} aria-labelledby={`${id}-heading`} class="analytics-section" tabindex="-1">
-  <Stack gap={4}>
+<section aria-labelledby={`${id}-heading`} class="analytics-section">
+  <Stack gap={6}>
     <Stack gap={1}>
-      <Heading id={`${id}-heading`} level={2} variant="section">{t(`admin.analytics.section.${id}.title`)}</Heading>
+      <Heading level={4} as="h2" id={`${id}-heading`}>{t(`admin.analytics.section.${id}.title`)}</Heading>
       <Text as="p" size="sm" tone="muted">{t(`admin.analytics.section.${id}.question`)}</Text>
     </Stack>
     {@render children()}
@@ -22,8 +22,5 @@
 </section>
 
 <style>
-  .analytics-section {
-    min-inline-size: 0;
-    scroll-margin-block-start: var(--bb-space-9);
-  }
+  .analytics-section { min-inline-size: 0; }
 </style>

@@ -15,8 +15,8 @@ import (
 	lsession "go.laravel.com/session"
 	"go.laravel.com/web"
 
-	"ItsBagelBot/web/dashboard/kit"
-	"ItsBagelBot/web/dashboard/platform/session"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/session"
 )
 
 const DeployCacheTag = "dashboard-edge-shell"
@@ -37,7 +37,7 @@ func readOnly(r *web.Request) bool {
 }
 
 func customizedRender(r *web.Request) bool {
-	return r.CookieValue(kit.LocaleCookie) != "" || r.URL.Query().Has("lang") || r.CookieValue(session.CursorCookie) == "0"
+	return r.CookieValue(kit.LocaleCookie) != "" || r.URL.Query().Has("lang")
 }
 
 func anonymousDefaultRender(r *web.Request) bool {

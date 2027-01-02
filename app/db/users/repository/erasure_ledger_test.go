@@ -14,9 +14,12 @@ import (
 	"time"
 
 	"ItsBagelBot/app/db/users/ent"
+	"ItsBagelBot/app/db/users/ent/delegation"
 	"ItsBagelBot/app/db/users/ent/tokens"
 	"ItsBagelBot/app/db/users/ent/user"
 	"ItsBagelBot/internal/domain/event/data"
+	"ItsBagelBot/internal/domain/invalidate"
+	"ItsBagelBot/pkg/cache"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/objectstore"
 
@@ -114,6 +117,20 @@ func TestDeleteKeepsAccountWhenErasureRecordFails(t *testing.T) {
 	assert.Equal(t, 0, client.User.Query().CountX(ctx))
 }
 
+func TestDeleteKeepsAccountWhenHelperRemovalFails(t *testing.T) {
+	client, pub, repo := setup(t)
+	ctx := context.Background()
+	require.NoError(t, repo.Register(ctx, repository.Registration{ID: 1001, Username: "Mavey", DisplayName: "Mavey", Email: "mavey@example.com"}))
+	failure := errors.New("helper removal failed")
+	client.Delegation.Use(func(ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(context.Context, ent.Mutation) (ent.Value, error) { return nil, failure })
+	})
+
+	require.ErrorIs(t, repo.Delete(ctx, 1001), failure)
+
+	assert.Equal(t, [3]int{1, 0, 0}, [3]int{client.User.Query().CountX(ctx), client.LifecycleErasure.Query().CountX(ctx), len(pub.On(data.SubjectUserDeleted))})
+}
+
 func TestReplayErasuresDeletesOnlyRestoredIncarnations(t *testing.T) {
 	client, pub, repo := setup(t)
 	ctx := context.Background()
@@ -124,9 +141,14 @@ func TestReplayErasuresDeletesOnlyRestoredIncarnations(t *testing.T) {
 	client.User.Create().SetID(1001).SetUsername("restored").SetEmail("a@example.com").SetCreatedAt(restored).SaveX(ctx)
 	client.User.Create().SetID(1002).SetUsername("reregistered").SetEmail("b@example.com").SetCreatedAt(restored.Add(time.Hour)).SaveX(ctx)
 	client.User.Create().SetID(1003).SetUsername("untouched").SetEmail("c@example.com").SetCreatedAt(restored).SaveX(ctx)
+	for _, owner := range []uint64{1001, 1002} {
+		require.NoError(t, repo.CreateDelegation(ctx, repository.DelegationLink{Token: fmt.Sprintf("invite-%d", owner), OwnerID: owner, OwnerLogin: "owner", Sections: []string{"commands"}}))
+	}
 	long := time.Now().Add(-2 * time.Hour)
 	store.objects[fmt.Sprintf("erasures/1001-%d", restored.UnixMicro())] = long
 	store.objects[fmt.Sprintf("erasures/1002-%d", restored.UnixMicro())] = long
+	var refreshedLogins []string
+	repo.Invalidations().Watch(invalidate.ScopeRename, func(e cache.Event) { refreshedLogins = append(refreshedLogins, e.Keys...) })
 
 	erased, err := repo.ReplayErasures(ctx, time.Now())
 
@@ -134,6 +156,11 @@ func TestReplayErasuresDeletesOnlyRestoredIncarnations(t *testing.T) {
 	assert.Equal(t, 1, erased)
 	remaining := client.User.Query().Order(ent.Asc(user.FieldID)).IDsX(ctx)
 	assert.Equal(t, []uint64{1002, 1003}, remaining, "restored accounts are erased and newer incarnations survive")
+	assert.Equal(t, []string{"restored"}, refreshedLogins, "only the erased account's public pages refresh")
+	ownerLinks := func(id uint64) int {
+		return client.Delegation.Query().Where(delegation.OwnerIDEQ(id)).CountX(ctx)
+	}
+	assert.Equal(t, [2]int{0, 1}, [2]int{ownerLinks(1001), ownerLinks(1002)}, "a newer incarnation keeps its own links")
 	var deleted data.UserDeletedDTO
 	require.Len(t, pub.On(data.SubjectUserDeleted), 1)
 	require.NoError(t, codec.Unmarshal(pub.On(data.SubjectUserDeleted)[0].Payload, &deleted))
@@ -185,13 +212,15 @@ func TestReplayErasuresResendsWithCommittedDeletionTime(t *testing.T) {
 	assert.True(t, resent.DeletedAt.Equal(committed), "a revoke-delayed commit must not shrink the consumers' cutoff")
 }
 
-func TestReplayErasuresResendsOnlyPendingDeletionEvents(t *testing.T) {
+func TestReplayErasuresRepeatsDeletionEventsForADay(t *testing.T) {
 	client, pub, repo := setup(t)
 	ctx := context.Background()
 	store := newFakeErasureStore()
 	repo.SetErasureStore(store)
 
-	recorded := time.Now().Add(-30 * time.Minute).UTC()
+	now := time.Now().UTC()
+	client.User.Create().SetID(1006).SetUsername("reregistered").SetEmail("a@example.com").SetCreatedAt(now).SaveX(ctx)
+	deletedAt := make(map[uint64]time.Time)
 	for _, row := range []struct {
 		id        uint64
 		age       time.Duration
@@ -201,20 +230,23 @@ func TestReplayErasuresResendsOnlyPendingDeletionEvents(t *testing.T) {
 	}{
 		{1001, 30 * time.Minute, true, false, false},
 		{1002, 10 * 24 * time.Hour, true, true, false},
-		{1003, 30 * time.Minute, true, true, true},
-		{1004, 10 * 24 * time.Hour, true, false, true},
+		{1003, 23 * time.Hour, true, true, true},
+		{1004, 25 * time.Hour, true, false, true},
 		{1005, 30 * time.Minute, false, false, false},
+		{1006, 30 * time.Minute, true, true, true},
 	} {
-		store.objects[fmt.Sprintf("erasures/%d-111", row.id)] = time.Now().Add(-row.age)
+		at := now.Add(-row.age)
+		deletedAt[row.id] = at
+		store.objects[fmt.Sprintf("erasures/%d-111", row.id)] = at
 		if !row.marker {
 			continue
 		}
-		q := client.LifecycleErasure.Create().SetUserID(row.id).SetAccountCreatedAt(111).SetDeletedAt(recorded)
+		q := client.LifecycleErasure.Create().SetUserID(row.id).SetAccountCreatedAt(111).SetDeletedAt(at)
 		if row.done {
-			q.SetCompletedAt(time.Now().Add(-row.age))
+			q.SetCompletedAt(at)
 		}
 		if row.published {
-			q.SetDeletedPublishedAt(recorded)
+			q.SetDeletedPublishedAt(at)
 		}
 		q.SaveX(ctx)
 	}
@@ -224,11 +256,11 @@ func TestReplayErasuresResendsOnlyPendingDeletionEvents(t *testing.T) {
 	require.NoError(t, err)
 	assert.Zero(t, erased)
 	events := pub.On(data.SubjectUserDeleted)
-	require.Len(t, events, 2)
+	require.Len(t, events, 3)
 	for i, event := range events {
 		var resent data.UserDeletedDTO
 		require.NoError(t, codec.Unmarshal(event.Payload, &resent))
 		assert.Equal(t, uint64(1001+i), resent.UserID)
-		assert.True(t, resent.DeletedAt.Equal(recorded))
+		assert.True(t, resent.DeletedAt.Equal(deletedAt[resent.UserID]))
 	}
 }

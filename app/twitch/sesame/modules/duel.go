@@ -10,6 +10,8 @@ import (
 
 	"ItsBagelBot/app/twitch/sesame/engine"
 	"ItsBagelBot/app/twitch/sesame/module"
+	"ItsBagelBot/internal/domain/validate"
+	"ItsBagelBot/pkg/catalog"
 
 	"go.uber.org/zap"
 )
@@ -19,12 +21,9 @@ const duelDefaultMaxStake = int64(1000)
 const duelMinStakeFloor = int64(1)
 
 func Duel(d engine.Deps) module.Module {
-	log := d.Log
-	if log == nil {
-		log = zap.NewNop()
-	}
+	log := moduleLog(d)
 
-	m := module.FromCatalog("duel")
+	m := module.FromCatalog(catalog.ModDuel)
 	m.Command("duel").Run(duelRun(d, log))
 	return m.Build()
 }
@@ -113,7 +112,7 @@ func duelRun(d engine.Deps, log *zap.Logger) module.RunFunc {
 
 func (dc duelCmd) route(ctx context.Context, args string, emit module.Emit) error {
 	id, _ := strconv.ParseUint(dc.c.Env.ChatterUserID, 10, 64)
-	who := engine.DuelParty{ID: id, Login: strings.ToLower(dc.c.Env.ChatterUserLogin)}
+	who := engine.DuelParty{ID: id, Login: strings.ToLower(dc.c.Env.ChatterUserLogin), Message: engine.EventIdentity(&dc.c.Env)}
 	if who.Login == "" || who.ID == 0 {
 		return nil
 	}
@@ -164,7 +163,7 @@ type challengeReq struct {
 func splitChallenge(first, rest string) challengeReq {
 	stakeArg, _ := splitFirst(rest)
 	return challengeReq{
-		target:     strings.TrimPrefix(strings.ToLower(first), "@"),
+		target:     validate.NormalizeLogin(first),
 		stake:      parseWagerAmount(stakeArg),
 		atPrefixed: strings.HasPrefix(first, "@"),
 	}
@@ -175,6 +174,10 @@ func (dc duelCmd) status(ctx context.Context, emit module.Emit) error {
 	if err != nil {
 		dc.log.Warn("duel: status failed", dc.c.BID(), zap.Error(err))
 		return err
+	}
+	if st.Settling {
+		dc.reply(emit, "", "duel.busy")
+		return nil
 	}
 	if !st.Open {
 		dc.reply(emit, "", "duel.status.none")
@@ -340,7 +343,7 @@ func (dc duelCmd) accept(ctx context.Context, who engine.DuelParty, emit module.
 	switch {
 	case res.Accepted:
 		dc.replySettled(res, emit)
-	case res.Found && res.WrongUser:
+	case res.WrongUser:
 		dc.reply(emit, "", "duel.accept.notYou")
 	case res.Short:
 		dc.reply(emit, "", "duel.accept.short")
@@ -348,6 +351,8 @@ func (dc duelCmd) accept(ctx context.Context, who engine.DuelParty, emit module.
 		dc.reply(emit, "", "duel.accept.unknown")
 	case res.Busy:
 		dc.reply(emit, "", "duel.busy")
+	case res.Found:
+		dc.reply(emit, "", "duel.err")
 	default:
 		dc.reply(emit, "", "duel.accept.none")
 	}

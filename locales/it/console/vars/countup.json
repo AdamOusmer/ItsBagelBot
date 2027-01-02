@@ -1,0 +1,5 @@
+{
+  "name": "Tempo da una data",
+  "hint": "quanto tempo è passato da quella data",
+  "desc": "Quanto tempo è passato da quella data, nello stesso formato di !uptime."
+}

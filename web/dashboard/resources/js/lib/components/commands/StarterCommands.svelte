@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import Cluster from '@bagel/ui/svelte/Cluster.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import Chip from '@bagel/ui/svelte/Chip.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
@@ -24,11 +25,11 @@
 </EmptyState>
 <div class="starters" role="group" aria-label={t('commands.startersTitle')}>
   <Text as="span" size="sm" tone="muted">{t('commands.startersTitle')}</Text>
-  <div class="starters-row">
+  <Cluster gap={2} justify="center">
     {#each starters as s (s.name)}
       <span class="starter"><Chip tone="muted" onclick={() => onPick(s)}>!{s.name}</Chip></span>
     {/each}
-  </div>
+  </Cluster>
 </div>
 
 <style>
@@ -39,7 +40,6 @@
     gap: 8px;
     padding: 0 16px 24px;
   }
-  .starters-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
   .starter { display: inline-flex; }
   @media (pointer: coarse), (max-width: 760px) {
     .starter { min-height: 44px; }

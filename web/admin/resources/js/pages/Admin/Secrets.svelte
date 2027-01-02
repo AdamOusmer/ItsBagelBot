@@ -1,21 +1,21 @@
 <script lang="ts">
   // Copyright (c) 2026 Adam Ousmer. All rights reserved.
   // Proprietary. No license granted. See LICENSE.md.
+  import Icon from '@bagel/ui/svelte/Icon.svelte';
   import { invalidate } from '$app/navigation';
   import { getI18n } from '@bagel/kit/i18n/context';
   import AlertBanner from '@bagel/ui/svelte/AlertBanner.svelte';
   import Button from '@bagel/ui/svelte/Button.svelte';
+  import DeckList from '@bagel/ui/svelte/DeckList.svelte';
   import EmptyState from '@bagel/ui/svelte/EmptyState.svelte';
-  import Grid from '@bagel/ui/svelte/Grid.svelte';
+  import ManagementRow from '@bagel/ui/svelte/ManagementRow.svelte';
   import PageHead from '@bagel/ui/svelte/PageHead.svelte';
-  import PageToolbar from '@bagel/ui/svelte/PageToolbar.svelte';
   import Skeleton from '@bagel/ui/svelte/Skeleton.svelte';
-  import Stack from '@bagel/ui/svelte/Stack.svelte';
   import { allows } from '#lib/access';
   import FilterTabs from '#lib/components/FilterTabs.svelte';
   import CredentialDialog from '#lib/components/secrets/CredentialDialog.svelte';
   import SecretGenerator from '#lib/components/secrets/SecretGenerator.svelte';
-  import ServiceCard from '#lib/components/secrets/ServiceCard.svelte';
+  import ServiceRow from '#lib/components/secrets/ServiceRow.svelte';
   import type { SecretVerb } from '#lib/components/secrets/secret-dialogs';
   import { deferred } from '@bagel/kit/inertia';
   import type { DbCredentialStatus } from '#lib/wire/secrets';
@@ -72,37 +72,42 @@
 </script>
 
 <section class="screen active">
-  <PageHead description={t('admin.secrets.description')}>
+  <PageHead compact description={t('admin.secrets.description')}>
     {t('admin.secrets.titlePre')}<em>{t('admin.secrets.titleEm')}</em>
+    {#snippet trailing()}
+      <Button variant="secondary" onclick={() => (generatorOpen = true)}>
+        <Icon name="lock" size={16} />
+        {t('admin.secrets.genTitle')}
+      </Button>
+    {/snippet}
   </PageHead>
 
-  <Stack gap={3}>
-    <FilterTabs
-      options={filterOptions}
-      bind:value={() => statusFilter, (value) => (statusFilter = value as StatusFilter)}
-      label={t('admin.secrets.filterLabel')}
-      countWidth="2ch"
-    />
-    <PageToolbar>
-      {#snippet trailing()}
-        <div class="generator-action">
-          <Button variant="ghost" onclick={() => (generatorOpen = true)} block>
-            <bb-fit><span data-fit>{t('admin.secrets.genTitle')}</span></bb-fit>
-          </Button>
-        </div>
-      {/snippet}
-    </PageToolbar>
-  </Stack>
+  <FilterTabs
+    options={filterOptions}
+    bind:value={() => statusFilter, (value) => (statusFilter = value as StatusFilter)}
+    label={t('admin.secrets.filterLabel')}
+    countWidth="2ch"
+  />
 
-  <div class="service-inventory" aria-busy={statuses === undefined || refreshing}>
+  <DeckList plain style="margin-block-start: var(--bb-space-4)" aria-busy={statuses === undefined || refreshing}>
     {#if statuses === undefined}
-      <Grid min="19rem">
-        {#each Array(data.serviceCount) as _, i (i)}
-          <div class="service-slot" aria-hidden="true">
-            <Skeleton variant="block" height="100%" />
-          </div>
+      <ul class="bb-list" aria-hidden="true">
+        {#each Array(data.serviceCount) as _, index (index)}
+          <li>
+            <ManagementRow selectable={false}>
+              {#snippet primary()}
+                <div class="row-skeleton">
+                  <div class="row-skeleton-text">
+                    <Skeleton width="min(16ch, 90%)" height="20px" variant="block" />
+                    <Skeleton width="min(20ch, 70%)" height="16px" variant="block" />
+                  </div>
+                  <Skeleton width="4.5rem" variant="pill" />
+                </div>
+              {/snippet}
+            </ManagementRow>
+          </li>
         {/each}
-      </Grid>
+      </ul>
     {:else if statuses === null}
       <AlertBanner>
         {t('admin.secrets.statusFailed')}
@@ -111,13 +116,11 @@
         {/snippet}
       </AlertBanner>
     {:else if services?.length}
-      <Grid min="19rem">
+      <ul class="bb-list">
         {#each services as service (service.id)}
-          <div class="service-slot">
-            <ServiceCard {service} {canManage} {refreshing} onAction={(verb) => (pending = { verb, service })} />
-          </div>
+          <ServiceRow {service} {canManage} {refreshing} onAction={(verb) => (pending = { verb, service })} />
         {/each}
-      </Grid>
+      </ul>
     {:else}
       <EmptyState
         title={t('admin.secrets.empty')}
@@ -125,7 +128,7 @@
         role="status"
       />
     {/if}
-  </div>
+  </DeckList>
 </section>
 
 {#if pending}
@@ -142,16 +145,16 @@
 {/if}
 
 <style>
-  .generator-action {
-    inline-size: min(100%, 13rem);
+  .row-skeleton {
+    display: flex;
+    align-items: center;
+    gap: var(--bb-space-3);
   }
 
-  .service-inventory {
-    --credential-card-size: 16rem;
-  }
-
-  .service-slot {
-    block-size: var(--credential-card-size);
+  .row-skeleton-text {
+    display: grid;
+    gap: 2px;
+    flex: 1;
     min-inline-size: 0;
   }
 </style>

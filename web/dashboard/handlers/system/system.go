@@ -14,7 +14,6 @@ import (
 
 	"go.laravel.com/cache"
 	"go.laravel.com/config"
-	"go.laravel.com/cookie"
 	"go.laravel.com/head"
 	"go.laravel.com/inertia"
 	"go.laravel.com/vite"
@@ -22,10 +21,9 @@ import (
 
 	pkgvalkey "ItsBagelBot/pkg/valkey"
 
-	"ItsBagelBot/web/dashboard/kit"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/middleware"
-	"ItsBagelBot/web/dashboard/platform/cookies"
-	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -158,7 +156,7 @@ func nextOr(next string) string {
 
 func chosenLocale(r *web.Request, svc *services.Services, to string) (string, error) {
 	current := session.Current(r)
-	if current == nil {
+	if current == nil || svc.Revocations.IsRevoked(r.Context(), *current) {
 		return to, nil
 	}
 	if err := svc.SetLocale(r.Context(), current.UserID, to); err != nil {
@@ -186,29 +184,15 @@ func Lang(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	return res.WithCookie(cookie.New(kit.LocaleCookie, chosen, cookies.Year))
-}
-
-func Cursor(r *web.Request) *web.Response {
-	body, _ := r.Bind[struct {
-		Enabled bool `json:"enabled"`
-	}]()
-	value := "0"
-	if body.Enabled {
-		value = "1"
-	}
-	chosen := cookie.New(session.CursorCookie, value, cookies.Year)
-	if current := session.Current(r); session.IsSelfSignIn(current) {
-		if err := services.From(r.Context()).SetCursor(r.Context(), current.UserID, body.Enabled); err != nil {
-			return web.JSON(map[string]bool{"ok": false}).WithStatus(http.StatusBadGateway).WithCookie(chosen)
-		}
-	}
-	return web.JSON(map[string]bool{"ok": true}).WithCookie(chosen)
+	return res.WithCookie(kit.NewLocaleCookie(r, chosen))
 }
 
 func LoginPage(r *web.Request) *web.Response {
 	if session.Current(r) != nil && !r.URL.Query().Has("e") {
 		return web.Redirect("/")
+	}
+	if r.Header.Get("X-Inertia") != "" {
+		return inertia.Location(r.URL.RequestURI())
 	}
 	head.Merge(r, loginHead(r))
 	page := web.View("public.login", newLoginView(r))

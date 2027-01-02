@@ -16,13 +16,13 @@ import (
 	"go.laravel.com/web"
 	"go.uber.org/zap"
 
-	"ItsBagelBot/web/dashboard/kit"
+	"ItsBagelBot/web/console/kit"
+	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/middleware"
 	"ItsBagelBot/web/dashboard/platform/actionerrors"
-	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/platform/gate"
 	"ItsBagelBot/web/dashboard/platform/lazyprop"
-	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -74,7 +74,7 @@ func loadPage(ctx context.Context, svc *services.Services, cur *session.Session,
 func Show(r *web.Request) *web.Response {
 	svc := services.From(r.Context())
 	cur := session.Current(r)
-	if res := gate.GateSection(cur, "commands"); res != nil {
+	if res := gate.GateSection(cur, kit.SectionCommands); res != nil {
 		return res
 	}
 	if cur == nil {
@@ -148,7 +148,7 @@ func Action(r *web.Request) *web.Response {
 	}
 	svc := services.From(r.Context())
 	cur := session.Current(r)
-	if res := gate.GateSection(cur, "commands"); res != nil {
+	if res := gate.GateSection(cur, kit.SectionCommands); res != nil {
 		return res
 	}
 	locale := middleware.RequestLocale(r)

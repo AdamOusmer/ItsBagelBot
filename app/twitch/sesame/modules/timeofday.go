@@ -12,6 +12,7 @@ import (
 	"ItsBagelBot/app/twitch/sesame/module"
 	"ItsBagelBot/internal/domain/i18n"
 	"ItsBagelBot/internal/domain/outgress"
+	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/tzname"
 
 	"go.uber.org/zap"
@@ -20,7 +21,7 @@ import (
 type timeConfig = engine.TimeModuleConfig
 
 func TimeOfDay(d engine.Deps) module.Module {
-	m := module.FromCatalog("time")
+	m := module.FromCatalog(catalog.ModTime)
 	m.Command("time").Run(timeRun(d))
 	return m.Build()
 }

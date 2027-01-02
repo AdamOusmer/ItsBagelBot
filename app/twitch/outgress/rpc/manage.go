@@ -36,24 +36,26 @@ func rpcSubscription(subject, queueGroup string) bus.RPCSubscription {
 type VerifyFunc func(ctx context.Context, broadcasterID string, repair bool) (manage.Verification, error)
 
 type Manage struct {
-	runtime  channelruntime.Reader
-	registry *channels.Registry
-	twitch   *twitch.Client
-	verify   VerifyFunc
-	limiter  ratelimit.Manager
-	cooldown ProviderCooldown
-	botID    string
-	log      *zap.Logger
+	runtime   channelruntime.Reader
+	registry  *channels.Registry
+	twitch    *twitch.Client
+	extension twitch.ExtensionKey
+	verify    VerifyFunc
+	limiter   ratelimit.Manager
+	cooldown  ProviderCooldown
+	botID     string
+	log       *zap.Logger
 }
 
 type SubscriptionConfig struct {
 	bus.RPCWiring
-	Prefix   string
-	Runtime  channelruntime.Reader
-	Verify   VerifyFunc
-	Limiter  ratelimit.Manager
-	Cooldown ProviderCooldown
-	BotID    string
+	Prefix    string
+	Runtime   channelruntime.Reader
+	Extension twitch.ExtensionKey
+	Verify    VerifyFunc
+	Limiter   ratelimit.Manager
+	Cooldown  ProviderCooldown
+	BotID     string
 }
 
 func SubscribeManage(cfg SubscriptionConfig, registry *channels.Registry, tw *twitch.Client) error {
@@ -61,7 +63,7 @@ func SubscribeManage(cfg SubscriptionConfig, registry *channels.Registry, tw *tw
 
 	m := &Manage{
 		registry: registry, twitch: tw, log: log, runtime: cfg.Runtime, verify: cfg.Verify,
-		limiter: cfg.Limiter, cooldown: cfg.Cooldown, botID: cfg.BotID,
+		limiter: cfg.Limiter, cooldown: cfg.Cooldown, botID: cfg.BotID, extension: cfg.Extension,
 	}
 
 	return subscribeAll(
@@ -94,6 +96,12 @@ func SubscribeManage(cfg SubscriptionConfig, registry *channels.Registry, tw *tw
 		},
 		func() error {
 			return bus.QueueSubscribeJSONConcurrent[outgressrpc.ChannelCountsRequest, outgressrpc.ChannelCountsReply](nc, rpcSubscription(prefix+".channelcounts.get", queueGroup), followageHandleTimeout, app, log, m.handleChannelCounts)
+		},
+		func() error {
+			return bus.QueueSubscribeJSONConcurrent[outgressrpc.ExtensionTokenRequest, outgressrpc.ExtensionViewerReply](nc, rpcSubscription(prefix+".extension.viewer", queueGroup), handleTimeout, app, log, m.handleExtensionViewer)
+		},
+		func() error {
+			return bus.QueueSubscribeJSONConcurrent[outgressrpc.ExtensionTokenRequest, outgressrpc.ExtensionReceiptReply](nc, rpcSubscription(prefix+".extension.receipt", queueGroup), handleTimeout, app, log, m.handleExtensionReceipt)
 		},
 	)
 }
@@ -179,15 +187,23 @@ func twitchUnauthorized(err error) bool {
 }
 
 func (m *Manage) handleAccountAge(ctx context.Context, req outgressrpc.AccountAgeRequest) outgressrpc.AccountAgeReply {
-	log := monitor.TxnLogger(ctx, m.log)
-	if req.TargetID == "" && req.TargetLogin == "" {
+	if len(req.TargetLogins) > outgressrpc.MaxUserLookup {
 		return outgressrpc.AccountAgeReply{Error: "bad request"}
 	}
 	ctx = m.withLookupBudget(ctx, twitch.IdentityApp)
+	if len(req.TargetLogins) != 0 {
+		ids, err := m.twitch.UserIDsByLogin(ctx, req.TargetLogins)
+		if err != nil {
+			return m.accountLookupError(ctx, err)
+		}
+		return outgressrpc.AccountAgeReply{ViewerIDs: ids}
+	}
+	if req.TargetID == "" && req.TargetLogin == "" {
+		return outgressrpc.AccountAgeReply{Error: "bad request"}
+	}
 	user, found, err := m.twitch.LookupUser(ctx, req.TargetID, req.TargetLogin)
 	if err != nil {
-		log.Warn("accountage lookup failed", zap.Error(err))
-		return outgressrpc.AccountAgeReply{Error: "lookup failed", RetryAtUnixMilli: lookupRetryAt(err)}
+		return m.accountLookupError(ctx, err)
 	}
 	if !found {
 		return outgressrpc.AccountAgeReply{UserFound: false}
@@ -199,6 +215,11 @@ func (m *Manage) handleAccountAge(ctx context.Context, req outgressrpc.AccountAg
 		UserFound:   true,
 		CreatedAt:   user.CreatedAt,
 	}
+}
+
+func (m *Manage) accountLookupError(ctx context.Context, err error) outgressrpc.AccountAgeReply {
+	monitor.TxnLogger(ctx, m.log).Warn("accountage lookup failed", zap.Error(err))
+	return outgressrpc.AccountAgeReply{Error: "lookup failed", RetryAtUnixMilli: lookupRetryAt(err)}
 }
 
 func (m *Manage) withLookupBudget(ctx context.Context, identity twitch.Identity) context.Context {
@@ -224,7 +245,7 @@ func (m *Manage) payLookupBudget(ctx context.Context, standard, shared ratelimit
 		return admissionUnavailable(time.Now())
 	}
 	if denied != 0 {
-		return &twitch.AdmissionError{Code: "rate_limited", RetryAt: time.Now().Add(time.Second)}
+		return &twitch.AdmissionError{Code: manage.ChattersRateLimited, RetryAt: time.Now().Add(time.Second)}
 	}
 	return nil
 }

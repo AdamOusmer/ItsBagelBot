@@ -1,0 +1,35 @@
+{
+  "label": "Cooldown",
+  "summary": "Consenti l'esecuzione una volta ogni pochi secondi",
+  "field": {
+    "channelSeconds": {
+      "label": "Attesa canale",
+      "range": "Usa da 0 secondi a {days} giorni."
+    },
+    "viewerSeconds": {
+      "label": "Attesa spettatore",
+      "range": "Usa da 0 secondi a {days} giorni."
+    },
+    "name": {
+      "label": "Nome",
+      "placeholder": "subathon",
+      "hint": "Un cooldown con nome può essere esteso dai passaggi Aggiungi tempo in qualsiasi ricetta. Solo attesa canale."
+    },
+    "leftCommand": {
+      "label": "Comando tempo rimasto",
+      "placeholder": "!timeleft"
+    },
+    "leftReply": {
+      "label": "Risposta durante l'attesa",
+      "placeholder": "{user}, mancano {cooldown:left} prima di poterlo usare di nuovo."
+    },
+    "readyReply": {
+      "label": "Risposta quando è pronto",
+      "placeholder": "{user}, è pronto per l'uso."
+    }
+  },
+  "out": {
+    "yes": "Pronto",
+    "no": "In attesa"
+  }
+}

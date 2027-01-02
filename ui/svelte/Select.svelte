@@ -80,6 +80,7 @@
   });
 
   $effect(() => {
+    if (!open) return;
     const index = results.findIndex((option) => option.value === value && !option.disabled);
     active = index >= 0 ? index : nextEnabledOption(results, -1, 'first');
   });

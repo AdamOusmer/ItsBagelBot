@@ -3,6 +3,11 @@
   // Proprietary. No license granted. See LICENSE.md.
   import type { HTMLButtonAttributes } from 'svelte/elements';
   import { onMount } from 'svelte';
+  import Button from './Button.svelte';
+  import Icon from './Icon.svelte';
+  import Input from './Input.svelte';
+  import '../styles/elements/swatch.css';
+  import '../styles/elements/fit.css';
   import PickerPanel from './PickerPanel.svelte';
   import { getUiI18n } from './i18n';
   import { hexToHsv, hsvToHex, parseHex, type Hsv } from '../lib/color';
@@ -10,6 +15,10 @@
 
   type Own = {
     value?: string;
+    compact?: boolean;
+    row?: boolean;
+    anchor?: HTMLElement;
+    open?: boolean;
     swatches?: readonly string[];
     label?: string;
     id?: string;
@@ -23,7 +32,7 @@
 
   const i18n = getUiI18n();
   let {
-    value = $bindable('#000000'), swatches = [], label, id, name, form,
+    value = $bindable('#000000'), swatches = [], compact = false, row = false, anchor, open = $bindable(false), label, id, name, form,
     disabled = false, invalid = false, class: className = '', onValueChange, ...rest
   }: Own & Omit<HTMLButtonAttributes, keyof Own> = $props();
 
@@ -32,7 +41,6 @@
   const hex = $derived(parseHex(value) ?? '#000000');
   const swatchList = $derived(swatches.map((swatch) => parseHex(swatch)).filter((swatch) => swatch !== null));
 
-  let open = $state(false);
   let hsv = $state<Hsv>({ h: 0, s: 0, v: 0 });
   let hexText = $state('');
   let editing = $state(false);
@@ -54,7 +62,7 @@
       text.id ||= `${controlId}-label-${i}`;
       return text.id;
     });
-    if (labels.length) labelledBy = [...labels, `${controlId}-value`].join(' ');
+    if (labels.length && !compact) labelledBy = [...labels, `${controlId}-value`].join(' ');
   });
 
   function commit(next: Hsv) {
@@ -90,15 +98,28 @@
     };
   }
 
-  const ARROWS: Record<string, [number, number]> = {
+  const MOVES: Record<string, [number, number]> = {
     ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1],
+    PageUp: [0, 10], PageDown: [0, -10],
   };
+  const EDGES: Record<string, 0 | 1> = { Home: 0, End: 1 };
+  const HUE_END = 359.9;
+
+  function jump(area: 'plane' | 'hue', edge: 0 | 1) {
+    if (area === 'plane') commit({ ...hsv, s: edge });
+    else commit({ ...hsv, h: edge * HUE_END });
+  }
 
   function nudge(area: 'plane' | 'hue') {
     return (event: KeyboardEvent) => {
-      const arrow = ARROWS[event.key];
-      if (!arrow) return;
+      const arrow = MOVES[event.key];
+      const edge = EDGES[event.key];
+      if (!arrow && edge === undefined) return;
       event.preventDefault();
+      if (edge !== undefined) {
+        jump(area, edge);
+        return;
+      }
       const step = event.shiftKey ? 0.1 : 0.01;
       const [dx, dy] = arrow;
       if (area === 'plane') commit({ ...hsv, s: clamp(hsv.s + dx * step), v: clamp(hsv.v + dy * step) });
@@ -117,17 +138,29 @@
 </script>
 
 {#if name}<input type="hidden" {name} {form} value={hex} />{/if}
-<button bind:this={btnEl} id={controlId} type="button" class={classes} {disabled}
-  aria-label={label} aria-labelledby={label ? undefined : labelledBy}
+{#if !anchor && compact}
+  <Button id={controlId} variant="secondary" {disabled} aria-label={label ?? i18n.t('color.label')}
+    title={hex.toUpperCase()} aria-invalid={invalid} class={className} {...rest} type="button"
+    {@attach (node: HTMLButtonElement) => { btnEl = node; }} onclick={() => open = !open}>
+    <span class="bb-swatch" style:--sw={hex} aria-hidden="true"></span>
+    <Icon name="chevron" size={14} />
+  </Button>
+{:else if !anchor}
+<button bind:this={btnEl} id={controlId} type="button" class={classes} class:bb-color--row={row} {disabled}
+  aria-label={row ? undefined : label} aria-labelledby={label ? undefined : labelledBy}
   style:--cp-color={hex}
   {...rest}
   onclick={() => (open = !open)}>
+  {#if row}<span class="bb-color__label"><bb-fit>{label ?? i18n.t('color.label')}</bb-fit></span>{/if}
   <span class="bb-color__dot" aria-hidden="true"></span>
   <span class="bb-color__hex" id="{controlId}-value">{hex.toUpperCase()}</span>
-  <svg class="bb-color__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+  {#if !row}
+    <svg class="bb-color__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+  {/if}
 </button>
+{/if}
 
-<PickerPanel bind:open anchor={btnEl} label={label || i18n.t('color.label')} placement="below" width={260} maxHeight={420}>
+<PickerPanel bind:open anchor={anchor ?? btnEl} label={label || i18n.t('color.label')} placement="below" width={260} maxHeight={420}>
   <div class="bb-color-panel" style:--cp-color={hex} style:--cp-hue="{hsv.h}deg">
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="bb-color-panel__plane" onpointerdown={press('plane')} onpointermove={drag('plane')}>
@@ -144,13 +177,12 @@
     </div>
     <div class="bb-color-panel__row">
       <span class="bb-color-panel__preview" aria-hidden="true"></span>
-      <label class="bb-color-panel__field">
-        <span aria-hidden="true">#</span>
-        <input value={hexText} maxlength={7} spellcheck="false" autocomplete="off" aria-label={i18n.t('color.hex')}
-          oninput={typed} onfocus={() => (editing = true)}
-          onblur={() => { editing = false; hexText = hex.slice(1).toUpperCase(); }}
-          onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); open = false; } }} />
-      </label>
+      <Input mono fill value={hexText} maxlength={7} spellcheck="false" autocomplete="off" aria-label={i18n.t('color.hex')}
+        oninput={typed} onfocus={() => (editing = true)}
+        onblur={() => { editing = false; hexText = hex.slice(1).toUpperCase(); }}
+        onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); open = false; } }}>
+        {#snippet leading()}<span aria-hidden="true">#</span>{/snippet}
+      </Input>
     </div>
     {#if swatchList.length}
       <div class="bb-color-panel__swatches">

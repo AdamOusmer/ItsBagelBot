@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Copyright (c) 2026 Adam Ousmer. All rights reserved.
 	// Proprietary. No license granted. See LICENSE.md.
+  import Stack from '@bagel/ui/svelte/Stack.svelte';
   import { actionFetch } from '@bagel/kit/inertia';
   import Button from '@bagel/ui/svelte/Button.svelte';
   import Chip from '@bagel/ui/svelte/Chip.svelte';
@@ -16,6 +17,7 @@
   import Tag from '@bagel/ui/svelte/Tag.svelte';
   import Text from '@bagel/ui/svelte/Text.svelte';
   import { getI18n, type CounterScope } from '@bagel/kit';
+  import { normalizeCounterName } from '@bagel/kit/validation';
 
   const { t } = getI18n();
 
@@ -72,12 +74,8 @@
     open = false;
   }
 
-  function norm(raw: string): string {
-    return raw.trim().replace(/^!/, '').toLowerCase().slice(0, 64);
-  }
-
   async function create() {
-    const name = norm(newName);
+    const name = normalizeCounterName(newName);
     if (!name) {
       err = t('counters.errName');
       return;
@@ -118,7 +116,7 @@
 
   <PickerPanel {open} anchor={anchorEl} label={t('counters.pickerTitle')} width={280} maxHeight={360} onClose={() => (open = false)}>
     {#snippet children()}
-      <div class="counts-for">
+      <Stack gap={1}>
         <Label mono htmlFor="{uid}-scope">{t('counters.fieldScope')}</Label>
         <Select
           id="{uid}-scope"
@@ -126,7 +124,7 @@
           bind:value={countsFor}
           options={COUNTS_FOR.map((s) => ({ value: s, label: countsForLabel[s] }))}
         />
-      </div>
+      </Stack>
       {#if countTarget}
         <div class="preview">
           <Text as="span" size="xs"><Code tone="success">{'{counter:target:'}{newName || 'name'}{'}'}</Code></Text>
@@ -174,7 +172,6 @@
 
   .opts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 
-  .counts-for { display: flex; flex-direction: column; gap: 4px; }
   .preview {
     margin: -2px 0 2px;
     padding-left: 24px;

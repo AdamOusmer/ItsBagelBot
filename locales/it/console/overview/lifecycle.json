@@ -1,0 +1,18 @@
+{
+  "dormant": "Inattivo",
+  "issueDormant": "Il bot si riattiva automaticamente quando viene usata una funzione abilitata. Le tue impostazioni sono salvate.",
+  "recovering": "Riconnessione…",
+  "issueRecovering": "Verifica dell'accesso prima di ripristinare l'operatività.",
+  "timedOut": "Sospeso temporaneamente",
+  "issueTimedOut": "Il normale funzionamento del bot resta in pausa finché la sospensione non termina e l'accesso non viene verificato.",
+  "verifyUnban": "L'ho sbannato, ricontrolla",
+  "retryConnection": "Riprova controllo connessione",
+  "disabledByYou": "Disattivato da te",
+  "retainedBan": "ItsBagelBot è ancora bannato dalla tua chat. Scrivi /unban ItsBagelBot nella tua chat di Twitch, poi seleziona Attiva e verifica lo sban.",
+  "connectionCheckFailed": "Controllo connessione non riuscito",
+  "issueConnectionCheckFailed": "Impossibile confermare l'accesso. Riprova quando il problema è risolto.",
+  "secondaryGrantMissing": "Anche l'autorizzazione Twitch deve essere ricollegata.",
+  "enableAndVerify": "Attiva e verifica sban",
+  "issueBotBannedAutomatic": "ItsBagelBot è bannato dalla tua chat. Per sbannarlo, scrivi /unban ItsBagelBot nella tua chat di Twitch (puoi farlo tu o un tuo moderatore), oppure rimuovilo dall'elenco dei bannati nelle impostazioni di moderazione della tua Dashboard Creatore Twitch. Dopodiché rientra da solo.",
+  "issueBotBannedUnavailable": "ItsBagelBot è bannato dalla tua chat. Per sbannarlo, scrivi /unban ItsBagelBot nella tua chat di Twitch (puoi farlo tu o un tuo moderatore), oppure rimuovilo dall'elenco dei bannati nelle impostazioni di moderazione della tua Dashboard Creatore Twitch. Poi seleziona L'ho sbannato, ricontrolla."
+}

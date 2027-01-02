@@ -10,6 +10,7 @@ import (
 	"ItsBagelBot/app/db/users/ent"
 	"ItsBagelBot/app/db/users/ent/user"
 	"ItsBagelBot/internal/analytics"
+	"ItsBagelBot/internal/domain/account"
 	catalog "ItsBagelBot/internal/domain/analytics"
 	"ItsBagelBot/internal/domain/lifecycle"
 	"ItsBagelBot/pkg/db"
@@ -109,7 +110,7 @@ func tallyFlags(t analytics.Tally, u *ent.User) {
 
 func paidSource(u *ent.User) string {
 	if u.Status == user.StatusVip {
-		return "vip"
+		return string(account.VIP)
 	}
 	return u.SubscriptionSource
 }

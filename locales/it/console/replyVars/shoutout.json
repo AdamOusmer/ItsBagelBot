@@ -1,0 +1,19 @@
+{
+  "shoutout": {
+    "raider": {
+      "name": "Nome raider",
+      "hint": "Nome visualizzato del canale che fa raid",
+      "desc": "Nome visualizzato del canale che fa raid."
+    },
+    "raider_login": {
+      "name": "Login raider",
+      "hint": "Login adatto per URL",
+      "desc": "Login adatto per URL, per i link twitch.tv/."
+    },
+    "viewers": {
+      "name": "Dimensione raid",
+      "hint": "Quanti spettatori sono arrivati",
+      "desc": "Quanti spettatori sono arrivati."
+    }
+  }
+}

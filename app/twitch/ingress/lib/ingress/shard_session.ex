@@ -7,7 +7,7 @@ defmodule Ingress.ShardSession do
 
   alias Ingress.Config.Twitch, as: TwitchConfig
   alias Platform.WebSocket.Client, as: WS
-  alias Ingress.{Metrics, Nats}
+  alias Ingress.{Metrics, Nats, Subjects}
   alias Ingress.Twitch.Api
 
   @welcome_deadline_ms 15_000
@@ -243,17 +243,13 @@ defmodule Ingress.ShardSession do
         {:noreply, begin_takeover(state, winner)}
 
       winner_status.bound ->
-        Logger.info(
-          "duplicate shard resolved: copy on #{winner_status.node} is bound; standing down"
-        )
+        Logger.info("duplicate shard resolved: copy is bound; standing down")
 
         GenServer.cast(winner, :reassert_binding)
         {:stop, :normal, stand_down(state)}
 
       state.bound? ->
-        Logger.warning(
-          "duplicate shard: we are bound, registry pick on #{winner_status.node} is not; taking over"
-        )
+        Logger.warning("duplicate shard: we are bound, registry pick is not; taking over")
 
         GenServer.cast(winner, :stand_down_duplicate)
         {:noreply, begin_takeover(state, winner)}
@@ -381,8 +377,8 @@ defmodule Ingress.ShardSession do
     handle_twitch(which, type, message["payload"] || %{}, message["metadata"], state)
   end
 
-  defp handle_twitch(_which, message, state) do
-    Logger.warning("frame without metadata: #{inspect(message)}")
+  defp handle_twitch(_which, _message, state) do
+    Logger.warning("frame without metadata")
     {:noreply, pet_watchdog(state)}
   end
 
@@ -392,7 +388,7 @@ defmodule Ingress.ShardSession do
     WS.close(state.primary)
 
     edge = edge(state.pending)
-    Logger.info("reconnect handshake complete, session #{session["id"]} moved #{edge_text(edge)}")
+    Logger.info("reconnect handshake complete")
 
     state = %{
       state
@@ -431,13 +427,11 @@ defmodule Ingress.ShardSession do
 
     case Api.assign_shard(state.conduit_id, state.shard_id, session_id) do
       :ok ->
-        Logger.info(
-          "shard #{state.shard_id} bound, session #{session_id} #{edge_text(state.edge)}"
-        )
+        Logger.info("shard #{state.shard_id} bound")
 
         Metrics.event("ShardUp", %{shard_id: state.shard_id, session_id: session_id})
 
-        Nats.publish("twitch.ingress.status.shard.up", %{
+        Nats.publish(Subjects.shard_up(), %{
           shard_id: state.shard_id,
           node: node(),
           session_id: session_id,
@@ -452,12 +446,12 @@ defmodule Ingress.ShardSession do
       {:error, reason} ->
         if permanent_bind_error?(reason) do
           Logger.warning(
-            "shard bind rejected as permanent: #{inspect(reason)}; stopping (reconciler restarts the shard only while it fits the conduit)"
+            "shard bind rejected as permanent: #{Platform.LogFormatter.reason(reason)}; stopping (reconciler restarts the shard only while it fits the conduit)"
           )
 
           {:stop, :normal, stand_down(state)}
         else
-          Logger.error("shard bind failed: #{inspect(reason)}; reconnecting")
+          Logger.error("shard bind failed: #{Platform.LogFormatter.reason(reason)}; reconnecting")
           {:noreply, reconnect(state)}
         end
     end
@@ -482,7 +476,10 @@ defmodule Ingress.ShardSession do
         {:noreply, pet_watchdog(%{state | pending: pending, handshake_timer: timer})}
 
       other ->
-        Logger.warning("reconnect_url connect failed (#{inspect(other)}); full reconnect")
+        Logger.warning(
+          "reconnect_url connect failed (#{Platform.LogFormatter.reason(other)}); full reconnect"
+        )
+
         {:noreply, reconnect(%{state | pending: nil, handshake_timer: nil})}
     end
   end
@@ -508,7 +505,7 @@ defmodule Ingress.ShardSession do
        ) do
     event = payload["event"] || %{}
 
-    Nats.publish("twitch.ingress.status.authz.user_update", %{
+    Nats.publish(Subjects.authz_user_update(), %{
       user_id: event["user_id"],
       user_login: event["user_login"],
       user_name: event["user_name"],
@@ -532,7 +529,7 @@ defmodule Ingress.ShardSession do
     user_id = get_in(payload, ["event", "user_id"])
 
     if bot_moderation?(user_id) do
-      Nats.publish("twitch.ingress.status.authz.bot_moderation", %{
+      Nats.publish(Subjects.authz_bot_moderation(), %{
         type: type,
         subscription_id: get_in(payload, ["subscription", "id"]),
         broadcaster_id: get_in(payload, ["event", "broadcaster_user_id"]),
@@ -550,29 +547,22 @@ defmodule Ingress.ShardSession do
   defp handle_twitch(
          _which,
          "notification",
-         %{"subscription" => %{"type" => "conduit.shard.disabled"}} = payload,
+         %{"subscription" => %{"type" => "conduit.shard.disabled"}},
          _meta,
          state
        ) do
-    event = payload["event"] || %{}
-    transport = event["transport"] || %{}
     Metrics.count("Shard/TwitchDisabled")
-
-    Logger.warning(
-      "twitch disabled conduit shard: conduit=#{event["conduit_id"]} shard=#{event["shard_id"]} " <>
-        "status=#{event["status"]} session=#{transport["session_id"]} " <>
-        "connected_at=#{transport["connected_at"]} disconnected_at=#{transport["disconnected_at"]}"
-    )
+    Logger.warning("twitch disabled conduit shard")
 
     {:noreply, pet_watchdog(state)}
   end
 
   defp handle_twitch(_which, "revocation", payload, meta, state) do
     sub = payload["subscription"] || %{}
-    Logger.warning("subscription revoked: #{inspect(sub)}")
+    Logger.warning("subscription revoked")
     Metrics.count("Shard/Revocations")
 
-    Nats.publish("twitch.ingress.status.authz.subrevoked", %{
+    Nats.publish(Subjects.authz_subrevoked(), %{
       broadcaster_id: revoked_broadcaster(sub),
       type: sub["type"],
       subscription_id: sub["id"],
@@ -586,16 +576,16 @@ defmodule Ingress.ShardSession do
     {:noreply, pet_watchdog(state)}
   end
 
-  defp handle_twitch(_which, type, _payload, _meta, state) do
-    Logger.debug("unhandled eventsub message_type #{type}")
+  defp handle_twitch(_which, _type, _payload, _meta, state) do
+    Logger.debug("unhandled eventsub message_type")
     {:noreply, pet_watchdog(state)}
   end
 
   defp dispatch_notification(frame, [_type, id, ts, sub_type, bc, to_bc, chat_id], state) do
     admission = %{shard_id: state.shard_id, msg_id: id, ts: ts, broadcaster_id: bc || to_bc}
 
-    case {Ingress.TrialMembership.lookup(admission.broadcaster_id), sub_type} do
-      {%{generation: generation}, "channel.chat.message"} ->
+    case Ingress.TrialMembership.lookup(sub_type, admission.broadcaster_id) do
+      %{generation: generation} ->
         dispatch_trial_notification(frame, admission, generation, chat_id)
 
       _ ->
@@ -627,9 +617,11 @@ defmodule Ingress.ShardSession do
 
   defp publish_authz(action, event, meta) when action in ["grant", "revoke"] do
     Metrics.count("Shard/Authz/#{action}")
-    outcome = if action == "grant", do: "granted", else: "revoked"
 
-    Nats.publish("twitch.ingress.status.authz.#{outcome}", %{
+    subject =
+      if action == "grant", do: Subjects.authz_granted(), else: Subjects.authz_revoked()
+
+    Nats.publish(subject, %{
       user_id: event["user_id"],
       user_login: event["user_login"],
       event_id: meta["message_id"],
@@ -638,8 +630,8 @@ defmodule Ingress.ShardSession do
     })
   end
 
-  defp publish_authz(action, _event, _meta) do
-    Logger.debug("unhandled user.authorization action #{action}")
+  defp publish_authz(_action, _event, _meta) do
+    Logger.debug("unhandled user.authorization action")
   end
 
   defp revoked_broadcaster(sub) do
@@ -650,7 +642,7 @@ defmodule Ingress.ShardSession do
   end
 
   defp publish_bound(state, kind) do
-    Nats.publish("twitch.ingress.status.shard.bound", %{
+    Nats.publish(Subjects.shard_bound(), %{
       shard_id: state.shard_id,
       node: node(),
       session_id: state.session_id,
@@ -667,23 +659,28 @@ defmodule Ingress.ShardSession do
   end
 
   defp socket_down(:primary, reason, %{pending: pending} = state) when pending != nil do
-    Logger.info("old socket closed during reconnect handshake: #{inspect(reason)}")
+    Logger.info(
+      "old socket closed during reconnect handshake: #{Platform.LogFormatter.reason(reason)}"
+    )
+
     WS.close(state.primary)
     {:noreply, %{state | primary: nil}}
   end
 
   defp socket_down(:primary, reason, state) do
     Logger.warning(
-      "socket down: close=#{inspect(reason)} shard=#{state.shard_id} session=#{state.session_id} " <>
-        "connected_ms=#{since_ms(state.bound_at)} last_frame_age_ms=#{last_frame_age_ms(state)} " <>
-        "#{edge_text(state.edge)}; reconnecting"
+      "socket down: close=#{Platform.LogFormatter.reason(reason)} shard=#{state.shard_id} " <>
+        "connected_ms=#{since_ms(state.bound_at)} last_frame_age_ms=#{last_frame_age_ms(state)}; reconnecting"
     )
 
     {:noreply, reconnect(state)}
   end
 
   defp socket_down(:pending, reason, state) do
-    Logger.warning("replacement socket failed during handshake: #{inspect(reason)}")
+    Logger.warning(
+      "replacement socket failed during handshake: #{Platform.LogFormatter.reason(reason)}"
+    )
+
     cancel(state.handshake_timer)
     {:noreply, reconnect(%{state | pending: nil, handshake_timer: nil})}
   end
@@ -695,8 +692,6 @@ defmodule Ingress.ShardSession do
       via: WS.response_header(ws, "via")
     }
   end
-
-  defp edge_text(edge), do: "peer=#{edge[:peer]} pop=#{edge[:pop]} via=#{inspect(edge[:via])}"
 
   defp since_ms(%DateTime{} = at), do: DateTime.diff(DateTime.utc_now(), at, :millisecond)
   defp since_ms(_at), do: nil
@@ -713,24 +708,27 @@ defmodule Ingress.ShardSession do
         %{state | primary: ws, welcome_timer: timer}
 
       {:error, reason} ->
-        Logger.warning("connect failed: #{inspect(reason)}")
+        Logger.warning("connect failed: #{Platform.LogFormatter.reason(reason)}")
         schedule_retry(state)
     end
   end
 
   defp reconnect(state) do
-    if state.bound? do
-      Metrics.event("ShardDown", %{shard_id: state.shard_id, reason: "reconnecting"})
-
-      Nats.publish("twitch.ingress.status.shard.down", %{
-        shard_id: state.shard_id,
-        node: node(),
-        reason: "reconnecting"
-      })
-    end
-
+    publish_shard_down(state, "reconnecting")
     state |> teardown() |> schedule_retry()
   end
+
+  defp publish_shard_down(%{bound?: true} = state, reason) do
+    Metrics.event("ShardDown", %{shard_id: state.shard_id, reason: reason})
+
+    Nats.publish(Subjects.shard_down(), %{
+      shard_id: state.shard_id,
+      node: node(),
+      reason: reason
+    })
+  end
+
+  defp publish_shard_down(_state, _reason), do: :ok
 
   defp schedule_registry_check,
     do: Process.send_after(self(), :registry_check, @registry_check_interval_ms)
@@ -785,7 +783,7 @@ defmodule Ingress.ShardSession do
        when session_id != nil do
     case Api.assign_shard(state.conduit_id, state.shard_id, session_id) do
       :ok ->
-        Logger.info("shard binding re-asserted, session #{session_id}")
+        Logger.info("shard binding re-asserted")
         {:noreply, state}
 
       {:error, reason} ->
@@ -797,24 +795,22 @@ defmodule Ingress.ShardSession do
 
   defp reassert_failed(state, reason) do
     if permanent_bind_error?(reason) do
-      Logger.warning("binding re-assert rejected as permanent: #{inspect(reason)}; stopping")
+      Logger.warning(
+        "binding re-assert rejected as permanent: #{Platform.LogFormatter.reason(reason)}; stopping"
+      )
+
       {:stop, :normal, stand_down(state)}
     else
-      Logger.warning("binding re-assert failed: #{inspect(reason)}; reconnecting")
+      Logger.warning(
+        "binding re-assert failed: #{Platform.LogFormatter.reason(reason)}; reconnecting"
+      )
+
       {:noreply, reconnect(state)}
     end
   end
 
   defp stand_down(state) do
-    if state.bound? do
-      Metrics.event("ShardDown", %{shard_id: state.shard_id, reason: "duplicate_resolved"})
-
-      Nats.publish("twitch.ingress.status.shard.down", %{
-        shard_id: state.shard_id,
-        node: node(),
-        reason: "duplicate_resolved"
-      })
-    end
+    publish_shard_down(state, "duplicate_resolved")
 
     if state.takeover do
       Process.demonitor(state.takeover.monitor, [:flush])
@@ -895,15 +891,7 @@ defmodule Ingress.ShardSession do
 
   @impl true
   def terminate(_reason, state) do
-    if state.bound? do
-      Metrics.event("ShardDown", %{shard_id: state.shard_id, reason: "terminating"})
-
-      Nats.publish("twitch.ingress.status.shard.down", %{
-        shard_id: state.shard_id,
-        node: node(),
-        reason: "terminating"
-      })
-    end
+    publish_shard_down(state, "terminating")
 
     WS.close(state.primary)
     WS.close(state.pending)

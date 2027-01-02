@@ -10,6 +10,7 @@ import (
 
 	gossiprpc "ItsBagelBot/internal/domain/rpc/gossip"
 	"ItsBagelBot/pkg/bus"
+	"ItsBagelBot/pkg/tmpl"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -66,6 +67,9 @@ func TestFortniteReplies(t *testing.T) {
 			contains: []string{"Ninja"}, call: sessionCall},
 		{name: "fnsession without a snapshot says tracking just started", chat: fortniteChat("!fnsession", ""),
 			replies: session(gossiprpc.FortniteSessionReply{Player: "Ninja"}), contains: []string{"session tracking just started"}},
+		{name: "fnsession without a snapshot prints the player name as plain text", chat: fortniteChat("!fnsession", ""),
+			replies: session(gossiprpc.FortniteSessionReply{Player: "/pin {subs}"}),
+			exact:   "pin " + tmpl.LiteralBrace + "subs}: session tracking just started, come back after a few games!"},
 		{name: "fnstore default template", chat: fortniteChat("!fnstore", ""),
 			replies: map[string]any{"fortnite.shop": gossiprpc.FortniteShopReply{
 				Date: "2026-07-09", Count: 3,

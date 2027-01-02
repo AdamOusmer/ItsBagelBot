@@ -39,9 +39,9 @@ func (s notifyingStore) SetModulesWithTTL(ctx context.Context, id uint64, module
 	return s.Store.SetModulesWithTTL(ctx, id, modules, ttl)
 }
 
-func (s notifyingStore) SetCommandsWithTTL(ctx context.Context, id uint64, commands []projection.CommandView, ttl time.Duration) error {
+func (s notifyingStore) SetCommandsWithTTL(ctx context.Context, id uint64, snapshot rpcprojection.CommandsReply, ttl time.Duration) error {
 	defer func() { s.written <- "commands" }()
-	return s.Store.SetCommandsWithTTL(ctx, id, commands, ttl)
+	return s.Store.SetCommandsWithTTL(ctx, id, snapshot, ttl)
 }
 
 func (s notifyingStore) awaitFill(t *testing.T) {

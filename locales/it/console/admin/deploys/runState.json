@@ -1,0 +1,7 @@
+{
+  "running": "In esecuzione",
+  "waiting": "In attesa",
+  "succeeded": "Riuscita",
+  "failed": "Non riuscita",
+  "cancelled": "Annullata"
+}

@@ -55,5 +55,9 @@
   "donationKinds": "Pagamentos do Ko-fi no período por tipo.",
   "stops": "Bots parados contra contas que voltaram, contados desde 18 de nov. de 2026, quando os retornos começaram a ser registrados. Canais dormentes mantêm o bot e não contam.",
   "inactive": "Contas sem bot rodando: banidas do chat, com acesso revogado, desligadas pelo streamer ou outras. Contas excluídas não contam. Hoje atualiza ao vivo.",
-  "dormant": "Canais sem atividade há 30 dias. Hoje atualiza ao vivo."
+  "dormant": "Canais sem atividade há 30 dias. Hoje atualiza ao vivo.",
+  "overlayUsage": "Cada overlay por seção, tipo e estilo ou modelo. Canais conta canais distintos com o overlay aberto na última semana completa; minutos e contagens cobrem este período.",
+  "overlaySections": "Minutos em que os overlays ficaram abertos na live neste período, por seção.",
+  "overlayKinds": "Minutos em que os overlays ficaram abertos na live neste período, por tipo.",
+  "overlayVariants": "Minutos em que os overlays ficaram abertos na live neste período, por estilo de música ou modelo. Um traço significa nenhum."
 }

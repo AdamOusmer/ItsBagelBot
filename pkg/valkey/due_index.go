@@ -13,7 +13,20 @@ import (
 
 var renewDueScript = valkey_go.NewLuaScript(`
 local t = redis.call('TIME')
-return redis.call('ZADD', KEYS[1], t[1] * 1000 + math.floor(t[2] / 1000) + tonumber(ARGV[2]), ARGV[1])
+local now = t[1] * 1000 + math.floor(t[2] / 1000)
+local delay = tonumber(ARGV[2])
+if ARGV[3] then
+  local score = tonumber(redis.call('ZSCORE', KEYS[1], ARGV[1]))
+  if not score then return 0 end
+  if ARGV[3] == 'reserve' then
+    if score > now then return 0 end
+    redis.call('ZADD', KEYS[1], now + delay, ARGV[1])
+    return now + delay
+  end
+  if score ~= tonumber(ARGV[3]) then return 0 end
+  if delay == 0 then return redis.call('ZREM', KEYS[1], ARGV[1]) end
+end
+return redis.call('ZADD', KEYS[1], now + delay, ARGV[1])
 `)
 
 var lapsedDueScript = valkey_go.NewLuaScript(`
@@ -42,6 +55,27 @@ func (i DueIndex) Renew(ctx context.Context, client valkey_go.Client, entry DueE
 	args := []string{entry.Member, strconv.FormatInt(entry.After.Milliseconds(), 10)}
 	added, err := renewDueScript.Exec(ctx, client, []string{i.Key}, args).AsInt64()
 	return added > 0, err
+}
+
+type DueReservation struct {
+	index  DueIndex
+	member string
+	until  int64
+}
+
+func (i DueIndex) Reserve(ctx context.Context, client valkey_go.Client, entry DueEntry) (DueReservation, bool, error) {
+	args := []string{entry.Member, strconv.FormatInt(entry.After.Milliseconds(), 10), "reserve"}
+	until, err := renewDueScript.Exec(ctx, client, []string{i.Key}, args).AsInt64()
+	return DueReservation{i, entry.Member, until}, until > 0, err
+}
+
+// Zero removes the reservation. An unconditional write would lose a wake received during the job.
+func (r DueReservation) Finish(ctx context.Context, client valkey_go.Client, after time.Duration) error {
+	if after > 0 {
+		after = max(after, time.Millisecond)
+	}
+	args := []string{r.member, strconv.FormatInt(after.Milliseconds(), 10), strconv.FormatInt(r.until, 10)}
+	return renewDueScript.Exec(ctx, client, []string{r.index.Key}, args).Error()
 }
 
 // DueNotice names a member to make due at once and the channel that hears about it.

@@ -13,8 +13,8 @@ import (
 	overlaysrpc "ItsBagelBot/internal/domain/rpc/overlays"
 	"ItsBagelBot/pkg/bus/bustest"
 
-	"ItsBagelBot/web/dashboard/platform/rpc"
-	"ItsBagelBot/web/dashboard/platform/session"
+	"ItsBagelBot/web/console/platform/rpc"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -77,12 +77,12 @@ func TestVoiceReadsUseTheActingAndBoardIdentity(t *testing.T) {
 
 func TestVoiceSaveAndRotateCarryTheBoard(t *testing.T) {
 	svc, seen := voiceServices(t, map[string]string{
-		"rpc.overlays.tts.save":   `{"settings":{"enabled":true,"voice":"Puck","max_seconds":45},"configured":true,"revision":7}`,
+		"rpc.overlays.tts.save":   `{"settings":{"voice":"Puck","max_seconds":45},"configured":true,"revision":7}`,
 		"rpc.overlays.tts.rotate": `{"url":"https://overlay.itsbagelbot.com/tts#abc","revision":8}`,
 	})
 	ctx := context.Background()
 	sess := staffViewingOwner()
-	view, err := svc.VoiceSave(ctx, sess, overlaysrpc.TtsSaveRequest{Settings: overlaysrpc.TtsSettings{Enabled: true, Voice: "Puck", MaxSeconds: 45}, Revision: 6})
+	view, err := svc.VoiceSave(ctx, sess, overlaysrpc.TtsSaveRequest{Settings: overlaysrpc.TtsSettings{Voice: "Puck", MaxSeconds: 45}, Revision: 6})
 	if err != nil || view.Revision != 7 {
 		t.Fatalf("save %+v, %v", view, err)
 	}

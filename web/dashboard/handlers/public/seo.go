@@ -9,7 +9,8 @@ import (
 
 	"go.laravel.com/web"
 
-	"ItsBagelBot/web/dashboard/kit"
+	"ItsBagelBot/internal/domain/i18n"
+	"ItsBagelBot/web/console/kit"
 )
 
 const (
@@ -20,7 +21,7 @@ const (
 
 var sitemapPaths = map[kit.SeoHost][]string{kit.SeoStats: {"/"}}
 
-const robotsDashboard = `# ItsBagelBot Dashboard: https://dashboard.itsbagelbot.com
+const robotsDashboard = `# ItsBagelBot Dashboard: ` + i18n.DashboardURL + `
 # A private, auth-gated app. Only the public sign-in landing should be indexed;
 # everything else sits behind login and must not be crawled or indexed.
 
@@ -64,11 +65,10 @@ Disallow: /stats/
 Disallow: /events
 
 # Session machinery. Crawling these spends budget on redirects to sign-in and,
-# for the two preference writes, on setting cookies for a client that has none.
+# for the locale preference write, on setting cookies for a client that has none.
 Disallow: /auth/
 Disallow: /delegate/
 Disallow: /lang
-Disallow: /cursor
 
 # Health and monitoring surfaces.
 Disallow: /healthz

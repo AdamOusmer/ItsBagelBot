@@ -105,7 +105,7 @@ func voiceTestAllowance() usersrpc.VoiceCheckReply {
 }
 
 func voiceTestSettings() overlaysrpc.TtsSettingsReply {
-	return overlaysrpc.TtsSettingsReply{Configured: true, Settings: overlaysrpc.TtsSettings{Enabled: true, Voice: "Puck", MaxSeconds: 30}}
+	return overlaysrpc.TtsSettingsReply{Configured: true, Settings: overlaysrpc.TtsSettings{Voice: "Puck", MaxSeconds: 30}}
 }
 
 func voiceTestOwnerRequest() sesamerpc.VoiceTestRequest {
@@ -137,20 +137,20 @@ func TestVoiceTestAlertRPCRefusesWithoutQueueing(t *testing.T) {
 		actor    string
 		overlay  bool
 		tokens   int64
-		enabled  bool
+		eligible bool
 		expected sesamerpc.VoiceTestReply
 	}{
 		{"no OBS link", "2", false, 3000, true, sesamerpc.VoiceTestReply{Status: sesamerpc.VoiceTestNoLink}},
 		{"exhausted", "2", true, 0, true, sesamerpc.VoiceTestReply{Status: sesamerpc.VoiceTestNoMinutes}},
 		{"less than a second", "2", true, 24, true, sesamerpc.VoiceTestReply{Status: sesamerpc.VoiceTestNoMinutes}},
-		{"voice off", "2", true, 3000, false, sesamerpc.VoiceTestReply{Status: sesamerpc.VoiceTestDisabled}},
+		{"plan unavailable", "2", true, 3000, false, sesamerpc.VoiceTestReply{Status: sesamerpc.VoiceTestDisabled}},
 		{"different actor", "3", true, 3000, true, sesamerpc.VoiceTestReply{Refusal: rpc.Refused(rpc.CodeForbidden, "forbidden")}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			allowance, settings := voiceTestAllowance(), voiceTestSettings()
-			allowance.RemainingTokens, allowance.Allowed = tc.tokens, tc.tokens > 0
-			settings.Configured, settings.Settings.Enabled = tc.overlay, tc.enabled
+			allowance.RemainingTokens, allowance.Allowed = tc.tokens, tc.tokens > 0 && tc.eligible
+			settings.Configured = tc.overlay
 			fixture := voiceTestFixture{allowance: allowance, settings: settings, limit: allowVoiceTest}
 			nc, jobs := fixture.serve(t)
 			req := voiceTestOwnerRequest()

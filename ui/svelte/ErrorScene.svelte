@@ -30,6 +30,7 @@
     actions?: Snippet;
     mark?: Snippet;
     mascot?: Snippet;
+    backdrop?: Snippet;
     children?: Snippet;
   };
 
@@ -46,6 +47,7 @@
     actions,
     mark,
     mascot,
+    backdrop,
     children,
     ...rest
   }: Own & Omit<SvelteHTMLElements['main'], keyof Own> = $props();
@@ -63,12 +65,16 @@
 {/snippet}
 
 <main class={classes} aria-labelledby={labelledBy} {...rest}>
-  <LightField class="bb-light-field--bleed" />
+  {#if backdrop}
+    {@render backdrop()}
+  {:else}
+    <LightField class="bb-light-field--bleed" />
 
-  <div class="bb-error-scene__orbs" aria-hidden="true">
-    <span class="bb-orb bb-orb--halo bb-orb--green bb-error-scene__orb"><i class="bb-orb__pulse"></i></span>
-    <span class="bb-orb bb-orb--halo bb-orb--tan bb-error-scene__orb bb-error-scene__orb--two"><i class="bb-orb__pulse"></i></span>
-  </div>
+    <div class="bb-error-scene__orbs" aria-hidden="true">
+      <span class="bb-orb bb-orb--halo bb-orb--green bb-error-scene__orb"><i class="bb-orb__pulse"></i></span>
+      <span class="bb-orb bb-orb--halo bb-orb--tan bb-error-scene__orb bb-error-scene__orb--two"><i class="bb-orb__pulse"></i></span>
+    </div>
+  {/if}
 
   <div class="bb-error-scene__content">
     {#if status !== undefined}

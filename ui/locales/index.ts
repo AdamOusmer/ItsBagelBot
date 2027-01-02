@@ -43,6 +43,16 @@ import fr_search from './fr/search.json';
 import fr_select from './fr/select.json';
 import fr_status from './fr/status.json';
 import fr_steps from './fr/steps.json';
+import it_action from './it/action.json';
+import it_choice from './it/choice.json';
+import it_color from './it/color.json';
+import it_data from './it/data.json';
+import it_nav from './it/nav.json';
+import it_profile from './it/profile.json';
+import it_search from './it/search.json';
+import it_select from './it/select.json';
+import it_status from './it/status.json';
+import it_steps from './it/steps.json';
 import pt_br_action from './pt-br/action.json';
 import pt_br_choice from './pt-br/choice.json';
 import pt_br_color from './pt-br/color.json';
@@ -112,6 +122,18 @@ export const CATALOG_FILES = {
     select: fr_select,
     status: fr_status,
     steps: fr_steps,
+  },
+  'it': {
+    action: it_action,
+    choice: it_choice,
+    color: it_color,
+    data: it_data,
+    nav: it_nav,
+    profile: it_profile,
+    search: it_search,
+    select: it_select,
+    status: it_status,
+    steps: it_steps,
   },
   'pt-br': {
     action: pt_br_action,

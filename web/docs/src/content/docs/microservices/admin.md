@@ -8,15 +8,15 @@ docType: reference
 
 ## Responsibilities
 
-Server actions authorize operators and call owning services. Network access and active staff authorization are separate checks; authorization failures must not be treated as success.
+Admin is a Go server that renders Svelte 5 pages through Inertia. Its actions authorize operators and call owning services. Network access and active staff authorization are separate checks; authorization failures must not be treated as success.
 
 ## Interfaces
 
-`hooks.server.ts` establishes the session and checks staff revocation. Server access helpers recheck active staff and enforce access keys for protected actions. Giveaway operations and deploy workflows call their owners; an unavailable backing service is not evidence of success.
+`middleware/staff.go` requires a session on every non-public route, then rechecks active staff through the Users service. A denied check ends the session. `access/access.go` defines the permission keys and roles that protected actions enforce. Giveaway operations and deploy workflows call their owners; an unavailable backing service is not evidence of success.
 
 ## State and dependencies
 
-Users and other backing services own business state; Kit and UI provide shared code.
+Users and other backing services own business state. `web/console/` provides the server code shared with the dashboard; Kit and UI provide shared client code.
 
 ## Failure behavior
 
@@ -24,8 +24,8 @@ Authorization is rechecked server-side. A backing-service failure is not a succe
 
 ## Code map
 
-Source: [web/admin/](https://github.com/AdamOusmer/ItsBagelBot/tree/main/web/admin). See `src/hooks.server.ts`, `src/lib/server/access.ts`, `services.ts`, and `admin-action.ts`.
+Source: [web/admin/](https://github.com/AdamOusmer/ItsBagelBot/tree/main/web/admin). See `main.go`, `middleware/staff.go`, `access/`, `actions/`, `handlers/`, `services/` and `resources/js/pages/`.
 
 ## Validation
 
-From `web/`, run `bun run --filter admin check` for the app’s configured checks; inspect `web/admin/package.json` for the current scripts.
+From `web/admin/`, run `go test ./...`, then `npm ci`, `npm run check`, `npm test` and `npm run build`.

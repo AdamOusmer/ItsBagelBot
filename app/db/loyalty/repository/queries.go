@@ -99,62 +99,6 @@ type CounterRef struct {
 	Name   string
 }
 
-func (r *Loyalty) CounterEntries(ctx context.Context, ref CounterRef, limit int) ([]*ent.CounterEntry, map[uint64]string, error) {
-	userID, name := ref.UserID, ref.Name
-	n, err := ValidCounterName(name)
-	if err != nil {
-		return nil, nil, err
-	}
-	rows, err := db.WithQuery(ctx, func(ctx context.Context) ([]*ent.CounterEntry, error) {
-		return r.client.CounterEntry.Query().
-			Where(counterentry.UserIDEQ(userID), counterentry.NameEQ(n)).
-			Order(counterentry.ByValue(entsql.OrderDesc()), counterentry.ByViewerID()).
-			Limit(clampLimit(limit)).
-			All(ctx)
-	})
-	if err != nil || len(rows) == 0 {
-		return rows, nil, err
-	}
-	return rows, r.viewerLogins(ctx, userID, rows), nil
-}
-
-func (r *Loyalty) viewerLogins(ctx context.Context, userID uint64, rows []*ent.CounterEntry) map[uint64]string {
-	logins := map[uint64]string{}
-	ids := legacyViewerIDs(rows)
-	if len(ids) == 0 {
-		return logins
-	}
-	bals, err := db.WithQuery(ctx, func(ctx context.Context) ([]*ent.Balance, error) {
-		return r.client.Balance.Query().
-			Where(balance.UserIDEQ(userID), balance.ViewerIDIn(ids...)).
-			All(ctx)
-	})
-	if err != nil {
-		return logins
-	}
-	for _, b := range bals {
-		if b.ViewerLogin != "" {
-			logins[b.ViewerID] = b.ViewerLogin
-		}
-	}
-	return logins
-}
-
-func legacyViewerIDs(rows []*ent.CounterEntry) []uint64 {
-	seen := map[uint64]struct{}{}
-	ids := make([]uint64, 0, len(rows))
-	for _, e := range rows {
-		if e.ViewerID == 0 || e.ViewerLogin != "" {
-			continue
-		}
-		if _, dup := seen[e.ViewerID]; !dup {
-			seen[e.ViewerID] = struct{}{}
-			ids = append(ids, e.ViewerID)
-		}
-	}
-	return ids
-}
-
 func entryTarget(row *ent.Counter, target SetTarget) (uint64, string, bool) {
 	viewerID, command := target.ViewerID, target.Command
 	switch row.Scope {
@@ -217,6 +161,14 @@ func (r *Loyalty) CounterGet(ctx context.Context, ref CounterRef, target SetTarg
 		return row, 0, true, nil
 	}
 	return row, entry.Value, true, nil
+}
+
+func (r *Loyalty) ChannelCounters(ctx context.Context, ids []uint64) ([]*ent.Counter, error) {
+	return db.WithRead(ctx, func(ctx context.Context) ([]*ent.Counter, error) {
+		return r.client.Counter.Query().Where(
+			counter.UserIDIn(ids...), counter.ScopeEQ(data.CounterScopeChannel), counter.NameIn(data.SystemCounterNames()...),
+		).Select(counter.FieldUserID, counter.FieldName, counter.FieldValue).All(ctx)
+	})
 }
 
 func (r *Loyalty) CountersList(ctx context.Context, userID uint64) ([]*ent.Counter, error) {
@@ -309,7 +261,7 @@ func (r *Loyalty) CounterSet(ctx context.Context, ref CounterRef, target SetTarg
 }
 
 func (r *Loyalty) setCounterValue(ctx context.Context, row *ent.Counter, target SetTarget, value int64) error {
-	if !entryScoped(row.Scope) {
+	if !data.CounterScope(row.Scope).HasEntries() {
 		return r.client.Counter.Update().
 			Where(counter.UserIDEQ(row.UserID), counter.NameEQ(row.Name)).
 			SetValue(value).
@@ -319,7 +271,7 @@ func (r *Loyalty) setCounterValue(ctx context.Context, row *ent.Counter, target 
 	if targeted {
 		target.ViewerID = entryViewer
 		target.Command = cmd
-		return r.setCounterEntry(ctx, row, target, value)
+		return r.setCounterEntry(ctx, row, target)
 	}
 	if target.RequireTarget {
 		return ErrCounterTargetRequired
@@ -330,23 +282,26 @@ func (r *Loyalty) setCounterValue(ctx context.Context, row *ent.Counter, target 
 	return err
 }
 
-func (r *Loyalty) setCounterEntry(ctx context.Context, row *ent.Counter, target SetTarget, value int64) error {
-	login := normalizeLogin(target.ViewerLogin)
-	return r.client.CounterEntry.Create().
-		SetUserID(row.UserID).
-		SetName(row.Name).
-		SetCommand(target.Command).
-		SetViewerID(target.ViewerID).
-		SetViewerLogin(login).
-		SetValue(value).
+func (r *Loyalty) setCounterEntry(ctx context.Context, row *ent.Counter, target SetTarget) error {
+	return newCounterEntry(r.client, row, target).
 		OnConflict(entsql.ConflictColumns(counterentry.FieldUserID, counterentry.FieldName, counterentry.FieldCommand, counterentry.FieldViewerID)).
 		Update(func(u *ent.CounterEntryUpsert) {
 			u.UpdateValue()
-			if login != "" {
+			if normalizeLogin(target.ViewerLogin) != "" {
 				u.UpdateViewerLogin()
 			}
 		}).
 		Exec(ctx)
+}
+
+func newCounterEntry(client *ent.Client, row *ent.Counter, target SetTarget) *ent.CounterEntryCreate {
+	return client.CounterEntry.Create().
+		SetUserID(row.UserID).
+		SetName(row.Name).
+		SetCommand(target.Command).
+		SetViewerID(target.ViewerID).
+		SetViewerLogin(normalizeLogin(target.ViewerLogin)).
+		SetValue(target.Value)
 }
 
 // Must refuse an untargeted call, or it resets the whole counter.
@@ -356,7 +311,7 @@ func (r *Loyalty) CounterEntryDelete(ctx context.Context, ref CounterRef, target
 	if err != nil || !found {
 		return found, err
 	}
-	if !entryScoped(row.Scope) {
+	if !data.CounterScope(row.Scope).HasEntries() {
 		return false, nil
 	}
 	entryViewer, cmd, targeted := entryTarget(row, target)

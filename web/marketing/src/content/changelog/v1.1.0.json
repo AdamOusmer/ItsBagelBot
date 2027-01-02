@@ -1,0 +1,26 @@
+{
+  "tag": "release",
+  "version": "v1.1.0",
+  "date": "2026-12-15",
+  "title": {
+    "en": "Daylight",
+    "fr": "Daylight"
+  },
+  "highlights": {
+    "en": [
+      "See your stream activity, recent bot replies and most-used commands together on the redesigned dashboard.",
+      "Create a command directly from Overview and find active sections more easily on mobile.",
+      "Preview overlays in the library and compare your changes in Studio before saving.",
+      "Use your system cursor across the dashboard, website and docs.",
+      "Chat processing now batches more work and recovers automatically from interrupted subscriptions."
+    ],
+    "fr": [
+      "Retrouvez l’activité du stream, les dernières réponses du bot et vos commandes les plus utilisées sur le nouveau tableau de bord.",
+      "Créez une commande depuis la vue d’ensemble et repérez plus facilement les sections actives sur mobile.",
+      "Prévisualisez vos overlays dans la bibliothèque et comparez vos modifications dans le Studio avant de les enregistrer.",
+      "Gardez le curseur de votre système sur le tableau de bord, le site et la documentation.",
+      "Le bot regroupe davantage de traitements du chat et rétablit automatiquement les abonnements interrompus."
+    ]
+  },
+  "github": "https://github.com/AdamOusmer/ItsBagelBot/releases/tag/v1.1.0"
+}

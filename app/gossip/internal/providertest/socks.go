@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"ItsBagelBot/app/gossip/internal/core"
+	"ItsBagelBot/app/gossip/internal/provider"
 
 	"github.com/stretchr/testify/require"
 )
@@ -33,16 +34,19 @@ func NewFakeSOCKS(t testing.TB) *FakeSOCKS {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	require.NoError(t, err)
 	f := &FakeSOCKS{ln: ln}
-	prev := core.WARPProxyAddr()
-	core.SetWARPProxyAddrForTests(ln.Addr().String())
 	t.Cleanup(func() {
-		core.SetWARPProxyAddrForTests(prev)
 		_ = ln.Close()
 		f.wg.Wait()
 	})
 	f.wg.Add(1)
 	go f.serve()
 	return f
+}
+
+func (f *FakeSOCKS) Deps(store core.Store) provider.Deps {
+	deps := Deps(store)
+	deps.Egress.WARPProxy = f.ln.Addr().String()
+	return deps
 }
 
 func (f *FakeSOCKS) SetRefusing(v bool) {

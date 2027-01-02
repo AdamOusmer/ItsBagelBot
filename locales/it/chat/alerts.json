@@ -1,0 +1,11 @@
+{
+  "follow.default": "Grazie per aver seguito il canale, {alerts:user}!",
+  "sub.default": "Benvenuto nella community, {alerts:user}! Grazie per l'abbonamento!",
+  "gift.default": "{alerts:user} ha appena regalato {alerts:count} sub alla community! Grazie!",
+  "cheer.default": "Grazie per i {alerts:bits} bit, {alerts:user}!",
+  "raid.default": "{alerts:user} sta facendo raid al canale con {alerts:viewers} spettatori! Benvenuti a tutti!",
+  "ads.default": "Pubblicità in corso per {alerts:duration} secondi. Restate qui, torniamo subito!",
+  "voice.said": "%s ha detto: %s",
+  "voice.test": "Questo è un test della tua voce Premium.",
+  "voice.anonymous": "Anonimo"
+}

@@ -31,14 +31,6 @@ func (s *variableSnapshotStore) Snapshot(context.Context, uint64, int) (engine.S
 	return engine.SongQueueSnapshot{Current: s.current}, s.err
 }
 
-func (s *variableSnapshotStore) SyncPlaying(context.Context, uint64, string) (bool, error) {
-	return false, nil
-}
-
-func (s *variableSnapshotStore) SyncQueue(context.Context, uint64, engine.PlayerQueueIDs) (bool, error) {
-	return false, nil
-}
-
 type songVariableCase struct {
 	name                     string
 	reply                    gossiprpc.SpotifyNowPlayingReply
@@ -64,6 +56,7 @@ func TestSongVariablesPreservePlaybackSourceAndFailurePrecedence(t *testing.T) {
 		{name: "transport failure skips queue", gossipErr: failure, current: queued},
 		{name: "fresh player queue is the source", player: &gossiprpc.SpotifyQueueReply{Current: track}, reply: gossiprpc.SpotifyNowPlayingReply{IsPlaying: true, Track: &gossiprpc.SpotifyTrack{ID: "stale", Name: "Stale song"}}, current: queued, wantTitle: "Live song", wantRequester: "Alice", wantReads: 1},
 		{name: "idle fresh player falls back to queue", player: &gossiprpc.SpotifyQueueReply{}, reply: gossiprpc.SpotifyNowPlayingReply{IsPlaying: true, Track: track}, current: queued, wantTitle: "Queued song", wantRequester: "Alice", wantReads: 1},
+		{name: "sync failure keeps fresh playback and retries the snapshot", player: &gossiprpc.SpotifyQueueReply{Current: track}, snapshotErr: failure, wantTitle: "Live song", wantReads: 1},
 		{name: "upstream refusal never becomes a value", reply: gossiprpc.SpotifyNowPlayingReply{Error: "Spotify Premium is required for queue control"}, current: queued},
 		{name: "queue failure with no playback propagates", snapshotErr: failure, wantErr: failure, wantReads: 1},
 		{name: "unrelated request stays anonymous", reply: gossiprpc.SpotifyNowPlayingReply{IsPlaying: true, Track: track}, current: &engine.SongEntry{TrackID: "other", RequesterName: "Bob"}, wantTitle: "Live song", wantReads: 1},
@@ -95,7 +88,7 @@ func runSongVariableTemplate(t *testing.T, gossip *fakeGossip, store *fakeSongQu
 	t.Helper()
 	response := "{songqueue:song} | {songqueue:title} | {songqueue:artist} | {songqueue:req}"
 	views := []projection.ModuleView{enabledVariables("songqueue", `{}`)}
-	return runVariableCommand(t, response, views, gossip, func(d *engine.Deps) { d.SongQueue = store })
+	return runVariableCommand(t, response, views, gossip, func(d *engine.Deps) { d.SongQueue = store; d.Gossip = songDeps(store, gossip).Gossip })
 }
 
 func advancedSongQueue() *fakeSongQueue {
@@ -142,17 +135,17 @@ func TestSongVariablesCacheExpiresAfterTTL(t *testing.T) {
 	gossip := &fakeGossip{replies: map[string]any{"spotify.playerqueue": gossiprpc.SpotifyQueueReply{Current: &human}}}
 	qc := newVariableSongQueueCmd(t, advancedSongQueue(), gossip)
 	const tinyTTL = 20 * time.Millisecond
-	players := cache.NewKeyed[uint64, playerSnapshot](songVariableCacheCapacity, tinyTTL, songVariableCacheKey)
+	players := cache.NewKeyed[uint64, playerSnapshot](songVariableCacheCapacity, tinyTTL)
 	ctx := context.Background()
 
-	track, failure := qc.cachedReadPlayer(ctx, players)
+	player, failure := qc.cachedReadPlayer(ctx, players)
 	require.Empty(t, failure)
-	require.NotNil(t, track)
+	require.NotNil(t, player.track)
 	require.Len(t, gossip.calls, 1)
 
-	track, failure = qc.cachedReadPlayer(ctx, players)
+	player, failure = qc.cachedReadPlayer(ctx, players)
 	require.Empty(t, failure)
-	require.NotNil(t, track)
+	require.NotNil(t, player.track)
 	assert.Len(t, gossip.calls, 1, "a repeated render within the TTL window must reuse the cached read")
 
 	require.Eventually(t, func() bool {
@@ -165,7 +158,7 @@ func TestSongVariablesCacheExpiresAfterTTL(t *testing.T) {
 func TestSongVariablesCacheSkipsErrorResults(t *testing.T) {
 	gossip := &fakeGossip{err: errors.New("boom")}
 	qc := newVariableSongQueueCmd(t, advancedSongQueue(), gossip)
-	players := cache.NewKeyed[uint64, playerSnapshot](songVariableCacheCapacity, songVariableCacheTTL, songVariableCacheKey)
+	players := cache.NewKeyed[uint64, playerSnapshot](songVariableCacheCapacity, songVariableCacheTTL)
 	ctx := context.Background()
 
 	_, failure := qc.cachedReadPlayer(ctx, players)

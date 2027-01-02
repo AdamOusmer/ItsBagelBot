@@ -14,7 +14,7 @@ import (
 func mcsrPaceRun(d engine.Deps) module.RunFunc {
 	type reply = gossiprpc.PacemanSessionReply
 	return externalCommand[mcsrConfig, reply]{
-		route:      pacemanRoute("session"),
+		route:      pacemanRoute(gossiprpc.EndpointSession),
 		enabled:    func(cfg mcsrConfig) string { return cfg.PaceEnabled },
 		message:    func(cfg mcsrConfig) string { return cfg.PaceMessage },
 		fallback:   defaultMcsrPaceTemplate,
@@ -42,7 +42,7 @@ var mcsrPaceTokens = module.TokenExpander[gossiprpc.PacemanSessionReply]{
 func mcsrNethersRun(d engine.Deps) module.RunFunc {
 	type reply = gossiprpc.PacemanNethersReply
 	return externalCommand[mcsrConfig, reply]{
-		route:      pacemanRoute("nethers"),
+		route:      pacemanRoute(gossiprpc.EndpointNethers),
 		enabled:    func(cfg mcsrConfig) string { return cfg.NethersEnabled },
 		message:    func(cfg mcsrConfig) string { return cfg.NethersMessage },
 		fallback:   defaultMcsrNethersTemplate,
@@ -62,7 +62,7 @@ var mcsrNethersTokens = module.TokenExpander[gossiprpc.PacemanNethersReply]{
 func mcsrLastFortRun(d engine.Deps) module.RunFunc {
 	type reply = gossiprpc.PacemanLastFortReply
 	return externalCommand[mcsrConfig, reply]{
-		route:      pacemanRoute("lastfort"),
+		route:      pacemanRoute(gossiprpc.EndpointLastFort),
 		enabled:    func(cfg mcsrConfig) string { return cfg.LastFortEnabled },
 		message:    func(cfg mcsrConfig) string { return cfg.LastFortMessage },
 		fallback:   defaultMcsrLastFortTemplate,

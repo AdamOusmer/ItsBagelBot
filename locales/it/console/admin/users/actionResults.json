@@ -1,0 +1,19 @@
+{
+  "actionFailed": "{verb} non riuscito",
+  "lookupFailed": "ricerca non riuscita",
+  "sendFailed": "invio non riuscito",
+  "userReset": "utente reimpostato",
+  "tokenCleared": "token rimosso",
+  "userBanned": "utente bannato",
+  "userUnbanned": "utente sbannato",
+  "statusSet": "stato impostato su {status}",
+  "statusSetUntil": "stato impostato su {status}{until}",
+  "creatorCodeSet": "codice creator impostato su {code}",
+  "creatorCodeCleared": "codice creator rimosso",
+  "active": "attivo={active}",
+  "testAccount": "account di test={active}",
+  "alpha": "alpha={active}",
+  "restartQueued": "bot riavviato (riconnessione atomica in coda)",
+  "viewAs": "link visualizza-come creato (valido 5 min)",
+  "userDeleted": "utente eliminato"
+}

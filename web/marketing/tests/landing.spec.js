@@ -11,7 +11,6 @@ const GAME_PAGES = [
     { path: '/hypixel-bedwars-stats/', module: 'urchin', ai: 'urchin', legal: 'Hypixel', sample: 'Technoblade', frTitle: /Bedwars/ },
     { path: '/mcsr-ranked-stats/', module: 'mcsr', ai: 'mcsr', legal: 'Mojang Studios', sample: 'Feinberg', frTitle: /MCSR/ },
     { path: '/clash-royale-stats/', module: 'clashroyale', ai: 'clashroyale', legal: 'Supercell', sample: '#P2LQ0GR', frTitle: /Clash Royale/ },
-    { path: '/codm-stats/', module: 'codm', ai: 'codm', legal: 'Activision', sample: 'iFerg', frTitle: /CODM/ },
 ];
 const songCommands = moduleDef('songqueue').commands.map((command) => command.trigger);
 const IMPORT_SOURCES = ['Nightbot', 'StreamElements', 'Moobot', 'Streamlabs Chatbot', 'Fossabot', 'WizeBot'];

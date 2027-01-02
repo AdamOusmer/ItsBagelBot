@@ -11,8 +11,10 @@ import (
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
 
-	"ItsBagelBot/web/dashboard/platform/forms"
-	"ItsBagelBot/web/dashboard/platform/rpc"
+	usersrpc "ItsBagelBot/internal/domain/rpc/users"
+
+	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/rpc"
 
 	"ItsBagelBot/web/admin/access"
 	"ItsBagelBot/web/admin/actions"
@@ -46,7 +48,7 @@ func showCampaign(r *web.Request) *web.Response {
 			return web.Abort(http.StatusNotFound)
 		}
 		ref := services.CampaignRef{ActorID: admin.ID, ID: id}
-		var campaign *services.CampaignWire
+		var campaign *usersrpc.CampaignView
 		if found, err := services.From(r.Context()).CampaignGet(r.Context(), ref); err == nil {
 			campaign = &found
 		}
@@ -59,7 +61,7 @@ func showCampaign(r *web.Request) *web.Response {
 	})
 }
 
-func audienceFor(campaign *services.CampaignWire, ref services.CampaignRef) any {
+func audienceFor(campaign *usersrpc.CampaignView, ref services.CampaignRef) any {
 	if campaign == nil {
 		return nil
 	}
@@ -119,13 +121,18 @@ func saveCampaign(r *web.Request, admin *access.Admin) *web.Response {
 	if !ok {
 		return actions.Refuse(r, actions.BadRequest("campaign id required"))
 	}
-	draft, refusal := parseDraft(forms.Values(r))
+	values := forms.Values(r)
+	revision, ok := reviewedRevision(values)
+	if !ok {
+		return actions.Refuse(r, actions.BadRequest("campaign revision required"))
+	}
+	draft, refusal := parseDraft(values)
 	if refusal != nil {
 		return actions.Refuse(r, refusal)
 	}
 	entry := actions.Entry{Admin: admin, Action: "campaign_save", Target: r.PathValue("id")}
 	return actions.Audited(r, entry, func(ctx context.Context) (struct{}, error) {
-		_, err := services.From(ctx).CampaignSave(ctx, services.CampaignDraft{ActorID: admin.ID, ID: id, Name: draft.Name, Content: draft.Content})
+		_, err := services.From(ctx).CampaignSave(ctx, services.CampaignDraft{ActorID: admin.ID, ID: id, Revision: revision, Name: draft.Name, Content: draft.Content})
 		return struct{}{}, readable(r, err)
 	}, func(struct{}) *web.Response {
 		return actions.Ok(r, actions.Text(r, "admin.campaigns.saved", nil), nil)

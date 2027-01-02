@@ -18,6 +18,7 @@ import (
 	"ItsBagelBot/internal/testnats"
 	"ItsBagelBot/internal/watchtime"
 
+	"github.com/nats-io/nats.go"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/valkey-io/valkey-go"
@@ -65,7 +66,7 @@ func TestStreamEventsBaselineCountersOnlyOnTheGoLiveEdge(t *testing.T) {
 	}, time.Hour, time.Hour, 1, zap.NewNop())
 	counters := map[string]int64{
 		data.CounterMessagesProcessed: 900, data.CounterEventsProcessed: 1500,
-		data.CounterCommandsAnswered: 30, data.CounterModActionsTaken: 4,
+		data.CounterCommandsAnswered: 30, data.CounterRewardsRedeemed: 4,
 	}
 
 	for i, tc := range []struct {
@@ -81,12 +82,12 @@ func TestStreamEventsBaselineCountersOnlyOnTheGoLiveEdge(t *testing.T) {
 	}{
 		{
 			name: "a cold key going live snapshots the loyalty totals", live: true, mode: loyaltyServes,
-			want: &projection.StreamCounters{Messages: 900, Answered: 30, ModActions: 4}, wantReads: 4,
+			want: &projection.StreamCounters{Messages: 900, Answered: 30, Redemptions: 4}, wantReads: 4,
 		},
 		{
 			name: "live totals already seeded are used without reading loyalty", live: true, mode: loyaltyServes,
-			seeded:    map[projection.CounterName]int64{data.CounterMessagesProcessed: 11, data.CounterCommandsAnswered: 2, data.CounterModActionsTaken: 1},
-			want:      &projection.StreamCounters{Messages: 11, Answered: 2, ModActions: 1},
+			seeded:    map[projection.CounterName]int64{data.CounterMessagesProcessed: 11, data.CounterCommandsAnswered: 2, data.CounterRewardsRedeemed: 1},
+			want:      &projection.StreamCounters{Messages: 11, Answered: 2, Redemptions: 1},
 			wantReads: 0,
 		},
 		{name: "an already live re-delivery writes no baseline", wasLive: true, live: true, mode: loyaltyServes},
@@ -172,7 +173,7 @@ func TestStreamBaselineSurvivesLifecycleFailureAndSameVersionRedelivery(t *testi
 	id := uint64(time.Now().UnixNano())
 	hydrator := hydration.New(store, nc, projection.Subjects{Users: "test.baseline.owner", Modules: "test.baseline.modules", Commands: "test.baseline.commands"}, time.Hour, time.Hour, 1, zap.NewNop())
 	live := newFakeLiveStore()
-	live.totals[id] = map[projection.CounterName]int64{data.CounterMessagesProcessed: 77, data.CounterCommandsAnswered: 8, data.CounterModActionsTaken: 2}
+	live.totals[id] = map[projection.CounterName]int64{data.CounterMessagesProcessed: 77, data.CounterCommandsAnswered: 8, data.CounterRewardsRedeemed: 2}
 	runtime := channelruntime.NewClient(store, nc, "test.baseline.unavailable")
 	p := NewProjector(Deps{Runtime: runtime, Store: store, Hydrator: hydrator, Live: live, Log: zap.NewNop()})
 	at := time.Now().UTC().Truncate(time.Millisecond)
@@ -205,4 +206,27 @@ func TestStreamBaselineSurvivesLifecycleFailureAndSameVersionRedelivery(t *testi
 	require.NoError(t, err)
 	require.False(t, facts.Live)
 	require.Equal(t, later.UnixMilli(), facts.Version)
+}
+
+func TestActiveUserWarmsMissingProjectionsBeforeFirstMessage(t *testing.T) {
+	store := projection.NewStore(testValkey(t))
+	nc := testnats.Connect(t)
+	topics := projection.Subjects{Modules: "test.cold.modules", Commands: "test.cold.commands", Users: "test.cold.users"}
+	for _, subject := range []string{topics.Modules, topics.Commands} {
+		_, err := nc.Subscribe(subject, func(m *nats.Msg) { _ = m.Respond([]byte(`{"user_id":"42"}`)) })
+		require.NoError(t, err)
+	}
+	require.NoError(t, nc.Flush())
+	h := hydration.New(store, nc, topics, time.Hour, time.Hour, 1, zap.NewNop())
+	p := NewProjector(Deps{Store: store, Hydrator: h, Log: zap.NewNop()})
+	active := lifecycle.State{Version: 1, DesiredEnabled: true, RuntimeState: lifecycle.Active, GrantHealth: lifecycle.GrantHealthy, ChatRestriction: lifecycle.RestrictionNone}
+	user := data.UserChangedDTO{UserID: 42, IsActive: true, Status: "free", StateRevision: 1, AccountCreatedAt: 100, Lifecycle: &active}
+	require.NoError(t, p.HandleUserChanged(message(t, "activated", user)))
+	require.Eventually(t, func() bool {
+		state, err := store.GetHydrationState(t.Context(), 42)
+		return err == nil && state.Complete()
+	}, 3*time.Second, 5*time.Millisecond)
+	result, err := store.WriteUserProjection(t.Context(), 42, projection.UserFromChanged(user), projection.DefaultTTL)
+	require.NoError(t, err)
+	require.Equal(t, projection.UserWriteResult{Applied: true}, result)
 }

@@ -15,6 +15,7 @@
 <div class="metric">
   {#if metric}
     <StatTile
+      inline
       label={label ?? t(`admin.analytics.kpi.${metric.key}`)}
       value={metric.value}
       {unit}
@@ -33,7 +34,8 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     min-inline-size: 0;
-    min-block-size: 10rem;
+    min-block-size: 6rem;
+    font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   }
 </style>

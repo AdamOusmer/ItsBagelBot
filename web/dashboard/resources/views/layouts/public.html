@@ -15,12 +15,11 @@
 </head>
 <body class="bb-entrance-slide" data-page="{{.Page}}">
 <div style="display: contents">
-{{if publicCursor}}{{template "ui::cursor" (bbDict)}}{{end}}
 {{template "ui::nav" (publicNav .LoginHref (render "mobile_footer" .))}}
 {{template "ui::reading_progress" (bbDict)}}
 {{block "content" .}}
 {{template "partials.sky" .}}
-<main class="board-shell">
+<main class="board-shell bb-stagger">
 {{block "board" .}}{{end}}
 </main>
 {{end}}

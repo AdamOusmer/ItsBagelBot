@@ -3,7 +3,10 @@
 
 import { createContext } from 'svelte';
 
+import type { UserUpdates } from './user-updates';
+
 type LiveCountContext = {
+  updates: UserUpdates;
   readonly value: number | null;
   update: (request: Promise<number | null>, count: number | null) => void;
 };

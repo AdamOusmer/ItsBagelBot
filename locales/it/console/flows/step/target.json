@@ -1,0 +1,11 @@
+{
+  "label": "Chi",
+  "viewerLabel": "Spettatore",
+  "loginLabel": "Template login spettatore",
+  "option": {
+    "viewer": "Lo spettatore",
+    "mention": "Chi viene @menzionato",
+    "user": "Uno spettatore specifico",
+    "login": "Template login"
+  }
+}

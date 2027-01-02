@@ -6,25 +6,21 @@ package settings
 import (
 	"cmp"
 	"encoding/base64"
-	"errors"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
-	"time"
 
 	"go.laravel.com/inertia"
-	"go.laravel.com/rate"
 	"go.laravel.com/web"
 
-	"ItsBagelBot/pkg/catalog"
 	"ItsBagelBot/pkg/codec"
 	"ItsBagelBot/pkg/importer"
 
+	"ItsBagelBot/web/console/platform/forms"
+	"ItsBagelBot/web/console/platform/session"
 	"ItsBagelBot/web/dashboard/handlers/settings/importflow"
-	"ItsBagelBot/web/dashboard/platform/forms"
 	"ItsBagelBot/web/dashboard/platform/gate"
-	"ItsBagelBot/web/dashboard/platform/session"
 	"ItsBagelBot/web/dashboard/services"
 )
 
@@ -36,8 +32,6 @@ const (
 
 	importerDown = "The importer service did not answer. Try again in a moment."
 )
-
-var importRate = rate.Per(10, time.Minute)
 
 type importForm struct {
 	Source     string      `json:"source"`
@@ -66,9 +60,7 @@ func (c *importCall) gate(step string) *web.Response {
 	if !session.HasOwnerAccess(c.s) {
 		return c.refuse(step, http.StatusForbidden, "Not allowed.")
 	}
-	_, err := rate.Attempt(c.r.Context(), "import:"+c.s.UserID, importRate)
-	var limited *rate.TooManyAttemptsError
-	if errors.As(err, &limited) {
+	if gate.ImportLimited(c.r.Context(), c.s.UserID) {
 		return c.failure(step, http.StatusTooManyRequests, map[string]any{
 			"error": c.text("Too many import attempts. Wait a minute and try again."), "code": "rate_limited",
 		})
@@ -85,11 +77,17 @@ func newImportCall(r *web.Request) (*importCall, error) {
 	return &importCall{call: base, form: body}, nil
 }
 
-func nightbotToken(r *web.Request) string { return r.CookieValue(nightbotTokenCookie) }
+func nightbotToken(r *web.Request) string {
+	userID, token, _ := strings.Cut(r.CookieValue(nightbotTokenCookie), ":")
+	if userID != session.Current(r).UserID {
+		return ""
+	}
+	return token
+}
 
 func ConnectedSources(r *web.Request) map[importer.Source]bool {
 	connected := map[importer.Source]bool{}
-	for _, source := range importer.Sources {
+	for _, source := range importer.Sources() {
 		connected[source] = sourceConnected(r, source)
 	}
 	return connected
@@ -186,7 +184,7 @@ func (c *importCall) sourceInput(source importer.Source) (importer.SourceInput, 
 }
 
 func strategyOf(source importer.Source) importer.Strategy {
-	for _, strategy := range importer.Strategies {
+	for _, strategy := range importer.Strategies() {
 		if strategy.ID == source {
 			return strategy
 		}
@@ -208,25 +206,6 @@ func (c *importCall) usableSource() (importer.Source, *web.Response) {
 
 func (c *importCall) engine() importflow.Engine {
 	return importflow.Engine{Store: importflow.RPCStore{Svc: c.svc}, Legs: importLegs()}
-}
-
-func (c *importCall) restrictAutomod(step string, manifest *importer.Manifest) *web.Response {
-	if manifest.Automod == nil {
-		return nil
-	}
-	def, ok := catalog.Module(catalog.ModAutomod)
-	if !ok {
-		return c.refuse(step, http.StatusForbidden, "Not allowed.")
-	}
-	status, message := gate.ModuleWriteDenial(c.r.Context(), c.svc, c.s, def)
-	if status == 0 {
-		return nil
-	}
-	manifest.Automod = nil
-	if importer.IsEmptyStats(importer.StatsOf(manifest)) {
-		return c.refuse(step, status, message)
-	}
-	return nil
 }
 
 func (c *importCall) preview() *web.Response {
@@ -256,9 +235,6 @@ func (c *importCall) preview() *web.Response {
 		message := cmp.Or(result.Error, "Nothing could be imported from that source.")
 		return c.refuse("preview", http.StatusUnprocessableEntity, message)
 	}
-	if refused := c.restrictAutomod("preview", result.Manifest); refused != nil {
-		return refused
-	}
 	c.svc.Count("import.runs", string(source), "preview_ok")
 	return forms.Ok(c.r, map[string]any{"ok": true, "step": "preview", "source": source, "preview": result})
 }
@@ -274,9 +250,6 @@ func (c *importCall) commit() *web.Response {
 	if err := unmarshalManifest(c.form.Manifest, &manifest); err != nil {
 		return c.refuse("commit", http.StatusBadRequest, "The selection could not be decoded. Run the preview again.")
 	}
-	if refused := c.restrictAutomod("commit", &manifest); refused != nil {
-		return refused
-	}
 	source := ""
 	if importer.IsSource(c.form.Source) {
 		source = c.form.Source
@@ -287,6 +260,10 @@ func (c *importCall) commit() *web.Response {
 	if err != nil {
 		return c.failure("commit", http.StatusBadGateway, map[string]any{"error": c.text(importerDown), "code": "unavailable"})
 	}
+	return c.commitResult(source, result)
+}
+
+func (c *importCall) commitResult(source string, result importer.CommitResponse) *web.Response {
 	res := forms.Ok(c.r, map[string]any{"ok": true, "step": "commit", "commit": result})
 	if importer.Source(source) == importer.SourceNightbot {
 		res = res.WithoutCookie(nightbotTokenCookie)

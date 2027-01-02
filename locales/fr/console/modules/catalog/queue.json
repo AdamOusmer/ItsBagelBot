@@ -1,7 +1,80 @@
 {
   "label": "File d'attente",
-  "tagline": "Laissez les viewers se mettre en file pour jouer avec vous, premier arrivé premier servi.",
-  "description": "Les viewers tapent !join pour entrer dans la file et !list pour voir qui est suivant (les 10 premiers). Vous (et vos modos) gérez la file depuis le chat : !queue open et !queue close acceptent ou stoppent les nouvelles entrées, !queue next fait monter le joueur suivant, !queue remove <utilisateur> en retire quelqu'un, et !queue clear la vide. Les viewers peuvent sortir à tout moment avec !leave. Activez le module pour débloquer les commandes ; la file survit à la fermeture pour que vous puissiez jouer avec ceux déjà en attente.",
+  "tagline": "Laissez les viewers se mettre en file pour jouer avec vous, selon vos règles.",
+  "description": "Les viewers tapent !join pour entrer dans la file et !pos pour voir leur place. Vous choisissez qui peut rejoindre, combien de parties chaque viewer peut jouer, qui passe en premier et combien de joueurs chaque partie prend. Appelez le groupe suivant depuis le tableau de bord ou avec !queue next. Fermer la file la conserve, pour que vous puissiez jouer avec tous ceux déjà en attente.",
+  "settings": {
+    "order": {
+      "label": "Qui joue ensuite",
+      "help": "Le moins de parties en premier permet aux viewers qui n'ont pas encore joué ce stream de passer avant les habitués.",
+      "options": {
+        "line": "Premier arrivé, premier servi",
+        "random": "Tirage au hasard",
+        "fair": "Le moins de parties en premier"
+      }
+    },
+    "partySize": {
+      "label": "Joueurs par partie",
+      "help": "Combien de viewers un appel fait entrer, de 1 à 100."
+    },
+    "gameMinutes": {
+      "label": "Durée d'une partie (minutes)",
+      "help": "Indique aux viewers en attente combien de temps avant de jouer. Laissez vide pour masquer l'estimation."
+    },
+    "access": {
+      "label": "Qui peut rejoindre",
+      "help": "!queue open peut changer ceci pour une session, par exemple !queue open subs.",
+      "options": {
+        "everyone": "Tout le monde",
+        "follower": "Followers et plus",
+        "sub": "Abonnés et plus",
+        "vip": "VIP et modos",
+        "mod": "Modos uniquement"
+      }
+    },
+    "followDays": {
+      "label": "Ancienneté de suivi minimum (jours)",
+      "help": "Les abonnés, VIP et modos passent cette vérification."
+    },
+    "accountDays": {
+      "label": "Ancienneté du compte minimum (jours)",
+      "help": "Les abonnés, VIP et modos passent cette vérification."
+    },
+    "maxSize": {
+      "label": "Viewers dans la file",
+      "help": "Les nouvelles entrées s'arrêtent à ce nombre. Laissez vide pour aucune limite."
+    },
+    "maxGames": {
+      "label": "Parties par viewer et par stream",
+      "help": "Comptées quand vous les appelez. Le compteur repart à zéro quand vous passez en direct."
+    },
+    "restMinutes": {
+      "label": "Pause entre les parties (minutes)",
+      "help": "Combien de temps un viewer attend après une partie avant de pouvoir rejoindre à nouveau."
+    },
+    "priority": {
+      "label": "Priorité des supporters",
+      "help": "Les supporters rejoignent la file avant les autres viewers et gardent leur propre ordre.",
+      "options": {
+        "off": "Même file pour tout le monde",
+        "together": "Abonnés, VIP et modos en premier",
+        "ranked": "Modos, puis VIP, puis abonnés",
+        "followers": "Modos, VIP, abonnés, puis followers"
+      }
+    },
+    "notes": {
+      "label": "Infos des joueurs",
+      "help": "Les viewers tapent un rang ou un pseudo en jeu après !join. Vous le voyez ici et avec !queue notes. La page publique ne l'affiche pas.",
+      "options": {
+        "off": "Désactivé",
+        "optional": "Optionnel",
+        "required": "Obligatoire"
+      }
+    },
+    "notePrompt": {
+      "label": "Quoi demander",
+      "placeholder": "ton pseudo en jeu"
+    }
+  },
   "replies": {
     "join": {
       "label": "Confirmation d'entrée",
@@ -19,10 +92,16 @@
       "defaultMessage": "@{user} vous avez quitté la file."
     },
     "next": {
-      "label": "Joueur suivant",
-      "tagline": "Quand vous faites monter le joueur suivant.",
+      "label": "Joueurs suivants",
+      "tagline": "Quand vous appelez le groupe suivant.",
       "event": "!queue next",
       "defaultMessage": "@{target} c'est à vous ! ({count} encore en attente)"
+    },
+    "boost": {
+      "label": "Avancée dans la file",
+      "tagline": "Quand une récompense de points de chaîne fait avancer un viewer.",
+      "event": "Récompense",
+      "defaultMessage": "@{user} vous êtes monté à la position n°{pos} !"
     },
     "opened": {
       "label": "File ouverte",
@@ -38,15 +117,22 @@
     }
   },
   "commands": {
-    "join": "Entrer dans la file pour jouer (aussi !queue join).",
-    "leave": "Sortir de la file (aussi !queue leave).",
-    "list": "Afficher les 10 prochains joueurs en attente (aussi !queue list).",
-    "queue": "Voir si la file est ouverte et combien de personnes attendent.",
-    "queue_open": "Commencer à accepter les entrées.",
-    "queue_close": "Arrêter d'accepter les entrées ; la file est conservée.",
-    "queue_next": "Faire monter le joueur suivant et l'annoncer.",
-    "queue_remove_user": "Retirer quelqu'un de la file.",
-    "queue_clear": "Vider la file.",
-    "queue_full": "Partage le lien de la page publique avec toute la file."
+    "join_details": "Entrer dans la file pour jouer, avec un rang ou un pseudo en jeu si vous en demandez un.",
+    "leave": "Sortir de la file.",
+    "pos": "Afficher sa place et environ combien de temps avant de jouer.",
+    "list": "Afficher les 10 prochains joueurs en attente.",
+    "queue": "Afficher si la file est ouverte, qui peut rejoindre et combien de personnes attendent.",
+    "queue_full": "Partager le lien de la page publique avec toute la file.",
+    "queue_open_who": "Commencer à accepter les entrées de tout le monde, des followers, abonnés, VIP ou modos.",
+    "queue_close_seconds": "Arrêter d'accepter les entrées maintenant ou après un compte à rebours. La file est conservée.",
+    "queue_next_count": "Appeler le groupe suivant dans la partie.",
+    "queue_rotate_count": "Appeler le groupe suivant et renvoyer les joueurs actuels à la fin de la file.",
+    "queue_pick_user": "Ajouter un joueur en attente à la partie en cours.",
+    "queue_add_name": "Mettre quelqu'un dans la file. Utilisez @pseudo pour un viewer dans le chat.",
+    "queue_remove_user": "Retirer quelqu'un par nom ou par position.",
+    "queue_move_user_spot": "Déplacer quelqu'un à une place, ou à next ou last.",
+    "queue_shuffle": "Mélanger la file.",
+    "queue_notes": "Afficher les infos tapées par les joueurs actuels.",
+    "queue_clear": "Vider la file."
   }
 }

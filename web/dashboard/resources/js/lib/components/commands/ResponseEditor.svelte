@@ -33,6 +33,7 @@
     describedby,
     required = false,
     maxLines = 1,
+    compact = false,
     maxlength,
     fetchDefs = [],
     fetchKeys = [],
@@ -48,6 +49,7 @@
     describedby?: string;
     required?: boolean;
     maxLines?: number;
+    compact?: boolean;
     maxlength?: number;
     fetchDefs?: SourceDef[];
     fetchKeys?: { label: string }[];
@@ -65,6 +67,11 @@
   let fields = $state(value.split(/\r\n|\r|\n/));
   let areas = $state<(HTMLTextAreaElement | undefined)[]>([]);
   let focused = $state(0);
+  let paletteOpen = $state(false);
+  const paletteId = `${uid}-palette`;
+  const hintId = `${uid}-hint`;
+  const single = $derived(compact && fields.length === 1);
+  const linesHint = $derived(i18n.t('commandEditor.linesHint', { max: String(maxLines) }));
 
   $effect(() => {
     value = fields.join('\n');
@@ -165,14 +172,24 @@
     i === 0 ? (placeholder ?? i18n.t('commandEditor.responsePlaceholder')) : i18n.t('commandEditor.linePlaceholder');
 </script>
 
+{#snippet count(i: number)}
+  <Text as="span" size="xs" mono tone={COUNT_TONE[levelOf(fields[i].length)]} id={countId(i)}>{fields[i].length}/{RESPONSE_MAX}</Text>
+{/snippet}
+
+{#snippet capNote()}
+  <div class="bb-collapse lines-cap" class:is-open={capped} aria-hidden={!capped} inert={!capped}>
+    <div><div class="lines-cap-copy"><Text as="small" size="xs" tone="accent" id={capId}>{cappedLabel}</Text></div></div>
+  </div>
+{/snippet}
+
 {#if maxLines > 1}
   <div class="lines" role="group" aria-label={i18n.t('commandEditor.response')}>
     {#each fields as _, i (i)}
       <div class="line-field">
-        <span class="line-idx" aria-hidden="true">{i + 1}</span>
+        {#if !single}<span class="line-idx" aria-hidden="true">{i + 1}</span>{/if}
         <div class="resp-wrap">
           <Textarea
-            rows={2}
+            rows={single ? 3 : 2}
             fill
             aria-label={i18n.t('commandEditor.responseLine', { n: String(i + 1) })}
             {invalid}
@@ -187,7 +204,7 @@
             oninput={() => onInput(i)}
             {onblur}
           />
-          <Text as="span" size="xs" mono tone={COUNT_TONE[levelOf(fields[i].length)]} id={countId(i)}>{fields[i].length}/{RESPONSE_MAX}</Text>
+          {#if !single}{@render count(i)}{/if}
         </div>
         {#if fields.length > 1}
           <span class="line-remove">
@@ -204,13 +221,6 @@
     {/each}
   </div>
   <input type="hidden" {name} {value} />
-  <div class="lines-foot">
-    <Button variant="add" aria-disabled={capped ? 'true' : undefined} aria-describedby={capId} onclick={() => addLine()}>
-      + {i18n.t('commandEditor.addLine')}
-    </Button>
-    <Text as="small" size="xs" tone="muted">{i18n.t('commandEditor.linesHint', { max: String(maxLines) })}</Text>
-    <div class="bb-collapse lines-cap" class:is-open={capped} aria-hidden={!capped} inert={!capped}><div><div class="lines-cap-copy"><Text as="small" size="xs" tone="accent" id={capId}>{cappedLabel}</Text></div></div></div>
-  </div>
 {:else}
   <div class="resp-wrap">
     <Textarea
@@ -230,13 +240,46 @@
       oninput={() => onInput(0)}
       {onblur}
     />
-    <Text as="span" size="xs" mono tone={COUNT_TONE[levelOf(fields[0].length)]} id={countId(0)}>{fields[0].length}/{RESPONSE_MAX}</Text>
+    {#if !single}{@render count(0)}{/if}
   </div>
 {/if}
 
 <VisuallyHidden role="status" aria-live="polite">{announcement}</VisuallyHidden>
 
-<div role="toolbar" aria-label={i18n.t('commandEditor.insertVariable')}>
+{#if maxLines > 1 || compact}
+  <div class="lines-foot" class:compact>
+    {#if maxLines > 1}
+      <Button
+        variant={compact ? 'ghost' : 'add'}
+        size={compact ? 'sm' : 'md'}
+        aria-disabled={capped ? 'true' : undefined}
+        aria-describedby={capped ? capId : hintId}
+        title={linesHint}
+        onclick={() => addLine()}
+      >
+        {#if compact}
+          <Icon name="plus" size={14} />
+          <bb-fit>{i18n.t('commandEditor.addLine')}</bb-fit>
+        {:else}
+          + {i18n.t('commandEditor.addLine')}
+        {/if}
+      </Button>
+      {#if compact}
+        <VisuallyHidden id={hintId}>{linesHint}</VisuallyHidden>
+      {:else}
+        <Text as="small" size="xs" tone="muted" id={hintId}>{linesHint}</Text>
+      {/if}
+    {/if}
+    {#if compact}
+      <Button variant="ghost" size="sm" aria-controls={paletteId} aria-expanded={paletteOpen} pressed={paletteOpen} onclick={() => (paletteOpen = !paletteOpen)}>
+        <bb-fit>{i18n.t('commandEditor.insertVariable')}</bb-fit>
+      </Button>
+      {#if single}<span class="line-count">{@render count(0)}</span>{/if}
+    {/if}
+    {#if maxLines > 1}{@render capNote()}{/if}
+  </div>
+{/if}
+<div id={paletteId} hidden={compact && !paletteOpen} role="toolbar" aria-label={i18n.t('commandEditor.insertVariable')}>
   <VariablePalette {surface} {moduleFlags} {insert} {fetchDefs} {fetchKeys} {onFetchDefsChanged} {extraActions} />
 </div>
 
@@ -285,6 +328,8 @@
     row-gap: 0;
   }
 
+  .lines-foot.compact { gap: 4px; }
+  .line-count { margin-left: auto; padding-inline: 4px; }
   .lines-cap { flex-basis: 100%; }
   .lines-cap-copy { padding-block-start: 8px; }
 </style>

@@ -36,6 +36,6 @@ Every layout also loops in [motion](motion/) over 3.2 seconds. [Animated SVGs](m
 
 ![ItsBagelBot social banners](banners/Preview.jpg)
 
-[Banners](banners/) are sized for each platform, with editable [SVG artwork](banners/svg/).
+[Banners](banners/) by Adam Ousmer are sized for each platform, with editable [SVG artwork](banners/svg/).
 
 The artwork is subject to the [repository license](../LICENSE.md).
